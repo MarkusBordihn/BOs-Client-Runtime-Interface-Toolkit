@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/issues"
+
+[[mods]]
+modId = "client_runtime_interface_toolkit"
+version = "${file.jarVersion}"
+displayName = "Client Runtime Interface Toolkit"
+displayURL = "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit"
+credits = ""
+authors = "Markus Bordihn"
+description = '''Client Runtime Interface Toolkit is a modular Minecraft client toolkit that exposes runtime
+information, events and controlled interaction capabilities to external tools.'''
+
+[[dependencies.client_runtime_interface_toolkit]]
+modId = "forge"
+mandatory = true
+versionRange = "[47,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.client_runtime_interface_toolkit]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1,1.21)"
+ordering = "NONE"
+side = "BOTH"

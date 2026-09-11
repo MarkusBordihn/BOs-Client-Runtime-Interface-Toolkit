@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "client_runtime_interface_toolkit",
+  "version": "${version}",
+  "name": "Client Runtime Interface Toolkit",
+  "description": "Client Runtime Interface Toolkit is a modular Minecraft client toolkit that exposes runtime\ninformation, events and controlled interaction capabilities to external tools.",
+  "authors": [
+    "Markus Bordihn"
+  ],
+  "contact": {
+    "homepage": "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit",
+    "issues": "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/issues"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.ClientRuntimeInterfaceToolkit"
+    ],
+    "client": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.ClientRuntimeInterfaceToolkitClient"
+    ],
+    "fabric-gametest": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.SmokeTest"
+    ]
+  },
+  "mixins": [
+    "clientruntimeinterfacetoolkit.mixins.json"
+  ],
+  "accessWidener": "clientruntimeinterfacetoolkit.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.15",
+    "fabric": "*",
+    "minecraft": "1.20.1",
+    "java": ">=17"
+  }
+}
