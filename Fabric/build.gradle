@@ -16,6 +16,10 @@ dependencies {
 
   // Include Common code
   implementation project(":Common")
+
+  // Shipped inside the mod jar, linking against the game's own Netty core at runtime.
+  implementation("io.netty:netty-codec-http:${netty_version}") { transitive = false }
+  include("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 }
 
 loom {
@@ -64,6 +68,10 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
+
+ext.clientSmokeTestRunTask = 'runClient'
+ext.clientSmokeTestRunDirectory = file('run')
+apply from: rootProject.file('gradle/client-smoke-test.gradle')
 
 publishing {
   publications {

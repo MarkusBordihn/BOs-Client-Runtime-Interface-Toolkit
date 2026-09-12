@@ -1,0 +1,66 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import java.util.Objects;
+
+public final class StatusHandler {
+
+  private final CapabilityRegistry capabilityRegistry;
+
+  public StatusHandler(CapabilityRegistry capabilityRegistry) {
+    this.capabilityRegistry = Objects.requireNonNull(capabilityRegistry, "capabilityRegistry");
+  }
+
+  private static JsonObject describe(Capability capability) {
+    JsonObject described = new JsonObject();
+    described.addProperty("id", capability.id());
+    described.addProperty("version", capability.version());
+    described.addProperty("stability", capability.stability().wireName());
+    described.addProperty("environment", capability.environment().name());
+    described.addProperty("scope", capability.scope().name());
+    return described;
+  }
+
+  public JsonObject status(ConnectionMode connectionMode) {
+    JsonObject status = new JsonObject();
+    status.addProperty("apiVersion", ApiVersion.CURRENT);
+    status.addProperty("toolkitVersion", Constants.MOD_VERSION);
+    status.addProperty("minecraftVersion", Constants.MINECRAFT_VERSION);
+    status.addProperty("loader", Constants.LOADER_NAME);
+    status.addProperty("connectionMode", connectionMode.name());
+    status.addProperty("worldLoaded", connectionMode.hasWorld());
+    status.addProperty("playerAvailable", connectionMode.hasWorld());
+
+    JsonArray capabilities = new JsonArray();
+    for (Capability capability : this.capabilityRegistry.active(connectionMode)) {
+      capabilities.add(describe(capability));
+    }
+    status.add("capabilities", capabilities);
+    return status;
+  }
+}

@@ -12,10 +12,11 @@
     "issues": "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/issues"
   },
   "license": "MIT",
+  "icon": "logo.png",
   "environment": "*",
   "entrypoints": {
     "main": [
-      "de.markusbordihn.clientruntimeinterfacetoolkit.ClientRuntimeInterfaceToolkit"
+      "de.markusbordihn.clientruntimeinterfacetoolkit.ClientRuntimeInterfaceToolkitMain"
     ],
     "client": [
       "de.markusbordihn.clientruntimeinterfacetoolkit.ClientRuntimeInterfaceToolkitClient"

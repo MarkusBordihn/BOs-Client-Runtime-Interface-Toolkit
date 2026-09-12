@@ -1,7 +1,28 @@
+tasks.register('allUnitTests') {
+  group = 'verification'
+  description = 'Runs the unit tests, which need neither a game test server nor a client.'
+  dependsOn ':Common:test'
+}
+
 tasks.register('allGameTests') {
   group = 'verification'
   description = 'Runs both Fabric and Forge game tests.'
   dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer'
+}
+
+// Deliberately not wired into fullCheck, this starts a real Minecraft client and needs a desktop
+// session, so it cannot run on a continuous integration machine.
+tasks.register('allClientSmokeTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge client smoke tests one after the other.'
+  dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest'
+}
+
+// Both clients bind the same loopback port, so they must never overlap under --parallel.
+gradle.projectsEvaluated {
+  project(':Forge').tasks.named('clientSmokeTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
+  }
 }
 
 tasks.register('fullCheck') {

@@ -17,23 +17,32 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit;
+package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import java.util.Objects;
 
-public class ClientRuntimeInterfaceToolkit implements ModInitializer {
+public final class StatusCommandHandler implements CommandHandler {
 
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  public static final String COMMAND = "status.get";
+
+  private final StatusHandler statusHandler;
+
+  public StatusCommandHandler(StatusHandler statusHandler) {
+    this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
+  }
 
   @Override
-  public void onInitialize() {
-    log.info("Initializing {} (Fabric) ...", Constants.MOD_NAME);
+  public Capability capability() {
+    return ToolkitCapabilities.STATE_CLIENT;
+  }
 
-    log.debug("{} Constants ...", Constants.LOG_REGISTER_PREFIX);
-    Constants.GAME_DIR = FabricLoader.getInstance().getGameDir();
-    Constants.CONFIG_DIR = FabricLoader.getInstance().getConfigDir();
+  @Override
+  public CommandResult handle(CommandContext context, JsonObject params) {
+    return CommandResult.ok(this.statusHandler.status(context.connectionMode()));
   }
 }

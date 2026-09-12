@@ -26,7 +26,6 @@ public final class Constants {
 
   public static final String MOD_ID = "client_runtime_interface_toolkit";
   public static final String MOD_NAME = "Client Runtime Interface Toolkit";
-  public static final String MOD_COMMAND = MOD_ID;
   public static final String MOD_PREFIX = MOD_ID + ".";
   public static final String MOD_ID_PREFIX = MOD_ID + ":";
   public static final String TEXT_PREFIX = "text." + MOD_PREFIX;
@@ -34,10 +33,15 @@ public final class Constants {
   public static final String TOOLTIP_PREFIX = "tooltip." + MOD_PREFIX;
   public static final String LOG_NAME = MOD_NAME;
   public static final String LOG_REGISTER_PREFIX = "Register " + MOD_NAME;
-  public static final String MINECRAFT_PREFIX = "minecraft";
+
+  public static final String UNKNOWN_VALUE = "unknown";
 
   public static Path GAME_DIR = Paths.get("").toAbsolutePath();
   public static Path CONFIG_DIR = GAME_DIR.resolve("config");
+
+  public static String LOADER_NAME = UNKNOWN_VALUE;
+  public static String MOD_VERSION = UNKNOWN_VALUE;
+  public static String MINECRAFT_VERSION = UNKNOWN_VALUE;
 
   private Constants() {}
 }

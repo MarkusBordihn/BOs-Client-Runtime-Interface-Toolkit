@@ -1,0 +1,120 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.security;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class SessionDiscoveryFileTest {
+
+  private static final String TOOLKIT_VERSION = "0.1.0";
+  private static final String MINECRAFT_VERSION = "1.20.1";
+  private static final String LOADER_NAME = "fabric";
+  private static final int PORT = 25576;
+
+  @TempDir private Path toolkitDirectory;
+
+  private String modVersion;
+  private String minecraftVersion;
+  private String loaderName;
+
+  @BeforeEach
+  void setUp() {
+    this.modVersion = Constants.MOD_VERSION;
+    this.minecraftVersion = Constants.MINECRAFT_VERSION;
+    this.loaderName = Constants.LOADER_NAME;
+    Constants.MOD_VERSION = TOOLKIT_VERSION;
+    Constants.MINECRAFT_VERSION = MINECRAFT_VERSION;
+    Constants.LOADER_NAME = LOADER_NAME;
+  }
+
+  @AfterEach
+  void restoreConstants() {
+    Constants.MOD_VERSION = this.modVersion;
+    Constants.MINECRAFT_VERSION = this.minecraftVersion;
+    Constants.LOADER_NAME = this.loaderName;
+  }
+
+  @Test
+  @DisplayName("Discovery file describes the runtime a client has to connect to")
+  void discoveryFileDescribesRuntime() throws IOException {
+    JsonObject discovery = this.writeAndRead(SessionSecret.of("session-secret"));
+
+    Assertions.assertEquals(ApiVersion.CURRENT, discovery.get("apiVersion").getAsString());
+    Assertions.assertEquals(TOOLKIT_VERSION, discovery.get("toolkitVersion").getAsString());
+    Assertions.assertEquals(MINECRAFT_VERSION, discovery.get("minecraftVersion").getAsString());
+    Assertions.assertEquals(LOADER_NAME, discovery.get("loader").getAsString());
+    Assertions.assertEquals(PORT, discovery.get("port").getAsInt());
+  }
+
+  @Test
+  @DisplayName("Discovery file identifies the live client process")
+  void discoveryFileIdentifiesProcess() throws IOException {
+    JsonObject discovery = this.writeAndRead(SessionSecret.of("session-secret"));
+
+    Assertions.assertEquals(ProcessHandle.current().pid(), discovery.get("pid").getAsLong());
+    Assertions.assertTrue(
+        Instant.parse(discovery.get("startedAt").getAsString())
+            .isAfter(Instant.now().minusSeconds(60)));
+  }
+
+  @Test
+  @DisplayName("Discovery file carries the secret so only its owner can connect")
+  void discoveryFileCarriesSecret() throws IOException {
+    JsonObject discovery = this.writeAndRead(SessionSecret.of("session-secret"));
+
+    Assertions.assertEquals("session-secret", discovery.get("secret").getAsString());
+  }
+
+  @Test
+  @DisplayName("Deleting removes the discovery file and stays quiet when it is already gone")
+  void deletingRemovesDiscoveryFile() {
+    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    discoveryFile.write(PORT, SessionSecret.of("session-secret"));
+
+    discoveryFile.delete();
+    Assertions.assertFalse(Files.exists(discoveryFile.path()));
+
+    Assertions.assertDoesNotThrow(discoveryFile::delete);
+  }
+
+  private JsonObject writeAndRead(SessionSecret sessionSecret) throws IOException {
+    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    discoveryFile.write(PORT, sessionSecret);
+
+    Assertions.assertEquals(
+        this.toolkitDirectory.resolve(SessionDiscoveryFile.FILE_NAME), discoveryFile.path());
+    return JsonParser.parseString(Files.readString(discoveryFile.path(), StandardCharsets.UTF_8))
+        .getAsJsonObject();
+  }
+}

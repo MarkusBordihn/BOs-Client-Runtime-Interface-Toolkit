@@ -47,4 +47,10 @@ public final class GameTestHelpers {
         message + " (expected: " + expected + ", actual: " + actual + ")",
         Objects.equals(expected, actual));
   }
+
+  public static void assertNotEquals(
+      GameTestHelper helper, String message, Object unexpected, Object actual) {
+    assertFalse(
+        helper, message + " (unexpected: " + unexpected + ")", Objects.equals(unexpected, actual));
+  }
 }

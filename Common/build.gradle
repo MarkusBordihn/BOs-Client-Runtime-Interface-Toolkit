@@ -16,15 +16,53 @@ minecraft {
   }
 }
 
+// The real client tests drive a running Minecraft client, so they get their own source set instead
+// of sharing the unit test one, where a missing tag would silently let them run under check.
+sourceSets {
+  realClientTest {
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.main.output
+  }
+}
+
+configurations {
+  realClientTestImplementation.extendsFrom testImplementation
+  realClientTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
 dependencies {
   compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+
+  // Minecraft bundles Netty without netty-codec-http, so the loader projects ship it and Common
+  // only compiles against it.
+  compileOnly "io.netty:netty-codec-http:${netty_version}"
+
   testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
   testImplementation 'org.mockito:mockito-core:5.11.0'
+  testImplementation 'com.google.code.gson:gson:2.10'
+  testImplementation 'org.apache.logging.log4j:log4j-api:2.19.0'
+  testRuntimeOnly 'org.apache.logging.log4j:log4j-core:2.19.0'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 test {
   useJUnitPlatform()
+}
+
+tasks.register('realClientTest', Test) {
+  group = 'verification'
+  description = 'Runs the tests that require a manually started Minecraft client.'
+  testClassesDirs = sourceSets.realClientTest.output.classesDirs
+  classpath = sourceSets.realClientTest.runtimeClasspath
+  useJUnitPlatform()
+  systemProperty 'clientruntime.sessionFile',
+      project.findProperty('clientruntime.sessionFile') ?: ''
+  outputs.upToDateWhen { false }
+}
+
+// The real client tests never run under check, so only their compilation guards them there.
+tasks.named('check') {
+  dependsOn tasks.named('compileRealClientTestJava')
 }
 
 processResources {

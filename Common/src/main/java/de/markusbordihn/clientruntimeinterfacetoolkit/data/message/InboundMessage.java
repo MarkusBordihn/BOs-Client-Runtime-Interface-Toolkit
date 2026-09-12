@@ -17,28 +17,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.message;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.loading.FMLPaths;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
-@Mod(Constants.MOD_ID)
-public class ClientRuntimeInterfaceToolkit {
-
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
-
-  public ClientRuntimeInterfaceToolkit() {
-    log.info("Initializing {} (Forge) ...", Constants.MOD_NAME);
-
-    log.debug("{} Constants ...", Constants.LOG_REGISTER_PREFIX);
-    Constants.GAME_DIR = FMLPaths.GAMEDIR.get();
-    Constants.CONFIG_DIR = FMLPaths.CONFIGDIR.get();
-
-    DistExecutor.unsafeRunWhenOn(
-        Dist.CLIENT, () -> () -> new ClientRuntimeInterfaceToolkitClient());
-  }
-}
+public sealed interface InboundMessage permits RequestMessage, AuthMessage {}

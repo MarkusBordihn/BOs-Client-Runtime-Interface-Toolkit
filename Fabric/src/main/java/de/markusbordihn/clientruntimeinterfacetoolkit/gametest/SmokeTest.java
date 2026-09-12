@@ -38,7 +38,21 @@ public class SmokeTest {
 
   @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
   public void testServerLevelAvailable(GameTestHelper helper) {
-    GameTestHelpers.assertNotNull(helper, "Server level is not available!", helper.getLevel());
-    helper.succeed();
+    SmokeTestHelper.serverLevelAvailable(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testLoaderConstantsResolved(GameTestHelper helper) {
+    SmokeTestHelper.loaderConstantsResolved(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testWebSocketCodecAvailable(GameTestHelper helper) {
+    SmokeTestHelper.webSocketCodecAvailable(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testMessageCodecRoundTrip(GameTestHelper helper) {
+    SmokeTestHelper.messageCodecRoundTrip(helper);
   }
 }

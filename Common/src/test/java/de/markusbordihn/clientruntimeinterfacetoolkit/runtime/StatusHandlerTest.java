@@ -1,0 +1,141 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class StatusHandlerTest {
+
+  private static final Capability NEEDS_WORLD =
+      new Capability(
+          "world.query",
+          "1.0",
+          CapabilityStability.EXPERIMENTAL,
+          RequiredEnvironment.WORLD,
+          SubjectScope.SELF);
+
+  private final CapabilityRegistry registry = new CapabilityRegistry();
+
+  private StatusHandler statusHandler;
+  private String modVersion;
+  private String minecraftVersion;
+  private String loaderName;
+
+  @BeforeEach
+  void setUp() {
+    this.modVersion = Constants.MOD_VERSION;
+    this.minecraftVersion = Constants.MINECRAFT_VERSION;
+    this.loaderName = Constants.LOADER_NAME;
+    Constants.MOD_VERSION = "0.1.0";
+    Constants.MINECRAFT_VERSION = "1.20.1";
+    Constants.LOADER_NAME = "fabric";
+
+    this.registry.register(ToolkitCapabilities.STATE_CLIENT);
+    this.registry.register(NEEDS_WORLD);
+    this.statusHandler = new StatusHandler(this.registry);
+  }
+
+  @AfterEach
+  void restoreConstants() {
+    Constants.MOD_VERSION = this.modVersion;
+    Constants.MINECRAFT_VERSION = this.minecraftVersion;
+    Constants.LOADER_NAME = this.loaderName;
+  }
+
+  @Test
+  @DisplayName("Status describes the runtime without a loaded world")
+  void statusDescribesRuntimeWithoutWorld() {
+    JsonObject status = this.statusHandler.status(ConnectionMode.MENU);
+
+    Assertions.assertEquals(ApiVersion.CURRENT, status.get("apiVersion").getAsString());
+    Assertions.assertEquals("0.1.0", status.get("toolkitVersion").getAsString());
+    Assertions.assertEquals("1.20.1", status.get("minecraftVersion").getAsString());
+    Assertions.assertEquals("fabric", status.get("loader").getAsString());
+    Assertions.assertEquals("MENU", status.get("connectionMode").getAsString());
+    Assertions.assertFalse(status.get("worldLoaded").getAsBoolean());
+    Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Status reports a loaded world in singleplayer and multiplayer")
+  void statusReportsLoadedWorld() {
+    for (ConnectionMode connectionMode :
+        new ConnectionMode[] {ConnectionMode.SINGLEPLAYER, ConnectionMode.MULTIPLAYER}) {
+      JsonObject status = this.statusHandler.status(connectionMode);
+
+      Assertions.assertEquals(connectionMode.name(), status.get("connectionMode").getAsString());
+      Assertions.assertTrue(status.get("worldLoaded").getAsBoolean());
+      Assertions.assertTrue(status.get("playerAvailable").getAsBoolean());
+    }
+  }
+
+  @Test
+  @DisplayName("Only capabilities usable in the current mode are listed")
+  void onlyUsableCapabilitiesAreListed() {
+    Assertions.assertEquals(
+        1, this.capabilities(this.statusHandler.status(ConnectionMode.MENU)).size());
+    Assertions.assertEquals(
+        2, this.capabilities(this.statusHandler.status(ConnectionMode.SINGLEPLAYER)).size());
+  }
+
+  @Test
+  @DisplayName("Capability entry carries the discovery fields")
+  void capabilityEntryCarriesDiscoveryFields() {
+    JsonObject capability =
+        this.statusHandler
+            .status(ConnectionMode.MENU)
+            .getAsJsonArray("capabilities")
+            .get(0)
+            .getAsJsonObject();
+
+    Assertions.assertEquals(
+        ToolkitCapabilities.STATE_CLIENT.id(), capability.get("id").getAsString());
+    Assertions.assertEquals("1.0", capability.get("version").getAsString());
+    Assertions.assertEquals(
+        CapabilityStability.STABLE.wireName(), capability.get("stability").getAsString());
+    Assertions.assertEquals(
+        RequiredEnvironment.ANY.name(), capability.get("environment").getAsString());
+    Assertions.assertEquals(SubjectScope.SELF.name(), capability.get("scope").getAsString());
+  }
+
+  @Test
+  @DisplayName("Status never carries the session secret")
+  void statusNeverCarriesSecret() {
+    Assertions.assertFalse(this.statusHandler.status(ConnectionMode.MENU).has("secret"));
+  }
+
+  private JsonArray capabilities(JsonObject status) {
+    return status.getAsJsonArray("capabilities");
+  }
+}

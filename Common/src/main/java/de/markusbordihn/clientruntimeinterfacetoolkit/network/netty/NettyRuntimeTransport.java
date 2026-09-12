@@ -1,0 +1,189 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
+import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
+import io.netty.bootstrap.ServerBootstrap;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelOption;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.socket.SocketChannel;
+import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.codec.http.HttpObjectAggregator;
+import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.util.concurrent.DefaultThreadFactory;
+import java.net.InetSocketAddress;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+public final class NettyRuntimeTransport implements RuntimeTransport {
+
+  public static final int MAX_HTTP_CONTENT_LENGTH = 64 * 1024;
+  public static final int MAX_WEBSOCKET_FRAME_SIZE = 1024 * 1024;
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  private static final long SHUTDOWN_QUIET_PERIOD_MILLIS = 1000L;
+  private static final long SHUTDOWN_TIMEOUT_MILLIS = 3000L;
+
+  private final ToolkitConfig config;
+  private final AuthenticationHandler authenticationHandler;
+  private final CommandDispatcher commandDispatcher;
+  private final StatusHandler statusHandler;
+  private final Supplier<ConnectionMode> connectionMode;
+  private final SessionRegistry sessionRegistry = new SessionRegistry();
+  private final RequestRateLimiter httpRateLimiter;
+
+  private EventLoopGroup eventLoopGroup;
+  private Channel serverChannel;
+
+  public NettyRuntimeTransport(
+      ToolkitConfig config,
+      AuthenticationHandler authenticationHandler,
+      CommandDispatcher commandDispatcher,
+      StatusHandler statusHandler,
+      Supplier<ConnectionMode> connectionMode) {
+    this.config = Objects.requireNonNull(config, "config");
+    this.authenticationHandler =
+        Objects.requireNonNull(authenticationHandler, "authenticationHandler");
+    this.commandDispatcher = Objects.requireNonNull(commandDispatcher, "commandDispatcher");
+    this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
+    this.connectionMode = Objects.requireNonNull(connectionMode, "connectionMode");
+    this.httpRateLimiter =
+        new RequestRateLimiter(config.rateLimitPerSecond(), config.rateLimitBurst());
+  }
+
+  @Override
+  public void start() {
+    if (this.serverChannel != null) {
+      throw new IllegalStateException("Transport is already started.");
+    }
+
+    this.eventLoopGroup =
+        new NioEventLoopGroup(1, new DefaultThreadFactory(Constants.MOD_ID, true));
+    try {
+      this.serverChannel =
+          new ServerBootstrap()
+              .group(this.eventLoopGroup)
+              .channel(NioServerSocketChannel.class)
+              .option(ChannelOption.SO_BACKLOG, SessionRegistry.MAX_SESSIONS)
+              .childOption(ChannelOption.TCP_NODELAY, true)
+              .childHandler(new PipelineInitializer())
+              .bind(new InetSocketAddress(this.config.bindAddress(), this.config.port()))
+              .sync()
+              .channel();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      this.shutdownEventLoop();
+      throw new IllegalStateException("Interrupted while binding the runtime interface.", e);
+    } catch (RuntimeException e) {
+      this.shutdownEventLoop();
+      throw e;
+    }
+
+    log.info(
+        "Runtime interface listening on {}:{} (WebSocket {}, status {}).",
+        this.config.bindAddress(),
+        this.boundPort(),
+        HttpStatusHandler.WEBSOCKET_PATH,
+        HttpStatusHandler.STATUS_PATH);
+  }
+
+  @Override
+  public void stop() {
+    this.sessionRegistry.closeAll();
+    if (this.serverChannel != null) {
+      this.serverChannel.close().awaitUninterruptibly(SHUTDOWN_TIMEOUT_MILLIS);
+      this.serverChannel = null;
+    }
+    this.shutdownEventLoop();
+    log.info("Runtime interface stopped.");
+  }
+
+  @Override
+  public int boundPort() {
+    if (this.serverChannel == null) {
+      return -1;
+    }
+
+    return ((InetSocketAddress) this.serverChannel.localAddress()).getPort();
+  }
+
+  @Override
+  public SessionRegistry sessions() {
+    return this.sessionRegistry;
+  }
+
+  private void shutdownEventLoop() {
+    if (this.eventLoopGroup == null) {
+      return;
+    }
+
+    this.eventLoopGroup
+        .shutdownGracefully(
+            SHUTDOWN_QUIET_PERIOD_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        .awaitUninterruptibly(SHUTDOWN_TIMEOUT_MILLIS);
+    this.eventLoopGroup = null;
+  }
+
+  private final class PipelineInitializer extends ChannelInitializer<SocketChannel> {
+
+    @Override
+    protected void initChannel(SocketChannel channel) {
+      channel
+          .pipeline()
+          .addLast(new HttpServerCodec())
+          .addLast(new HttpObjectAggregator(MAX_HTTP_CONTENT_LENGTH))
+          .addLast(
+              new HttpStatusHandler(
+                  NettyRuntimeTransport.this.statusHandler,
+                  NettyRuntimeTransport.this.authenticationHandler,
+                  NettyRuntimeTransport.this.connectionMode,
+                  NettyRuntimeTransport.this.httpRateLimiter))
+          .addLast(
+              new UpgradeAuthHandler(
+                  NettyRuntimeTransport.this.authenticationHandler,
+                  NettyRuntimeTransport.this.config))
+          .addLast(
+              new WebSocketServerProtocolHandler(
+                  HttpStatusHandler.WEBSOCKET_PATH, null, false, MAX_WEBSOCKET_FRAME_SIZE))
+          .addLast(
+              new WebSocketFrameHandler(
+                  NettyRuntimeTransport.this.authenticationHandler,
+                  NettyRuntimeTransport.this.commandDispatcher,
+                  NettyRuntimeTransport.this.sessionRegistry,
+                  NettyRuntimeTransport.this.connectionMode,
+                  NettyRuntimeTransport.this.config));
+    }
+  }
+}

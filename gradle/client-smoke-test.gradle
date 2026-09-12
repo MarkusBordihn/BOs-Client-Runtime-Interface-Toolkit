@@ -1,0 +1,219 @@
+import groovy.json.JsonSlurper
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+evaluationDependsOn(':Common')
+
+def clientRunTask = project.clientSmokeTestRunTask
+def clientRunDirectory = project.clientSmokeTestRunDirectory
+def sessionFile = new File(clientRunDirectory, "config/${project.mod_id}/session.json")
+def clientLogFile = new File(clientRunDirectory, 'logs/latest.log')
+def stoppingMarker = "Stopping ${project.mod_name} ..."
+def startupTimeoutSeconds = 300
+def shutdownTimeoutSeconds = 60
+def windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
+
+def tailOf = { File logFile, int lineCount ->
+  if (!logFile.isFile()) {
+    return "${logFile} was never written."
+  }
+
+  def lines = logFile.readLines()
+  return lines.subList(Math.max(0, lines.size() - lineCount), lines.size()).join(System.lineSeparator())
+}
+
+def destroyTree = { ProcessHandle handle, boolean forcibly ->
+  handle.descendants().forEach { forcibly ? it.destroyForcibly() : it.destroy() }
+  if (forcibly) {
+    handle.destroyForcibly()
+  } else {
+    handle.destroy()
+  }
+}
+
+def announcedSession = {
+  return sessionFile.isFile() ? (new JsonSlurper().parse(sessionFile) as Map) : null
+}
+
+// ProcessHandle.destroy() is TerminateProcess on Windows, which runs neither the client stopping
+// event nor the JVM shutdown hook. taskkill without /F posts WM_CLOSE to the game window, which is
+// the same path as closing the game by hand; everywhere else destroy() sends SIGTERM.
+def requestStop = { ProcessHandle handle ->
+  if (!windows) {
+    handle.destroy()
+    return
+  }
+
+  def taskkill = new ProcessBuilder(['taskkill', '/PID', Long.toString(handle.pid())])
+  taskkill.redirectErrorStream(true)
+  taskkill.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+  taskkill.start().waitFor()
+}
+
+// Gradle cannot run a task in the background, and the loader run tasks assemble their command line
+// only while they execute, so the client is started by a detached Gradle build of the run task.
+def startClient = tasks.register('startClientForSmokeTest') {
+  group = 'verification'
+  description = "Starts the ${project.name} client in the background and waits for its session file."
+  outputs.upToDateWhen { false }
+
+  doLast {
+    sessionFile.delete()
+    clientRunDirectory.mkdirs()
+
+    // A run directory without options.txt opens the accessibility onboarding screen instead of the
+    // main menu, so the tests would never see the menu connection mode.
+    def optionsFile = new File(clientRunDirectory, 'options.txt')
+    if (!optionsFile.isFile()) {
+      optionsFile.text = 'onboardAccessibility:false' + System.lineSeparator()
+    }
+
+    def wrapper = new File(rootProject.projectDir, windows ? 'gradlew.bat' : 'gradlew')
+    def logFile = new File(project.buildDir, 'client-smoke-test.log')
+    logFile.parentFile.mkdirs()
+
+    def builder = new ProcessBuilder(
+        [wrapper.absolutePath, '--console=plain', "${project.path}:${clientRunTask}".toString()])
+    builder.directory(rootProject.projectDir)
+    builder.redirectErrorStream(true)
+    builder.redirectOutput(logFile)
+
+    logger.lifecycle("Starting the ${project.name} client, output goes to ${logFile}.")
+    def launcher = builder.start()
+    project.ext.clientSmokeTestLauncher = launcher
+
+    def deadline = System.currentTimeMillis() + startupTimeoutSeconds * 1000
+    while (!sessionFile.isFile() && System.currentTimeMillis() < deadline) {
+      if (!launcher.isAlive()) {
+        throw new GradleException(
+            "The ${project.name} client exited before it wrote ${sessionFile}, see ${logFile}."
+                + System.lineSeparator() + tailOf(logFile, 40))
+      }
+      Thread.sleep(1000)
+    }
+
+    if (!sessionFile.isFile()) {
+      destroyTree(launcher.toHandle(), true)
+      throw new GradleException(
+          "The ${project.name} client did not write ${sessionFile} within ${startupTimeoutSeconds} s."
+              + System.lineSeparator() + tailOf(logFile, 40))
+    }
+
+    logger.lifecycle("The ${project.name} client is ready, session file ${sessionFile}.")
+  }
+}
+
+def stopClient = tasks.register('stopClientAfterSmokeTest') {
+  group = 'verification'
+  description = "Stops the ${project.name} client that the smoke test started."
+  outputs.upToDateWhen { false }
+
+  doLast {
+    // The detached Gradle build hands the client to its own daemon, so the client is not a child of
+    // the launcher and has to be addressed by the process id from the session file.
+    def session = announcedSession()
+    project.ext.clientSmokeTestSecret = session?.secret
+    project.ext.clientSmokeTestStoppedCleanly = false
+
+    if (session != null) {
+      ProcessHandle.of(session.pid as long).ifPresent { handle ->
+        requestStop(handle)
+        try {
+          handle.onExit().get(shutdownTimeoutSeconds, TimeUnit.SECONDS)
+          project.ext.clientSmokeTestStoppedCleanly = true
+        } catch (TimeoutException e) {
+          logger.warn("The ${project.name} client ignored the shutdown request, killing it.")
+          destroyTree(handle, true)
+        }
+      }
+    }
+
+    def launcher = project.findProperty('clientSmokeTestLauncher')
+    if (launcher != null) {
+      project.ext.clientSmokeTestLauncher = null
+      destroyTree(launcher.toHandle(), true)
+    }
+  }
+}
+
+def verifyShutdown = tasks.register('verifyClientSmokeTestShutdown') {
+  group = 'verification'
+  description = "Checks that the ${project.name} client shut down cleanly and left no session file," +
+      " no error and no secret in its log."
+  outputs.upToDateWhen { false }
+  mustRunAfter stopClient
+  onlyIf { project.hasProperty('clientSmokeTestStoppedCleanly') }
+
+  doLast {
+    def failures = []
+
+    if (!project.clientSmokeTestStoppedCleanly) {
+      failures << ("The client did not exit within ${shutdownTimeoutSeconds} s after the close"
+          + " request and had to be killed.").toString()
+    }
+
+    if (sessionFile.isFile()) {
+      failures << "${sessionFile} still exists, the client did not remove it on stop.".toString()
+    }
+
+    if (!clientLogFile.isFile()) {
+      failures << "${clientLogFile} was never written.".toString()
+    } else {
+      def logLines = clientLogFile.readLines()
+
+      if (!logLines.any { it.contains(stoppingMarker) }) {
+        failures << ("The client log has no \"${stoppingMarker}\" line, so the loader stopping event"
+            + " did not fire and only the JVM shutdown hook ran.").toString()
+      }
+
+      // Minecraft's log4j pattern prints the thread, not the logger, so the mod name only appears
+      // when a message happens to name it. Everything the toolkit logs off the render thread runs
+      // on a netty thread named after the mod id, which is the only reliable anchor.
+      def errors = logLines.findAll {
+        (it.contains(project.mod_name) || it.contains(project.mod_id)) &&
+            (it =~ /\bERROR\b|\bFATAL\b/)
+      }
+      if (!errors.isEmpty()) {
+        failures << ("The client log carries ${errors.size()} error line(s) for ${project.mod_name}:"
+            + System.lineSeparator() + errors.join(System.lineSeparator())).toString()
+      }
+
+      def secret = project.findProperty('clientSmokeTestSecret')
+      if (secret != null && logLines.any { it.contains(secret) }) {
+        failures << "The session secret appears in ${clientLogFile}.".toString()
+      }
+    }
+
+    if (!failures.isEmpty()) {
+      throw new GradleException(
+          "The ${project.name} client did not shut down cleanly:" + System.lineSeparator()
+              + failures.join(System.lineSeparator()))
+    }
+
+    logger.lifecycle("The ${project.name} client shut down cleanly and left no session file.")
+  }
+}
+
+tasks.register('clientSmokeTest', Test) {
+  group = 'verification'
+  description =
+      "Starts the ${project.name} client, runs the real-client tests against it and stops it again."
+  dependsOn startClient
+  finalizedBy stopClient, verifyShutdown
+
+  testClassesDirs = project(':Common').sourceSets.realClientTest.output.classesDirs
+  classpath = project(':Common').sourceSets.realClientTest.runtimeClasspath
+  useJUnitPlatform()
+  outputs.upToDateWhen { false }
+
+  testLogging {
+    events 'passed', 'skipped', 'failed'
+    exceptionFormat = 'full'
+  }
+
+  doFirst {
+    systemProperty 'clientruntime.sessionFile', sessionFile.absolutePath
+    systemProperty 'clientruntime.expectedLoader', project.name.toLowerCase(Locale.ROOT)
+    systemProperty 'clientruntime.expectedMinecraftVersion', project.minecraft_version
+  }
+}

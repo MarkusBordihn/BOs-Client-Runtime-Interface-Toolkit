@@ -8,6 +8,7 @@ modId = "client_runtime_interface_toolkit"
 version = "${file.jarVersion}"
 displayName = "Client Runtime Interface Toolkit"
 displayURL = "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit"
+logoFile = "logo.png"
 credits = ""
 authors = "Markus Bordihn"
 description = '''Client Runtime Interface Toolkit is a modular Minecraft client toolkit that exposes runtime
@@ -23,6 +24,7 @@ side = "BOTH"
 [[dependencies.client_runtime_interface_toolkit]]
 modId = "minecraft"
 mandatory = true
-versionRange = "[1.20.1,1.21)"
+# 1.20.2 reworked the network handshake into a configuration phase, so the range stays exact.
+versionRange = "[1.20.1]"
 ordering = "NONE"
 side = "BOTH"

@@ -31,11 +31,8 @@ to identify and fix the issue faster.
 
 **Screenshots** 📸 If applicable, add screenshots to help explain your problem.
 
-**Debugging** 🛠️ Before reporting an issue, please enable the debug mode over
-`/client_runtime_interface_toolkit debug log true` to get more detailed information about the issue
-in the logs.
-Additionally, check if there is anything relevant in the crash-reports, debug.log, and latest.log
-file.
+**Debugging** 🛠️ Before reporting an issue, please check if there is anything relevant in the
+crash-reports, debug.log, and latest.log file.
 
 **Is the issue happening in combination with other mods? (If yes, please provide a full list)** 🧩
 

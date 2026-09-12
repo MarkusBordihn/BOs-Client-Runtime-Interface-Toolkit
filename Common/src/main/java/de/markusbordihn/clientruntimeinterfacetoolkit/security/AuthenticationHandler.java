@@ -1,0 +1,66 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.security;
+
+import java.util.Locale;
+import java.util.Objects;
+
+public final class AuthenticationHandler {
+
+  public static final int MAX_FAILURES = 3;
+
+  private static final String BEARER_PREFIX = "bearer ";
+
+  private final SessionSecret secret;
+
+  public AuthenticationHandler(SessionSecret secret) {
+    this.secret = Objects.requireNonNull(secret, "secret");
+  }
+
+  public boolean matchesBearerHeader(String authorizationHeader) {
+    if (authorizationHeader == null) {
+      return false;
+    }
+
+    String header = authorizationHeader.trim();
+    if (header.length() <= BEARER_PREFIX.length()
+        || !header
+            .substring(0, BEARER_PREFIX.length())
+            .toLowerCase(Locale.ROOT)
+            .equals(BEARER_PREFIX)) {
+      return false;
+    }
+
+    return this.matchesSecret(header.substring(BEARER_PREFIX.length()).trim());
+  }
+
+  public boolean matchesSecret(String candidate) {
+    return candidate != null && !candidate.isEmpty() && this.secret.matches(candidate);
+  }
+
+  public boolean failureLimitReached(int failureCount) {
+    return failureCount >= MAX_FAILURES;
+  }
+
+  @Override
+  public String toString() {
+    return "AuthenticationHandler[secret hidden]";
+  }
+}
