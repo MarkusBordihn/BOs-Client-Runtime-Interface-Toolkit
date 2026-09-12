@@ -17,7 +17,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.realclient;
+package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -30,7 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class SessionDiscoveryRealClientTest {
+class SessionDiscoveryClientTest {
 
   private static final String EXPECTED_LOADER_PROPERTY = "clientruntime.expectedLoader";
   private static final String EXPECTED_MINECRAFT_VERSION_PROPERTY =

@@ -29,6 +29,10 @@ public sealed interface CommandResult {
     return new Ok(result);
   }
 
+  static CommandResult okWithBinaryFrame(JsonElement result, byte[] binaryFrame) {
+    return new OkWithBinaryFrame(result, binaryFrame);
+  }
+
   static CommandResult failed(ApiError error) {
     return new Failed(error);
   }
@@ -38,6 +42,8 @@ public sealed interface CommandResult {
   }
 
   record Ok(JsonElement result) implements CommandResult {}
+
+  record OkWithBinaryFrame(JsonElement result, byte[] binaryFrame) implements CommandResult {}
 
   record Failed(ApiError error) implements CommandResult {}
 

@@ -17,24 +17,14 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.client;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.message;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import net.minecraft.client.Minecraft;
+import java.util.Objects;
 
-public final class ConnectionModeUtils {
+public record AuthenticationOkMessage(String sessionId, String apiVersion) {
 
-  private ConnectionModeUtils() {}
-
-  // Must only be called from the client thread.
-  public static ConnectionMode current() {
-    Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.level == null) {
-      return ConnectionMode.MENU;
-    }
-
-    return minecraft.hasSingleplayerServer()
-        ? ConnectionMode.SINGLEPLAYER
-        : ConnectionMode.MULTIPLAYER;
+  public AuthenticationOkMessage {
+    Objects.requireNonNull(sessionId, "sessionId");
+    Objects.requireNonNull(apiVersion, "apiVersion");
   }
 }

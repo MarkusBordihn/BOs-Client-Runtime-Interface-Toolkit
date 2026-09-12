@@ -78,14 +78,24 @@ public final class LocalStateCapture {
     LocalPlayer player = minecraft.player;
     ClientLevel level = minecraft.level;
     if (player == null || level == null) {
-      return RuntimeSnapshot.captured(ConnectionModeUtils.current(), null, null, null);
+      return RuntimeSnapshot.captured(
+          ClientConnectionMode.current(),
+          null,
+          null,
+          null,
+          ScreenStateCapture.captureScreen(minecraft),
+          ScreenStateCapture.captureWindow(minecraft),
+          ScreenStateCapture.captureCursor(minecraft));
     }
 
     return RuntimeSnapshot.captured(
-        ConnectionModeUtils.current(),
+        ClientConnectionMode.current(),
         level.getGameTime(),
         capturePlayer(player, level, minecraft.gameMode),
-        HotbarCapture.capture(player.getInventory()));
+        HotbarCapture.capture(player.getInventory()),
+        ScreenStateCapture.captureScreen(minecraft),
+        ScreenStateCapture.captureWindow(minecraft),
+        ScreenStateCapture.captureCursor(minecraft));
   }
 
   private static PlayerSnapshot capturePlayer(

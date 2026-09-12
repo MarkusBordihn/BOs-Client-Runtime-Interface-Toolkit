@@ -17,26 +17,29 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.realclient;
+package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.ByteArrayOutputStream;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
 
-final class RealClientWebSocket implements AutoCloseable {
+final class ClientWebSocket implements AutoCloseable {
 
   private static final long RECEIVE_TIMEOUT_MILLIS = 10_000L;
 
   private final BlockingQueue<String> receivedMessages = new LinkedBlockingQueue<>();
+  private final BlockingQueue<byte[]> receivedBinaryFrames = new LinkedBlockingQueue<>();
   private final WebSocket webSocket;
 
-  private RealClientWebSocket(
+  private ClientWebSocket(
       RunningClient client, HttpClient httpClient, boolean sendAuthorizationHeader) {
     WebSocket.Builder builder = httpClient.newWebSocketBuilder();
     if (sendAuthorizationHeader) {
@@ -45,12 +48,12 @@ final class RealClientWebSocket implements AutoCloseable {
     this.webSocket = builder.buildAsync(client.webSocketUri(), new MessageCollector()).join();
   }
 
-  static RealClientWebSocket authenticatedByHeader(RunningClient client, HttpClient httpClient) {
-    return new RealClientWebSocket(client, httpClient, true);
+  static ClientWebSocket authenticatedByHeader(RunningClient client, HttpClient httpClient) {
+    return new ClientWebSocket(client, httpClient, true);
   }
 
-  static RealClientWebSocket unauthenticated(RunningClient client, HttpClient httpClient) {
-    return new RealClientWebSocket(client, httpClient, false);
+  static ClientWebSocket unauthenticated(RunningClient client, HttpClient httpClient) {
+    return new ClientWebSocket(client, httpClient, false);
   }
 
   void sendAuthentication(String secret) {
@@ -61,12 +64,31 @@ final class RealClientWebSocket implements AutoCloseable {
     this.send("{\"id\":\"" + id + "\",\"type\":\"request\",\"command\":\"" + command + "\"}");
   }
 
+  void sendRequest(String id, String command, JsonObject params) {
+    this.send(
+        "{\"id\":\""
+            + id
+            + "\",\"type\":\"request\",\"command\":\""
+            + command
+            + "\",\"params\":"
+            + params
+            + "}");
+  }
+
   JsonObject receive() throws InterruptedException {
     String message = this.receivedMessages.poll(RECEIVE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
     Assertions.assertNotNull(
         message, "No message arrived within " + RECEIVE_TIMEOUT_MILLIS + " ms.");
 
     return JsonParser.parseString(message).getAsJsonObject();
+  }
+
+  byte[] receiveBinaryFrame() throws InterruptedException {
+    byte[] frame = this.receivedBinaryFrames.poll(RECEIVE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+    Assertions.assertNotNull(
+        frame, "No binary frame arrived within " + RECEIVE_TIMEOUT_MILLIS + " ms.");
+
+    return frame;
   }
 
   boolean isOpen() {
@@ -88,6 +110,7 @@ final class RealClientWebSocket implements AutoCloseable {
   private final class MessageCollector implements WebSocket.Listener {
 
     private final StringBuilder pendingText = new StringBuilder();
+    private final ByteArrayOutputStream pendingBinary = new ByteArrayOutputStream();
 
     @Override
     public void onOpen(WebSocket webSocket) {
@@ -98,8 +121,22 @@ final class RealClientWebSocket implements AutoCloseable {
     public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
       this.pendingText.append(data);
       if (last) {
-        RealClientWebSocket.this.receivedMessages.add(this.pendingText.toString());
+        ClientWebSocket.this.receivedMessages.add(this.pendingText.toString());
         this.pendingText.setLength(0);
+      }
+      webSocket.request(1);
+
+      return null;
+    }
+
+    @Override
+    public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
+      byte[] part = new byte[data.remaining()];
+      data.get(part);
+      this.pendingBinary.writeBytes(part);
+      if (last) {
+        ClientWebSocket.this.receivedBinaryFrames.add(this.pendingBinary.toByteArray());
+        this.pendingBinary.reset();
       }
       webSocket.request(1);
 

@@ -28,19 +28,46 @@ public record RuntimeSnapshot(
     Long gameTick,
     ConnectionMode connectionMode,
     PlayerSnapshot player,
-    HotbarSnapshot hotbar) {
+    HotbarSnapshot hotbar,
+    ScreenSnapshot screen,
+    WindowSnapshot window,
+    CursorSnapshot cursor) {
 
   public static final RuntimeSnapshot EMPTY =
-      new RuntimeSnapshot(0L, Instant.EPOCH, null, ConnectionMode.MENU, null, null);
+      new RuntimeSnapshot(
+          0L,
+          Instant.EPOCH,
+          null,
+          ConnectionMode.MENU,
+          null,
+          null,
+          ScreenSnapshot.CLOSED,
+          WindowSnapshot.EMPTY,
+          CursorSnapshot.ORIGIN);
 
   public static RuntimeSnapshot captured(
-      ConnectionMode connectionMode, Long gameTick, PlayerSnapshot player, HotbarSnapshot hotbar) {
-    return new RuntimeSnapshot(0L, Instant.EPOCH, gameTick, connectionMode, player, hotbar);
+      ConnectionMode connectionMode,
+      Long gameTick,
+      PlayerSnapshot player,
+      HotbarSnapshot hotbar,
+      ScreenSnapshot screen,
+      WindowSnapshot window,
+      CursorSnapshot cursor) {
+    return new RuntimeSnapshot(
+        0L, Instant.EPOCH, gameTick, connectionMode, player, hotbar, screen, window, cursor);
   }
 
   public RuntimeSnapshot withPublication(long sequence, Instant capturedAt) {
     return new RuntimeSnapshot(
-        sequence, capturedAt, this.gameTick, this.connectionMode, this.player, this.hotbar);
+        sequence,
+        capturedAt,
+        this.gameTick,
+        this.connectionMode,
+        this.player,
+        this.hotbar,
+        this.screen,
+        this.window,
+        this.cursor);
   }
 
   public boolean playerAvailable() {

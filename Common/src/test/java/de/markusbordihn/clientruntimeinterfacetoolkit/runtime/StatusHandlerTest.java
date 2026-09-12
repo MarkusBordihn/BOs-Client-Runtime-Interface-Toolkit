@@ -27,9 +27,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegis
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import org.junit.jupiter.api.AfterEach;
@@ -67,7 +69,8 @@ class StatusHandlerTest {
 
     this.registry.register(ToolkitCapabilities.STATE_CLIENT);
     this.registry.register(NEEDS_WORLD);
-    this.statusHandler = new StatusHandler(this.registry, this.runtimeStateService);
+    this.statusHandler =
+        new StatusHandler(this.registry, this.runtimeStateService, ToolkitConfig.DEFAULT);
   }
 
   @AfterEach
@@ -110,7 +113,14 @@ class StatusHandlerTest {
   @DisplayName("A loaded world without a captured player still reports no player")
   void statusReportsMissingPlayerInLoadedWorld() {
     this.runtimeStateService.publish(
-        RuntimeSnapshot.captured(ConnectionMode.SINGLEPLAYER, 12L, null, null));
+        RuntimeSnapshot.captured(
+            ConnectionMode.SINGLEPLAYER,
+            12L,
+            null,
+            null,
+            ScreenSnapshot.CLOSED,
+            SnapshotFixtures.window(),
+            SnapshotFixtures.cursor()));
 
     JsonObject status = this.statusHandler.status(ConnectionMode.SINGLEPLAYER);
 
@@ -141,6 +151,17 @@ class StatusHandlerTest {
     Assertions.assertEquals(
         RequiredEnvironment.ANY.name(), capability.get("environment").getAsString());
     Assertions.assertEquals(SubjectScope.SELF.name(), capability.get("scope").getAsString());
+  }
+
+  @Test
+  @DisplayName("Status carries the frame size limits a harness sizes its decoder with")
+  void statusCarriesFrameLimits() {
+    JsonObject limits = this.statusHandler.status(ConnectionMode.MENU).getAsJsonObject("limits");
+
+    Assertions.assertEquals(
+        ToolkitConfig.MAX_TEXT_FRAME_BYTES, limits.get("maxTextFrameBytes").getAsInt());
+    Assertions.assertEquals(
+        ToolkitConfig.DEFAULT.maxBinaryFrameBytes(), limits.get("maxBinaryFrameBytes").getAsInt());
   }
 
   @Test

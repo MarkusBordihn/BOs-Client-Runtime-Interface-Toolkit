@@ -17,7 +17,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.realclient;
+package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -40,7 +40,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class StatusRealClientTest {
+class StatusClientTest {
 
   private static final int BURST_REQUEST_COUNT = 100;
 
@@ -107,8 +107,8 @@ class StatusRealClientTest {
   @Test
   @DisplayName("TC-010 A request burst is rate limited while the session stays open")
   void requestBurstIsRateLimited() throws InterruptedException {
-    try (RealClientWebSocket webSocket =
-        RealClientWebSocket.authenticatedByHeader(this.client, this.httpClient)) {
+    try (ClientWebSocket webSocket =
+        ClientWebSocket.authenticatedByHeader(this.client, this.httpClient)) {
       Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
 
       for (int i = 0; i < BURST_REQUEST_COUNT; i++) {

@@ -49,6 +49,18 @@ public record ApiError(ApiErrorCode code, String message) {
         ApiErrorCode.CAPABILITY_UNAVAILABLE, "Capability is not active: " + capabilityId);
   }
 
+  public static ApiError payloadTooLarge(String detail) {
+    return new ApiError(ApiErrorCode.PAYLOAD_TOO_LARGE, detail);
+  }
+
+  public static ApiError timeout(String detail) {
+    return new ApiError(ApiErrorCode.TIMEOUT, detail);
+  }
+
+  public static ApiError queueFull(String detail) {
+    return new ApiError(ApiErrorCode.QUEUE_FULL, detail);
+  }
+
   public static ApiError policyDenied(String detail) {
     return new ApiError(ApiErrorCode.POLICY_DENIED, detail);
   }

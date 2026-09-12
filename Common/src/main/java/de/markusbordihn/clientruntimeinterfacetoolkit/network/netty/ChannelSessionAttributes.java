@@ -19,14 +19,16 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import io.netty.util.AttributeKey;
 
 public final class ChannelSessionAttributes {
 
-  public static final AttributeKey<Session> SESSION = AttributeKey.valueOf("crit.session");
+  public static final AttributeKey<Session> SESSION =
+      AttributeKey.valueOf(Constants.MOD_PREFIX + "session");
   public static final AttributeKey<Boolean> HEADER_AUTHENTICATED =
-      AttributeKey.valueOf("crit.headerAuthenticated");
+      AttributeKey.valueOf(Constants.MOD_PREFIX + "headerAuthenticated");
 
   private ChannelSessionAttributes() {}
 }

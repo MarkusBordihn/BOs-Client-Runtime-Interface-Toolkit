@@ -19,4 +19,4 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.message;
 
-public sealed interface InboundMessage permits RequestMessage, AuthMessage {}
+public sealed interface InboundMessage permits RequestMessage, AuthenticationMessage {}

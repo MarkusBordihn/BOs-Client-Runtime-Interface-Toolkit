@@ -26,8 +26,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthMessage;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthOkMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthenticationMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthenticationOkMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.ErrorMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.EventMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.InboundMessage;
@@ -46,7 +46,7 @@ public final class MessageCodec {
     String type = requiredString(root, "type");
     return switch (type) {
       case "request" -> parseRequest(root);
-      case "auth" -> new AuthMessage(requiredString(root, "secret"));
+      case "auth" -> new AuthenticationMessage(requiredString(root, "secret"));
       default -> throw invalid("Unknown message type: " + type);
     };
   }
@@ -80,7 +80,7 @@ public final class MessageCodec {
     return GSON.toJson(root);
   }
 
-  public static String encode(AuthOkMessage message) {
+  public static String encode(AuthenticationOkMessage message) {
     JsonObject root = new JsonObject();
     root.addProperty("type", "auth.ok");
     root.addProperty("sessionId", message.sessionId());

@@ -73,6 +73,10 @@ public final class Session {
     this.channel.send(message);
   }
 
+  public void sendBinary(byte[] frame) {
+    this.channel.sendBinary(frame);
+  }
+
   public void close() {
     this.channel.close();
   }
@@ -86,6 +90,8 @@ public final class Session {
   public interface Channel {
 
     void send(String message);
+
+    void sendBinary(byte[] frame);
 
     void close();
   }

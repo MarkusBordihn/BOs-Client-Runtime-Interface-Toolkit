@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import java.io.IOException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
@@ -60,9 +61,12 @@ public final class ClientScenarioRunner {
     stageTicks = 0;
 
     if (stage != Stage.DISABLED) {
-      Minecraft.getInstance().options.pauseOnLostFocus = false;
       log.info("Preparing the client test scenario {} ...", scenario.id());
     }
+  }
+
+  public static boolean isActive() {
+    return stage != Stage.DISABLED;
   }
 
   public static void tick() {
@@ -169,8 +173,21 @@ public final class ClientScenarioRunner {
     player.connection.sendCommand(stepCommand);
     player.connection.sendCommand(ClientScenarios.FULL_HEAL_COMMAND);
     player.connection.sendCommand(ClientScenarios.NON_LETHAL_DAMAGE_COMMAND);
+    toggleContainerScreen(player);
     Minecraft.getInstance().mouseHandler.releaseMouse();
     stageTicks = 0;
+  }
+
+  private static void toggleContainerScreen(LocalPlayer player) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (minecraft.screen instanceof InventoryScreen) {
+      minecraft.setScreen(null);
+      return;
+    }
+
+    if (minecraft.screen == null) {
+      minecraft.setScreen(new InventoryScreen(player));
+    }
   }
 
   private static void enter(Stage nextStage) {

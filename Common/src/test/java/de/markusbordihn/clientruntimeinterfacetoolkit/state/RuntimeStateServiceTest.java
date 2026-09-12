@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +53,14 @@ class RuntimeStateServiceTest {
     for (long expectedSequence = 1; expectedSequence <= 5; expectedSequence++) {
       RuntimeSnapshot published =
           this.runtimeStateService.publish(
-              RuntimeSnapshot.captured(ConnectionMode.SINGLEPLAYER, 12L, null, null));
+              RuntimeSnapshot.captured(
+                  ConnectionMode.SINGLEPLAYER,
+                  12L,
+                  null,
+                  null,
+                  ScreenSnapshot.CLOSED,
+                  SnapshotFixtures.window(),
+                  SnapshotFixtures.cursor()));
 
       Assertions.assertEquals(expectedSequence, published.sequence());
       Assertions.assertNotEquals(RuntimeSnapshot.EMPTY.capturedAt(), published.capturedAt());

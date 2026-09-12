@@ -16,18 +16,18 @@ minecraft {
   }
 }
 
-// The real client tests drive a running Minecraft client, so they get their own source set instead
-// of sharing the unit test one, where a missing tag would silently let them run under check.
+// The client tests drive a running Minecraft client, so they get their own source set instead of
+// sharing the unit test one, where a missing tag would silently let them run under check.
 sourceSets {
-  realClientTest {
+  clientTest {
     compileClasspath += sourceSets.main.output
     runtimeClasspath += sourceSets.main.output
   }
 }
 
 configurations {
-  realClientTestImplementation.extendsFrom testImplementation
-  realClientTestRuntimeOnly.extendsFrom testRuntimeOnly
+  clientTestImplementation.extendsFrom testImplementation
+  clientTestRuntimeOnly.extendsFrom testRuntimeOnly
 }
 
 dependencies {
@@ -47,13 +47,33 @@ dependencies {
 
 test {
   useJUnitPlatform()
+  filter {
+    excludeTestsMatching '*Benchmark'
+  }
 }
 
-tasks.register('realClientTest', Test) {
+// The benchmarks print measurements instead of asserting a winner, a timing assertion would fail on
+// someone else's machine. They are therefore run on demand and never under check.
+tasks.register('benchmark', Test) {
+  group = 'verification'
+  description = 'Runs the benchmarks and prints their measurements.'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter {
+    includeTestsMatching '*Benchmark'
+  }
+  testLogging {
+    showStandardStreams = true
+  }
+  outputs.upToDateWhen { false }
+}
+
+tasks.register('clientTest', Test) {
   group = 'verification'
   description = 'Runs the tests that require a manually started Minecraft client.'
-  testClassesDirs = sourceSets.realClientTest.output.classesDirs
-  classpath = sourceSets.realClientTest.runtimeClasspath
+  testClassesDirs = sourceSets.clientTest.output.classesDirs
+  classpath = sourceSets.clientTest.runtimeClasspath
   useJUnitPlatform()
   systemProperty 'clientruntime.sessionFile',
       project.findProperty('clientruntime.sessionFile') ?: ''
@@ -62,9 +82,9 @@ tasks.register('realClientTest', Test) {
   outputs.upToDateWhen { false }
 }
 
-// The real client tests never run under check, so only their compilation guards them there.
+// The client tests never run under check, so only their compilation guards them there.
 tasks.named('check') {
-  dependsOn tasks.named('compileRealClientTestJava')
+  dependsOn tasks.named('compileClientTestJava')
 }
 
 processResources {

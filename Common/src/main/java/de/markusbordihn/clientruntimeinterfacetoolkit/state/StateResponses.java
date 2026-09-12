@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
@@ -30,7 +31,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapsho
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 
 public final class StateResponses {
 
@@ -46,6 +49,14 @@ public final class StateResponses {
   public static JsonObject hotbar(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.hotbar() != null);
     result.add("hotbar", describeHotbar(snapshot.hotbar()));
+    return result;
+  }
+
+  public static JsonObject screen(RuntimeSnapshot snapshot) {
+    JsonObject result = envelope(snapshot, snapshot.sequence() > 0);
+    result.add("screen", describeScreen(snapshot.screen()));
+    result.add("window", describeWindow(snapshot.window()));
+    result.add("cursor", describeCursor(snapshot.cursor()));
     return result;
   }
 
@@ -143,6 +154,43 @@ public final class StateResponses {
     described.addProperty("displayName", slot.displayName());
     described.addProperty("damage", slot.damage());
     described.addProperty("maxDamage", slot.maxDamage());
+    return described;
+  }
+
+  private static JsonObject describeScreen(ScreenSnapshot screen) {
+    JsonObject described = new JsonObject();
+    described.addProperty("open", screen.open());
+    if (!screen.open()) {
+      return described;
+    }
+
+    described.addProperty("className", screen.className());
+    described.addProperty("id", screen.id());
+    described.addProperty("title", screen.title());
+    described.addProperty("titleKey", screen.titleKey());
+    described.addProperty("isPauseScreen", screen.pauseScreen());
+    described.addProperty("isContainerScreen", screen.containerScreen());
+    return described;
+  }
+
+  private static JsonObject describeWindow(WindowSnapshot window) {
+    JsonObject described = new JsonObject();
+    described.addProperty("width", window.width());
+    described.addProperty("height", window.height());
+    described.addProperty("guiScale", window.guiScale());
+    described.addProperty("guiWidth", window.guiWidth());
+    described.addProperty("guiHeight", window.guiHeight());
+    described.addProperty("focused", window.focused());
+    described.addProperty("minimized", window.minimized());
+    described.addProperty("mouseGrabbed", window.mouseGrabbed());
+    return described;
+  }
+
+  private static JsonObject describeCursor(CursorSnapshot cursor) {
+    JsonObject described = new JsonObject();
+    described.addProperty("x", cursor.x());
+    described.addProperty("y", cursor.y());
+    described.addProperty("space", cursor.space().wireName());
     return described;
   }
 

@@ -17,12 +17,9 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.message;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime;
 
-public record AuthMessage(String secret) implements InboundMessage {
-
-  @Override
-  public String toString() {
-    return "AuthMessage[secret hidden]";
-  }
+public enum ThreadAffinity {
+  CLIENT_TICK,
+  RENDER_FRAME
 }

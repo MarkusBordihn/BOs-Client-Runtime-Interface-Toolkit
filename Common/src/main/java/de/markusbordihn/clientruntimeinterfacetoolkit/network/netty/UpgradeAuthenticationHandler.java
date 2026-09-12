@@ -30,14 +30,15 @@ import io.netty.handler.codec.http.HttpHeaderNames;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class UpgradeAuthHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
+public class UpgradeAuthenticationHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final AuthenticationHandler authenticationHandler;
   private final ToolkitConfig config;
 
-  public UpgradeAuthHandler(AuthenticationHandler authenticationHandler, ToolkitConfig config) {
+  public UpgradeAuthenticationHandler(
+      AuthenticationHandler authenticationHandler, ToolkitConfig config) {
     this.authenticationHandler = authenticationHandler;
     this.config = config;
   }

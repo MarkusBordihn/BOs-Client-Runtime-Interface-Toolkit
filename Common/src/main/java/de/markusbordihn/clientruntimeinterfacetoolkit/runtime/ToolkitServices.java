@@ -20,7 +20,12 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
@@ -30,6 +35,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
 
 public record ToolkitServices(
     CapabilityRegistry capabilityRegistry,
@@ -37,15 +43,22 @@ public record ToolkitServices(
     LocalProfileService localProfileService,
     StatusHandler statusHandler,
     CommandDispatcher commandDispatcher,
-    CaptureSchedule captureSchedule) {
+    CaptureSchedule captureSchedule,
+    ClientTaskExecutor clientTaskExecutor,
+    ScreenshotService screenshotService) {
 
-  public static ToolkitServices create() {
+  public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapabilities.ALL.forEach(capabilityRegistry::register);
 
     RuntimeStateService runtimeStateService = new RuntimeStateService();
     LocalProfileService localProfileService = new LocalProfileService();
-    StatusHandler statusHandler = new StatusHandler(capabilityRegistry, runtimeStateService);
+    StatusHandler statusHandler =
+        new StatusHandler(capabilityRegistry, runtimeStateService, config);
+
+    ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
+    ScreenshotService screenshotService =
+        new ScreenshotService(config, clientTaskExecutor, runtimeStateService, frameSource);
 
     CommandDispatcher commandDispatcher =
         new CommandDispatcher(new AccessPolicy(capabilityRegistry));
@@ -57,6 +70,10 @@ public record ToolkitServices(
         HotbarStateCommandHandler.COMMAND, new HotbarStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
         ProfileStateCommandHandler.COMMAND, new ProfileStateCommandHandler(localProfileService));
+    commandDispatcher.register(
+        ScreenStateCommandHandler.COMMAND, new ScreenStateCommandHandler(runtimeStateService));
+    commandDispatcher.register(
+        ScreenshotCommandHandler.COMMAND, new ScreenshotCommandHandler(screenshotService));
 
     return new ToolkitServices(
         capabilityRegistry,
@@ -64,7 +81,9 @@ public record ToolkitServices(
         localProfileService,
         statusHandler,
         commandDispatcher,
-        new CaptureSchedule());
+        new CaptureSchedule(),
+        clientTaskExecutor,
+        screenshotService);
   }
 
   public boolean captureDue(int connectedSessions) {
@@ -77,11 +96,22 @@ public record ToolkitServices(
     this.localProfileService.update(profileSource);
   }
 
+  public void drainClientTick() {
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+    this.clientTaskExecutor.expireOverdue();
+  }
+
+  public void drainRenderFrame() {
+    this.clientTaskExecutor.drain(ThreadAffinity.RENDER_FRAME);
+  }
+
   public ConnectionMode connectionMode() {
     return this.runtimeStateService.latest().connectionMode();
   }
 
   public void stop() {
+    this.clientTaskExecutor.cancelAll();
+    this.screenshotService.stop();
     this.localProfileService.stop();
   }
 }

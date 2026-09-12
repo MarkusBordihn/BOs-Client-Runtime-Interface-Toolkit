@@ -20,7 +20,9 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
+import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 
 final class NettyChannelAdapter implements Session.Channel {
@@ -35,6 +37,13 @@ final class NettyChannelAdapter implements Session.Channel {
   public void send(String message) {
     if (this.channel.isActive()) {
       this.channel.writeAndFlush(new TextWebSocketFrame(message));
+    }
+  }
+
+  @Override
+  public void sendBinary(byte[] frame) {
+    if (this.channel.isActive()) {
+      this.channel.writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(frame)));
     }
   }
 

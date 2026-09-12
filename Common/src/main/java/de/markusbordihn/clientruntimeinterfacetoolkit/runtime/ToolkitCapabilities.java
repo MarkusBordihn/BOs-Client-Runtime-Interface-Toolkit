@@ -59,8 +59,30 @@ public final class ToolkitCapabilities {
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
 
+  public static final Capability STATE_SCREEN =
+      new Capability(
+          "state.screen",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability CAPTURE_SCREENSHOT =
+      new Capability(
+          "capture.screenshot",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
   public static final List<Capability> ALL =
-      List.of(STATE_CLIENT, STATE_PLAYER_SELF_BASIC, STATE_HOTBAR_SELF, STATE_PROFILE_SELF);
+      List.of(
+          STATE_CLIENT,
+          STATE_PLAYER_SELF_BASIC,
+          STATE_HOTBAR_SELF,
+          STATE_PROFILE_SELF,
+          STATE_SCREEN,
+          CAPTURE_SCREENSHOT);
 
   private ToolkitCapabilities() {}
 }

@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
@@ -34,11 +35,15 @@ public final class StatusHandler {
 
   private final CapabilityRegistry capabilityRegistry;
   private final RuntimeStateService runtimeStateService;
+  private final ToolkitConfig config;
 
   public StatusHandler(
-      CapabilityRegistry capabilityRegistry, RuntimeStateService runtimeStateService) {
+      CapabilityRegistry capabilityRegistry,
+      RuntimeStateService runtimeStateService,
+      ToolkitConfig config) {
     this.capabilityRegistry = Objects.requireNonNull(capabilityRegistry, "capabilityRegistry");
     this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
+    this.config = Objects.requireNonNull(config, "config");
   }
 
   private static JsonObject describe(Capability capability) {
@@ -49,6 +54,13 @@ public final class StatusHandler {
     described.addProperty("environment", capability.environment().name());
     described.addProperty("scope", capability.scope().name());
     return described;
+  }
+
+  private JsonObject describeLimits() {
+    JsonObject limits = new JsonObject();
+    limits.addProperty("maxTextFrameBytes", ToolkitConfig.MAX_TEXT_FRAME_BYTES);
+    limits.addProperty("maxBinaryFrameBytes", this.config.maxBinaryFrameBytes());
+    return limits;
   }
 
   public JsonObject status(ConnectionMode connectionMode) {
@@ -68,6 +80,7 @@ public final class StatusHandler {
       capabilities.add(describe(capability));
     }
     status.add("capabilities", capabilities);
+    status.add("limits", this.describeLimits());
     return status;
   }
 }

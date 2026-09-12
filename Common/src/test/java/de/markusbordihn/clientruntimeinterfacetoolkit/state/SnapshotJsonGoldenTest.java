@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import java.io.IOException;
@@ -69,6 +70,27 @@ class SnapshotJsonGoldenTest {
   void hotbarStateAtMenuMatchesGoldenFile() {
     Assertions.assertEquals(
         golden("state.hotbar.menu.json"), StateResponses.hotbar(SnapshotFixtures.atMenu()));
+  }
+
+  @Test
+  @DisplayName("Screen state matches the golden file")
+  void screenStateMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.screen.json"), StateResponses.screen(SnapshotFixtures.inWorld()));
+  }
+
+  @Test
+  @DisplayName("Screen state at the menu matches the golden file")
+  void screenStateAtMenuMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.screen.menu.json"), StateResponses.screen(SnapshotFixtures.atMenu()));
+  }
+
+  @Test
+  @DisplayName("Screen state before the first capture matches the golden file")
+  void screenStateWithoutCaptureMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.screen.unavailable.json"), StateResponses.screen(RuntimeSnapshot.EMPTY));
   }
 
   @Test

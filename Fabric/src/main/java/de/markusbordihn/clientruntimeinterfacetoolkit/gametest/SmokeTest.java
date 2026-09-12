@@ -65,4 +65,29 @@ public class SmokeTest {
   public void testHotbarResponseCarriesTheSeededItems(GameTestHelper helper) {
     LocalStateTestHelper.hotbarResponseCarriesTheSeededItems(helper);
   }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testEveryFormatEncodesInsideTheGameRuntime(GameTestHelper helper) {
+    ScreenCaptureTestHelper.everyFormatEncodesInsideTheGameRuntime(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testAutoFollowsTheTransportBudget(GameTestHelper helper) {
+    ScreenCaptureTestHelper.autoFollowsTheTransportBudget(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testAutoNeverCostsMoreThanThePng(GameTestHelper helper) {
+    ScreenCaptureTestHelper.autoNeverCostsMoreThanThePng(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testUnavailableFormatsStayUnavailable(GameTestHelper helper) {
+    ScreenCaptureTestHelper.unavailableFormatsStayUnavailable(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testBinaryFrameCarriesTheEncodedImage(GameTestHelper helper) {
+    ScreenCaptureTestHelper.binaryFrameCarriesTheEncodedImage(helper);
+  }
 }

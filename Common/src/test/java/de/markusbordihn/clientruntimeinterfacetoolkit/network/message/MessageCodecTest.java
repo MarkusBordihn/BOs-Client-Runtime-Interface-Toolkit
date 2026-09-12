@@ -24,8 +24,8 @@ import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthMessage;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthOkMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthenticationMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthenticationOkMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.ErrorMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.EventMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.InboundMessage;
@@ -66,9 +66,10 @@ class MessageCodecTest {
   @Test
   @DisplayName("Authentication message is parsed")
   void authenticationMessageIsParsed() {
-    AuthMessage message =
+    AuthenticationMessage message =
         Assertions.assertInstanceOf(
-            AuthMessage.class, MessageCodec.parse("{\"type\":\"auth\",\"secret\":\"s3cr3t\"}"));
+            AuthenticationMessage.class,
+            MessageCodec.parse("{\"type\":\"auth\",\"secret\":\"s3cr3t\"}"));
 
     Assertions.assertEquals("s3cr3t", message.secret());
   }
@@ -76,7 +77,7 @@ class MessageCodecTest {
   @Test
   @DisplayName("Authentication message never exposes the secret in its string form")
   void authenticationMessageHidesSecret() {
-    AuthMessage message = new AuthMessage("s3cr3t");
+    AuthenticationMessage message = new AuthenticationMessage("s3cr3t");
 
     Assertions.assertFalse(message.toString().contains("s3cr3t"));
   }
@@ -154,7 +155,8 @@ class MessageCodecTest {
   @DisplayName("Authentication acknowledgement carries the session id and api version")
   void authenticationAcknowledgementCarriesSessionId() {
     JsonObject encoded =
-        this.parseEncoded(MessageCodec.encode(new AuthOkMessage("s1", ApiVersion.CURRENT)));
+        this.parseEncoded(
+            MessageCodec.encode(new AuthenticationOkMessage("s1", ApiVersion.CURRENT)));
 
     Assertions.assertEquals("auth.ok", encoded.get("type").getAsString());
     Assertions.assertEquals("s1", encoded.get("sessionId").getAsString());

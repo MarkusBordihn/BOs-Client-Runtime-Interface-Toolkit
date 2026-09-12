@@ -32,19 +32,26 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   private static final int MINIMUM_PORT = 1;
   private static final int MAXIMUM_PORT = 65535;
   private static final int MINIMUM_RATE_LIMIT = 1;
+  private static final int MINIMUM_WINDOW_PIXELS = 1280 * 720;
 
   private static final String HEADER =
       """
       # Client Runtime Interface Toolkit
       #
-      # enabled               Starts the local runtime interface on client start.
-      # bind_address          Listen address. Only loopback addresses are accepted.
-      # port                  Listen port of the WebSocket and HTTP status endpoint.
-      # remote_connections    Reserved. A value of true is refused and logged.
-      # authentication        Reserved. A value of false is refused and logged.
-      # rate_limit_per_second Sustained request budget per authenticated session.
-      # rate_limit_burst      Maximum burst above the sustained budget.
-      # allowed_origins       Comma separated browser origins allowed to upgrade. Empty blocks all.
+      # enabled                          Starts the local runtime interface on client start.
+      # bind_address                     Listen address. Only loopback addresses are accepted.
+      # port                             Listen port of the WebSocket and HTTP status endpoint.
+      # remote_connections               Reserved. A value of true is refused and logged.
+      # authentication                   Reserved. A value of false is refused and logged.
+      # rate_limit_per_second            Sustained request budget per authenticated session.
+      # rate_limit_burst                 Maximum burst above the sustained budget.
+      # allowed_origins                  Comma separated browser origins allowed to upgrade.
+      #                                  Empty blocks all.
+      # disable_pause_on_lost_focus      Keeps the game running while a session is attached, so a
+      #                                  screenshot of an unfocused window still renders.
+      # screenshot_rate_limit_per_second Screenshot budget per client, at most 10.
+      # screenshot_max_window_pixels     Refuses space=window captures above this many pixels.
+      # max_binary_frame_bytes           Upper bound for an encoded image frame, at most 32 MiB.
       """;
 
   private ToolkitConfigLoader() {
@@ -101,6 +108,28 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         MINIMUM_RATE_LIMIT,
         Integer.MAX_VALUE);
     normalizeStringList(properties, ToolkitConfig.KEY_ALLOWED_ORIGINS, defaults.allowedOrigins());
+    normalizeBoolean(
+        properties,
+        ToolkitConfig.KEY_DISABLE_PAUSE_ON_LOST_FOCUS,
+        defaults.disablePauseOnLostFocus());
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND,
+        defaults.screenshotRateLimitPerSecond(),
+        MINIMUM_RATE_LIMIT,
+        ToolkitConfig.MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_SCREENSHOT_MAX_WINDOW_PIXELS,
+        defaults.screenshotMaxWindowPixels(),
+        MINIMUM_WINDOW_PIXELS,
+        Integer.MAX_VALUE);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_MAX_BINARY_FRAME_BYTES,
+        defaults.maxBinaryFrameBytes(),
+        ToolkitConfig.MAX_TEXT_FRAME_BYTES,
+        ToolkitConfig.MAX_BINARY_FRAME_BYTES_CEILING);
     return new ToolkitConfig(properties);
   }
 

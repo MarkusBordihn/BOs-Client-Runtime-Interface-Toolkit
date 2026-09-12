@@ -17,7 +17,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.realclient;
+package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -64,7 +64,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class LocalStateRealClientTest {
+class LocalStateClientTest {
 
   private static final Set<String> DOCUMENTED_CAPABILITIES =
       ToolkitCapabilities.ALL.stream().map(Capability::id).collect(Collectors.toSet());
@@ -102,7 +102,8 @@ class LocalStateRealClientTest {
     }
 
     Assumptions.assumeTrue(
-        changed != null, missingChange + " Input injection arrives with milestone M03.");
+        changed != null,
+        missingChange + " Without a scenario the client idles and nothing can move on its own.");
   }
 
   private static void assertScenarioHotbar(JsonObject result, ClientScenario scenario) {
@@ -153,7 +154,7 @@ class LocalStateRealClientTest {
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
     this.assumeConnectionMode(ConnectionMode.MENU);
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       this.awaitFirstCapture(webSocket);
       assertUnavailableShape(this.request(webSocket, PlayerStateCommandHandler.COMMAND), "player");
       assertUnavailableShape(this.request(webSocket, HotbarStateCommandHandler.COMMAND), "hotbar");
@@ -167,7 +168,7 @@ class LocalStateRealClientTest {
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
     this.assumeConnectionMode(ConnectionMode.MENU);
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       this.awaitFirstCapture(webSocket);
 
       JsonObject result = this.request(webSocket, ProfileStateCommandHandler.COMMAND);
@@ -189,7 +190,7 @@ class LocalStateRealClientTest {
   void playerStateIsAvailableInAWorld() throws IOException, InterruptedException {
     this.assumeWorldLoaded();
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       JsonObject result = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
       Assertions.assertTrue(result.get("available").getAsBoolean());
       Assertions.assertTrue(result.get("sequence").getAsLong() > 0L);
@@ -211,7 +212,7 @@ class LocalStateRealClientTest {
   void hotbarCarriesNineSlots() throws IOException, InterruptedException {
     this.assumeWorldLoaded();
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       JsonObject hotbar =
           this.request(webSocket, HotbarStateCommandHandler.COMMAND).getAsJsonObject("hotbar");
 
@@ -239,7 +240,7 @@ class LocalStateRealClientTest {
             + "="
             + ClientScenarios.HOTBAR.id());
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       long deadline = System.currentTimeMillis() + SCENARIO_TIMEOUT_MILLIS;
       AssertionError lastFailure;
       do {
@@ -263,7 +264,7 @@ class LocalStateRealClientTest {
   void profileCarriesNameAndUuid() throws IOException, InterruptedException {
     this.assumeWorldLoaded();
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       JsonObject result = this.request(webSocket, ProfileStateCommandHandler.COMMAND);
       Assertions.assertTrue(result.get("available").getAsBoolean());
 
@@ -281,7 +282,7 @@ class LocalStateRealClientTest {
   void skinUrlResolves() throws IOException, InterruptedException {
     this.assumeWorldLoaded();
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       JsonObject profile =
           this.request(webSocket, ProfileStateCommandHandler.COMMAND).getAsJsonObject("profile");
       JsonElement skinUrl = profile.getAsJsonObject("skin").get("url");
@@ -305,7 +306,7 @@ class LocalStateRealClientTest {
   void positionChangeBecomesVisible() throws IOException, InterruptedException {
     this.assumeWorldLoaded();
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       JsonObject first = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
       JsonObject firstPosition = first.getAsJsonObject("player").getAsJsonObject("position");
 
@@ -328,7 +329,7 @@ class LocalStateRealClientTest {
   void healthChangeBecomesVisible() throws IOException, InterruptedException {
     this.assumeWorldLoaded();
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       JsonObject first = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
       float firstHealth = health(first);
 
@@ -355,7 +356,7 @@ class LocalStateRealClientTest {
     Assertions.assertEquals(DOCUMENTED_CAPABILITIES, offered);
     Assertions.assertTrue(status.get("playerAvailable").getAsBoolean());
 
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       JsonObject player = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
       Assertions.assertTrue(player.get("available").getAsBoolean());
       Assertions.assertEquals(SubjectScope.SELF.name(), player.get("scope").getAsString());
@@ -399,7 +400,7 @@ class LocalStateRealClientTest {
     startSignal.await();
 
     long readCount = 0L;
-    try (RealClientWebSocket webSocket = this.openSession()) {
+    try (ClientWebSocket webSocket = this.openSession()) {
       while (!stopped.get()) {
         webSocket.sendRequest(readerIndex + "-" + readCount, PlayerStateCommandHandler.COMMAND);
 
@@ -424,7 +425,7 @@ class LocalStateRealClientTest {
     return readCount;
   }
 
-  private JsonObject pollPlayerState(RealClientWebSocket webSocket, Predicate<JsonObject> condition)
+  private JsonObject pollPlayerState(ClientWebSocket webSocket, Predicate<JsonObject> condition)
       throws InterruptedException {
     long deadline = System.currentTimeMillis() + OBSERVATION_TIMEOUT_MILLIS;
     while (System.currentTimeMillis() < deadline) {
@@ -438,7 +439,7 @@ class LocalStateRealClientTest {
     return null;
   }
 
-  private void awaitFirstCapture(RealClientWebSocket webSocket) throws InterruptedException {
+  private void awaitFirstCapture(ClientWebSocket webSocket) throws InterruptedException {
     long deadline = System.currentTimeMillis() + FIRST_CAPTURE_TIMEOUT_MILLIS;
     while (this.request(webSocket, PlayerStateCommandHandler.COMMAND).get("sequence").getAsLong()
         == 0L) {
@@ -449,20 +450,19 @@ class LocalStateRealClientTest {
     }
   }
 
-  private RealClientWebSocket openSession() throws InterruptedException {
-    RealClientWebSocket webSocket =
-        RealClientWebSocket.authenticatedByHeader(this.client, this.httpClient);
+  private ClientWebSocket openSession() throws InterruptedException {
+    ClientWebSocket webSocket = ClientWebSocket.authenticatedByHeader(this.client, this.httpClient);
     Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
 
     return webSocket;
   }
 
-  private JsonObject request(RealClientWebSocket webSocket, String command)
+  private JsonObject request(ClientWebSocket webSocket, String command)
       throws InterruptedException {
     return this.request(webSocket, command, command);
   }
 
-  private JsonObject request(RealClientWebSocket webSocket, String id, String command)
+  private JsonObject request(ClientWebSocket webSocket, String id, String command)
       throws InterruptedException {
     webSocket.sendRequest(id, command);
 

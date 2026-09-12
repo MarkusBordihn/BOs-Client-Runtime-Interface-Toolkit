@@ -20,10 +20,13 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
@@ -31,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCod
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -46,10 +50,12 @@ class ToolkitServicesTest {
       List.of(
           PlayerStateCommandHandler.COMMAND,
           HotbarStateCommandHandler.COMMAND,
-          ProfileStateCommandHandler.COMMAND);
+          ProfileStateCommandHandler.COMMAND,
+          ScreenStateCommandHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
 
-  private final ToolkitServices services = ToolkitServices.create();
+  private final ToolkitServices services =
+      ToolkitServices.create(ToolkitConfig.DEFAULT, CaptureFixtures::frame);
 
   @AfterEach
   void stopServices() {
@@ -65,14 +71,16 @@ class ToolkitServicesTest {
   }
 
   @Test
-  @DisplayName("Every command of this milestone is dispatchable")
+  @DisplayName("Every registered command is dispatchable")
   void everyCommandIsDispatchable() {
     Assertions.assertEquals(
         Set.of(
             StatusCommandHandler.COMMAND,
             PlayerStateCommandHandler.COMMAND,
             HotbarStateCommandHandler.COMMAND,
-            ProfileStateCommandHandler.COMMAND),
+            ProfileStateCommandHandler.COMMAND,
+            ScreenStateCommandHandler.COMMAND,
+            ScreenshotCommandHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 
@@ -97,7 +105,7 @@ class ToolkitServicesTest {
   }
 
   @Test
-  @DisplayName("A tick makes all three state commands available in singleplayer")
+  @DisplayName("A tick makes every state command available in singleplayer")
   void aTickMakesTheStateAvailable() {
     this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
 
@@ -110,7 +118,7 @@ class ToolkitServicesTest {
   }
 
   @Test
-  @DisplayName("A tick makes all three state commands available in multiplayer")
+  @DisplayName("A tick makes every state command available in multiplayer")
   void aTickMakesTheStateAvailableInMultiplayer() {
     this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
 
@@ -137,16 +145,13 @@ class ToolkitServicesTest {
   }
 
   @Test
-  @DisplayName("The combined payload of all commands stays below the documented limit")
+  @DisplayName("The combined payload of all text commands stays below the documented limit")
   void combinedPayloadStaysBelowTheLimit() {
     this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
 
-    int payloadBytes = 0;
-    for (String command : this.services.commandDispatcher().commands()) {
-      payloadBytes +=
-          MessageCodec.toJson(this.dispatch(command, ConnectionMode.SINGLEPLAYER))
-              .getBytes(StandardCharsets.UTF_8)
-              .length;
+    int payloadBytes = this.payloadBytes(StatusCommandHandler.COMMAND);
+    for (String command : STATE_COMMANDS) {
+      payloadBytes += this.payloadBytes(command);
     }
 
     Assertions.assertTrue(
@@ -167,6 +172,12 @@ class ToolkitServicesTest {
     for (int tick = 0; tick < 2 * CaptureSchedule.IDLE_INTERVAL_TICKS; tick++) {
       Assertions.assertTrue(this.services.captureDue(0), "Tick " + tick + " was skipped.");
     }
+  }
+
+  private int payloadBytes(String command) {
+    return MessageCodec.toJson(this.dispatch(command, ConnectionMode.SINGLEPLAYER))
+        .getBytes(StandardCharsets.UTF_8)
+        .length;
   }
 
   private JsonObject dispatch(String command, ConnectionMode connectionMode) {

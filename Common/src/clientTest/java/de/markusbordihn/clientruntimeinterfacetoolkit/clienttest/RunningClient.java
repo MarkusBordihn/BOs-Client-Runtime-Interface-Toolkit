@@ -17,7 +17,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.realclient;
+package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

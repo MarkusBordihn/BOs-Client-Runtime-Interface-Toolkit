@@ -39,11 +39,58 @@ public final class SnapshotFixtures {
 
   public static RuntimeSnapshot inWorld() {
     return new RuntimeSnapshot(
-        SEQUENCE, CAPTURED_AT, GAME_TICK, ConnectionMode.SINGLEPLAYER, player(), hotbar());
+        SEQUENCE,
+        CAPTURED_AT,
+        GAME_TICK,
+        ConnectionMode.SINGLEPLAYER,
+        player(),
+        hotbar(),
+        containerScreen(),
+        window(),
+        cursor());
   }
 
   public static RuntimeSnapshot atMenu() {
-    return new RuntimeSnapshot(SEQUENCE, CAPTURED_AT, null, ConnectionMode.MENU, null, null);
+    return new RuntimeSnapshot(
+        SEQUENCE,
+        CAPTURED_AT,
+        null,
+        ConnectionMode.MENU,
+        null,
+        null,
+        titleScreen(),
+        window(),
+        cursor());
+  }
+
+  public static ScreenSnapshot containerScreen() {
+    return new ScreenSnapshot(
+        true,
+        "net.minecraft.client.gui.screens.inventory.InventoryScreen",
+        "minecraft:inventory",
+        "Crafting",
+        "container.crafting",
+        false,
+        true);
+  }
+
+  public static ScreenSnapshot titleScreen() {
+    return new ScreenSnapshot(
+        true,
+        "net.minecraft.client.gui.screens.TitleScreen",
+        "minecraft:title",
+        "Minecraft",
+        null,
+        false,
+        false);
+  }
+
+  public static WindowSnapshot window() {
+    return new WindowSnapshot(1920, 1080, 3, 640, 360, true, false, false);
+  }
+
+  public static CursorSnapshot cursor() {
+    return new CursorSnapshot(320.0d, 180.5d, CoordinateSpace.GUI);
   }
 
   public static PlayerSnapshot player() {

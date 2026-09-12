@@ -18,6 +18,11 @@ configurations {
 }
 
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
+
+// -XX:+AllowEnhancedClassRedefinition only exists in the JetBrains Runtime. Any other JVM refuses to
+// start with it, which fails the CI runs on Temurin.
+def jetBrainsRuntime = (System.getProperty('java.vm.vendor', '')
+    + System.getProperty('java.vendor', '')).contains('JetBrains')
 minecraft {
   mappings channel: 'official', version: "${project.minecraft_version}"
 
@@ -27,7 +32,9 @@ minecraft {
   // Run configurations
   runs {
     client {
-      jvmArgs "-XX:+AllowEnhancedClassRedefinition"
+      if (jetBrainsRuntime) {
+        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
+      }
       workingDirectory project.file('run/client')
       property 'forge.logging.markers', 'REGISTRIES'
       property 'forge.logging.console.level', 'debug'
@@ -53,7 +60,9 @@ minecraft {
     }
 
     server {
-      jvmArgs "-XX:+AllowEnhancedClassRedefinition"
+      if (jetBrainsRuntime) {
+        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
+      }
       workingDirectory project.file('run/server')
       property 'forge.logging.markers', 'REGISTRIES'
       property 'forge.logging.console.level', 'debug'

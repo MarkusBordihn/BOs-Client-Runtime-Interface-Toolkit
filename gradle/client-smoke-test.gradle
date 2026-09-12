@@ -12,6 +12,10 @@ def stoppingMarker = "Stopping ${project.mod_name} ..."
 def captureCostPattern =
     /Captured the local player state over \d+ ticks, (\d+) ns on average and (\d+) ns at worst\./
 def captureCostBudgetNanos = 100_000
+def pauseSuppressedMarker =
+    'Disabled pauseOnLostFocus while a runtime interface session is connected.'
+def pauseRestoredPattern = /Restored pauseOnLostFocus to (\w+)\./
+def vanillaPausePreference = 'true'
 def startupTimeoutSeconds = 300
 def shutdownTimeoutSeconds = 60
 def windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
@@ -36,6 +40,30 @@ def destroyTree = { ProcessHandle handle, boolean forcibly ->
 
 def announcedSession = {
   return sessionFile.isFile() ? (new JsonSlurper().parse(sessionFile) as Map) : null
+}
+
+def clientWindowWidth = 1920
+def clientWindowHeight = 1080
+
+// A 1920x1080 window is 640x360 in GUI space at this scale, the size the encoder evidence uses.
+def clientGuiScale = 3
+
+// Forge opens the game window itself for its early loading screen and hands the finished window to
+// Minecraft, so options.txt never reaches it and the FML keys have to carry the same size. Forge
+// writes the file on its first start, so it is created here for a run directory that has none yet.
+def pinEarlyWindowSize = { File fmlConfigFile ->
+  def pinned = [earlyWindowWidth: clientWindowWidth, earlyWindowHeight: clientWindowHeight]
+  def text = fmlConfigFile.isFile() ? fmlConfigFile.text : ''
+
+  pinned.each { key, value ->
+    def declaration = ~("(?m)^\\s*" + key + "\\s*=.*\$")
+    text = declaration.matcher(text).find()
+        ? declaration.matcher(text).replaceAll("${key} = ${value}")
+        : text + "${key} = ${value}" + System.lineSeparator()
+  }
+
+  fmlConfigFile.parentFile.mkdirs()
+  fmlConfigFile.text = text
 }
 
 // ProcessHandle.destroy() is TerminateProcess on Windows, which runs neither the client stopping
@@ -72,11 +100,26 @@ def registerClientRun = { String testTaskName, String scenario, String testDescr
       sessionFile.delete()
       clientRunDirectory.mkdirs()
 
-      // A run directory without options.txt opens the accessibility onboarding screen instead of the
-      // main menu, so the tests would never see the menu connection mode.
+      // A run directory without onboardAccessibility opens the accessibility onboarding screen
+      // instead of the main menu, so the tests would never see the menu connection mode. The window
+      // size is pinned because the 1 MiB text frame limit is only reached by a full desktop
+      // resolution, not by the 854x480 of a dev run.
       def optionsFile = new File(clientRunDirectory, 'options.txt')
-      if (!optionsFile.isFile()) {
-        optionsFile.text = 'onboardAccessibility:false' + System.lineSeparator()
+      def options = optionsFile.isFile()
+          ? optionsFile.readLines().findAll { line -> line.contains(':') }.collectEntries { line ->
+              [(line.substring(0, line.indexOf(':'))): line.substring(line.indexOf(':') + 1)]
+            }
+          : [:]
+      options.putAll(
+          onboardAccessibility: 'false',
+          overrideWidth: Integer.toString(clientWindowWidth),
+          overrideHeight: Integer.toString(clientWindowHeight),
+          guiScale: Integer.toString(clientGuiScale))
+      optionsFile.text = options.collect { key, value -> "${key}:${value}" }
+          .join(System.lineSeparator()) + System.lineSeparator()
+
+      if (project.name.equalsIgnoreCase('Forge')) {
+        pinEarlyWindowSize(new File(clientRunDirectory, 'config/fml.toml'))
       }
 
       def wrapper = new File(rootProject.projectDir, windows ? 'gradlew.bat' : 'gradlew')
@@ -206,6 +249,24 @@ def registerClientRun = { String testTaskName, String scenario, String testDescr
           failures << "The session secret appears in ${clientLogFile}.".toString()
         }
 
+        // A second writer of pauseOnLostFocus makes the guard record the already suppressed value and
+        // restore that instead of the player preference, which the run directory then keeps.
+        if (!logLines.any { line -> line.contains(pauseSuppressedMarker) }) {
+          logger.warn("The ${project.name} client never suppressed pauseOnLostFocus, so the focus"
+              + " guard was not checked.")
+        } else {
+          def restoredPreferences = logLines.findResults { line ->
+            def matcher = line =~ pauseRestoredPattern
+            return matcher.find() ? matcher.group(1) : null
+          }
+          if (restoredPreferences.isEmpty()) {
+            failures << 'The client suppressed pauseOnLostFocus and never restored it.'
+          } else if (restoredPreferences.any { preference -> preference != vanillaPausePreference }) {
+            failures << ("The client restored pauseOnLostFocus to"
+                + " ${restoredPreferences.join(', ')} instead of ${vanillaPausePreference}.").toString()
+          }
+        }
+
         def captureCost = logLines.findResult { line ->
           def matcher = line =~ captureCostPattern
           return matcher.find() ? matcher : null
@@ -242,8 +303,8 @@ def registerClientRun = { String testTaskName, String scenario, String testDescr
     dependsOn startClient
     finalizedBy stopClient, verifyShutdown
 
-    testClassesDirs = project(':Common').sourceSets.realClientTest.output.classesDirs
-    classpath = project(':Common').sourceSets.realClientTest.runtimeClasspath
+    testClassesDirs = project(':Common').sourceSets.clientTest.output.classesDirs
+    classpath = project(':Common').sourceSets.clientTest.runtimeClasspath
     useJUnitPlatform()
     outputs.upToDateWhen { false }
 
@@ -257,12 +318,14 @@ def registerClientRun = { String testTaskName, String scenario, String testDescr
       systemProperty 'clientruntime.expectedLoader', project.name.toLowerCase(Locale.ROOT)
       systemProperty 'clientruntime.expectedMinecraftVersion', project.minecraft_version
       systemProperty 'clientruntime.testScenario', scenario
+      systemProperty 'clientruntime.screenshotDirectory',
+          new File(project.buildDir, 'client-screenshots').absolutePath
     }
   }
 }
 
 registerClientRun('clientSmokeTest', '',
-    "Starts the ${project.name} client, runs the real-client tests against it and stops it again.")
+    "Starts the ${project.name} client, runs the client tests against it and stops it again.")
 
 registerClientRun('clientScenarioTest', 'hotbar',
     "Starts the ${project.name} client, lets it create its own world and seed a known hotbar," +

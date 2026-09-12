@@ -1,3 +1,5 @@
+import groovy.xml.XmlSlurper
+
 tasks.register('allUnitTests') {
   group = 'verification'
   description = 'Runs the unit tests, which need neither a game test server nor a client.'
@@ -10,16 +12,12 @@ tasks.register('allGameTests') {
   dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer'
 }
 
-// Deliberately not wired into fullCheck, this starts a real Minecraft client and needs a desktop
-// session, so it cannot run on a continuous integration machine.
 tasks.register('allClientSmokeTests') {
   group = 'verification'
   description = 'Runs the Fabric and Forge client smoke tests one after the other.'
   dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest'
 }
 
-// Deliberately not wired into fullCheck either, this drives a real Minecraft client through a
-// self-created world and needs a desktop session.
 tasks.register('allClientScenarioTests') {
   group = 'verification'
   description = 'Runs the Fabric and Forge client scenario tests one after the other.'
@@ -30,6 +28,114 @@ tasks.register('allClientTests') {
   group = 'verification'
   description = 'Runs every client smoke and client scenario test on Fabric and Forge.'
   dependsOn 'allClientSmokeTests', 'allClientScenarioTests'
+}
+
+def clientTestRuns = [
+    [loader: 'Fabric', task: 'clientSmokeTest'],
+    [loader: 'Forge', task: 'clientSmokeTest'],
+    [loader: 'Fabric', task: 'clientScenarioTest'],
+    [loader: 'Forge', task: 'clientScenarioTest']
+]
+
+def clientTestEntryPoints = [
+    'allClientTests',
+    'allClientSmokeTests',
+    'allClientScenarioTests',
+    'clientSmokeTest',
+    'clientScenarioTest',
+    'fullCheck',
+    'publishMods'
+]
+
+// A failing loader must not hide the results of the others. The execution plan reads this flag
+// before taskGraph.whenReady fires, so it can only be decided from the requested task names.
+if (gradle.startParameter.taskNames.any { taskName ->
+  clientTestEntryPoints.contains(taskName.tokenize(':').last())
+}) {
+  gradle.startParameter.continueOnFailure = true
+}
+
+tasks.register('clientTestReport') {
+  group = 'verification'
+  description = 'Prints the result and the report path of every requested client test run.'
+  doLast {
+    def rows = []
+    clientTestRuns.each { run ->
+      def testTask = project(":${run.loader}").tasks.getByName(run.task)
+      if (!gradle.taskGraph.hasTask(testTask)) {
+        return
+      }
+
+      def row =
+          [label: "${run.loader} ${run.task}", failedTests: [], report: null, shutdownFailure: null]
+      rows << row
+      if (!testTask.state.executed) {
+        row.outcome = 'NOT RUN'
+        row.counts = 'the run was skipped after an earlier failure'
+        return
+      }
+
+      def reportFile = new File(testTask.reports.html.outputLocation.get().asFile, 'index.html')
+      row.report = new URI('file', '', reportFile.toURI().path, null, null).toString()
+
+      def tests = 0
+      def failed = 0
+      def skipped = 0
+      def resultFiles = testTask.reports.junitXml.outputLocation.get().asFile.listFiles(
+          { File candidate -> candidate.name.endsWith('.xml') } as FileFilter)
+      (resultFiles ?: []).each { File resultFile ->
+        def suite = new XmlSlurper().parse(resultFile)
+        tests += (suite.attributes()['tests'] ?: '0').toInteger()
+        failed += (suite.attributes()['failures'] ?: '0').toInteger()
+        failed += (suite.attributes()['errors'] ?: '0').toInteger()
+        skipped += (suite.attributes()['skipped'] ?: '0').toInteger()
+        suite.testcase.each { testCase ->
+          if (testCase.failure.size() > 0 || testCase.error.size() > 0) {
+            def attributes = testCase.attributes()
+            row.failedTests << "${attributes['classname']}.${attributes['name']}"
+          }
+        }
+      }
+
+      def verifyTask =
+          project(":${run.loader}").tasks.getByName("verify${run.task.capitalize()}Shutdown")
+      def notes = []
+      if (failed == 0 && testTask.state.failure != null) {
+        notes << 'the run itself failed without reporting a test result'
+      }
+      if (verifyTask.state.failure != null) {
+        notes << 'shutdown verification failed'
+        row.shutdownFailure =
+            verifyTask.state.failure.cause?.message ?: verifyTask.state.failure.message
+      }
+
+      row.outcome = failed == 0 && notes.isEmpty() ? 'PASSED' : 'FAILED'
+      row.counts = "${tests} tests, ${tests - failed - skipped} passed, ${skipped} skipped," +
+          " ${failed} failed" + (notes.isEmpty() ? '' : ', ' + notes.join(', '))
+    }
+
+    if (rows.isEmpty()) {
+      return
+    }
+
+    def labelWidth = rows.collect { row -> row.label.length() }.max()
+    logger.quiet('')
+    logger.quiet('Client test results')
+    rows.each { row ->
+      logger.quiet("  ${row.outcome.padRight(7)}  ${row.label.padRight(labelWidth)}  ${row.counts}")
+      row.failedTests.each { failedTest ->
+        logger.quiet("           failed: ${failedTest}")
+      }
+      if (row.shutdownFailure != null) {
+        row.shutdownFailure.readLines().each { failureLine ->
+          logger.quiet("           ${failureLine}")
+        }
+      }
+      if (row.report != null) {
+        logger.quiet("           ${row.report}")
+      }
+    }
+  }
 }
 
 // Every client run binds the same loopback port and reuses the same run directory, so they must
@@ -44,12 +150,24 @@ gradle.projectsEvaluated {
   project(':Forge').tasks.named('clientScenarioTest') {
     mustRunAfter project(':Fabric').tasks.named('clientScenarioTest')
   }
+
+  clientTestRuns.each { run ->
+    project(":${run.loader}").tasks.named(run.task) {
+      finalizedBy rootProject.tasks.named('clientTestReport')
+    }
+    rootProject.tasks.named('clientTestReport') {
+      mustRunAfter project(":${run.loader}").tasks.named("verify${run.task.capitalize()}Shutdown")
+    }
+  }
 }
 
+// The client tests need a desktop session, on a continuous integration machine a virtual one such as
+// xvfb-run does.
 tasks.register('fullCheck') {
   group = 'verification'
-  description = 'Runs the standard checks and Fabric and Forge game tests.'
-  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', 'allGameTests'
+  description = 'Runs the standard checks and every unit, game and client test.'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check'
+  dependsOn 'allUnitTests', 'allGameTests', 'allClientTests'
 }
 
 tasks.register('publishModrinth') {

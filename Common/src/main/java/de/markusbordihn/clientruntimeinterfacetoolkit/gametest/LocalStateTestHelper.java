@@ -22,9 +22,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
@@ -124,7 +127,10 @@ public final class LocalStateTestHelper {
                     ConnectionMode.SINGLEPLAYER,
                     helper.getLevel().getGameTime(),
                     null,
-                    HotbarCapture.capture(seededHotbar(helper)))));
+                    HotbarCapture.capture(seededHotbar(helper)),
+                    ScreenSnapshot.CLOSED,
+                    WindowSnapshot.EMPTY,
+                    CursorSnapshot.ORIGIN)));
 
     GameTestHelpers.assertTrue(
         helper, "Hotbar response is not available!", response.get("available").getAsBoolean());

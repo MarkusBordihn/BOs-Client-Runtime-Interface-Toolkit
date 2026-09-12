@@ -26,8 +26,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthMessage;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthOkMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthenticationMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.AuthenticationOkMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.ErrorMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.InboundMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
@@ -129,8 +129,8 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
       return;
     }
 
-    if (message instanceof AuthMessage authMessage) {
-      this.handleAuthentication(session, authMessage);
+    if (message instanceof AuthenticationMessage authenticationMessage) {
+      this.handleAuthentication(session, authenticationMessage);
       return;
     }
 
@@ -170,7 +170,8 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
 
     if (Boolean.TRUE.equals(channel.attr(ChannelSessionAttributes.HEADER_AUTHENTICATED).get())) {
       session.markAuthenticated();
-      session.send(MessageCodec.encode(new AuthOkMessage(session.id(), ApiVersion.CURRENT)));
+      session.send(
+          MessageCodec.encode(new AuthenticationOkMessage(session.id(), ApiVersion.CURRENT)));
       return;
     }
 
@@ -192,10 +193,11 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     channel.close();
   }
 
-  private void handleAuthentication(Session session, AuthMessage authMessage) {
-    if (this.authenticationHandler.matchesSecret(authMessage.secret())) {
+  private void handleAuthentication(Session session, AuthenticationMessage authenticationMessage) {
+    if (this.authenticationHandler.matchesSecret(authenticationMessage.secret())) {
       session.markAuthenticated();
-      session.send(MessageCodec.encode(new AuthOkMessage(session.id(), ApiVersion.CURRENT)));
+      session.send(
+          MessageCodec.encode(new AuthenticationOkMessage(session.id(), ApiVersion.CURRENT)));
       return;
     }
 
@@ -213,6 +215,14 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     if (result instanceof CommandResult.Ok ok) {
       session.send(
           MessageCodec.encode(new ResponseMessage(request.id(), request.command(), ok.result())));
+      return;
+    }
+
+    if (result instanceof CommandResult.OkWithBinaryFrame okWithBinaryFrame) {
+      session.send(
+          MessageCodec.encode(
+              new ResponseMessage(request.id(), request.command(), okWithBinaryFrame.result())));
+      session.sendBinary(okWithBinaryFrame.binaryFrame());
       return;
     }
 

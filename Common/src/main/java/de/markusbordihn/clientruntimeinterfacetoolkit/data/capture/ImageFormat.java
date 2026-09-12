@@ -17,14 +17,44 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.message;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.capture;
 
-import java.util.Objects;
+import java.util.Locale;
 
-public record AuthOkMessage(String sessionId, String apiVersion) {
+public enum ImageFormat {
+  PNG(true, true),
+  JPEG(true, false),
+  WEBP(false, true),
+  AUTO(true, false);
 
-  public AuthOkMessage {
-    Objects.requireNonNull(sessionId, "sessionId");
-    Objects.requireNonNull(apiVersion, "apiVersion");
+  private final String wireName = this.name().toLowerCase(Locale.ROOT);
+  private final boolean available;
+  private final boolean lossless;
+
+  ImageFormat(boolean available, boolean lossless) {
+    this.available = available;
+    this.lossless = lossless;
+  }
+
+  public static ImageFormat fromWireName(String wireName) {
+    for (ImageFormat format : values()) {
+      if (format.wireName.equals(wireName)) {
+        return format;
+      }
+    }
+
+    return null;
+  }
+
+  public String wireName() {
+    return this.wireName;
+  }
+
+  public boolean available() {
+    return this.available;
+  }
+
+  public boolean lossless() {
+    return this.lossless;
   }
 }

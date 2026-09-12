@@ -50,7 +50,7 @@ import org.apache.logging.log4j.Logger;
 public final class NettyRuntimeTransport implements RuntimeTransport {
 
   public static final int MAX_HTTP_CONTENT_LENGTH = 64 * 1024;
-  public static final int MAX_WEBSOCKET_FRAME_SIZE = 1024 * 1024;
+  public static final int MAX_WEBSOCKET_FRAME_SIZE = ToolkitConfig.MAX_TEXT_FRAME_BYTES;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final long SHUTDOWN_QUIET_PERIOD_MILLIS = 1000L;
@@ -171,7 +171,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   NettyRuntimeTransport.this.connectionMode,
                   NettyRuntimeTransport.this.httpRateLimiter))
           .addLast(
-              new UpgradeAuthHandler(
+              new UpgradeAuthenticationHandler(
                   NettyRuntimeTransport.this.authenticationHandler,
                   NettyRuntimeTransport.this.config))
           .addLast(

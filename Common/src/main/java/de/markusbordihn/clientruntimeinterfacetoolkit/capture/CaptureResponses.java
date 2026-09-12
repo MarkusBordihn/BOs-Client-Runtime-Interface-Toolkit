@@ -1,0 +1,82 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
+
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
+import java.time.Instant;
+
+public final class CaptureResponses {
+
+  private CaptureResponses() {}
+
+  public static JsonObject screenshot(
+      RuntimeSnapshot snapshot,
+      CapturedFrame scaledFrame,
+      int sourceWidth,
+      CoordinateSpace space,
+      ImageFormat format,
+      ImageTransfer transfer,
+      int byteCount) {
+    JsonObject image = new JsonObject();
+    image.addProperty("format", format.wireName());
+    image.addProperty("width", scaledFrame.width());
+    image.addProperty("height", scaledFrame.height());
+    image.addProperty("space", space.wireName());
+    image.addProperty("scale", (double) scaledFrame.width() / sourceWidth);
+    image.addProperty("transfer", transfer.wireName());
+    image.addProperty("byteCount", byteCount);
+
+    JsonObject result = new JsonObject();
+    result.addProperty("sequence", snapshot.sequence());
+    result.addProperty("gameTick", snapshot.gameTick());
+    result.addProperty("capturedAt", Instant.now().toString());
+    result.add("image", image);
+    result.add("window", describeWindow(scaledFrame.window()));
+    result.add("screen", describeCapturedScreen(scaledFrame.screen()));
+    return result;
+  }
+
+  private static JsonObject describeWindow(WindowSnapshot window) {
+    JsonObject described = new JsonObject();
+    described.addProperty("width", window.width());
+    described.addProperty("height", window.height());
+    described.addProperty("guiScale", window.guiScale());
+    described.addProperty("guiWidth", window.guiWidth());
+    described.addProperty("guiHeight", window.guiHeight());
+    return described;
+  }
+
+  private static JsonObject describeCapturedScreen(ScreenSnapshot screen) {
+    JsonObject described = new JsonObject();
+    described.addProperty("open", screen.open());
+    if (screen.open()) {
+      described.addProperty("id", screen.id());
+    }
+
+    return described;
+  }
+}

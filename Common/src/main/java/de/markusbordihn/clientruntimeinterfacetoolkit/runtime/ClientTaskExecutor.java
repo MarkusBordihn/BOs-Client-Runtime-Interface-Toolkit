@@ -1,0 +1,140 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.LongSupplier;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+/**
+ * Queue capacity, drain budget and deadline are fixed rather than configurable: they bound work on
+ * the client and render threads, where a user-supplied value could stall the game.
+ */
+public final class ClientTaskExecutor {
+
+  public static final int QUEUE_CAPACITY = 64;
+  public static final long DRAIN_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(4L);
+  public static final long DEFAULT_DEADLINE_NANOS = TimeUnit.SECONDS.toNanos(2L);
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+
+  private final Map<ThreadAffinity, BlockingQueue<PendingTask<?>>> queues =
+      new EnumMap<>(ThreadAffinity.class);
+  private final LongSupplier nanoTimeSource;
+
+  public ClientTaskExecutor() {
+    this(System::nanoTime);
+  }
+
+  public ClientTaskExecutor(LongSupplier nanoTimeSource) {
+    this.nanoTimeSource = nanoTimeSource;
+    for (ThreadAffinity affinity : ThreadAffinity.values()) {
+      this.queues.put(affinity, new ArrayBlockingQueue<>(QUEUE_CAPACITY));
+    }
+  }
+
+  public <T> CompletableFuture<T> submit(ThreadAffinity affinity, String name, Callable<T> body) {
+    return this.submit(affinity, name, DEFAULT_DEADLINE_NANOS, body);
+  }
+
+  public <T> CompletableFuture<T> submit(
+      ThreadAffinity affinity, String name, long deadlineNanos, Callable<T> body) {
+    CompletableFuture<T> future = new CompletableFuture<>();
+    PendingTask<T> task =
+        new PendingTask<>(name, this.nanoTimeSource.getAsLong() + deadlineNanos, body, future);
+
+    if (!this.queues.get(affinity).offer(task)) {
+      future.completeExceptionally(
+          new RejectedExecutionException(
+              "Task queue " + affinity + " is full at " + QUEUE_CAPACITY + " tasks."));
+    }
+
+    return future;
+  }
+
+  public void drain(ThreadAffinity affinity) {
+    BlockingQueue<PendingTask<?>> queue = this.queues.get(affinity);
+    if (queue.isEmpty()) {
+      return;
+    }
+
+    long drainUntilNanos = this.nanoTimeSource.getAsLong() + DRAIN_BUDGET_NANOS;
+    PendingTask<?> task;
+    while ((task = queue.poll()) != null) {
+      task.run(this.nanoTimeSource.getAsLong());
+      if (this.nanoTimeSource.getAsLong() >= drainUntilNanos) {
+        return;
+      }
+    }
+  }
+
+  public void expireOverdue() {
+    long nowNanos = this.nanoTimeSource.getAsLong();
+    this.queues.values().forEach(queue -> queue.removeIf(task -> task.expire(nowNanos)));
+  }
+
+  public void cancelAll() {
+    List<PendingTask<?>> pending = new ArrayList<>();
+    this.queues.values().forEach(queue -> queue.drainTo(pending));
+    pending.forEach(
+        task -> task.future.completeExceptionally(new CancellationException("Toolkit stopped.")));
+  }
+
+  private record PendingTask<T>(
+      String name, long deadlineNanos, Callable<T> body, CompletableFuture<T> future) {
+
+    private boolean expire(long nowNanos) {
+      if (nowNanos < this.deadlineNanos) {
+        return false;
+      }
+
+      this.future.completeExceptionally(
+          new TimeoutException("Task " + this.name + " expired before it ran."));
+      return true;
+    }
+
+    private void run(long nowNanos) {
+      if (this.expire(nowNanos)) {
+        return;
+      }
+
+      try {
+        this.future.complete(this.body.call());
+      } catch (Throwable throwable) {
+        log.error("Client task {} failed.", this.name, throwable);
+        this.future.completeExceptionally(throwable);
+      }
+    }
+  }
+}

@@ -32,12 +32,16 @@ public final class ClientEvents {
   private ClientEvents() {}
 
   public static void handleClientStartedEvent(Minecraft client) {
-    ClientRuntimeToolkitManager.start();
+    ClientRuntimeToolkitManager.start(RenderFrameCapture::capture);
     ClientScenarioRunner.start();
   }
 
   public static void handleClientTickEvent() {
     ClientScenarioRunner.tick();
+    ClientRuntimeToolkitManager.drainClientTick();
+    FocusPauseGuard.apply(
+        ClientRuntimeToolkitManager.shouldSuppressPauseOnLostFocus()
+            || ClientScenarioRunner.isActive());
 
     if (!ClientRuntimeToolkitManager.captureDue()) {
       return;
@@ -47,8 +51,13 @@ public final class ClientEvents {
         LocalStateCapture.captureSnapshot(), LocalStateCapture.captureProfileSource());
   }
 
+  public static void handleRenderFrameEvent() {
+    ClientRuntimeToolkitManager.drainRenderFrame();
+  }
+
   public static void handleClientStoppingEvent(Minecraft client) {
     log.info("Stopping {} ...", Constants.MOD_NAME);
+    FocusPauseGuard.restore();
     ClientRuntimeToolkitManager.stop();
   }
 }

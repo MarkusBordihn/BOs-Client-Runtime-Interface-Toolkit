@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
@@ -43,10 +44,11 @@ public final class ClientRuntimeToolkitManager {
 
   private static volatile RuntimeTransport transport;
   private static volatile ToolkitServices services;
+  private static volatile boolean pauseOnLostFocusDisabled;
 
   private ClientRuntimeToolkitManager() {}
 
-  public static synchronized void start() {
+  public static synchronized void start(FrameSource frameSource) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
       return;
@@ -58,7 +60,9 @@ public final class ClientRuntimeToolkitManager {
       return;
     }
 
-    ToolkitServices startedServices = ToolkitServices.create();
+    pauseOnLostFocusDisabled = config.disablePauseOnLostFocus();
+
+    ToolkitServices startedServices = ToolkitServices.create(config, frameSource);
     SessionSecret sessionSecret = SessionSecret.generate();
     services = startedServices;
 
@@ -96,6 +100,13 @@ public final class ClientRuntimeToolkitManager {
     return currentServices.captureDue(currentTransport.sessions().size());
   }
 
+  public static boolean shouldSuppressPauseOnLostFocus() {
+    RuntimeTransport currentTransport = transport;
+    return pauseOnLostFocusDisabled
+        && currentTransport != null
+        && currentTransport.sessions().size() > 0;
+  }
+
   public static void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {
     ToolkitServices currentServices = services;
     if (currentServices == null) {
@@ -105,6 +116,24 @@ public final class ClientRuntimeToolkitManager {
     currentServices.tick(snapshot, profileSource);
   }
 
+  public static void drainClientTick() {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.drainClientTick();
+  }
+
+  public static void drainRenderFrame() {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.drainRenderFrame();
+  }
+
   public static synchronized void stop() {
     if (transport == null) {
       return;
@@ -112,6 +141,7 @@ public final class ClientRuntimeToolkitManager {
 
     transport.stop();
     transport = null;
+    pauseOnLostFocusDisabled = false;
     discoveryFile.delete();
     discoveryFile = null;
 

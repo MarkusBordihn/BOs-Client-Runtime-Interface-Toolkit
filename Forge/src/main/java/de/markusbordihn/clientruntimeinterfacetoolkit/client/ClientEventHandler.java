@@ -20,6 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
@@ -45,6 +47,16 @@ public final class ClientEventHandler {
     if (event.phase == TickEvent.Phase.END) {
       ClientEvents.handleClientTickEvent();
     }
+  }
+
+  @SubscribeEvent
+  public static void onRenderGui(RenderGuiEvent.Post event) {
+    ClientEvents.handleRenderFrameEvent();
+  }
+
+  @SubscribeEvent
+  public static void onScreenRender(ScreenEvent.Render.Post event) {
+    ClientEvents.handleRenderFrameEvent();
   }
 
   @SubscribeEvent
