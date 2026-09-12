@@ -1,0 +1,47 @@
+{
+  "sequence": 4711,
+  "capturedAt": "2026-09-12T12:34:56.120Z",
+  "available": true,
+  "scope": "SELF",
+  "hotbar": {
+    "selectedSlot": 2,
+    "slots": [
+      {
+        "slot": 0, "item": "minecraft:stone_sword", "count": 1, "displayName": "Stone Sword",
+        "damage": 12, "maxDamage": 131
+      },
+      {
+        "slot": 1, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 2, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 3, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 4, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 5, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 6, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 7, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 8, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      }
+    ]
+  }
+}

@@ -26,9 +26,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContex
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -49,6 +52,10 @@ public final class CommandDispatcher {
     if (previous != null) {
       throw new IllegalStateException("Command is already registered: " + command);
     }
+  }
+
+  public Set<String> commands() {
+    return Collections.unmodifiableSet(new TreeSet<>(this.handlers.keySet()));
   }
 
   public CommandResult dispatch(CommandContext context, RequestMessage request) {

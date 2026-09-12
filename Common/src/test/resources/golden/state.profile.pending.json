@@ -1,0 +1,16 @@
+{
+  "available": true,
+  "scope": "SELF",
+  "pending": true,
+  "profile": {
+    "name": "Steve",
+    "uuid": "8667ba71-b85a-4004-af54-457a9734eed7",
+    "skin": {
+      "url": null,
+      "model": "classic"
+    },
+    "cape": {
+      "url": null
+    }
+  }
+}

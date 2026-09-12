@@ -57,6 +57,8 @@ tasks.register('realClientTest', Test) {
   useJUnitPlatform()
   systemProperty 'clientruntime.sessionFile',
       project.findProperty('clientruntime.sessionFile') ?: ''
+  systemProperty 'clientruntime.testScenario',
+      project.findProperty('clientruntime.testScenario') ?: ''
   outputs.upToDateWhen { false }
 }
 

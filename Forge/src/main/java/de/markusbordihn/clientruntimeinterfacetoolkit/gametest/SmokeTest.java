@@ -59,4 +59,14 @@ public class SmokeTest {
   public void testMessageCodecRoundTrip(GameTestHelper helper) {
     SmokeTestHelper.messageCodecRoundTrip(helper);
   }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void testHotbarReportsTheSeededItems(GameTestHelper helper) {
+    LocalStateTestHelper.hotbarReportsTheSeededItems(helper);
+  }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void testHotbarResponseCarriesTheSeededItems(GameTestHelper helper) {
+    LocalStateTestHelper.hotbarResponseCarriesTheSeededItems(helper);
+  }
 }

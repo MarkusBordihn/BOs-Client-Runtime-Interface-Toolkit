@@ -36,7 +36,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.ResponseMessa
 
 public final class MessageCodec {
 
-  private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+  private static final Gson GSON =
+      new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
   private MessageCodec() {}
 

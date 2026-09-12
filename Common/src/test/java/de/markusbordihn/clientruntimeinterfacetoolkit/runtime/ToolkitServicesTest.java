@@ -1,0 +1,180 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
+
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class ToolkitServicesTest {
+
+  private static final List<String> STATE_COMMANDS =
+      List.of(
+          PlayerStateCommandHandler.COMMAND,
+          HotbarStateCommandHandler.COMMAND,
+          ProfileStateCommandHandler.COMMAND);
+  private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
+
+  private final ToolkitServices services = ToolkitServices.create();
+
+  @AfterEach
+  void stopServices() {
+    this.services.stop();
+  }
+
+  @Test
+  @DisplayName("Every documented capability is registered exactly once")
+  void everyDocumentedCapabilityIsRegistered() {
+    Assertions.assertEquals(
+        ToolkitCapabilities.ALL.stream().map(Capability::id).collect(Collectors.toSet()),
+        this.services.capabilityRegistry().all().keySet());
+  }
+
+  @Test
+  @DisplayName("Every command of this milestone is dispatchable")
+  void everyCommandIsDispatchable() {
+    Assertions.assertEquals(
+        Set.of(
+            StatusCommandHandler.COMMAND,
+            PlayerStateCommandHandler.COMMAND,
+            HotbarStateCommandHandler.COMMAND,
+            ProfileStateCommandHandler.COMMAND),
+        this.services.commandDispatcher().commands());
+  }
+
+  @Test
+  @DisplayName("Every capability is offered in every connection mode")
+  void everyCapabilityIsOfferedInEveryConnectionMode() {
+    for (ConnectionMode connectionMode : ConnectionMode.values()) {
+      Assertions.assertEquals(
+          ToolkitCapabilities.ALL.size(),
+          this.services.capabilityRegistry().active(connectionMode).size(),
+          "Missing capabilities in " + connectionMode);
+    }
+  }
+
+  @Test
+  @DisplayName("Before the first tick every state command answers unavailable")
+  void stateCommandsAnswerUnavailableBeforeTheFirstTick() {
+    for (String command : STATE_COMMANDS) {
+      Assertions.assertFalse(
+          this.dispatch(command, ConnectionMode.MENU).get("available").getAsBoolean(), command);
+    }
+  }
+
+  @Test
+  @DisplayName("A tick makes all three state commands available in singleplayer")
+  void aTickMakesTheStateAvailable() {
+    this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
+
+    for (String command : STATE_COMMANDS) {
+      JsonObject result = this.dispatch(command, ConnectionMode.SINGLEPLAYER);
+
+      Assertions.assertTrue(result.get("available").getAsBoolean(), command);
+      Assertions.assertEquals("SELF", result.get("scope").getAsString(), command);
+    }
+  }
+
+  @Test
+  @DisplayName("A tick makes all three state commands available in multiplayer")
+  void aTickMakesTheStateAvailableInMultiplayer() {
+    this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
+
+    for (String command : STATE_COMMANDS) {
+      Assertions.assertTrue(
+          this.dispatch(command, ConnectionMode.MULTIPLAYER).get("available").getAsBoolean(),
+          command);
+    }
+  }
+
+  @Test
+  @DisplayName("No command exposes other players")
+  void noCommandExposesOtherPlayers() {
+    CommandResult result =
+        this.services
+            .commandDispatcher()
+            .dispatch(
+                CommandFixtures.context(ConnectionMode.MULTIPLAYER),
+                new RequestMessage("r1", "state.players.list", new JsonObject()));
+
+    Assertions.assertEquals(
+        ApiErrorCode.UNKNOWN_COMMAND,
+        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+  }
+
+  @Test
+  @DisplayName("The combined payload of all commands stays below the documented limit")
+  void combinedPayloadStaysBelowTheLimit() {
+    this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
+
+    int payloadBytes = 0;
+    for (String command : this.services.commandDispatcher().commands()) {
+      payloadBytes +=
+          MessageCodec.toJson(this.dispatch(command, ConnectionMode.SINGLEPLAYER))
+              .getBytes(StandardCharsets.UTF_8)
+              .length;
+    }
+
+    Assertions.assertTrue(
+        payloadBytes < PAYLOAD_LIMIT_BYTES, "Combined payload is " + payloadBytes + " bytes.");
+  }
+
+  @Test
+  @DisplayName("A connected session captures on every tick")
+  void aConnectedSessionCapturesOnEveryTick() {
+    for (int tick = 0; tick < 2 * CaptureSchedule.IDLE_INTERVAL_TICKS; tick++) {
+      Assertions.assertTrue(this.services.captureDue(1), "Tick " + tick + " was skipped.");
+    }
+  }
+
+  @Test
+  @DisplayName("A freshly started toolkit captures on every tick without a session")
+  void aFreshToolkitCapturesDuringTheStartupGrace() {
+    for (int tick = 0; tick < 2 * CaptureSchedule.IDLE_INTERVAL_TICKS; tick++) {
+      Assertions.assertTrue(this.services.captureDue(0), "Tick " + tick + " was skipped.");
+    }
+  }
+
+  private JsonObject dispatch(String command, ConnectionMode connectionMode) {
+    return CommandFixtures.resultOf(
+        this.services
+            .commandDispatcher()
+            .dispatch(
+                CommandFixtures.context(connectionMode),
+                new RequestMessage("r1", command, new JsonObject())));
+  }
+}

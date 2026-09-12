@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
+import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -62,10 +63,12 @@ class StatusRealClientTest {
   }
 
   @Test
-  @DisplayName("TC-004 Status at the main menu reports no world and only the client state")
+  @DisplayName("TC-004 Status at the main menu reports no world and no player")
   void statusAtMainMenuReportsMenuMode() throws IOException, InterruptedException {
-    JsonObject status = this.requestStatus();
+    Assumptions.assumeFalse(
+        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
 
+    JsonObject status = this.requestStatus();
     Assumptions.assumeTrue(
         ConnectionMode.MENU.name().equals(status.get("connectionMode").getAsString()),
         "The running client is not at the main menu.");
@@ -74,7 +77,9 @@ class StatusRealClientTest {
     Assertions.assertEquals(this.client.loader(), status.get("loader").getAsString());
     Assertions.assertFalse(status.get("worldLoaded").getAsBoolean());
     Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
-    Assertions.assertEquals(List.of(ToolkitCapabilities.STATE_CLIENT.id()), capabilityIds(status));
+    Assertions.assertTrue(
+        capabilityIds(status).contains(ToolkitCapabilities.STATE_CLIENT.id()),
+        "The client state capability is not offered at the main menu.");
   }
 
   @Test

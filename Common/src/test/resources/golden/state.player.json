@@ -1,0 +1,21 @@
+{
+  "sequence": 4711,
+  "capturedAt": "2026-09-12T12:34:56.120Z",
+  "available": true,
+  "scope": "SELF",
+  "gameTick": 88213,
+  "player": {
+    "position": {"x": 12.5, "y": 64.0, "z": -7.25},
+    "rotation": {"yaw": 90.0, "pitch": -12.5},
+    "vitals": {"health": 18.0, "maxHealth": 20.0, "absorption": 0.0, "food": 17, "armor": 4},
+    "movement": {
+      "moving": true,
+      "sprinting": false,
+      "sneaking": false,
+      "swimming": false,
+      "onGround": true
+    },
+    "dimension": "minecraft:overworld",
+    "gameMode": "SURVIVAL"
+  }
+}

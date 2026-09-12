@@ -20,15 +20,14 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
-import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecret;
@@ -43,7 +42,7 @@ public final class ClientRuntimeToolkitManager {
   private static Thread shutdownHook;
 
   private static volatile RuntimeTransport transport;
-  private static volatile ConnectionMode connectionMode = ConnectionMode.MENU;
+  private static volatile ToolkitServices services;
 
   private ClientRuntimeToolkitManager() {}
 
@@ -59,29 +58,23 @@ public final class ClientRuntimeToolkitManager {
       return;
     }
 
-    CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
-    capabilityRegistry.register(ToolkitCapabilities.STATE_CLIENT);
-
-    StatusHandler statusHandler = new StatusHandler(capabilityRegistry);
-    CommandDispatcher commandDispatcher =
-        new CommandDispatcher(new AccessPolicy(capabilityRegistry));
-    commandDispatcher.register(
-        StatusCommandHandler.COMMAND, new StatusCommandHandler(statusHandler));
-
+    ToolkitServices startedServices = ToolkitServices.create();
     SessionSecret sessionSecret = SessionSecret.generate();
-    AuthenticationHandler authenticationHandler = new AuthenticationHandler(sessionSecret);
+    services = startedServices;
 
     RuntimeTransport startedTransport =
         new NettyRuntimeTransport(
             config,
-            authenticationHandler,
-            commandDispatcher,
-            statusHandler,
+            new AuthenticationHandler(sessionSecret),
+            startedServices.commandDispatcher(),
+            startedServices.statusHandler(),
             ClientRuntimeToolkitManager::connectionMode);
     try {
       startedTransport.start();
     } catch (RuntimeException e) {
       log.error("Unable to start the runtime interface on port {}.", config.port(), e);
+      services = null;
+      startedServices.stop();
       return;
     }
 
@@ -93,10 +86,23 @@ public final class ClientRuntimeToolkitManager {
     Runtime.getRuntime().addShutdownHook(shutdownHook);
   }
 
-  public static void tick(ConnectionMode currentConnectionMode) {
-    if (transport != null) {
-      connectionMode = currentConnectionMode;
+  public static boolean captureDue() {
+    RuntimeTransport currentTransport = transport;
+    ToolkitServices currentServices = services;
+    if (currentTransport == null || currentServices == null) {
+      return false;
     }
+
+    return currentServices.captureDue(currentTransport.sessions().size());
+  }
+
+  public static void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.tick(snapshot, profileSource);
   }
 
   public static synchronized void stop() {
@@ -108,16 +114,20 @@ public final class ClientRuntimeToolkitManager {
     transport = null;
     discoveryFile.delete();
     discoveryFile = null;
-    connectionMode = ConnectionMode.MENU;
+
+    ToolkitServices stoppedServices = services;
+    services = null;
+    stoppedServices.stop();
     removeShutdownHook();
   }
 
   public static ConnectionMode connectionMode() {
-    return connectionMode;
-  }
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return ConnectionMode.MENU;
+    }
 
-  public static boolean isRunning() {
-    return transport != null;
+    return currentServices.connectionMode();
   }
 
   private static void removeShutdownHook() {

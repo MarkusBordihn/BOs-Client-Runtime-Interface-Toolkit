@@ -18,10 +18,31 @@ tasks.register('allClientSmokeTests') {
   dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest'
 }
 
-// Both clients bind the same loopback port, so they must never overlap under --parallel.
+// Deliberately not wired into fullCheck either, this drives a real Minecraft client through a
+// self-created world and needs a desktop session.
+tasks.register('allClientScenarioTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge client scenario tests one after the other.'
+  dependsOn ':Fabric:clientScenarioTest', ':Forge:clientScenarioTest'
+}
+
+tasks.register('allClientTests') {
+  group = 'verification'
+  description = 'Runs every client smoke and client scenario test on Fabric and Forge.'
+  dependsOn 'allClientSmokeTests', 'allClientScenarioTests'
+}
+
+// Every client run binds the same loopback port and reuses the same run directory, so they must
+// never overlap under --parallel.
 gradle.projectsEvaluated {
   project(':Forge').tasks.named('clientSmokeTest') {
     mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
+  }
+  project(':Fabric').tasks.named('clientScenarioTest') {
+    mustRunAfter project(':Forge').tasks.named('clientSmokeTest')
+  }
+  project(':Forge').tasks.named('clientScenarioTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientScenarioTest')
   }
 }
 

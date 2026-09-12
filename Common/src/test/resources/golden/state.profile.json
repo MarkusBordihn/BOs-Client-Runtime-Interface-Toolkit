@@ -1,0 +1,15 @@
+{
+  "available": true,
+  "scope": "SELF",
+  "profile": {
+    "name": "Steve",
+    "uuid": "8667ba71-b85a-4004-af54-457a9734eed7",
+    "skin": {
+      "url": "https://textures.minecraft.net/texture/1a2b3c",
+      "model": "slim"
+    },
+    "cape": {
+      "url": "https://textures.minecraft.net/texture/4d5e6f"
+    }
+  }
+}

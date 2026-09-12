@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
+import java.util.List;
 
 public final class ToolkitCapabilities {
 
@@ -33,6 +34,33 @@ public final class ToolkitCapabilities {
           CapabilityStability.STABLE,
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
+
+  public static final Capability STATE_PLAYER_SELF_BASIC =
+      new Capability(
+          "state.player.self.basic",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability STATE_HOTBAR_SELF =
+      new Capability(
+          "state.hotbar.self",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability STATE_PROFILE_SELF =
+      new Capability(
+          "state.profile.self",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final List<Capability> ALL =
+      List.of(STATE_CLIENT, STATE_PLAYER_SELF_BASIC, STATE_HOTBAR_SELF, STATE_PROFILE_SELF);
 
   private ToolkitCapabilities() {}
 }

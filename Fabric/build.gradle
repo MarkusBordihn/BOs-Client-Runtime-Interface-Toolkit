@@ -35,6 +35,7 @@ loom {
       property("fabric.log.level", "debug")
       property("mixin.debug.verbose", "false")
       property("mixin.debug.export", "false")
+      property("clientruntime.testScenario", project.findProperty("clientruntime.testScenario") ?: "")
       ideConfigGenerated(true)
       runDir("run")
     }

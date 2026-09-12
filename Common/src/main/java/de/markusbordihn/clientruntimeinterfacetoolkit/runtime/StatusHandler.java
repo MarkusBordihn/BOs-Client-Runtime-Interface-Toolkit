@@ -26,14 +26,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
 
 public final class StatusHandler {
 
   private final CapabilityRegistry capabilityRegistry;
+  private final RuntimeStateService runtimeStateService;
 
-  public StatusHandler(CapabilityRegistry capabilityRegistry) {
+  public StatusHandler(
+      CapabilityRegistry capabilityRegistry, RuntimeStateService runtimeStateService) {
     this.capabilityRegistry = Objects.requireNonNull(capabilityRegistry, "capabilityRegistry");
+    this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
   }
 
   private static JsonObject describe(Capability capability) {
@@ -47,6 +52,8 @@ public final class StatusHandler {
   }
 
   public JsonObject status(ConnectionMode connectionMode) {
+    RuntimeSnapshot snapshot = this.runtimeStateService.latest();
+
     JsonObject status = new JsonObject();
     status.addProperty("apiVersion", ApiVersion.CURRENT);
     status.addProperty("toolkitVersion", Constants.MOD_VERSION);
@@ -54,7 +61,7 @@ public final class StatusHandler {
     status.addProperty("loader", Constants.LOADER_NAME);
     status.addProperty("connectionMode", connectionMode.name());
     status.addProperty("worldLoaded", connectionMode.hasWorld());
-    status.addProperty("playerAvailable", connectionMode.hasWorld());
+    status.addProperty("playerAvailable", snapshot.playerAvailable());
 
     JsonArray capabilities = new JsonArray();
     for (Capability capability : this.capabilityRegistry.active(connectionMode)) {

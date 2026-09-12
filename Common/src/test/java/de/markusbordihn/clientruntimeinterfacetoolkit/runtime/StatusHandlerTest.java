@@ -29,6 +29,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +49,7 @@ class StatusHandlerTest {
           SubjectScope.SELF);
 
   private final CapabilityRegistry registry = new CapabilityRegistry();
+  private final RuntimeStateService runtimeStateService = new RuntimeStateService();
 
   private StatusHandler statusHandler;
   private String modVersion;
@@ -63,7 +67,7 @@ class StatusHandlerTest {
 
     this.registry.register(ToolkitCapabilities.STATE_CLIENT);
     this.registry.register(NEEDS_WORLD);
-    this.statusHandler = new StatusHandler(this.registry);
+    this.statusHandler = new StatusHandler(this.registry, this.runtimeStateService);
   }
 
   @AfterEach
@@ -90,6 +94,8 @@ class StatusHandlerTest {
   @Test
   @DisplayName("Status reports a loaded world in singleplayer and multiplayer")
   void statusReportsLoadedWorld() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+
     for (ConnectionMode connectionMode :
         new ConnectionMode[] {ConnectionMode.SINGLEPLAYER, ConnectionMode.MULTIPLAYER}) {
       JsonObject status = this.statusHandler.status(connectionMode);
@@ -98,6 +104,18 @@ class StatusHandlerTest {
       Assertions.assertTrue(status.get("worldLoaded").getAsBoolean());
       Assertions.assertTrue(status.get("playerAvailable").getAsBoolean());
     }
+  }
+
+  @Test
+  @DisplayName("A loaded world without a captured player still reports no player")
+  void statusReportsMissingPlayerInLoadedWorld() {
+    this.runtimeStateService.publish(
+        RuntimeSnapshot.captured(ConnectionMode.SINGLEPLAYER, 12L, null, null));
+
+    JsonObject status = this.statusHandler.status(ConnectionMode.SINGLEPLAYER);
+
+    Assertions.assertTrue(status.get("worldLoaded").getAsBoolean());
+    Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
   }
 
   @Test
@@ -113,11 +131,7 @@ class StatusHandlerTest {
   @DisplayName("Capability entry carries the discovery fields")
   void capabilityEntryCarriesDiscoveryFields() {
     JsonObject capability =
-        this.statusHandler
-            .status(ConnectionMode.MENU)
-            .getAsJsonArray("capabilities")
-            .get(0)
-            .getAsJsonObject();
+        this.capabilities(this.statusHandler.status(ConnectionMode.MENU)).get(0).getAsJsonObject();
 
     Assertions.assertEquals(
         ToolkitCapabilities.STATE_CLIENT.id(), capability.get("id").getAsString());

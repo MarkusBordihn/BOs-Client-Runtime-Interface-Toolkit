@@ -33,14 +33,18 @@ public final class ClientEvents {
 
   public static void handleClientStartedEvent(Minecraft client) {
     ClientRuntimeToolkitManager.start();
+    ClientScenarioRunner.start();
   }
 
   public static void handleClientTickEvent() {
-    if (!ClientRuntimeToolkitManager.isRunning()) {
+    ClientScenarioRunner.tick();
+
+    if (!ClientRuntimeToolkitManager.captureDue()) {
       return;
     }
 
-    ClientRuntimeToolkitManager.tick(ConnectionModeUtils.current());
+    ClientRuntimeToolkitManager.tick(
+        LocalStateCapture.captureSnapshot(), LocalStateCapture.captureProfileSource());
   }
 
   public static void handleClientStoppingEvent(Minecraft client) {

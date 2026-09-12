@@ -43,10 +43,10 @@ jobs:
 
       # The smoke test starts the client through a detached Gradle build, which inherits DISPLAY
       # from this step, so wrapping the outer build is enough.
-      - name: Run client smoke tests on Fabric and Forge
+      - name: Run client smoke and scenario tests on Fabric and Forge
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
-        run: xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew --console=plain allClientSmokeTests
+        run: xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew --console=plain allClientTests
 
       - name: Upload client logs
         if: always()
@@ -54,8 +54,8 @@ jobs:
         with:
           name: client-smoke-test-logs
           path: |
-            Fabric/run/logs/latest.log
-            Forge/run/client/logs/latest.log
-            Fabric/build/client-smoke-test.log
-            Forge/build/client-smoke-test.log
+            Fabric/run/logs/
+            Forge/run/client/logs/
+            Fabric/build/client*.log
+            Forge/build/client*.log
           if-no-files-found: warn

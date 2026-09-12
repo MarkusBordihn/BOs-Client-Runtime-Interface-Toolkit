@@ -32,6 +32,8 @@ minecraft {
       property 'forge.logging.markers', 'REGISTRIES'
       property 'forge.logging.console.level', 'debug'
       property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
+      property 'clientruntime.testScenario',
+          (project.findProperty('clientruntime.testScenario') ?: '').toString()
 
       mods {
         "${project.mod_id}" {
