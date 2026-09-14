@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -32,16 +33,21 @@ public final class ClientEvents {
   private ClientEvents() {}
 
   public static void handleClientStartedEvent(Minecraft client) {
-    ClientRuntimeToolkitManager.start(RenderFrameCapture::capture);
+    ClientRuntimeToolkitManager.start(
+        RenderFrameCapture::capture, config -> new MinecraftInputGateway());
     ClientScenarioRunner.start();
   }
 
   public static void handleClientTickEvent() {
+    MouseGrabGuard.apply(
+        ClientRuntimeToolkitManager.mouseGrabPolicy(),
+        ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive());
     ClientScenarioRunner.tick();
     ClientRuntimeToolkitManager.drainClientTick();
     FocusPauseGuard.apply(
         ClientRuntimeToolkitManager.shouldSuppressPauseOnLostFocus()
-            || ClientScenarioRunner.isActive());
+            || ClientScenarioRunner.isActive()
+            || MouseGrabGuard.isSuppressing());
 
     if (!ClientRuntimeToolkitManager.captureDue()) {
       return;
@@ -51,13 +57,27 @@ public final class ClientEvents {
         LocalStateCapture.captureSnapshot(), LocalStateCapture.captureProfileSource());
   }
 
-  public static void handleRenderFrameEvent() {
-    ClientRuntimeToolkitManager.drainRenderFrame();
+  public static void handleRenderHudEvent(GuiGraphics guiGraphics) {
+    handleRenderFrameEvent();
+    if (Minecraft.getInstance().screen == null) {
+      ControlOverlay.render(guiGraphics);
+    }
+  }
+
+  public static void handleRenderScreenEvent(GuiGraphics guiGraphics) {
+    handleRenderFrameEvent();
+    ControlOverlay.render(guiGraphics);
   }
 
   public static void handleClientStoppingEvent(Minecraft client) {
     log.info("Stopping {} ...", Constants.MOD_NAME);
+    MouseGrabGuard.restore();
     FocusPauseGuard.restore();
     ClientRuntimeToolkitManager.stop();
+  }
+
+  private static void handleRenderFrameEvent() {
+    MouseGrabGuard.keepGrabsSuppressed();
+    ClientRuntimeToolkitManager.drainRenderFrame();
   }
 }

@@ -20,12 +20,17 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -126,6 +131,206 @@ class ToolkitConfigLoaderTest {
     Assertions.assertEquals(ToolkitConfig.LOOPBACK_ADDRESS, config.bindAddress());
     Assertions.assertFalse(config.remoteConnections());
     Assertions.assertTrue(config.authentication());
+  }
+
+  @Test
+  @DisplayName("Multiplayer control is kept as the user set it")
+  void multiplayerControlIsKept() throws IOException {
+    this.writeConfiguration(
+        """
+        allow_multiplayer_control=true
+        """);
+
+    Assertions.assertTrue(ToolkitConfigLoader.INSTANCE.load().allowMultiplayerControl());
+  }
+
+  @Test
+  @DisplayName("The mouse grab policy is read case insensitively")
+  void mouseGrabPolicyIsReadCaseInsensitively() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        mouse_grab_policy=NEVER
+        """);
+
+    Assertions.assertEquals(
+        MouseGrabPolicy.NEVER, ToolkitConfigLoader.INSTANCE.load().mouseGrabPolicy());
+  }
+
+  @Test
+  @DisplayName("An unknown mouse grab policy falls back to the default")
+  void unknownMouseGrabPolicyFallsBackToDefault() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        mouse_grab_policy=sometimes
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(MouseGrabPolicy.ATTENDED, config.mouseGrabPolicy());
+    Assertions.assertEquals(ToolkitConfig.DEFAULT.mouseGrabPolicy(), config.mouseGrabPolicy());
+  }
+
+  @Test
+  @DisplayName("A profile replaces the options it owns and writes its values back")
+  void profileReplacesTheOptionsItOwns() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=test
+        mouse_grab_policy=vanilla
+        disable_pause_on_lost_focus=false
+        port=25700
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(RuntimeProfile.TEST, config.runtimeProfile());
+    Assertions.assertEquals(MouseGrabPolicy.NEVER, config.mouseGrabPolicy());
+    Assertions.assertTrue(config.disablePauseOnLostFocus());
+    Assertions.assertEquals(ControlOverlayMode.INTRO, config.controlOverlay());
+    Assertions.assertEquals(25700, config.port());
+
+    String written =
+        Files.readString(
+            this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME), StandardCharsets.UTF_8);
+    Assertions.assertTrue(written.contains("mouse_grab_policy=never"));
+    Assertions.assertTrue(written.contains("disable_pause_on_lost_focus=true"));
+  }
+
+  @Test
+  @DisplayName("The custom profile leaves every option to the configuration")
+  void customProfileKeepsEveryConfiguredOption() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        mouse_grab_policy=vanilla
+        disable_pause_on_lost_focus=false
+        control_overlay=off
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(MouseGrabPolicy.VANILLA, config.mouseGrabPolicy());
+    Assertions.assertFalse(config.disablePauseOnLostFocus());
+    Assertions.assertEquals(ControlOverlayMode.OFF, config.controlOverlay());
+  }
+
+  @Test
+  @DisplayName("The observer profile leaves the client to the player")
+  void observerProfileLeavesTheClientToThePlayer() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=observer
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(MouseGrabPolicy.VANILLA, config.mouseGrabPolicy());
+    Assertions.assertFalse(config.disablePauseOnLostFocus());
+    Assertions.assertEquals(ControlOverlayMode.OFF, config.controlOverlay());
+  }
+
+  @Test
+  @DisplayName("An unknown control overlay mode falls back to the default")
+  void unknownControlOverlayModeFallsBackToDefault() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        control_overlay=blinking
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(ControlOverlayMode.HINT, config.controlOverlay());
+    Assertions.assertEquals(ToolkitConfig.DEFAULT.controlOverlay(), config.controlOverlay());
+  }
+
+  @Test
+  @DisplayName("A read only client keeps the mouse and the overlay to itself")
+  void readOnlyAccessNarrowsTheMouseAndTheOverlay() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=attended
+        control_access=none
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(ControlAccess.NONE, config.controlAccess());
+    Assertions.assertEquals(MouseGrabPolicy.VANILLA, config.mouseGrabPolicy());
+    Assertions.assertEquals(ControlOverlayMode.OFF, config.controlOverlay());
+
+    String written =
+        Files.readString(
+            this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME), StandardCharsets.UTF_8);
+    Assertions.assertTrue(written.contains("control_access=none"));
+    Assertions.assertTrue(written.contains("mouse_grab_policy=vanilla"));
+    Assertions.assertTrue(written.contains("control_overlay=off"));
+  }
+
+  @Test
+  @DisplayName("A read only client still keeps an unfocused window alive")
+  void readOnlyAccessKeepsTheUnfocusedWindowAlive() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=test
+        control_access=none
+        """);
+
+    Assertions.assertTrue(ToolkitConfigLoader.INSTANCE.load().disablePauseOnLostFocus());
+  }
+
+  @Test
+  @DisplayName("An unknown control access falls back to the default")
+  void unknownControlAccessFallsBackToDefault() throws IOException {
+    this.writeConfiguration(
+        """
+        control_access=readonly
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(ControlAccess.FULL, config.controlAccess());
+    Assertions.assertEquals(ToolkitConfig.DEFAULT.controlAccess(), config.controlAccess());
+  }
+
+  @Test
+  @DisplayName("No profile hands control back to a session")
+  void profilesNeverChangeControlAccess() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      Assertions.assertFalse(
+          profile.pinnedValues().containsKey(ToolkitConfig.KEY_CONTROL_ACCESS), profile.wireName());
+    }
+  }
+
+  @Test
+  @DisplayName("An unknown profile falls back to the default")
+  void unknownProfileFallsBackToDefault() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=cinematic
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(RuntimeProfile.ATTENDED, config.runtimeProfile());
+    Assertions.assertEquals(ToolkitConfig.DEFAULT, config);
+  }
+
+  @Test
+  @DisplayName("No profile changes a transport or security option")
+  void profilesNeverChangeTransportOrSecurityOptions() {
+    Set<String> profileOwnedKeys =
+        Set.of(
+            ToolkitConfig.KEY_MOUSE_GRAB_POLICY,
+            ToolkitConfig.KEY_DISABLE_PAUSE_ON_LOST_FOCUS,
+            ToolkitConfig.KEY_CONTROL_OVERLAY);
+
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      Assertions.assertTrue(
+          profileOwnedKeys.containsAll(profile.pinnedValues().keySet()), profile.wireName());
+    }
   }
 
   @Test

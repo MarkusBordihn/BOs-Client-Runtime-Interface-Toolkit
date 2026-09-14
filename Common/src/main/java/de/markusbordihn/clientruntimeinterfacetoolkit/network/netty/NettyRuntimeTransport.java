@@ -43,6 +43,7 @@ import io.netty.util.concurrent.DefaultThreadFactory;
 import java.net.InetSocketAddress;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -61,6 +62,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
   private final CommandDispatcher commandDispatcher;
   private final StatusHandler statusHandler;
   private final Supplier<ConnectionMode> connectionMode;
+  private final Consumer<String> sessionClosed;
   private final SessionRegistry sessionRegistry = new SessionRegistry();
   private final RequestRateLimiter httpRateLimiter;
 
@@ -72,13 +74,15 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
       AuthenticationHandler authenticationHandler,
       CommandDispatcher commandDispatcher,
       StatusHandler statusHandler,
-      Supplier<ConnectionMode> connectionMode) {
+      Supplier<ConnectionMode> connectionMode,
+      Consumer<String> sessionClosed) {
     this.config = Objects.requireNonNull(config, "config");
     this.authenticationHandler =
         Objects.requireNonNull(authenticationHandler, "authenticationHandler");
     this.commandDispatcher = Objects.requireNonNull(commandDispatcher, "commandDispatcher");
     this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
     this.connectionMode = Objects.requireNonNull(connectionMode, "connectionMode");
+    this.sessionClosed = Objects.requireNonNull(sessionClosed, "sessionClosed");
     this.httpRateLimiter =
         new RequestRateLimiter(config.rateLimitPerSecond(), config.rateLimitBurst());
   }
@@ -183,7 +187,8 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   NettyRuntimeTransport.this.commandDispatcher,
                   NettyRuntimeTransport.this.sessionRegistry,
                   NettyRuntimeTransport.this.connectionMode,
-                  NettyRuntimeTransport.this.config));
+                  NettyRuntimeTransport.this.config,
+                  NettyRuntimeTransport.this.sessionClosed));
     }
   }
 }

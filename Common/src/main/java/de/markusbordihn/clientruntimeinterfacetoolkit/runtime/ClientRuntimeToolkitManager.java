@@ -22,16 +22,21 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.config.StartupControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecret;
+import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -39,30 +44,45 @@ public final class ClientRuntimeToolkitManager {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
+  private static final ControlOverlayState controlOverlayState = new ControlOverlayState();
+
   private static SessionDiscoveryFile discoveryFile;
   private static Thread shutdownHook;
 
   private static volatile RuntimeTransport transport;
   private static volatile ToolkitServices services;
   private static volatile boolean pauseOnLostFocusDisabled;
+  private static volatile MouseGrabPolicy mouseGrabPolicy = MouseGrabPolicy.VANILLA;
 
   private ClientRuntimeToolkitManager() {}
 
-  public static synchronized void start(FrameSource frameSource) {
+  public static synchronized void start(
+      FrameSource frameSource, Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
       return;
     }
 
-    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+    ToolkitConfig config = StartupControlAccess.pin(ToolkitConfigLoader.INSTANCE.load());
+    mouseGrabPolicy = config.mouseGrabPolicy();
+    log.info(
+        "Runtime profile {} runs with control access {}, mouse grab policy {} and pause on lost"
+            + " focus disabled: {}.",
+        config.runtimeProfile().wireName(),
+        config.controlAccess().wireName(),
+        mouseGrabPolicy.wireName(),
+        config.disablePauseOnLostFocus());
     if (!config.enabled()) {
       log.info("Runtime interface is disabled by configuration.");
       return;
     }
 
     pauseOnLostFocusDisabled = config.disablePauseOnLostFocus();
+    controlOverlayState.start(
+        config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
 
-    ToolkitServices startedServices = ToolkitServices.create(config, frameSource);
+    ToolkitServices startedServices =
+        ToolkitServices.create(config, frameSource, inputGatewayFactory);
     SessionSecret sessionSecret = SessionSecret.generate();
     services = startedServices;
 
@@ -72,7 +92,8 @@ public final class ClientRuntimeToolkitManager {
             new AuthenticationHandler(sessionSecret),
             startedServices.commandDispatcher(),
             startedServices.statusHandler(),
-            ClientRuntimeToolkitManager::connectionMode);
+            ClientRuntimeToolkitManager::connectionMode,
+            ClientRuntimeToolkitManager::sessionClosed);
     try {
       startedTransport.start();
     } catch (RuntimeException e) {
@@ -101,10 +122,22 @@ public final class ClientRuntimeToolkitManager {
   }
 
   public static boolean shouldSuppressPauseOnLostFocus() {
+    return pauseOnLostFocusDisabled && hasAttachedSession();
+  }
+
+  public static boolean hasAttachedSession() {
     RuntimeTransport currentTransport = transport;
-    return pauseOnLostFocusDisabled
-        && currentTransport != null
-        && currentTransport.sessions().size() > 0;
+    return currentTransport != null && currentTransport.sessions().size() > 0;
+  }
+
+  public static MouseGrabPolicy mouseGrabPolicy() {
+    return mouseGrabPolicy;
+  }
+
+  public static ControlOverlayFrame controlOverlayFrame(
+      boolean toolkitDrivesClient, boolean toolkitHoldsMouse) {
+    return controlOverlayState.frame(
+        toolkitDrivesClient, toolkitHoldsMouse, System.currentTimeMillis());
   }
 
   public static void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {
@@ -135,6 +168,8 @@ public final class ClientRuntimeToolkitManager {
   }
 
   public static synchronized void stop() {
+    mouseGrabPolicy = MouseGrabPolicy.VANILLA;
+    controlOverlayState.stop();
     if (transport == null) {
       return;
     }
@@ -149,6 +184,15 @@ public final class ClientRuntimeToolkitManager {
     services = null;
     stoppedServices.stop();
     removeShutdownHook();
+  }
+
+  public static void sessionClosed(String sessionId) {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.sessionClosed(sessionId);
   }
 
   public static ConnectionMode connectionMode() {

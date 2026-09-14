@@ -19,6 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +36,7 @@ public final class ToolkitConfig {
   public static final int MAX_BINARY_FRAME_BYTES_CEILING = 32 * 1024 * 1024;
   public static final int MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND = 10;
 
+  public static final String KEY_RUNTIME_PROFILE = "runtime_profile";
   public static final String KEY_ENABLED = "enabled";
   public static final String KEY_BIND_ADDRESS = "bind_address";
   public static final String KEY_PORT = "port";
@@ -46,6 +50,12 @@ public final class ToolkitConfig {
       "screenshot_rate_limit_per_second";
   public static final String KEY_SCREENSHOT_MAX_WINDOW_PIXELS = "screenshot_max_window_pixels";
   public static final String KEY_MAX_BINARY_FRAME_BYTES = "max_binary_frame_bytes";
+  public static final String KEY_CONTROL_ACCESS = "control_access";
+  public static final String KEY_ALLOW_MULTIPLAYER_CONTROL = "allow_multiplayer_control";
+  public static final String KEY_MOUSE_GRAB_POLICY = "mouse_grab_policy";
+  public static final String KEY_CONTROL_OVERLAY = "control_overlay";
+  public static final String KEY_ACTION_QUEUE_CAPACITY = "action_queue_capacity";
+  public static final String KEY_ACTION_DEADLINE_MILLIS = "action_deadline_millis";
   public static final ToolkitConfig DEFAULT = new ToolkitConfig(new Properties());
   private static final Map<String, String> DEFAULT_VALUES = defaultValues();
   private final Properties properties;
@@ -57,6 +67,7 @@ public final class ToolkitConfig {
 
   private static Map<String, String> defaultValues() {
     Map<String, String> values = new LinkedHashMap<>();
+    values.put(KEY_RUNTIME_PROFILE, RuntimeProfile.ATTENDED.wireName());
     values.put(KEY_ENABLED, "true");
     values.put(KEY_BIND_ADDRESS, LOOPBACK_ADDRESS);
     values.put(KEY_PORT, "25599");
@@ -69,7 +80,17 @@ public final class ToolkitConfig {
     values.put(KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND, "2");
     values.put(KEY_SCREENSHOT_MAX_WINDOW_PIXELS, "8294400");
     values.put(KEY_MAX_BINARY_FRAME_BYTES, "8388608");
+    values.put(KEY_CONTROL_ACCESS, ControlAccess.FULL.wireName());
+    values.put(KEY_ALLOW_MULTIPLAYER_CONTROL, "false");
+    values.put(KEY_MOUSE_GRAB_POLICY, MouseGrabPolicy.ATTENDED.wireName());
+    values.put(KEY_CONTROL_OVERLAY, ControlOverlayMode.HINT.wireName());
+    values.put(KEY_ACTION_QUEUE_CAPACITY, "32");
+    values.put(KEY_ACTION_DEADLINE_MILLIS, "2000");
     return Collections.unmodifiableMap(values);
+  }
+
+  public RuntimeProfile runtimeProfile() {
+    return this.enumValue(KEY_RUNTIME_PROFILE, RuntimeProfile.class);
   }
 
   public boolean enabled() {
@@ -125,6 +146,30 @@ public final class ToolkitConfig {
     return this.intValue(KEY_MAX_BINARY_FRAME_BYTES);
   }
 
+  public ControlAccess controlAccess() {
+    return this.enumValue(KEY_CONTROL_ACCESS, ControlAccess.class);
+  }
+
+  public boolean allowMultiplayerControl() {
+    return Boolean.parseBoolean(this.value(KEY_ALLOW_MULTIPLAYER_CONTROL));
+  }
+
+  public MouseGrabPolicy mouseGrabPolicy() {
+    return this.enumValue(KEY_MOUSE_GRAB_POLICY, MouseGrabPolicy.class);
+  }
+
+  public ControlOverlayMode controlOverlay() {
+    return this.enumValue(KEY_CONTROL_OVERLAY, ControlOverlayMode.class);
+  }
+
+  public int actionQueueCapacity() {
+    return this.intValue(KEY_ACTION_QUEUE_CAPACITY);
+  }
+
+  public int actionDeadlineMillis() {
+    return this.intValue(KEY_ACTION_DEADLINE_MILLIS);
+  }
+
   public boolean isLoopbackBindAddress() {
     String bindAddress = this.bindAddress();
     return LOOPBACK_ADDRESS.equals(bindAddress)
@@ -155,6 +200,15 @@ public final class ToolkitConfig {
 
   private String value(String key) {
     return this.properties.getProperty(key, DEFAULT_VALUES.get(key));
+  }
+
+  private <E extends Enum<E> & WireNamed> E enumValue(String key, Class<E> type) {
+    E value = WireNamed.fromWireName(type, this.value(key));
+    if (value == null) {
+      return WireNamed.fromWireName(type, DEFAULT_VALUES.get(key));
+    }
+
+    return value;
   }
 
   private int intValue(String key) {

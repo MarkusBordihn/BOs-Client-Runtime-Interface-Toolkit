@@ -51,7 +51,7 @@ public final class ClientScenarioRunner {
   private static ClientScenario scenario = ClientScenario.EMPTY;
   private static Stage stage = Stage.DISABLED;
   private static int stageTicks;
-  private static boolean steppedForward;
+  private static boolean alternatingCycle;
 
   private ClientScenarioRunner() {}
 
@@ -151,9 +151,8 @@ public final class ClientScenarioRunner {
 
     player.getInventory().selected = scenario.selectedSlot();
     player.connection.send(new ServerboundSetCarriedItemPacket(scenario.selectedSlot()));
-    Minecraft.getInstance().mouseHandler.releaseMouse();
 
-    enter(Stage.CHANGING);
+    enter(scenario.observableChanges() ? Stage.CHANGING : Stage.IDLE);
     log.info("Seeded the hotbar of the client test scenario {}.", scenario.id());
   }
 
@@ -167,14 +166,16 @@ public final class ClientScenarioRunner {
       return;
     }
 
-    steppedForward = !steppedForward;
-    String stepCommand =
-        steppedForward ? ClientScenarios.STEP_FORWARD_COMMAND : ClientScenarios.STEP_BACK_COMMAND;
-    player.connection.sendCommand(stepCommand);
-    player.connection.sendCommand(ClientScenarios.FULL_HEAL_COMMAND);
-    player.connection.sendCommand(ClientScenarios.NON_LETHAL_DAMAGE_COMMAND);
+    alternatingCycle = !alternatingCycle;
+    player.connection.sendCommand(
+        alternatingCycle
+            ? ClientScenarios.STEP_FORWARD_COMMAND
+            : ClientScenarios.STEP_BACK_COMMAND);
+    player.connection.sendCommand(
+        alternatingCycle
+            ? ClientScenarios.NON_LETHAL_DAMAGE_COMMAND
+            : ClientScenarios.FULL_HEAL_COMMAND);
     toggleContainerScreen(player);
-    Minecraft.getInstance().mouseHandler.releaseMouse();
     stageTicks = 0;
   }
 
@@ -200,6 +201,7 @@ public final class ClientScenarioRunner {
     AWAITING_MENU,
     AWAITING_WORLD,
     SEEDING,
-    CHANGING
+    CHANGING,
+    IDLE
   }
 }

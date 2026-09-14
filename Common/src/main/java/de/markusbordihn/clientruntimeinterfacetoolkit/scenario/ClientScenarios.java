@@ -43,9 +43,21 @@ public final class ClientScenarios {
               new ScenarioSlot(0, "minecraft:diamond_sword", 1),
               new ScenarioSlot(1, "minecraft:stone", 42),
               new ScenarioSlot(2, "minecraft:iron_pickaxe", 1),
-              new ScenarioSlot(5, "minecraft:oak_log", 7)));
+              new ScenarioSlot(5, "minecraft:oak_log", 7)),
+          true);
 
-  private static final List<ClientScenario> ALL = List.of(HOTBAR);
+  public static final ClientScenario INPUT =
+      new ClientScenario(
+          "input",
+          "ClientRuntimeInputScenario",
+          0L,
+          0,
+          List.of(
+              new ScenarioSlot(0, "minecraft:stone", 1),
+              new ScenarioSlot(4, "minecraft:oak_log", 1)),
+          false);
+
+  private static final List<ClientScenario> ALL = List.of(HOTBAR, INPUT);
 
   private ClientScenarios() {}
 

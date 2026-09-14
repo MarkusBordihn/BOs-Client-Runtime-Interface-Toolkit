@@ -89,6 +89,8 @@ class StatusHandlerTest {
     Assertions.assertEquals("0.1.0", status.get("toolkitVersion").getAsString());
     Assertions.assertEquals("1.20.1", status.get("minecraftVersion").getAsString());
     Assertions.assertEquals("fabric", status.get("loader").getAsString());
+    Assertions.assertEquals("attended", status.get("runtimeProfile").getAsString());
+    Assertions.assertEquals("full", status.get("controlAccess").getAsString());
     Assertions.assertEquals("MENU", status.get("connectionMode").getAsString());
     Assertions.assertFalse(status.get("worldLoaded").getAsBoolean());
     Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());

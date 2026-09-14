@@ -39,6 +39,7 @@ class ScreenStateClientTest {
   private static final long POLL_INTERVAL_MILLIS = 250L;
   private static final long RATE_LIMIT_BACKOFF_MILLIS = 100L;
   private static final int RATE_LIMIT_RETRY_COUNT = 20;
+  private static final int GRAB_SAMPLE_COUNT = 12;
 
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
@@ -106,10 +107,25 @@ class ScreenStateClientTest {
     }
   }
 
+  @Test
+  @DisplayName("TC-011 An unattended scenario client never captures the desktop mouse")
+  void mouseStaysFreeWhileTheScenarioRuns() throws InterruptedException {
+    this.assumeScenario();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      for (int sample = 0; sample < GRAB_SAMPLE_COUNT; sample++) {
+        JsonObject window = this.stateResult(webSocket).getAsJsonObject("window");
+
+        Assertions.assertFalse(window.get("mouseGrabbed").getAsBoolean(), window.toString());
+        Thread.sleep(POLL_INTERVAL_MILLIS);
+      }
+    }
+  }
+
   private void assumeScenario() {
     Assumptions.assumeTrue(
-        ClientScenarios.isRequested(),
-        "Without a scenario the client stays at the menu and never opens a screen in a world.");
+        ClientScenarios.requested().observableChanges(),
+        "Only a scenario that acts on its own walks into a world and opens a screen there.");
   }
 
   private JsonObject awaitScreen(
@@ -136,6 +152,10 @@ class ScreenStateClientTest {
   }
 
   private JsonObject screenState(ClientWebSocket webSocket) throws InterruptedException {
+    return this.stateResult(webSocket).getAsJsonObject("screen");
+  }
+
+  private JsonObject stateResult(ClientWebSocket webSocket) throws InterruptedException {
     for (int attempt = 0; attempt < RATE_LIMIT_RETRY_COUNT; attempt++) {
       webSocket.sendRequest("screen-state", ScreenStateCommandHandler.COMMAND);
 
@@ -147,7 +167,7 @@ class ScreenStateClientTest {
 
       Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
 
-      return message.getAsJsonObject("result").getAsJsonObject("screen");
+      return message.getAsJsonObject("result");
     }
 
     return Assertions.fail("The screen state stayed rate limited for every attempt.");

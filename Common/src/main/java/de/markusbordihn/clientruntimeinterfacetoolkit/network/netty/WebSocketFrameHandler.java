@@ -49,6 +49,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -64,18 +65,21 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
   private final SessionRegistry sessionRegistry;
   private final Supplier<ConnectionMode> connectionMode;
   private final ToolkitConfig config;
+  private final Consumer<String> sessionClosed;
 
   public WebSocketFrameHandler(
       AuthenticationHandler authenticationHandler,
       CommandDispatcher commandDispatcher,
       SessionRegistry sessionRegistry,
       Supplier<ConnectionMode> connectionMode,
-      ToolkitConfig config) {
+      ToolkitConfig config,
+      Consumer<String> sessionClosed) {
     this.authenticationHandler = authenticationHandler;
     this.commandDispatcher = commandDispatcher;
     this.sessionRegistry = sessionRegistry;
     this.connectionMode = connectionMode;
     this.config = config;
+    this.sessionClosed = sessionClosed;
   }
 
   @Override
@@ -93,6 +97,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     Session session = context.channel().attr(ChannelSessionAttributes.SESSION).getAndSet(null);
     if (session != null) {
       this.sessionRegistry.remove(session.id());
+      this.sessionClosed.accept(session.id());
     }
     super.channelInactive(context);
   }

@@ -71,6 +71,8 @@ public final class StatusHandler {
     status.addProperty("toolkitVersion", Constants.MOD_VERSION);
     status.addProperty("minecraftVersion", Constants.MINECRAFT_VERSION);
     status.addProperty("loader", Constants.LOADER_NAME);
+    status.addProperty("runtimeProfile", this.config.runtimeProfile().wireName());
+    status.addProperty("controlAccess", this.config.controlAccess().wireName());
     status.addProperty("connectionMode", connectionMode.name());
     status.addProperty("worldLoaded", connectionMode.hasWorld());
     status.addProperty("playerAvailable", snapshot.playerAvailable());

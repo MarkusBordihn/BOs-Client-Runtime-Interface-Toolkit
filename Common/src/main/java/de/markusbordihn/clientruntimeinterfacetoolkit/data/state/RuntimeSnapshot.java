@@ -70,6 +70,19 @@ public record RuntimeSnapshot(
         this.cursor);
   }
 
+  public RuntimeSnapshot withCursor(CursorSnapshot cursor) {
+    return new RuntimeSnapshot(
+        this.sequence,
+        this.capturedAt,
+        this.gameTick,
+        this.connectionMode,
+        this.player,
+        this.hotbar,
+        this.screen,
+        this.window,
+        cursor);
+  }
+
   public boolean playerAvailable() {
     return this.player != null;
   }

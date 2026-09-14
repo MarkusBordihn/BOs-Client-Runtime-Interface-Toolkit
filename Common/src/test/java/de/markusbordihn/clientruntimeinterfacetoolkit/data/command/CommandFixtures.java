@@ -51,9 +51,13 @@ public final class CommandFixtures {
   }
 
   public static CommandContext context(ConnectionMode connectionMode) {
+    return context("s1", connectionMode);
+  }
+
+  public static CommandContext context(String sessionId, ConnectionMode connectionMode) {
     Session session =
         new Session(
-            "s1",
+            sessionId,
             Mockito.mock(Session.Channel.class),
             new RequestRateLimiter(REQUESTS_PER_SECOND, BURST_BUDGET, () -> 0L));
     return new CommandContext(session, connectionMode, "r1");

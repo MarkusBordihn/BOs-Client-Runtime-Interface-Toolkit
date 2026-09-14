@@ -49,6 +49,11 @@ public record ApiError(ApiErrorCode code, String message) {
         ApiErrorCode.CAPABILITY_UNAVAILABLE, "Capability is not active: " + capabilityId);
   }
 
+  public static ApiError playerUnavailable() {
+    return new ApiError(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, "No local player is available for this action.");
+  }
+
   public static ApiError payloadTooLarge(String detail) {
     return new ApiError(ApiErrorCode.PAYLOAD_TOO_LARGE, detail);
   }

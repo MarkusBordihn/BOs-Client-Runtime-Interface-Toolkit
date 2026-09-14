@@ -96,6 +96,24 @@ class StatusClientTest {
   }
 
   @Test
+  @DisplayName("Status reports the test profile the run pinned")
+  void statusReportsTheTestProfile() throws IOException, InterruptedException {
+    Assertions.assertEquals(
+        "test", this.requestStatus().get("runtimeProfile").getAsString(), "runtime_profile");
+  }
+
+  @Test
+  @DisplayName("Status reports a client the run is allowed to drive")
+  void statusReportsFullControlAccess() throws IOException, InterruptedException {
+    JsonObject status = this.requestStatus();
+
+    Assertions.assertEquals("full", status.get("controlAccess").getAsString(), "control_access");
+    Assertions.assertTrue(
+        capabilityIds(status).contains(ToolkitCapabilities.INPUT_KEY.id()),
+        "The key input capability is not offered to a run that drives the client.");
+  }
+
+  @Test
   @DisplayName("Status never carries the session secret over the wire")
   void statusNeverCarriesSessionSecret() throws IOException, InterruptedException {
     HttpResponse<String> response = this.sendStatusRequest();

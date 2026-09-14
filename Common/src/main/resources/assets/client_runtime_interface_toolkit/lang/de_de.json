@@ -1,0 +1,10 @@
+{
+  "text.client_runtime_interface_toolkit.control_overlay.control_access.title": "Dieser Client kann von außen gesteuert werden",
+  "text.client_runtime_interface_toolkit.control_overlay.control_access.hint": "Dafür control_access=none in toolkit.properties setzen und Minecraft neu starten",
+  "text.client_runtime_interface_toolkit.control_overlay.take_control": "In das Fenster klicken, um die Steuerung zu übernehmen",
+  "text.client_runtime_interface_toolkit.control_overlay.profile.attended": "Das Toolkit steuert diesen Client",
+  "text.client_runtime_interface_toolkit.control_overlay.profile.test": "Testprofil - das Toolkit steuert diesen Client",
+  "text.client_runtime_interface_toolkit.control_overlay.profile.movie": "Filmprofil - das Toolkit steuert diesen Client",
+  "text.client_runtime_interface_toolkit.control_overlay.profile.observer": "Beobachterprofil - das Toolkit liest diesen Client nur aus",
+  "text.client_runtime_interface_toolkit.control_overlay.profile.custom": "Eigenes Profil - das Toolkit steuert diesen Client"
+}

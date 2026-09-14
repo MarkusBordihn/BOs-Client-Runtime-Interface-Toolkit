@@ -24,25 +24,35 @@ tasks.register('allClientScenarioTests') {
   dependsOn ':Fabric:clientScenarioTest', ':Forge:clientScenarioTest'
 }
 
+tasks.register('allClientInputTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge client input tests one after the other.'
+  dependsOn ':Fabric:clientInputTest', ':Forge:clientInputTest'
+}
+
 tasks.register('allClientTests') {
   group = 'verification'
-  description = 'Runs every client smoke and client scenario test on Fabric and Forge.'
-  dependsOn 'allClientSmokeTests', 'allClientScenarioTests'
+  description = 'Runs every client smoke, scenario and input test on Fabric and Forge.'
+  dependsOn 'allClientSmokeTests', 'allClientScenarioTests', 'allClientInputTests'
 }
 
 def clientTestRuns = [
     [loader: 'Fabric', task: 'clientSmokeTest'],
     [loader: 'Forge', task: 'clientSmokeTest'],
     [loader: 'Fabric', task: 'clientScenarioTest'],
-    [loader: 'Forge', task: 'clientScenarioTest']
+    [loader: 'Forge', task: 'clientScenarioTest'],
+    [loader: 'Fabric', task: 'clientInputTest'],
+    [loader: 'Forge', task: 'clientInputTest']
 ]
 
 def clientTestEntryPoints = [
     'allClientTests',
     'allClientSmokeTests',
     'allClientScenarioTests',
+    'allClientInputTests',
     'clientSmokeTest',
     'clientScenarioTest',
+    'clientInputTest',
     'fullCheck',
     'publishMods'
 ]
@@ -149,6 +159,12 @@ gradle.projectsEvaluated {
   }
   project(':Forge').tasks.named('clientScenarioTest') {
     mustRunAfter project(':Fabric').tasks.named('clientScenarioTest')
+  }
+  project(':Fabric').tasks.named('clientInputTest') {
+    mustRunAfter project(':Forge').tasks.named('clientScenarioTest')
+  }
+  project(':Forge').tasks.named('clientInputTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientInputTest')
   }
 
   clientTestRuns.each { run ->

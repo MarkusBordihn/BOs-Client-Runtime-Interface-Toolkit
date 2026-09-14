@@ -19,7 +19,12 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.config;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.Map;
 import java.util.Properties;
 
@@ -33,11 +38,25 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   private static final int MAXIMUM_PORT = 65535;
   private static final int MINIMUM_RATE_LIMIT = 1;
   private static final int MINIMUM_WINDOW_PIXELS = 1280 * 720;
+  private static final int MINIMUM_ACTION_QUEUE_CAPACITY = 1;
+  private static final int MAXIMUM_ACTION_QUEUE_CAPACITY = 256;
+  private static final int MINIMUM_ACTION_DEADLINE_MILLIS = 50;
+  private static final int MAXIMUM_ACTION_DEADLINE_MILLIS = 10000;
 
   private static final String HEADER =
       """
       # Client Runtime Interface Toolkit
       #
+      # runtime_profile                  How far the toolkit reaches into a running client. attended
+      #                                  hands the mouse back as soon as somebody clicks into the
+      #                                  window, test and movie keep the desktop cursor free for the
+      #                                  whole run, observer leaves the client to the player, custom
+      #                                  leaves every option below to this file. Every profile
+      #                                  except custom sets mouse_grab_policy,
+      #                                  disable_pause_on_lost_focus and control_overlay itself and
+      #                                  writes its values back here. No profile ever changes a
+      #                                  port, an origin, a rate limit, a queue size,
+      #                                  control_access or allow_multiplayer_control.
       # enabled                          Starts the local runtime interface on client start.
       # bind_address                     Listen address. Only loopback addresses are accepted.
       # port                             Listen port of the WebSocket and HTTP status endpoint.
@@ -52,15 +71,103 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       # screenshot_rate_limit_per_second Screenshot budget per client, at most 10.
       # screenshot_max_window_pixels     Refuses space=window captures above this many pixels.
       # max_binary_frame_bytes           Upper bound for an encoded image frame, at most 32 MiB.
+      # control_access                   What an attached session may do. full reads and drives this
+      #                                  client, none only reads it: no input, camera or control
+      #                                  command exists, the desktop mouse is left alone and no
+      #                                  overlay is drawn, whatever the profile asks for. No profile
+      #                                  changes this key, so a profile can never hand control back
+      #                                  to a session. Read once while the client starts and in
+      #                                  effect until it is restarted: editing this line in a
+      #                                  running client changes nothing, so no mod and no other
+      #                                  program can widen it behind your back.
+      # allow_multiplayer_control        Allows synthetic input while connected to a server. Chat
+      #                                  input stays denied there either way.
+      # mouse_grab_policy                Keeps the desktop cursor free while a session or a client
+      #                                  test drives the client: attended grabs the mouse again as
+      #                                  soon as somebody clicks into the focused window, never
+      #                                  keeps it free, vanilla disables the protection.
+      # control_overlay                  On screen notice that the toolkit drives this client. It is
+      #                                  drawn after a screenshot of the frame was taken, so it
+      #                                  never appears in a capture of this interface. hint shows an
+      #                                  introduction and asks for a click while the mouse is kept
+      #                                  free, intro only shows the introduction, off draws nothing.
+      #                                  F1 hides it like any other overlay.
+      # action_queue_capacity            Pending input actions across all sessions, 1 to 256.
+      # action_deadline_millis           Drops a queued action that did not run in time, 50 to
+      #                                  10000.
       """;
 
   private ToolkitConfigLoader() {
     super(FILE_NAME, HEADER);
   }
 
+  private static ToolkitConfig applyRuntimeProfile(ToolkitConfig config) {
+    RuntimeProfile profile = config.runtimeProfile();
+    Map<String, String> configuredValues = config.values();
+    ToolkitConfig pinned = config;
+    for (Map.Entry<String, String> pinnedValue : profile.pinnedValues().entrySet()) {
+      if (pinnedValue.getValue().equals(configuredValues.get(pinnedValue.getKey()))) {
+        continue;
+      }
+
+      log.warn(
+          "Profile {} replaces {}={} with {}.",
+          profile.wireName(),
+          pinnedValue.getKey(),
+          configuredValues.get(pinnedValue.getKey()),
+          pinnedValue.getValue());
+      pinned = pinned.with(pinnedValue.getKey(), pinnedValue.getValue());
+    }
+
+    return pinned;
+  }
+
+  private static ToolkitConfig applyControlAccess(ToolkitConfig config) {
+    if (config.controlAccess() != ControlAccess.NONE) {
+      return config;
+    }
+
+    ToolkitConfig readOnly = config;
+    if (config.mouseGrabPolicy() != MouseGrabPolicy.VANILLA) {
+      log.warn(
+          "{}=none leaves the mouse to the player, {} stays at {}.",
+          ToolkitConfig.KEY_CONTROL_ACCESS,
+          ToolkitConfig.KEY_MOUSE_GRAB_POLICY,
+          MouseGrabPolicy.VANILLA.wireName());
+      readOnly =
+          readOnly.with(ToolkitConfig.KEY_MOUSE_GRAB_POLICY, MouseGrabPolicy.VANILLA.wireName());
+    }
+    if (config.controlOverlay() != ControlOverlayMode.OFF) {
+      log.warn(
+          "{}=none drives nothing, so {} stays at {}.",
+          ToolkitConfig.KEY_CONTROL_ACCESS,
+          ToolkitConfig.KEY_CONTROL_OVERLAY,
+          ControlOverlayMode.OFF.wireName());
+      readOnly =
+          readOnly.with(ToolkitConfig.KEY_CONTROL_OVERLAY, ControlOverlayMode.OFF.wireName());
+    }
+
+    return readOnly;
+  }
+
+  private static <E extends Enum<E> & WireNamed> void normalizeEnum(
+      Properties properties, String key, Class<E> type, E fallback) {
+    String value = properties.getProperty(key);
+    E normalized = fallback;
+    if (value != null) {
+      normalized = WireNamed.fromWireName(type, value);
+      if (normalized == null) {
+        log.warn("Ignoring malformed value for {}: {}", key, value.trim());
+        normalized = fallback;
+      }
+    }
+
+    properties.setProperty(key, normalized.wireName());
+  }
+
   @Override
   public ToolkitConfig sanitize(ToolkitConfig config) {
-    ToolkitConfig sanitized = config;
+    ToolkitConfig sanitized = applyControlAccess(applyRuntimeProfile(config));
     if (sanitized.remoteConnections()) {
       log.warn(
           "remote_connections=true is refused, the runtime interface stays on {}.",
@@ -78,6 +185,12 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       log.warn("authentication=false is refused, authentication stays enabled.");
       sanitized = sanitized.with(ToolkitConfig.KEY_AUTHENTICATION, true);
     }
+    if (sanitized.allowMultiplayerControl()) {
+      log.warn(
+          "{}=true, a session may control this client on a multiplayer server. Chat input stays"
+              + " denied there.",
+          ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL);
+    }
     return sanitized;
   }
 
@@ -89,6 +202,11 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   @Override
   protected ToolkitConfig fromProperties(Properties properties) {
     ToolkitConfig defaults = ToolkitConfig.DEFAULT;
+    normalizeEnum(
+        properties,
+        ToolkitConfig.KEY_RUNTIME_PROFILE,
+        RuntimeProfile.class,
+        defaults.runtimeProfile());
     normalizeBoolean(properties, ToolkitConfig.KEY_ENABLED, defaults.enabled());
     normalizeString(properties, ToolkitConfig.KEY_BIND_ADDRESS, defaults.bindAddress());
     normalizeInt(properties, ToolkitConfig.KEY_PORT, defaults.port(), MINIMUM_PORT, MAXIMUM_PORT);
@@ -130,6 +248,37 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         defaults.maxBinaryFrameBytes(),
         ToolkitConfig.MAX_TEXT_FRAME_BYTES,
         ToolkitConfig.MAX_BINARY_FRAME_BYTES_CEILING);
+    normalizeEnum(
+        properties,
+        ToolkitConfig.KEY_CONTROL_ACCESS,
+        ControlAccess.class,
+        defaults.controlAccess());
+    normalizeBoolean(
+        properties,
+        ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL,
+        defaults.allowMultiplayerControl());
+    normalizeEnum(
+        properties,
+        ToolkitConfig.KEY_MOUSE_GRAB_POLICY,
+        MouseGrabPolicy.class,
+        defaults.mouseGrabPolicy());
+    normalizeEnum(
+        properties,
+        ToolkitConfig.KEY_CONTROL_OVERLAY,
+        ControlOverlayMode.class,
+        defaults.controlOverlay());
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_ACTION_QUEUE_CAPACITY,
+        defaults.actionQueueCapacity(),
+        MINIMUM_ACTION_QUEUE_CAPACITY,
+        MAXIMUM_ACTION_QUEUE_CAPACITY);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_ACTION_DEADLINE_MILLIS,
+        defaults.actionDeadlineMillis(),
+        MINIMUM_ACTION_DEADLINE_MILLIS,
+        MAXIMUM_ACTION_DEADLINE_MILLIS);
     return new ToolkitConfig(properties);
   }
 

@@ -22,8 +22,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import java.util.List;
+import java.util.stream.Stream;
 
 public final class ToolkitCapabilities {
 
@@ -75,7 +77,63 @@ public final class ToolkitCapabilities {
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
 
-  public static final List<Capability> ALL =
+  public static final Capability INPUT_KEY =
+      new Capability(
+          "input.key",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability INPUT_TEXT =
+      new Capability(
+          "input.text",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability INPUT_MOUSE =
+      new Capability(
+          "input.mouse",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability CAMERA_LOOK =
+      new Capability(
+          "camera.look",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability CONTROL_PLAYER =
+      new Capability(
+          "control.player",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability CONTROL_HOTBAR =
+      new Capability(
+          "control.hotbar",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability CONTROL_RELEASE =
+      new Capability(
+          "control.release",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final List<Capability> OBSERVING =
       List.of(
           STATE_CLIENT,
           STATE_PLAYER_SELF_BASIC,
@@ -84,5 +142,22 @@ public final class ToolkitCapabilities {
           STATE_SCREEN,
           CAPTURE_SCREENSHOT);
 
+  public static final List<Capability> CONTROLLING =
+      List.of(
+          INPUT_KEY,
+          INPUT_TEXT,
+          INPUT_MOUSE,
+          CAMERA_LOOK,
+          CONTROL_PLAYER,
+          CONTROL_HOTBAR,
+          CONTROL_RELEASE);
+
+  public static final List<Capability> ALL =
+      Stream.concat(OBSERVING.stream(), CONTROLLING.stream()).toList();
+
   private ToolkitCapabilities() {}
+
+  public static List<Capability> forAccess(ControlAccess controlAccess) {
+    return controlAccess == ControlAccess.NONE ? OBSERVING : ALL;
+  }
 }

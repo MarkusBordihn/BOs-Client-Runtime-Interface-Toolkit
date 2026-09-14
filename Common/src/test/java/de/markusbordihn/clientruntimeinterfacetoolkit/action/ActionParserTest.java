@@ -1,0 +1,347 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.action;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class ActionParserTest {
+
+  private static final double TOLERANCE = 1.0e-9d;
+
+  private static JsonObject params(String json) {
+    return JsonParser.parseString(json).getAsJsonObject();
+  }
+
+  @Test
+  @DisplayName("Reads a key name, lowercases it and resolves its code")
+  void readsAKeyName() {
+    KeyInputAction action = (KeyInputAction) ActionParser.keyInput(params("{\"key\":\"E\"}"));
+
+    Assertions.assertEquals("e", action.keyName());
+    Assertions.assertEquals(KeyNames.glfwCodeOf("e"), action.keyCode());
+    Assertions.assertEquals(KeyAction.TAP, action.keyAction());
+    Assertions.assertEquals(List.of(), action.modifiers());
+    Assertions.assertEquals(0, action.holdTicks());
+  }
+
+  @Test
+  @DisplayName("Keeps an unknown key name so the router can name it in the refusal")
+  void keepsAnUnknownKeyName() {
+    KeyInputAction action =
+        (KeyInputAction) ActionParser.keyInput(params("{\"key\":\"nonexistent\"}"));
+
+    Assertions.assertEquals(KeyNames.UNKNOWN_GLFW_KEY_CODE, action.keyCode());
+  }
+
+  @Test
+  @DisplayName("Reads the modifiers of a key input")
+  void readsTheModifiersOfAKeyInput() {
+    KeyInputAction action =
+        (KeyInputAction)
+            ActionParser.keyInput(params("{\"key\":\"e\",\"modifiers\":[\"shift\",\"CTRL\"]}"));
+
+    Assertions.assertEquals(List.of(KeyModifier.SHIFT, KeyModifier.CONTROL), action.modifiers());
+  }
+
+  @Test
+  @DisplayName("Refuses an unknown modifier")
+  void refusesAnUnknownModifier() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.keyInput(params("{\"key\":\"e\",\"modifiers\":[\"meta\"]}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a missing key")
+  void refusesAMissingKey() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.keyInput(params("{}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a key action that is not press, release or tap")
+  void refusesAnUnknownKeyAction() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.keyInput(params("{\"key\":\"e\",\"action\":\"hold\"}")));
+  }
+
+  @Test
+  @DisplayName("Accepts hold ticks together with a press")
+  void acceptsHoldTicksWithAPress() {
+    KeyInputAction action =
+        (KeyInputAction)
+            ActionParser.keyInput(params("{\"key\":\"e\",\"action\":\"press\",\"holdTicks\":20}"));
+
+    Assertions.assertEquals(20, action.holdTicks());
+    Assertions.assertFalse(action.batchable());
+  }
+
+  @Test
+  @DisplayName("Refuses hold ticks without a press")
+  void refusesHoldTicksWithoutAPress() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.keyInput(params("{\"key\":\"e\",\"holdTicks\":20}")));
+  }
+
+  @Test
+  @DisplayName("Refuses hold ticks beyond the maximum")
+  void refusesTooManyHoldTicks() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.keyInput(
+                params(
+                    "{\"key\":\"e\",\"action\":\"press\",\"holdTicks\":"
+                        + (ActionParser.MAX_HOLD_TICKS + 1)
+                        + "}")));
+  }
+
+  @Test
+  @DisplayName("Strips control characters from typed text")
+  void stripsControlCharactersFromText() {
+    TextInputAction action =
+        (TextInputAction) ActionParser.textInput(params("{\"text\":\"ab\\nc\\u0007\"}"));
+
+    Assertions.assertEquals("abc", action.text());
+  }
+
+  @Test
+  @DisplayName("Refuses text beyond the maximum length")
+  void refusesTooLongText() {
+    String text = "x".repeat(TextInputAction.MAX_CODE_POINTS + 1);
+
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.textInput(params("{\"text\":\"" + text + "\"}")));
+  }
+
+  @Test
+  @DisplayName("Reads an absolute mouse move by default")
+  void readsAnAbsoluteMouseMove() {
+    MouseMoveAction action =
+        (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":12.5,\"y\":34}"));
+
+    Assertions.assertEquals(MoveMode.ABSOLUTE, action.mode());
+    Assertions.assertEquals(12.5d, action.x(), TOLERANCE);
+    Assertions.assertEquals(34.0d, action.y(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Accepts dx and dy as well as x and y for a relative mouse move")
+  void acceptsBothAxisNamesForARelativeMove() {
+    MouseMoveAction withDeltaNames =
+        (MouseMoveAction)
+            ActionParser.mouseMove(params("{\"mode\":\"relative\",\"dx\":3,\"dy\":-4}"));
+    MouseMoveAction withAxisNames =
+        (MouseMoveAction)
+            ActionParser.mouseMove(params("{\"mode\":\"relative\",\"x\":3,\"y\":-4}"));
+
+    Assertions.assertEquals(withDeltaNames, withAxisNames);
+  }
+
+  @Test
+  @DisplayName("Refuses a mouse move without coordinates")
+  void refusesAMouseMoveWithoutCoordinates() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.mouseMove(params("{\"x\":1}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a coordinate that is not a finite number")
+  void refusesANonFiniteCoordinate() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.mouseMove(params("{\"x\":\"left\",\"y\":2}")));
+  }
+
+  @Test
+  @DisplayName("Defaults a mouse button to a left click at the current cursor")
+  void defaultsAMouseButtonToALeftClick() {
+    MouseButtonAction action = (MouseButtonAction) ActionParser.mouseButton(params("{}"));
+
+    Assertions.assertEquals(MouseButton.LEFT, action.button());
+    Assertions.assertEquals(MouseAction.CLICK, action.mouseAction());
+    Assertions.assertFalse(action.hasPosition());
+  }
+
+  @Test
+  @DisplayName("Refuses a mouse button position with only one coordinate")
+  void refusesAHalfMouseButtonPosition() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.mouseButton(params("{\"x\":10}")));
+  }
+
+  @Test
+  @DisplayName("Reads a mouse button, its action and its position")
+  void readsAMouseButton() {
+    MouseButtonAction action =
+        (MouseButtonAction)
+            ActionParser.mouseButton(
+                params("{\"button\":\"RIGHT\",\"action\":\"press\",\"x\":10,\"y\":20}"));
+
+    Assertions.assertEquals(MouseButton.RIGHT, action.button());
+    Assertions.assertEquals(MouseAction.PRESS, action.mouseAction());
+    Assertions.assertTrue(action.hasPosition());
+    Assertions.assertEquals(10.0d, action.x(), TOLERANCE);
+    Assertions.assertEquals(20.0d, action.y(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Reads a scroll delta")
+  void readsAScrollDelta() {
+    MouseScrollAction action =
+        (MouseScrollAction) ActionParser.mouseScroll(params("{\"delta\":-2}"));
+
+    Assertions.assertEquals(-2.0d, action.delta(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Refuses a scroll without a delta")
+  void refusesAScrollWithoutADelta() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.mouseScroll(params("{}")));
+  }
+
+  @Test
+  @DisplayName("Defaults a camera look to a relative turn without pitch")
+  void defaultsACameraLookToARelativeTurn() {
+    CameraLookAction action = (CameraLookAction) ActionParser.cameraLook(params("{\"yaw\":30}"));
+
+    Assertions.assertEquals(MoveMode.RELATIVE, action.mode());
+    Assertions.assertEquals(30.0d, action.yawDegrees(), TOLERANCE);
+    Assertions.assertEquals(0.0d, action.pitchDegrees(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Refuses a move mode that is neither absolute nor relative")
+  void refusesAnUnknownMoveMode() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.cameraLook(params("{\"mode\":\"orbit\",\"yaw\":30}")));
+  }
+
+  @Test
+  @DisplayName("Defaults a player move to standing still for one tick")
+  void defaultsAPlayerMoveToStandingStill() {
+    PlayerMoveAction action = (PlayerMoveAction) ActionParser.playerMove(params("{}"));
+
+    Assertions.assertEquals(0, action.forward());
+    Assertions.assertEquals(0, action.strafe());
+    Assertions.assertFalse(action.jump());
+    Assertions.assertFalse(action.sneak());
+    Assertions.assertFalse(action.sprint());
+    Assertions.assertEquals(1, action.ticks());
+  }
+
+  @Test
+  @DisplayName("Reads the directions and the flags of a player move")
+  void readsAPlayerMove() {
+    PlayerMoveAction action =
+        (PlayerMoveAction)
+            ActionParser.playerMove(
+                params("{\"forward\":1,\"strafe\":-1,\"sprint\":true,\"ticks\":20}"));
+
+    Assertions.assertEquals(1, action.forward());
+    Assertions.assertEquals(-1, action.strafe());
+    Assertions.assertTrue(action.sprint());
+    Assertions.assertEquals(20, action.ticks());
+  }
+
+  @Test
+  @DisplayName("Refuses a direction outside minus one to one")
+  void refusesADirectionOutsideTheRange() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.playerMove(params("{\"forward\":2}")));
+  }
+
+  @Test
+  @DisplayName("Refuses more ticks than a player move may last")
+  void refusesTooManyMoveTicks() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.playerMove(
+                params("{\"ticks\":" + (PlayerMoveAction.MAX_TICKS + 1) + "}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a flag that is not a boolean")
+  void refusesANonBooleanFlag() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.playerMove(params("{\"jump\":\"yes\"}")));
+  }
+
+  @Test
+  @DisplayName("Reads a hotbar slot")
+  void readsAHotbarSlot() {
+    HotbarSelectAction action =
+        (HotbarSelectAction) ActionParser.hotbarSelect(params("{\"slot\":8}"));
+
+    Assertions.assertEquals(8, action.slot());
+  }
+
+  @Test
+  @DisplayName("Refuses a hotbar slot outside the nine slots")
+  void refusesAHotbarSlotOutsideTheRange() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.hotbarSelect(params("{\"slot\":9}")));
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.hotbarSelect(params("{}")));
+  }
+
+  @Test
+  @DisplayName("Ignores every parameter of a release")
+  void ignoresEveryParameterOfARelease() {
+    Assertions.assertSame(
+        ReleaseAllAction.INSTANCE, ActionParser.releaseAll(params("{\"key\":\"e\"}")));
+  }
+
+  @Test
+  @DisplayName("Treats a null parameter as an absent one")
+  void treatsNullAsAbsent() {
+    KeyInputAction action =
+        (KeyInputAction) ActionParser.keyInput(params("{\"key\":\"e\",\"modifiers\":null}"));
+
+    Assertions.assertEquals(List.of(), action.modifiers());
+  }
+}

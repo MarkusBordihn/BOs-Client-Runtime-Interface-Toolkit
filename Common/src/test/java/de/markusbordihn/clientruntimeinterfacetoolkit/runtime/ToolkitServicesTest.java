@@ -21,11 +21,21 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -52,14 +62,31 @@ class ToolkitServicesTest {
           HotbarStateCommandHandler.COMMAND,
           ProfileStateCommandHandler.COMMAND,
           ScreenStateCommandHandler.COMMAND);
+  private static final List<String> CONTROL_COMMANDS =
+      List.of(
+          KeyInputAction.COMMAND,
+          TextInputAction.COMMAND,
+          MouseMoveAction.COMMAND,
+          MouseButtonAction.COMMAND,
+          MouseScrollAction.COMMAND,
+          CameraLookAction.COMMAND,
+          PlayerMoveAction.COMMAND,
+          HotbarSelectAction.COMMAND,
+          ReleaseAllAction.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
 
   private final ToolkitServices services =
       ToolkitServices.create(ToolkitConfig.DEFAULT, CaptureFixtures::frame);
+  private final ToolkitServices readOnlyServices =
+      ToolkitServices.create(
+          ToolkitConfig.DEFAULT.with(
+              ToolkitConfig.KEY_CONTROL_ACCESS, ControlAccess.NONE.wireName()),
+          CaptureFixtures::frame);
 
   @AfterEach
   void stopServices() {
     this.services.stop();
+    this.readOnlyServices.stop();
   }
 
   @Test
@@ -80,7 +107,16 @@ class ToolkitServicesTest {
             HotbarStateCommandHandler.COMMAND,
             ProfileStateCommandHandler.COMMAND,
             ScreenStateCommandHandler.COMMAND,
-            ScreenshotCommandHandler.COMMAND),
+            ScreenshotCommandHandler.COMMAND,
+            KeyInputAction.COMMAND,
+            TextInputAction.COMMAND,
+            MouseMoveAction.COMMAND,
+            MouseButtonAction.COMMAND,
+            MouseScrollAction.COMMAND,
+            CameraLookAction.COMMAND,
+            PlayerMoveAction.COMMAND,
+            HotbarSelectAction.COMMAND,
+            ReleaseAllAction.COMMAND),
         this.services.commandDispatcher().commands());
   }
 
@@ -92,6 +128,59 @@ class ToolkitServicesTest {
           ToolkitCapabilities.ALL.size(),
           this.services.capabilityRegistry().active(connectionMode).size(),
           "Missing capabilities in " + connectionMode);
+    }
+  }
+
+  @Test
+  @DisplayName("A read only client registers the observing capabilities and nothing else")
+  void readOnlyRegistersOnlyTheObservingCapabilities() {
+    Assertions.assertEquals(
+        ToolkitCapabilities.OBSERVING.stream().map(Capability::id).collect(Collectors.toSet()),
+        this.readOnlyServices.capabilityRegistry().all().keySet());
+  }
+
+  @Test
+  @DisplayName("A read only client loads no action runtime at all")
+  void readOnlyLoadsNoActionRuntime() {
+    Assertions.assertTrue(this.readOnlyServices.actionRuntime().isEmpty());
+  }
+
+  @Test
+  @DisplayName("A read only client does not know a single control command")
+  void readOnlyKnowsNoControlCommand() {
+    for (String command : CONTROL_COMMANDS) {
+      Assertions.assertFalse(
+          this.readOnlyServices.commandDispatcher().commands().contains(command), command);
+
+      CommandResult result =
+          this.readOnlyServices
+              .commandDispatcher()
+              .dispatch(
+                  CommandFixtures.context(ConnectionMode.SINGLEPLAYER),
+                  new RequestMessage("r1", command, new JsonObject()));
+
+      Assertions.assertEquals(
+          ApiErrorCode.UNKNOWN_COMMAND,
+          Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code(),
+          command);
+    }
+  }
+
+  @Test
+  @DisplayName("A read only client still answers every state command")
+  void readOnlyAnswersEveryStateCommand() {
+    this.readOnlyServices.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
+
+    for (String command : STATE_COMMANDS) {
+      JsonObject result =
+          CommandFixtures.resultOf(
+              this.readOnlyServices
+                  .commandDispatcher()
+                  .dispatch(
+                      CommandFixtures.context(ConnectionMode.SINGLEPLAYER),
+                      new RequestMessage("r1", command, new JsonObject())));
+
+      Assertions.assertTrue(result.get("available").getAsBoolean(), command);
     }
   }
 

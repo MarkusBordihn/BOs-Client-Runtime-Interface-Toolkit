@@ -60,7 +60,7 @@ public final class ScreenStateCapture {
         (int) window.getGuiScale(),
         window.getGuiScaledWidth(),
         window.getGuiScaledHeight(),
-        minecraft.isWindowActive(),
+        WindowFocus.isFocusedAccordingToOperatingSystem(minecraft),
         window.getWidth() < 1 || window.getHeight() < 1,
         minecraft.mouseHandler.isMouseGrabbed());
   }

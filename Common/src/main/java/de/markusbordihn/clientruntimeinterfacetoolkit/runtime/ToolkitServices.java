@@ -19,16 +19,33 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionRuntime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
@@ -36,6 +53,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHa
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
 public record ToolkitServices(
     CapabilityRegistry capabilityRegistry,
@@ -45,11 +65,50 @@ public record ToolkitServices(
     CommandDispatcher commandDispatcher,
     CaptureSchedule captureSchedule,
     ClientTaskExecutor clientTaskExecutor,
-    ScreenshotService screenshotService) {
+    ScreenshotService screenshotService,
+    Optional<ActionRuntime> actionRuntime) {
+
+  private static final List<ControlCommand> CONTROL_COMMANDS =
+      List.of(
+          new ControlCommand(
+              KeyInputAction.COMMAND, ToolkitCapabilities.INPUT_KEY, ActionParser::keyInput),
+          new ControlCommand(
+              TextInputAction.COMMAND, ToolkitCapabilities.INPUT_TEXT, ActionParser::textInput),
+          new ControlCommand(
+              MouseMoveAction.COMMAND, ToolkitCapabilities.INPUT_MOUSE, ActionParser::mouseMove),
+          new ControlCommand(
+              MouseButtonAction.COMMAND,
+              ToolkitCapabilities.INPUT_MOUSE,
+              ActionParser::mouseButton),
+          new ControlCommand(
+              MouseScrollAction.COMMAND,
+              ToolkitCapabilities.INPUT_MOUSE,
+              ActionParser::mouseScroll),
+          new ControlCommand(
+              CameraLookAction.COMMAND, ToolkitCapabilities.CAMERA_LOOK, ActionParser::cameraLook),
+          new ControlCommand(
+              PlayerMoveAction.COMMAND,
+              ToolkitCapabilities.CONTROL_PLAYER,
+              ActionParser::playerMove),
+          new ControlCommand(
+              HotbarSelectAction.COMMAND,
+              ToolkitCapabilities.CONTROL_HOTBAR,
+              ActionParser::hotbarSelect),
+          new ControlCommand(
+              ReleaseAllAction.COMMAND,
+              ToolkitCapabilities.CONTROL_RELEASE,
+              ActionParser::releaseAll));
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
+    return create(config, frameSource, toolkitConfig -> null);
+  }
+
+  public static ToolkitServices create(
+      ToolkitConfig config,
+      FrameSource frameSource,
+      Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
-    ToolkitCapabilities.ALL.forEach(capabilityRegistry::register);
+    ToolkitCapabilities.forAccess(config.controlAccess()).forEach(capabilityRegistry::register);
 
     RuntimeStateService runtimeStateService = new RuntimeStateService();
     LocalProfileService localProfileService = new LocalProfileService();
@@ -75,6 +134,9 @@ public record ToolkitServices(
     commandDispatcher.register(
         ScreenshotCommandHandler.COMMAND, new ScreenshotCommandHandler(screenshotService));
 
+    Optional<ActionRuntime> actionRuntime = createActionRuntime(config, inputGatewayFactory);
+    actionRuntime.ifPresent(runtime -> registerControlCommands(commandDispatcher, runtime));
+
     return new ToolkitServices(
         capabilityRegistry,
         runtimeStateService,
@@ -83,20 +145,51 @@ public record ToolkitServices(
         commandDispatcher,
         new CaptureSchedule(),
         clientTaskExecutor,
-        screenshotService);
+        screenshotService,
+        actionRuntime);
+  }
+
+  private static Optional<ActionRuntime> createActionRuntime(
+      ToolkitConfig config, Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
+    if (config.controlAccess() == ControlAccess.NONE) {
+      return Optional.empty();
+    }
+
+    return Optional.of(new ActionRuntime(config, inputGatewayFactory.apply(config)));
+  }
+
+  private static void registerControlCommands(
+      CommandDispatcher commandDispatcher, ActionRuntime actionRuntime) {
+    for (ControlCommand controlCommand : CONTROL_COMMANDS) {
+      commandDispatcher.register(
+          controlCommand.command(),
+          new ActionCommandHandler(
+              controlCommand.capability(), controlCommand.parser(), actionRuntime));
+    }
   }
 
   public boolean captureDue(int connectedSessions) {
-    return this.captureSchedule.captureDue(
-        connectedSessions, this.runtimeStateService.nanosSinceLastRead());
+    return this.actionRuntime.map(ActionRuntime::awaitsPublication).orElse(false)
+        || this.captureSchedule.captureDue(
+            connectedSessions, this.runtimeStateService.nanosSinceLastRead());
   }
 
   public void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {
-    this.runtimeStateService.publish(snapshot);
+    RuntimeSnapshot published =
+        this.runtimeStateService.publish(
+            this.actionRuntime
+                .map(runtime -> runtime.applyVirtualCursor(snapshot))
+                .orElse(snapshot));
+    this.actionRuntime.ifPresent(runtime -> runtime.completePublished(published.sequence()));
     this.localProfileService.update(profileSource);
   }
 
+  public void sessionClosed(String sessionId) {
+    this.actionRuntime.ifPresent(runtime -> runtime.sessionClosed(sessionId));
+  }
+
   public void drainClientTick() {
+    this.actionRuntime.ifPresent(ActionRuntime::drain);
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
     this.clientTaskExecutor.expireOverdue();
   }
@@ -110,8 +203,12 @@ public record ToolkitServices(
   }
 
   public void stop() {
+    this.actionRuntime.ifPresent(ActionRuntime::stop);
     this.clientTaskExecutor.cancelAll();
     this.screenshotService.stop();
     this.localProfileService.stop();
   }
+
+  private record ControlCommand(
+      String command, Capability capability, Function<JsonObject, ClientAction> parser) {}
 }

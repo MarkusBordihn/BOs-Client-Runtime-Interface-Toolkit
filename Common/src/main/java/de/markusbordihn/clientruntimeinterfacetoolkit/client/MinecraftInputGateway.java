@@ -1,0 +1,195 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
+
+public final class MinecraftInputGateway implements InputGateway {
+
+  private static boolean onClientThread(Minecraft minecraft) {
+    return minecraft != null && minecraft.isSameThread();
+  }
+
+  private static boolean deliverToScreen(Screen screen, InputDelivery delivery) {
+    if (delivery instanceof InputDelivery.ScreenKey screenKey) {
+      if (screenKey.pressed()) {
+        screen.keyPressed(screenKey.keyCode(), screenKey.scanCode(), screenKey.glfwModifiers());
+      } else {
+        screen.keyReleased(screenKey.keyCode(), screenKey.scanCode(), screenKey.glfwModifiers());
+      }
+      return true;
+    }
+    if (delivery instanceof InputDelivery.ScreenCharacter screenCharacter) {
+      for (char character : Character.toChars(screenCharacter.codePoint())) {
+        screen.charTyped(character, screenCharacter.glfwModifiers());
+      }
+      return true;
+    }
+    if (delivery instanceof InputDelivery.ScreenMouseMove screenMouseMove) {
+      screen.mouseMoved(screenMouseMove.guiX(), screenMouseMove.guiY());
+      return true;
+    }
+    if (delivery instanceof InputDelivery.ScreenMouseButton screenMouseButton) {
+      if (screenMouseButton.pressed()) {
+        screen.mouseClicked(
+            screenMouseButton.guiX(), screenMouseButton.guiY(), screenMouseButton.button());
+      } else {
+        screen.mouseReleased(
+            screenMouseButton.guiX(), screenMouseButton.guiY(), screenMouseButton.button());
+      }
+      return true;
+    }
+    if (delivery instanceof InputDelivery.ScreenMouseScroll screenMouseScroll) {
+      screen.mouseScrolled(
+          screenMouseScroll.guiX(), screenMouseScroll.guiY(), screenMouseScroll.delta());
+      return true;
+    }
+
+    return false;
+  }
+
+  private static void deliverToPlayer(LocalPlayer player, InputDelivery delivery) {
+    if (player == null) {
+      return;
+    }
+
+    if (delivery instanceof InputDelivery.TurnPlayer turnPlayer) {
+      player.turn(turnPlayer.yawTurnUnits(), turnPlayer.pitchTurnUnits());
+      return;
+    }
+    if (delivery instanceof InputDelivery.SwapHotbarPaint swapHotbarPaint) {
+      player.getInventory().swapPaint(swapHotbarPaint.delta());
+      return;
+    }
+    if (delivery instanceof InputDelivery.SelectHotbarSlot selectHotbarSlot) {
+      player.getInventory().selected = selectHotbarSlot.slot();
+    }
+  }
+
+  private static KeyMapping keyMappingFor(Options options, PlayerControl control) {
+    return switch (control) {
+      case FORWARD -> options.keyUp;
+      case BACK -> options.keyDown;
+      case LEFT -> options.keyLeft;
+      case RIGHT -> options.keyRight;
+      case JUMP -> options.keyJump;
+      case SNEAK -> options.keyShift;
+      case SPRINT -> options.keySprint;
+    };
+  }
+
+  private static InputConstants.Key keyboardKey(int keyCode) {
+    return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
+  }
+
+  private static InputConstants.Key mouseKey(int button) {
+    return InputConstants.Type.MOUSE.getOrCreate(button);
+  }
+
+  @Override
+  public InputEnvironment environment() {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (!onClientThread(minecraft)) {
+      return InputEnvironment.UNAVAILABLE;
+    }
+
+    Screen screen = minecraft.screen;
+    LocalPlayer player = minecraft.player;
+    Window window = minecraft.getWindow();
+    double yawDegrees = 0.0d;
+    double pitchDegrees = 0.0d;
+    if (player != null) {
+      yawDegrees = player.getYRot();
+      pitchDegrees = player.getXRot();
+    }
+    Long gameTick = null;
+    if (minecraft.level != null) {
+      gameTick = minecraft.level.getGameTime();
+    }
+
+    return new InputEnvironment(
+        ClientConnectionMode.current(),
+        screen != null,
+        screen instanceof ChatScreen,
+        player != null,
+        window.getGuiScaledWidth(),
+        window.getGuiScaledHeight(),
+        minecraft.options.sensitivity().get(),
+        yawDegrees,
+        pitchDegrees,
+        ScreenStateCapture.captureCursor(minecraft),
+        gameTick);
+  }
+
+  @Override
+  public void deliver(InputDelivery delivery) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (!onClientThread(minecraft)) {
+      return;
+    }
+
+    Screen screen = minecraft.screen;
+    if (screen != null && deliverToScreen(screen, delivery)) {
+      return;
+    }
+    if (delivery instanceof InputDelivery.BoundKey boundKey) {
+      KeyMapping.set(keyboardKey(boundKey.keyCode()), boundKey.pressed());
+      return;
+    }
+    if (delivery instanceof InputDelivery.BoundKeyClick boundKeyClick) {
+      KeyMapping.click(keyboardKey(boundKeyClick.keyCode()));
+      return;
+    }
+    if (delivery instanceof InputDelivery.BoundMouseButton boundMouseButton) {
+      KeyMapping.set(mouseKey(boundMouseButton.button()), boundMouseButton.pressed());
+      return;
+    }
+    if (delivery instanceof InputDelivery.BoundMouseButtonClick boundMouseButtonClick) {
+      KeyMapping.click(mouseKey(boundMouseButtonClick.button()));
+      return;
+    }
+    if (delivery instanceof InputDelivery.PlayerControlState playerControlState) {
+      keyMappingFor(minecraft.options, playerControlState.control())
+          .setDown(playerControlState.pressed());
+      return;
+    }
+    if (delivery instanceof InputDelivery.ReleaseAllBindings) {
+      KeyMapping.releaseAll();
+      return;
+    }
+    if (delivery instanceof InputDelivery.PauseGame) {
+      minecraft.pauseGame(false);
+      return;
+    }
+
+    deliverToPlayer(minecraft.player, delivery);
+  }
+}

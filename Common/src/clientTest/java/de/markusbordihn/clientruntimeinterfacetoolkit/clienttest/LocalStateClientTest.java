@@ -96,14 +96,14 @@ class LocalStateClientTest {
   }
 
   private static void requireObservedChange(JsonObject changed, String missingChange) {
-    if (ClientScenarios.isRequested()) {
+    if (ClientScenarios.requested().observableChanges()) {
       Assertions.assertNotNull(changed, missingChange);
       return;
     }
 
     Assumptions.assumeTrue(
         changed != null,
-        missingChange + " Without a scenario the client idles and nothing can move on its own.");
+        missingChange + " Only a scenario that acts on its own moves the client by itself.");
   }
 
   private static void assertScenarioHotbar(JsonObject result, ClientScenario scenario) {
@@ -232,10 +232,10 @@ class LocalStateClientTest {
   @Test
   @DisplayName("TC-006 The hotbar reports exactly the items the client test scenario placed")
   void hotbarReportsTheScenarioItems() throws InterruptedException {
-    ClientScenario scenario = ClientScenarios.requested();
-    Assumptions.assumeFalse(
-        scenario.hotbar().isEmpty(),
-        "No client test scenario is running, start one with -D"
+    ClientScenario scenario = ClientScenarios.HOTBAR;
+    Assumptions.assumeTrue(
+        scenario.equals(ClientScenarios.requested()),
+        "The hotbar client test scenario is not running, start it with -D"
             + ClientScenarios.SCENARIO_PROPERTY
             + "="
             + ClientScenarios.HOTBAR.id());

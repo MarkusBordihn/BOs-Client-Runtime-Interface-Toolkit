@@ -51,12 +51,12 @@ public final class ClientEventHandler {
 
   @SubscribeEvent
   public static void onRenderGui(RenderGuiEvent.Post event) {
-    ClientEvents.handleRenderFrameEvent();
+    ClientEvents.handleRenderHudEvent(event.getGuiGraphics());
   }
 
   @SubscribeEvent
   public static void onScreenRender(ScreenEvent.Render.Post event) {
-    ClientEvents.handleRenderFrameEvent();
+    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics());
   }
 
   @SubscribeEvent

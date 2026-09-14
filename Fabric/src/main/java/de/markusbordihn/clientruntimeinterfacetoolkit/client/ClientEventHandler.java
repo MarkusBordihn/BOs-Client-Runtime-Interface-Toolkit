@@ -34,12 +34,12 @@ public final class ClientEventHandler {
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
 
     HudRenderCallback.EVENT.register(
-        (guiGraphics, tickDelta) -> ClientEvents.handleRenderFrameEvent());
+        (guiGraphics, tickDelta) -> ClientEvents.handleRenderHudEvent(guiGraphics));
     ScreenEvents.AFTER_INIT.register(
         (client, screen, scaledWidth, scaledHeight) ->
             ScreenEvents.afterRender(screen)
                 .register(
                     (renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
-                        ClientEvents.handleRenderFrameEvent()));
+                        ClientEvents.handleRenderScreenEvent(guiGraphics)));
   }
 }

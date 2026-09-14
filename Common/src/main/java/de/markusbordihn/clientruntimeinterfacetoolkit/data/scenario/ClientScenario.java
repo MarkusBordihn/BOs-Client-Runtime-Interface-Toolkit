@@ -22,7 +22,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario;
 import java.util.List;
 
 public record ClientScenario(
-    String id, String levelName, long levelSeed, int selectedSlot, List<ScenarioSlot> hotbar) {
+    String id,
+    String levelName,
+    long levelSeed,
+    int selectedSlot,
+    List<ScenarioSlot> hotbar,
+    boolean observableChanges) {
 
-  public static final ClientScenario EMPTY = new ClientScenario("", "", 0L, 0, List.of());
+  public static final ClientScenario EMPTY = new ClientScenario("", "", 0L, 0, List.of(), false);
 }
