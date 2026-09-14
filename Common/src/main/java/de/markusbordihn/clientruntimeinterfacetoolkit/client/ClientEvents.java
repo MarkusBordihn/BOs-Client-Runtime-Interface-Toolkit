@@ -34,7 +34,9 @@ public final class ClientEvents {
 
   public static void handleClientStartedEvent(Minecraft client) {
     ClientRuntimeToolkitManager.start(
-        RenderFrameCapture::capture, config -> new MinecraftInputGateway());
+        RenderFrameCapture::capture,
+        MinecraftScreenInspector::inspect,
+        config -> new MinecraftInputGateway());
     ClientScenarioRunner.start();
   }
 

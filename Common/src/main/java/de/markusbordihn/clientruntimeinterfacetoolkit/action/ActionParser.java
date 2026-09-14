@@ -24,6 +24,11 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
@@ -32,8 +37,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
@@ -47,6 +54,7 @@ public final class ActionParser {
   public static final int MAX_HOLD_TICKS = 200;
 
   private static final String PARAM_KEY = "key";
+  private static final String PARAM_BINDING = "binding";
   private static final String PARAM_ACTION = "action";
   private static final String PARAM_MODIFIERS = "modifiers";
   private static final String PARAM_HOLD_TICKS = "holdTicks";
@@ -67,15 +75,41 @@ public final class ActionParser {
   private static final String PARAM_SPRINT = "sprint";
   private static final String PARAM_TICKS = "ticks";
   private static final String PARAM_SLOT = "slot";
+  private static final String PARAM_ID = "id";
+  private static final String PARAM_TRANSLATION_KEY = "translationKey";
+  private static final String PARAM_TARGET = "target";
+  private static final String PARAM_WAIT_TICKS = "waitTicks";
+  private static final String PARAM_CLEAR = "clear";
+  private static final String PARAM_SUBMIT = "submit";
+  private static final String WIDGET_TARGET_PARAMETERS =
+      "id, text, translationKey, slot or x and y";
+  private static final String EDIT_BOX_TARGET_PARAMETERS = "id, translationKey, slot or x and y";
 
   private ActionParser() {}
 
   public static ClientAction keyInput(JsonObject params) {
-    String keyName = requiredString(params, PARAM_KEY).toLowerCase(Locale.ROOT);
+    boolean hasKey = !isAbsent(params, PARAM_KEY);
+    boolean hasBinding = !isAbsent(params, PARAM_BINDING);
+    if (hasKey == hasBinding) {
+      throw new IllegalArgumentException(
+          "Exactly one of the parameters " + PARAM_KEY + " or " + PARAM_BINDING + " is required.");
+    }
     KeyAction keyAction = enumParam(params, PARAM_ACTION, KeyAction.TAP);
+    if (hasBinding) {
+      return new KeyInputAction(
+          requiredString(params, PARAM_BINDING),
+          KeyNames.UNKNOWN_GLFW_KEY_CODE,
+          KeySource.BINDING,
+          keyAction,
+          modifiers(params),
+          holdTicks(params, keyAction == KeyAction.PRESS));
+    }
+
+    String keyName = requiredString(params, PARAM_KEY).toLowerCase(Locale.ROOT);
     return new KeyInputAction(
         keyName,
         KeyNames.glfwCodeOf(keyName),
+        KeySource.PHYSICAL,
         keyAction,
         modifiers(params),
         holdTicks(params, keyAction == KeyAction.PRESS));
@@ -145,6 +179,140 @@ public final class ActionParser {
 
   public static ClientAction releaseAll(JsonObject params) {
     return ReleaseAllAction.INSTANCE;
+  }
+
+  public static ClientAction guiClick(JsonObject params) {
+    return new GuiClickAction(
+        clickTarget(params),
+        enumParam(params, PARAM_BUTTON, MouseButton.LEFT),
+        modifiers(params),
+        waitTicks(params));
+  }
+
+  public static ClientAction guiHover(JsonObject params) {
+    return new GuiHoverAction(clickTarget(params), waitTicks(params));
+  }
+
+  public static ClientAction guiType(JsonObject params) {
+    String text = withoutControlCharacters(optionalString(params, PARAM_TEXT));
+    if (text.codePointCount(0, text.length()) > TextInputAction.MAX_CODE_POINTS) {
+      throw new IllegalArgumentException(
+          "Parameter text must not exceed "
+              + TextInputAction.MAX_CODE_POINTS
+              + " characters but was longer.");
+    }
+
+    return new GuiTypeAction(
+        typeTarget(params),
+        text,
+        optionalBoolean(params, PARAM_CLEAR),
+        optionalBoolean(params, PARAM_SUBMIT),
+        waitTicks(params));
+  }
+
+  public static ClientAction guiClose(JsonObject params) {
+    return new GuiCloseAction(waitTicks(params));
+  }
+
+  private static WidgetTarget clickTarget(JsonObject params) {
+    if (isAbsent(params, PARAM_TARGET)) {
+      return widgetTarget(params);
+    }
+    if (!identifyingTargets(params).isEmpty() || !isAbsent(params, PARAM_TEXT)) {
+      throw new IllegalArgumentException(
+          "Parameter "
+              + PARAM_TARGET
+              + " must not be combined with "
+              + WIDGET_TARGET_PARAMETERS
+              + ".");
+    }
+
+    return widgetTarget(targetObject(params));
+  }
+
+  private static WidgetTarget typeTarget(JsonObject params) {
+    if (isAbsent(params, PARAM_TARGET)) {
+      return editBoxTarget(params);
+    }
+    if (!identifyingTargets(params).isEmpty()) {
+      throw new IllegalArgumentException(
+          "Parameter "
+              + PARAM_TARGET
+              + " must not be combined with "
+              + EDIT_BOX_TARGET_PARAMETERS
+              + ".");
+    }
+
+    return widgetTarget(targetObject(params));
+  }
+
+  private static JsonObject targetObject(JsonObject params) {
+    JsonElement value = params.get(PARAM_TARGET);
+    if (!value.isJsonObject()) {
+      throw new IllegalArgumentException("Parameter " + PARAM_TARGET + " must be an object.");
+    }
+
+    return value.getAsJsonObject();
+  }
+
+  private static WidgetTarget widgetTarget(JsonObject params) {
+    List<WidgetTarget> targets = identifyingTargets(params);
+    if (!isAbsent(params, PARAM_TEXT)) {
+      targets.add(new WidgetTarget.ByText(requiredString(params, PARAM_TEXT)));
+    }
+    if (targets.isEmpty()) {
+      throw new IllegalArgumentException(
+          "One of the parameters " + WIDGET_TARGET_PARAMETERS + " is required.");
+    }
+    if (targets.size() > 1) {
+      throw new IllegalArgumentException(
+          "Only one of the parameters " + WIDGET_TARGET_PARAMETERS + " is allowed.");
+    }
+
+    return targets.get(0);
+  }
+
+  private static WidgetTarget editBoxTarget(JsonObject params) {
+    List<WidgetTarget> targets = identifyingTargets(params);
+    if (targets.size() > 1) {
+      throw new IllegalArgumentException(
+          "Only one of the parameters " + EDIT_BOX_TARGET_PARAMETERS + " is allowed.");
+    }
+
+    return targets.isEmpty() ? null : targets.get(0);
+  }
+
+  private static List<WidgetTarget> identifyingTargets(JsonObject params) {
+    List<WidgetTarget> targets = new ArrayList<>();
+    if (!isAbsent(params, PARAM_ID)) {
+      targets.add(new WidgetTarget.ById(requiredString(params, PARAM_ID)));
+    }
+    if (!isAbsent(params, PARAM_TRANSLATION_KEY)) {
+      targets.add(new WidgetTarget.ByTranslationKey(requiredString(params, PARAM_TRANSLATION_KEY)));
+    }
+    if (!isAbsent(params, PARAM_SLOT)) {
+      targets.add(new WidgetTarget.BySlot(boundedInt(params, PARAM_SLOT, 0, Integer.MAX_VALUE)));
+    }
+    if (!isAbsent(params, PARAM_X) || !isAbsent(params, PARAM_Y)) {
+      targets.add(
+          new WidgetTarget.ByPosition(
+              requiredDouble(params, PARAM_X), requiredDouble(params, PARAM_Y)));
+    }
+
+    return targets;
+  }
+
+  private static int waitTicks(JsonObject params) {
+    return optionalBoundedInt(
+        params, PARAM_WAIT_TICKS, GuiAction.DEFAULT_WAIT_TICKS, 0, GuiAction.MAX_WAIT_TICKS);
+  }
+
+  private static String optionalString(JsonObject params, String name) {
+    if (isAbsent(params, name)) {
+      return "";
+    }
+
+    return requiredString(params, name);
   }
 
   private static <E extends Enum<E> & WireNamed> E enumParam(

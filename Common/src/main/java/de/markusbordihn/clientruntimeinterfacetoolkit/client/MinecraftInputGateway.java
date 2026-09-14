@@ -25,14 +25,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.inventory.ClickType;
 
 public final class MinecraftInputGateway implements InputGateway {
+
+  private static final String KEY_BINDING_NAME_PREFIX = "key.";
 
   private static boolean onClientThread(Minecraft minecraft) {
     return minecraft != null && minecraft.isSameThread();
@@ -76,6 +81,22 @@ public final class MinecraftInputGateway implements InputGateway {
     return false;
   }
 
+  private static void deliverToContainer(
+      Minecraft minecraft, InputDelivery.ContainerSlotClick slotClick) {
+    if (!(minecraft.screen instanceof AbstractContainerScreen<?> containerScreen)
+        || minecraft.gameMode == null
+        || minecraft.player == null) {
+      return;
+    }
+
+    minecraft.gameMode.handleInventoryMouseClick(
+        containerScreen.getMenu().containerId,
+        slotClick.slotIndex(),
+        slotClick.button(),
+        slotClick.quickMove() ? ClickType.QUICK_MOVE : ClickType.PICKUP,
+        minecraft.player);
+  }
+
   private static void deliverToPlayer(LocalPlayer player, InputDelivery delivery) {
     if (player == null) {
       return;
@@ -114,6 +135,20 @@ public final class MinecraftInputGateway implements InputGateway {
     return InputConstants.Type.MOUSE.getOrCreate(button);
   }
 
+  private static boolean namesBinding(KeyMapping keyMapping, String bindingName) {
+    String name = keyMapping.getName();
+    return name.equals(bindingName) || name.equals(KEY_BINDING_NAME_PREFIX + bindingName);
+  }
+
+  private static int keyboardCodeOf(KeyMapping keyMapping) {
+    InputConstants.Key key = InputConstants.getKey(keyMapping.saveString());
+    if (key.getType() != InputConstants.Type.KEYSYM) {
+      return KeyNames.UNKNOWN_GLFW_KEY_CODE;
+    }
+
+    return key.getValue();
+  }
+
   @Override
   public InputEnvironment environment() {
     Minecraft minecraft = Minecraft.getInstance();
@@ -150,9 +185,30 @@ public final class MinecraftInputGateway implements InputGateway {
   }
 
   @Override
+  public int resolveKeyBinding(String bindingName) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (!onClientThread(minecraft)) {
+      return KeyNames.UNKNOWN_GLFW_KEY_CODE;
+    }
+
+    for (KeyMapping keyMapping : minecraft.options.keyMappings) {
+      if (namesBinding(keyMapping, bindingName)) {
+        return keyboardCodeOf(keyMapping);
+      }
+    }
+
+    return KeyNames.UNKNOWN_GLFW_KEY_CODE;
+  }
+
+  @Override
   public void deliver(InputDelivery delivery) {
     Minecraft minecraft = Minecraft.getInstance();
     if (!onClientThread(minecraft)) {
+      return;
+    }
+
+    if (delivery instanceof InputDelivery.ContainerSlotClick containerSlotClick) {
+      deliverToContainer(minecraft, containerSlotClick);
       return;
     }
 

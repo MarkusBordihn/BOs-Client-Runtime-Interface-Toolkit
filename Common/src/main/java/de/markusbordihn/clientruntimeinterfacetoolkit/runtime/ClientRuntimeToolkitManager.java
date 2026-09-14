@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverla
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
@@ -57,7 +58,9 @@ public final class ClientRuntimeToolkitManager {
   private ClientRuntimeToolkitManager() {}
 
   public static synchronized void start(
-      FrameSource frameSource, Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
+      FrameSource frameSource,
+      ScreenInspector screenInspector,
+      Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
       return;
@@ -82,7 +85,7 @@ public final class ClientRuntimeToolkitManager {
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
 
     ToolkitServices startedServices =
-        ToolkitServices.create(config, frameSource, inputGatewayFactory);
+        ToolkitServices.create(config, frameSource, screenInspector, inputGatewayFactory);
     SessionSecret sessionSecret = SessionSecret.generate();
     services = startedServices;
 

@@ -19,12 +19,21 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import java.util.Objects;
 import java.util.Set;
 
 public record InputContext(
-    InputEnvironment environment, CursorSnapshot cursor, Set<HeldInputKey> heldInputs) {
+    InputEnvironment environment,
+    CursorSnapshot cursor,
+    Set<HeldInputKey> heldInputs,
+    GuiSnapshot gui) {
+
+  public InputContext(
+      InputEnvironment environment, CursorSnapshot cursor, Set<HeldInputKey> heldInputs) {
+    this(environment, cursor, heldInputs, null);
+  }
 
   public InputContext {
     Objects.requireNonNull(environment, "environment");

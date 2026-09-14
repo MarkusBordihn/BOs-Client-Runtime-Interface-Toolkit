@@ -42,6 +42,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   private static final int MAXIMUM_ACTION_QUEUE_CAPACITY = 256;
   private static final int MINIMUM_ACTION_DEADLINE_MILLIS = 50;
   private static final int MAXIMUM_ACTION_DEADLINE_MILLIS = 10000;
+  private static final int MINIMUM_GUI_MAX_WIDGETS = 16;
+  private static final int MAXIMUM_GUI_MAX_WIDGETS = 4096;
+  private static final int MINIMUM_GUI_MAX_DEPTH = 1;
+  private static final int MAXIMUM_GUI_MAX_DEPTH = 32;
 
   private static final String HEADER =
       """
@@ -95,6 +99,9 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       # action_queue_capacity            Pending input actions across all sessions, 1 to 256.
       # action_deadline_millis           Drops a queued action that did not run in time, 50 to
       #                                  10000.
+      # gui_max_widgets                  Widgets reported per screen inspection, 16 to 4096. A
+      #                                  larger screen is cut off and marked as truncated.
+      # gui_max_depth                    Nesting levels an inspection may walk, 1 to 32.
       """;
 
   private ToolkitConfigLoader() {
@@ -279,6 +286,18 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         defaults.actionDeadlineMillis(),
         MINIMUM_ACTION_DEADLINE_MILLIS,
         MAXIMUM_ACTION_DEADLINE_MILLIS);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_GUI_MAX_WIDGETS,
+        defaults.guiMaxWidgets(),
+        MINIMUM_GUI_MAX_WIDGETS,
+        MAXIMUM_GUI_MAX_WIDGETS);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_GUI_MAX_DEPTH,
+        defaults.guiMaxDepth(),
+        MINIMUM_GUI_MAX_DEPTH,
+        MAXIMUM_GUI_MAX_DEPTH);
     return new ToolkitConfig(properties);
   }
 

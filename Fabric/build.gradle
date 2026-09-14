@@ -81,6 +81,16 @@ publishing {
       artifactId project.archivesBaseName
       version project.version
       from components.java
+
+      // Common is compiled into this jar and never published on its own, so a consumer would only
+      // fail to resolve the project dependency.
+      pom.withXml {
+        asNode().dependencies.dependency.findAll {
+          it.artifactId.text() == project(':Common').name
+        }.each {
+          it.parent().remove(it)
+        }
+      }
     }
   }
 }

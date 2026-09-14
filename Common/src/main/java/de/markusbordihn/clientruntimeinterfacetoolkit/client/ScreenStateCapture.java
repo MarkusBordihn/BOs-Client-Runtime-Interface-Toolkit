@@ -47,7 +47,7 @@ public final class ScreenStateCapture {
         className,
         ScreenSnapshot.identifierFor(className),
         screen.getTitle().getString(),
-        titleKey(screen.getTitle()),
+        translationKeyOf(screen.getTitle()),
         screen.isPauseScreen(),
         screen instanceof AbstractContainerScreen<?>);
   }
@@ -78,7 +78,7 @@ public final class ScreenStateCapture {
         CoordinateSpace.GUI);
   }
 
-  private static String titleKey(Component title) {
+  static String translationKeyOf(Component title) {
     if (title.getContents() instanceof TranslatableContents translatable) {
       return translatable.getKey();
     }

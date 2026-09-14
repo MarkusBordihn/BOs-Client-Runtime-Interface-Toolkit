@@ -21,6 +21,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
@@ -30,6 +34,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
@@ -39,6 +46,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
@@ -46,6 +54,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
@@ -58,14 +67,36 @@ class InputRouterTest {
   private static final int ESCAPE = KeyNames.glfwCodeOf(KeyNames.KEY_ESCAPE);
   private static final int KEY_E = KeyNames.glfwCodeOf("e");
   private static final int LEFT_SHIFT = KeyNames.glfwCodeOf(KeyModifier.SHIFT);
+  private static final int ENTER = KeyNames.glfwCodeOf(KeyNames.KEY_ENTER);
+  private static final int END = KeyNames.glfwCodeOf(KeyNames.KEY_END);
+  private static final int BACKSPACE = KeyNames.glfwCodeOf(KeyNames.KEY_BACKSPACE);
+  private static final WidgetTarget DONE_BUTTON = new WidgetTarget.ById(GuiFixtures.BUTTON_ID);
+  private static final WidgetTarget FILLED_SLOT = new WidgetTarget.BySlot(GuiFixtures.FILLED_SLOT);
+  private static final double BUTTON_CENTER_X = GuiFixtures.BUTTON_BOUNDS.centerX();
+  private static final double BUTTON_CENTER_Y = GuiFixtures.BUTTON_BOUNDS.centerY();
 
   private static KeyInputAction key(String keyName, int keyCode, KeyAction keyAction) {
-    return new KeyInputAction(keyName, keyCode, keyAction, List.of(), 0);
+    return new KeyInputAction(keyName, keyCode, KeySource.PHYSICAL, keyAction, List.of(), 0);
+  }
+
+  private static KeyInputAction binding(String bindingName, int keyCode) {
+    return new KeyInputAction(bindingName, keyCode, KeySource.BINDING, KeyAction.TAP, List.of(), 0);
+  }
+
+  private static GuiClickAction click(WidgetTarget target, List<KeyModifier> modifiers) {
+    return new GuiClickAction(target, MouseButton.LEFT, modifiers, 0);
   }
 
   private static InputPlan route(ClientAction action, InputEnvironment environment) {
     return InputRouter.route(
         action, new InputContext(environment, environment.mouseCursor(), Set.of()));
+  }
+
+  private static InputPlan routeGui(ClientAction action, GuiSnapshot gui) {
+    InputEnvironment environment = InputFixtures.screen();
+
+    return InputRouter.route(
+        action, new InputContext(environment, environment.mouseCursor(), Set.of(), gui));
   }
 
   @Test
@@ -150,6 +181,24 @@ class InputRouterTest {
   }
 
   @Test
+  @DisplayName("Refuses a key binding that stayed unresolved and names it")
+  void refusesAnUnresolvedKeyBinding() {
+    InputPlan plan =
+        route(binding("key.chat", KeyNames.UNKNOWN_GLFW_KEY_CODE), InputFixtures.world());
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
+    Assertions.assertTrue(plan.refusal().message().contains("key.chat"));
+  }
+
+  @Test
+  @DisplayName("Routes a resolved key binding like the physical key it resolved to")
+  void routesAResolvedKeyBindingLikeThePhysicalKey() {
+    InputPlan plan = route(binding("key.chat", KEY_E), InputFixtures.world());
+    Assertions.assertEquals(
+        route(key("e", KEY_E, KeyAction.TAP), InputFixtures.world()).deliveries(),
+        plan.deliveries());
+  }
+
+  @Test
   @DisplayName("Taps a bound key as press, click and release in the world")
   void tapsABoundKeyInTheWorld() {
     InputPlan plan = route(key("e", KEY_E, KeyAction.TAP), InputFixtures.world());
@@ -166,7 +215,8 @@ class InputRouterTest {
   @DisplayName("Wraps a bound key press into its modifier keys")
   void wrapsABoundKeyIntoItsModifiers() {
     KeyInputAction action =
-        new KeyInputAction("e", KEY_E, KeyAction.TAP, List.of(KeyModifier.SHIFT), 0);
+        new KeyInputAction(
+            "e", KEY_E, KeySource.PHYSICAL, KeyAction.TAP, List.of(KeyModifier.SHIFT), 0);
     InputPlan plan = route(action, InputFixtures.world());
     Assertions.assertEquals(
         List.of(
@@ -181,7 +231,8 @@ class InputRouterTest {
   @Test
   @DisplayName("Registers a release for a bound key press that is held")
   void registersAReleaseForAHeldBoundKey() {
-    KeyInputAction action = new KeyInputAction("e", KEY_E, KeyAction.PRESS, List.of(), 5);
+    KeyInputAction action =
+        new KeyInputAction("e", KEY_E, KeySource.PHYSICAL, KeyAction.PRESS, List.of(), 5);
     InputPlan plan = route(action, InputFixtures.world());
     Assertions.assertEquals(
         List.of(
@@ -193,7 +244,8 @@ class InputRouterTest {
   @Test
   @DisplayName("Registers a release for a screen key press that is held")
   void registersAReleaseForAHeldScreenKey() {
-    KeyInputAction action = new KeyInputAction("e", KEY_E, KeyAction.PRESS, List.of(), 5);
+    KeyInputAction action =
+        new KeyInputAction("e", KEY_E, KeySource.PHYSICAL, KeyAction.PRESS, List.of(), 5);
     InputPlan plan = route(action, InputFixtures.screen());
     Assertions.assertEquals(
         List.of(
@@ -485,5 +537,180 @@ class InputRouterTest {
   void releasesEveryBinding() {
     InputPlan plan = route(ReleaseAllAction.INSTANCE, InputFixtures.menu());
     Assertions.assertEquals(List.of(new InputDelivery.ReleaseAllBindings()), plan.deliveries());
+  }
+
+  @Test
+  @DisplayName("Refuses a GUI action while no screen is open")
+  void refusesAGuiActionWithoutAnOpenScreen() {
+    InputPlan plan = routeGui(new GuiCloseAction(0), GuiFixtures.closed());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Closes an open screen with escape")
+  void closesAnOpenScreenWithEscape() {
+    InputPlan plan = routeGui(new GuiCloseAction(0), GuiFixtures.screen());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenKey(ESCAPE, 0, 0, true),
+            new InputDelivery.ScreenKey(ESCAPE, 0, 0, false)),
+        plan.deliveries());
+  }
+
+  @Test
+  @DisplayName("Refuses to close a screen that ignores escape")
+  void refusesToCloseAScreenThatIgnoresEscape() {
+    InputPlan plan = routeGui(new GuiCloseAction(0), GuiFixtures.unclosableScreen());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Clicks a widget at the center of its bounds")
+  void clicksAWidgetAtItsCenter() {
+    InputPlan plan = routeGui(click(DONE_BUTTON, List.of()), GuiFixtures.screen());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenMouseMove(BUTTON_CENTER_X, BUTTON_CENTER_Y),
+            new InputDelivery.ScreenMouseButton(
+                BUTTON_CENTER_X, BUTTON_CENTER_Y, MouseButton.LEFT.code(), true),
+            new InputDelivery.ScreenMouseButton(
+                BUTTON_CENTER_X, BUTTON_CENTER_Y, MouseButton.LEFT.code(), false)),
+        plan.deliveries());
+    Assertions.assertEquals(GuiFixtures.BUTTON_ID, plan.target().id());
+    Assertions.assertEquals(
+        new CursorSnapshot(BUTTON_CENTER_X, BUTTON_CENTER_Y, CoordinateSpace.GUI), plan.cursor());
+  }
+
+  @Test
+  @DisplayName("Holds the modifier keys down around a widget click")
+  void holdsTheModifiersAroundAWidgetClick() {
+    InputPlan plan = routeGui(click(DONE_BUTTON, List.of(KeyModifier.SHIFT)), GuiFixtures.screen());
+    Assertions.assertEquals(
+        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, KeyModifier.SHIFT.glfwModifierBit(), true),
+        plan.deliveries().get(1));
+    Assertions.assertEquals(
+        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, 0, false), plan.deliveries().get(4));
+  }
+
+  @Test
+  @DisplayName("Refuses a click on a disabled widget")
+  void refusesAClickOnADisabledWidget() {
+    InputPlan plan =
+        routeGui(
+            click(new WidgetTarget.ById(GuiFixtures.DISABLED_BUTTON_ID), List.of()),
+            GuiFixtures.screen());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Sends a container slot click through the menu instead of the screen")
+  void clicksAContainerSlotThroughTheMenu() {
+    InputPlan plan = routeGui(click(FILLED_SLOT, List.of()), GuiFixtures.container());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ContainerSlotClick(
+                GuiFixtures.FILLED_SLOT, MouseButton.LEFT.code(), false)),
+        plan.deliveries());
+  }
+
+  @Test
+  @DisplayName("Turns a shift click on a container slot into a quick move")
+  void quickMovesAContainerSlotOnShiftClick() {
+    InputPlan plan =
+        routeGui(click(FILLED_SLOT, List.of(KeyModifier.SHIFT)), GuiFixtures.container());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ContainerSlotClick(
+                GuiFixtures.FILLED_SLOT, MouseButton.LEFT.code(), true)),
+        plan.deliveries());
+  }
+
+  @Test
+  @DisplayName("Refuses a container slot click with a modifier other than shift")
+  void refusesAnUnsupportedModifierOnASlotClick() {
+    InputPlan plan =
+        routeGui(click(FILLED_SLOT, List.of(KeyModifier.CONTROL)), GuiFixtures.container());
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Hovers a widget by moving the cursor onto it")
+  void hoversAWidgetByMovingTheCursor() {
+    InputPlan plan = routeGui(new GuiHoverAction(DONE_BUTTON, 0), GuiFixtures.screen());
+    Assertions.assertEquals(
+        List.of(new InputDelivery.ScreenMouseMove(BUTTON_CENTER_X, BUTTON_CENTER_Y)),
+        plan.deliveries());
+    Assertions.assertEquals(GuiFixtures.BUTTON_ID, plan.target().id());
+  }
+
+  @Test
+  @DisplayName("Refuses to hover a container slot because it has no screen bounds")
+  void refusesToHoverAContainerSlot() {
+    InputPlan plan = routeGui(new GuiHoverAction(FILLED_SLOT, 0), GuiFixtures.container());
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Types into the focused edit box when no target is given")
+  void typesIntoTheFocusedEditBox() {
+    InputPlan plan = routeGui(new GuiTypeAction(null, "hi", false, false, 0), GuiFixtures.screen());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenCharacter('h', 0), new InputDelivery.ScreenCharacter('i', 0)),
+        plan.deliveries());
+    Assertions.assertEquals(GuiFixtures.FOCUSED_EDIT_BOX_ID, plan.target().id());
+  }
+
+  @Test
+  @DisplayName("Clears an edit box with end and one backspace per character")
+  void clearsAnEditBoxBeforeTyping() {
+    WidgetTarget target = new WidgetTarget.ById(GuiFixtures.FOCUSED_EDIT_BOX_ID);
+    InputPlan plan = routeGui(new GuiTypeAction(target, "", true, false, 0), GuiFixtures.screen());
+    List<InputDelivery> expected = new ArrayList<>();
+    expected.add(new InputDelivery.ScreenKey(END, 0, 0, true));
+    expected.add(new InputDelivery.ScreenKey(END, 0, 0, false));
+    for (int i = 0; i < GuiFixtures.FOCUSED_EDIT_BOX_VALUE.length(); i++) {
+      expected.add(new InputDelivery.ScreenKey(BACKSPACE, 0, 0, true));
+      expected.add(new InputDelivery.ScreenKey(BACKSPACE, 0, 0, false));
+    }
+    Assertions.assertEquals(expected, plan.deliveries());
+  }
+
+  @Test
+  @DisplayName("Clicks an edit box that is not focused before typing into it")
+  void clicksAnUnfocusedEditBoxBeforeTyping() {
+    WidgetTarget target = new WidgetTarget.ById(GuiFixtures.EDIT_BOX_ID);
+    double x = GuiFixtures.EDIT_BOX_BOUNDS.centerX();
+    double y = GuiFixtures.EDIT_BOX_BOUNDS.centerY();
+    InputPlan plan =
+        routeGui(new GuiTypeAction(target, "a", false, false, 0), GuiFixtures.screen());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenMouseMove(x, y),
+            new InputDelivery.ScreenMouseButton(x, y, MouseButton.LEFT.code(), true),
+            new InputDelivery.ScreenMouseButton(x, y, MouseButton.LEFT.code(), false),
+            new InputDelivery.ScreenCharacter('a', 0)),
+        plan.deliveries());
+    Assertions.assertEquals(new CursorSnapshot(x, y, CoordinateSpace.GUI), plan.cursor());
+  }
+
+  @Test
+  @DisplayName("Presses enter after the text when the action asks to submit")
+  void submitsWithEnterAfterTyping() {
+    InputPlan plan = routeGui(new GuiTypeAction(null, "a", false, true, 0), GuiFixtures.screen());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenCharacter('a', 0),
+            new InputDelivery.ScreenKey(ENTER, 0, 0, true),
+            new InputDelivery.ScreenKey(ENTER, 0, 0, false)),
+        plan.deliveries());
+  }
+
+  @Test
+  @DisplayName("Refuses to type into a widget that is not a text field")
+  void refusesToTypeIntoANonTextWidget() {
+    InputPlan plan =
+        routeGui(new GuiTypeAction(DONE_BUTTON, "a", false, false, 0), GuiFixtures.screen());
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
   }
 }

@@ -69,6 +69,14 @@ public final class ToolkitCapabilities {
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
 
+  public static final Capability STATE_GUI =
+      new Capability(
+          "state.gui",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
   public static final Capability CAPTURE_SCREENSHOT =
       new Capability(
           "capture.screenshot",
@@ -125,6 +133,14 @@ public final class ToolkitCapabilities {
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
 
+  public static final Capability GUI_INTERACT =
+      new Capability(
+          "gui.interact",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
   public static final Capability CONTROL_RELEASE =
       new Capability(
           "control.release",
@@ -140,6 +156,7 @@ public final class ToolkitCapabilities {
           STATE_HOTBAR_SELF,
           STATE_PROFILE_SELF,
           STATE_SCREEN,
+          STATE_GUI,
           CAPTURE_SCREENSHOT);
 
   public static final List<Capability> CONTROLLING =
@@ -150,6 +167,7 @@ public final class ToolkitCapabilities {
           CAMERA_LOOK,
           CONTROL_PLAYER,
           CONTROL_HOTBAR,
+          GUI_INTERACT,
           CONTROL_RELEASE);
 
   public static final List<Capability> ALL =

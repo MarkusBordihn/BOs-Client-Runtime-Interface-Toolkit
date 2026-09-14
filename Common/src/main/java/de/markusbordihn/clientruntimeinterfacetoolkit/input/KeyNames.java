@@ -29,16 +29,24 @@ public final class KeyNames {
   public static final int UNKNOWN_GLFW_KEY_CODE = -1;
 
   public static final String KEY_ESCAPE = "escape";
+  public static final String KEY_ENTER = "enter";
+  public static final String KEY_END = "end";
+  public static final String KEY_BACKSPACE = "backspace";
   public static final String KEY_FULLSCREEN = "f11";
   public static final String KEY_DEBUG = "f3";
   public static final String KEY_DEBUG_QUICK_ACTION = "f4";
 
   private static final Map<String, Integer> GLFW_CODES_BY_NAME = buildGlfwCodesByName();
+  private static final Map<Integer, String> GLFW_NAMES_BY_CODE = buildGlfwNamesByCode();
 
   private KeyNames() {}
 
   public static int glfwCodeOf(String name) {
     return GLFW_CODES_BY_NAME.getOrDefault(name.toLowerCase(Locale.ROOT), UNKNOWN_GLFW_KEY_CODE);
+  }
+
+  public static String nameOf(int glfwCode) {
+    return GLFW_NAMES_BY_CODE.getOrDefault(glfwCode, "");
   }
 
   public static int glfwCodeOf(KeyModifier modifier) {
@@ -48,6 +56,12 @@ public final class KeyNames {
       case ALT -> glfwCodeOf("left_alt");
       case SUPER -> glfwCodeOf("left_super");
     };
+  }
+
+  private static Map<Integer, String> buildGlfwNamesByCode() {
+    Map<Integer, String> names = new LinkedHashMap<>();
+    GLFW_CODES_BY_NAME.forEach((name, code) -> names.putIfAbsent(code, name));
+    return Map.copyOf(names);
   }
 
   private static Map<String, Integer> buildGlfwCodesByName() {

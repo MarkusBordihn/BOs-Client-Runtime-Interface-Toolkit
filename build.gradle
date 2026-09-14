@@ -256,5 +256,21 @@ subprojects {
     enabled = false
   }
 
+  // Mods and tools on this machine resolve the toolkit from the local Maven repository, so every
+  // build refreshes it there. A finalizer also runs after a failed task, hence the onlyIf: a jar
+  // that did not pass check must not reach the other projects.
+  plugins.withId('maven-publish') {
+    def buildTask = tasks.named('build')
+    def publishLocalTask = tasks.named('publishToMavenLocal')
+    buildTask.configure {
+      finalizedBy publishLocalTask
+    }
+    publishLocalTask.configure {
+      onlyIf {
+        buildTask.get().state.failure == null
+      }
+    }
+  }
+
   tasks.register("prepareKotlinBuildScriptModel") {}
 }

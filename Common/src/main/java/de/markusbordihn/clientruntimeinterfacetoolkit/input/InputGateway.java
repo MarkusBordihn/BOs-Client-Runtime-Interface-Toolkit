@@ -26,5 +26,7 @@ public interface InputGateway {
 
   InputEnvironment environment();
 
+  int resolveKeyBinding(String bindingName);
+
   void deliver(InputDelivery delivery);
 }

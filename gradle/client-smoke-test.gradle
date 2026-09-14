@@ -130,7 +130,8 @@ def registerClientRun = {
       // instead of the main menu, so the tests would never see the menu connection mode. The window
       // size is pinned so a run measures the same GUI space on every machine, and
       // -Pclientruntime.windowWidth, -Pclientruntime.windowHeight and -Pclientruntime.guiScale
-      // drive a single run at another resolution by hand.
+      // drive a single run at another resolution by hand. A run that is killed before the focus
+      // guard restores pauseOnLostFocus leaves the suppressed value behind, so it is pinned back.
       def window = requestedWindow(runWindow)
       def optionsFile = new File(clientRunDirectory, 'options.txt')
       def options = optionsFile.isFile()
@@ -140,6 +141,7 @@ def registerClientRun = {
           : [:]
       options.putAll(
           onboardAccessibility: 'false',
+          pauseOnLostFocus: vanillaPausePreference,
           overrideWidth: Integer.toString(window.width),
           overrideHeight: Integer.toString(window.height),
           guiScale: Integer.toString(window.guiScale))
@@ -243,6 +245,17 @@ def registerClientRun = {
 
       if (sessionFile.isFile()) {
         failures << "${sessionFile} still exists, the client did not remove it on stop.".toString()
+      }
+
+      def leftOverOptionsFile = new File(clientRunDirectory, 'options.txt')
+      if (leftOverOptionsFile.isFile()) {
+        def leftOverPreference = leftOverOptionsFile.readLines().findResult { line ->
+          line.startsWith('pauseOnLostFocus:') ? line.substring(line.indexOf(':') + 1) : null
+        }
+        if (leftOverPreference != null && leftOverPreference != vanillaPausePreference) {
+          failures << ("The run directory kept pauseOnLostFocus:${leftOverPreference} instead of"
+              + " ${vanillaPausePreference}, so the suppressed value was persisted.").toString()
+        }
       }
 
       if (!clientLogFile.isFile()) {

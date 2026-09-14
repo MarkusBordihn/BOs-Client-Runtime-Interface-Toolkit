@@ -21,19 +21,31 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import java.util.List;
 import java.util.Objects;
 
 public record KeyInputAction(
-    String keyName, int keyCode, KeyAction keyAction, List<KeyModifier> modifiers, int holdTicks)
+    String keyName,
+    int keyCode,
+    KeySource keySource,
+    KeyAction keyAction,
+    List<KeyModifier> modifiers,
+    int holdTicks)
     implements ClientAction {
 
   public static final String COMMAND = "input.key";
 
   public KeyInputAction {
     Objects.requireNonNull(keyName, "keyName");
+    Objects.requireNonNull(keySource, "keySource");
     Objects.requireNonNull(keyAction, "keyAction");
     modifiers = List.copyOf(modifiers);
+  }
+
+  public KeyInputAction withKeyCode(int keyCode) {
+    return new KeyInputAction(
+        this.keyName, keyCode, this.keySource, this.keyAction, this.modifiers, this.holdTicks);
   }
 
   @Override

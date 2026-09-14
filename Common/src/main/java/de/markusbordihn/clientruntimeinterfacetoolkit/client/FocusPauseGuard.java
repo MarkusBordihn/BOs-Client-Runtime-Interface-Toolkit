@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -46,9 +47,15 @@ public final class FocusPauseGuard {
       return;
     }
 
-    Minecraft.getInstance().options.pauseOnLostFocus = playerPreference;
+    Options options = Minecraft.getInstance().options;
+    options.pauseOnLostFocus = playerPreference;
+    overwriteSuppressedValueInOptionsFile(options);
     log.info("Restored pauseOnLostFocus to {}.", playerPreference);
     playerPreference = null;
+  }
+
+  private static void overwriteSuppressedValueInOptionsFile(Options options) {
+    options.save();
   }
 
   private static void suppress() {

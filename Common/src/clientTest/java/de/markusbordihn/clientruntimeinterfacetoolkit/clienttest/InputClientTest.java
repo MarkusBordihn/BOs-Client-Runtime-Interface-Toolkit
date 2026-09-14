@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
@@ -56,6 +57,10 @@ class InputClientTest {
 
   private static final String INVENTORY_SCREEN_ID = "minecraft:inventory";
   private static final String INVENTORY_KEY = "e";
+  private static final String CHAT_SCREEN_ID = "minecraft:chat";
+  private static final String CHAT_BINDING = "key.chat";
+  private static final String CHAT_BINDING_DEFAULT_KEY = "t";
+  private static final String UNBOUND_BINDING = "key.doesnotexist";
 
   private static final int WALK_TICKS = 20;
   private static final int SELECTED_SLOT = 4;
@@ -70,6 +75,7 @@ class InputClientTest {
   private static final double YAW_TOLERANCE_DEGREES = 0.5d;
   private static final double RELATIVE_MOUSE_DELTA = 200.0d;
   private static final double WALKED_DISTANCE_BLOCKS = 1.0d;
+  private static final double TELEPORTED_DISTANCE_BLOCKS = 0.9d;
   private static final double STARTED_DISTANCE_BLOCKS = 0.2d;
   private static final double SETTLED_DISTANCE_BLOCKS = 0.05d;
   private static final double CURSOR_TOLERANCE_PIXELS = 0.5d;
@@ -155,6 +161,10 @@ class InputClientTest {
     return (guiHeight - INVENTORY_GUI_HEIGHT) / 2 + HOTBAR_SLOT_CENTER_Y;
   }
 
+  private static double positionX(JsonObject player) {
+    return player.getAsJsonObject("position").get("x").getAsDouble();
+  }
+
   private static double horizontalDistance(JsonObject player, JsonObject otherPlayer) {
     JsonObject position = player.getAsJsonObject("position");
     JsonObject otherPosition = otherPlayer.getAsJsonObject("position");
@@ -170,9 +180,21 @@ class InputClientTest {
     return params;
   }
 
+  private static JsonObject bindingParams(String bindingName) {
+    JsonObject params = new JsonObject();
+    params.addProperty("binding", bindingName);
+    return params;
+  }
+
   private static JsonObject textParams(String text) {
     JsonObject params = new JsonObject();
     params.addProperty("text", text);
+    return params;
+  }
+
+  private static JsonObject submittedTextParams(String text) {
+    JsonObject params = textParams(text);
+    params.addProperty("submit", true);
     return params;
   }
 
@@ -244,6 +266,52 @@ class InputClientTest {
       Assertions.assertFalse(screen.get("isPauseScreen").getAsBoolean(), screen.toString());
 
       this.closeOpenScreen(webSocket);
+    }
+  }
+
+  @Test
+  @DisplayName("A key binding opens the chat and the submitted command reaches the server")
+  void keyBindingOpensTheChatAndSubmitsACommand() throws IOException, InterruptedException {
+    this.assumeInputScenario();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      this.closeOpenScreen(webSocket);
+
+      JsonObject start = this.playerState(webSocket);
+      JsonObject result =
+          acceptedResult(
+              this.exchange(webSocket, KeyInputAction.COMMAND, bindingParams(CHAT_BINDING)));
+      Assertions.assertEquals(
+          CHAT_BINDING_DEFAULT_KEY, result.get("key").getAsString(), result.toString());
+      this.awaitScreen(
+          webSocket, screen -> CHAT_SCREEN_ID.equals(screenId(screen)), "the chat open");
+
+      acceptedResult(
+          this.exchange(
+              webSocket,
+              GuiTypeAction.COMMAND,
+              submittedTextParams("/" + ClientScenarios.STEP_FORWARD_COMMAND)));
+      this.awaitPlayer(
+          webSocket,
+          player -> positionX(player) - positionX(start) >= TELEPORTED_DISTANCE_BLOCKS,
+          "a player that the command moved along x");
+
+      this.closeOpenScreen(webSocket);
+    }
+  }
+
+  @Test
+  @DisplayName("A key binding no client knows is refused")
+  void unboundKeyBindingIsRefused() throws IOException, InterruptedException {
+    this.assumeInputScenario();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      this.closeOpenScreen(webSocket);
+
+      Assertions.assertEquals(
+          ApiErrorCode.INVALID_PARAMS.name(),
+          errorCode(
+              this.exchange(webSocket, KeyInputAction.COMMAND, bindingParams(UNBOUND_BINDING))));
     }
   }
 

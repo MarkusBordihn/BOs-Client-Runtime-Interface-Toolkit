@@ -56,6 +56,8 @@ public final class ToolkitConfig {
   public static final String KEY_CONTROL_OVERLAY = "control_overlay";
   public static final String KEY_ACTION_QUEUE_CAPACITY = "action_queue_capacity";
   public static final String KEY_ACTION_DEADLINE_MILLIS = "action_deadline_millis";
+  public static final String KEY_GUI_MAX_WIDGETS = "gui_max_widgets";
+  public static final String KEY_GUI_MAX_DEPTH = "gui_max_depth";
   public static final ToolkitConfig DEFAULT = new ToolkitConfig(new Properties());
   private static final Map<String, String> DEFAULT_VALUES = defaultValues();
   private final Properties properties;
@@ -86,6 +88,8 @@ public final class ToolkitConfig {
     values.put(KEY_CONTROL_OVERLAY, ControlOverlayMode.HINT.wireName());
     values.put(KEY_ACTION_QUEUE_CAPACITY, "32");
     values.put(KEY_ACTION_DEADLINE_MILLIS, "2000");
+    values.put(KEY_GUI_MAX_WIDGETS, "500");
+    values.put(KEY_GUI_MAX_DEPTH, "12");
     return Collections.unmodifiableMap(values);
   }
 
@@ -168,6 +172,14 @@ public final class ToolkitConfig {
 
   public int actionDeadlineMillis() {
     return this.intValue(KEY_ACTION_DEADLINE_MILLIS);
+  }
+
+  public int guiMaxWidgets() {
+    return this.intValue(KEY_GUI_MAX_WIDGETS);
+  }
+
+  public int guiMaxDepth() {
+    return this.intValue(KEY_GUI_MAX_DEPTH);
   }
 
   public boolean isLoopbackBindAddress() {

@@ -21,7 +21,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
@@ -29,18 +32,31 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -53,9 +69,37 @@ class ActionRuntimeTest {
       new PlayerMoveAction(1, 0, false, false, false, 20);
   private static final InputDelivery FORWARD_RELEASED =
       new InputDelivery.PlayerControlState(PlayerControl.FORWARD, false);
+  private static final WidgetTarget DONE_BUTTON = new WidgetTarget.ById(GuiFixtures.BUTTON_ID);
+  private static final ClientAction CLICK_DONE =
+      new GuiClickAction(DONE_BUTTON, MouseButton.LEFT, List.of(), 0);
+  private static final String CHAT_BINDING_NAME = "key.chat";
+  private static final String CHAT_KEY_NAME = "t";
+  private static final ClientAction PRESS_CHAT_BINDING =
+      new KeyInputAction(
+          CHAT_BINDING_NAME,
+          KeyNames.UNKNOWN_GLFW_KEY_CODE,
+          KeySource.BINDING,
+          KeyAction.TAP,
+          List.of(),
+          0);
 
   private final RecordingGateway gateway = new RecordingGateway();
+  private final ScreenInspector inspector = query -> this.gui;
+  private GuiSnapshot gui = GuiSnapshot.CLOSED;
   private long nanoTime;
+
+  private static RuntimeSnapshot published(long sequence) {
+    return new RuntimeSnapshot(
+        sequence,
+        Instant.EPOCH,
+        null,
+        ConnectionMode.SINGLEPLAYER,
+        null,
+        null,
+        SnapshotFixtures.titleScreen(),
+        WindowSnapshot.EMPTY,
+        CursorSnapshot.ORIGIN);
+  }
 
   @Test
   @DisplayName("Answers only once the executed action reached a published snapshot")
@@ -67,7 +111,7 @@ class ActionRuntimeTest {
     Assertions.assertFalse(answer.isDone());
     Assertions.assertTrue(runtime.awaitsPublication());
 
-    runtime.completePublished(17L);
+    runtime.completePublished(published(17L));
     JsonObject result = CommandFixtures.resultOf(answer.join());
     Assertions.assertEquals("a1", result.get("actionId").getAsString());
     Assertions.assertTrue(result.get("accepted").getAsBoolean());
@@ -91,11 +135,88 @@ class ActionRuntimeTest {
   @Test
   @DisplayName("Refuses every action while no input gateway is installed")
   void refusesWithoutAGateway() {
-    ActionRuntime runtime = new ActionRuntime(ToolkitConfig.DEFAULT, null);
+    ActionRuntime runtime = new ActionRuntime(ToolkitConfig.DEFAULT, null, null);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
         this.failure(runtime.submit(CommandFixtures.context(), SELECT_SLOT)));
+  }
+
+  @Test
+  @DisplayName("Refuses a GUI action while no screen inspector is installed")
+  void refusesWithoutAnInspector() {
+    ActionRuntime runtime = new ActionRuntime(ToolkitConfig.DEFAULT, this.gateway, null);
+
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE,
+        this.failure(runtime.submit(CommandFixtures.context(), new GuiCloseAction(0))));
+  }
+
+  @Test
+  @DisplayName("Answers a GUI action with the resolved target and the screen after it ran")
+  void answersAGuiActionWithItsTarget() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer = this.deferred(this.submit(runtime, CLICK_DONE));
+
+    runtime.drain();
+    runtime.completePublished(published(5L));
+
+    JsonObject result = CommandFixtures.resultOf(answer.join());
+    Assertions.assertEquals(
+        GuiFixtures.BUTTON_ID, result.getAsJsonObject("target").get("id").getAsString());
+    Assertions.assertTrue(result.getAsJsonObject("screenAfter").get("open").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Answers a key binding with the key the client has bound to it")
+  void answersAKeyBindingWithTheBoundKey() {
+    this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.glfwCodeOf(CHAT_KEY_NAME));
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, PRESS_CHAT_BINDING));
+
+    runtime.drain();
+    runtime.completePublished(published(3L));
+
+    JsonObject result = CommandFixtures.resultOf(answer.join());
+    Assertions.assertEquals(CHAT_KEY_NAME, result.get("key").getAsString());
+    Assertions.assertNotEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("Refuses a key binding the client has not bound")
+  void refusesAnUnboundKeyBinding() {
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, PRESS_CHAT_BINDING));
+
+    runtime.drain();
+
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.failure(answer.join()));
+    Assertions.assertEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("Holds a GUI answer back until the requested wait ticks passed")
+  void waitsForTheRequestedTicks() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(
+            this.submit(runtime, new GuiClickAction(DONE_BUTTON, MouseButton.LEFT, List.of(), 1)));
+
+    runtime.drain();
+    runtime.completePublished(published(1L));
+    Assertions.assertFalse(answer.isDone());
+
+    runtime.drain();
+    runtime.completePublished(published(2L));
+
+    JsonObject result = CommandFixtures.resultOf(answer.join());
+    Assertions.assertEquals(2L, result.get("sequenceAfter").getAsLong());
   }
 
   @Test
@@ -248,7 +369,7 @@ class ActionRuntimeTest {
 
     runtime.sessionClosed("s1");
     runtime.drain();
-    runtime.completePublished(1L);
+    runtime.completePublished(published(1L));
 
     Assertions.assertInstanceOf(CommandResult.Ok.class, answer.join());
   }
@@ -295,7 +416,7 @@ class ActionRuntimeTest {
   }
 
   private ActionRuntime runtime(ToolkitConfig config) {
-    return new ActionRuntime(config, this.gateway, () -> this.nanoTime);
+    return new ActionRuntime(config, this.gateway, this.inspector, () -> this.nanoTime);
   }
 
   private CommandResult submit(ActionRuntime runtime, ClientAction action) {
@@ -313,11 +434,17 @@ class ActionRuntimeTest {
   private static final class RecordingGateway implements InputGateway {
 
     private final List<InputDelivery> deliveries = new ArrayList<>();
+    private final Map<String, Integer> boundKeyCodes = new HashMap<>();
     private InputEnvironment environment = InputFixtures.world();
 
     @Override
     public InputEnvironment environment() {
       return this.environment;
+    }
+
+    @Override
+    public int resolveKeyBinding(String bindingName) {
+      return this.boundKeyCodes.getOrDefault(bindingName, KeyNames.UNKNOWN_GLFW_KEY_CODE);
     }
 
     @Override
@@ -327,6 +454,10 @@ class ActionRuntimeTest {
 
     private void environment(InputEnvironment environment) {
       this.environment = environment;
+    }
+
+    private void bindKey(String bindingName, int keyCode) {
+      this.boundKeyCodes.put(bindingName, keyCode);
     }
 
     private List<InputDelivery> deliveries() {

@@ -20,6 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 
 public final class ActionResponses {
 
@@ -31,6 +35,25 @@ public final class ActionResponses {
     result.addProperty("accepted", true);
     result.addProperty("executedAtTick", executedAtTick);
     result.addProperty("sequenceAfter", sequenceAfter);
+    return result;
+  }
+
+  public static JsonObject keyAccepted(
+      String actionId, Long executedAtTick, long sequenceAfter, String keyName) {
+    JsonObject result = accepted(actionId, executedAtTick, sequenceAfter);
+    result.addProperty("key", keyName);
+    return result;
+  }
+
+  public static JsonObject guiAccepted(
+      String actionId,
+      Long executedAtTick,
+      long sequenceAfter,
+      GuiTarget target,
+      ScreenSnapshot screenAfter) {
+    JsonObject result = accepted(actionId, executedAtTick, sequenceAfter);
+    result.add("target", GuiResponses.describeTarget(target));
+    result.add("screenAfter", StateResponses.describeScreen(screenAfter));
     return result;
   }
 }

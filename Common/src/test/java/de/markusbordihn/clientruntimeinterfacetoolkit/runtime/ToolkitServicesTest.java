@@ -22,6 +22,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
@@ -40,6 +44,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
@@ -72,6 +77,10 @@ class ToolkitServicesTest {
           CameraLookAction.COMMAND,
           PlayerMoveAction.COMMAND,
           HotbarSelectAction.COMMAND,
+          GuiClickAction.COMMAND,
+          GuiHoverAction.COMMAND,
+          GuiTypeAction.COMMAND,
+          GuiCloseAction.COMMAND,
           ReleaseAllAction.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
 
@@ -107,6 +116,7 @@ class ToolkitServicesTest {
             HotbarStateCommandHandler.COMMAND,
             ProfileStateCommandHandler.COMMAND,
             ScreenStateCommandHandler.COMMAND,
+            GuiStateCommandHandler.COMMAND,
             ScreenshotCommandHandler.COMMAND,
             KeyInputAction.COMMAND,
             TextInputAction.COMMAND,
@@ -116,6 +126,10 @@ class ToolkitServicesTest {
             CameraLookAction.COMMAND,
             PlayerMoveAction.COMMAND,
             HotbarSelectAction.COMMAND,
+            GuiClickAction.COMMAND,
+            GuiHoverAction.COMMAND,
+            GuiTypeAction.COMMAND,
+            GuiCloseAction.COMMAND,
             ReleaseAllAction.COMMAND),
         this.services.commandDispatcher().commands());
   }

@@ -146,7 +146,7 @@ public final class StateResponses {
     return described;
   }
 
-  private static JsonObject describeItemStack(ItemStackSnapshot slot) {
+  public static JsonObject describeItemStack(ItemStackSnapshot slot) {
     JsonObject described = new JsonObject();
     described.addProperty("slot", slot.slot());
     described.addProperty("item", slot.item());
@@ -157,7 +157,7 @@ public final class StateResponses {
     return described;
   }
 
-  private static JsonObject describeScreen(ScreenSnapshot screen) {
+  public static JsonObject describeScreen(ScreenSnapshot screen) {
     JsonObject described = new JsonObject();
     described.addProperty("open", screen.open());
     if (!screen.open()) {

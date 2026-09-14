@@ -30,6 +30,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
@@ -45,6 +49,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinit
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
@@ -95,17 +102,26 @@ public record ToolkitServices(
               ToolkitCapabilities.CONTROL_HOTBAR,
               ActionParser::hotbarSelect),
           new ControlCommand(
+              GuiClickAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiClick),
+          new ControlCommand(
+              GuiHoverAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiHover),
+          new ControlCommand(
+              GuiTypeAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiType),
+          new ControlCommand(
+              GuiCloseAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiClose),
+          new ControlCommand(
               ReleaseAllAction.COMMAND,
               ToolkitCapabilities.CONTROL_RELEASE,
               ActionParser::releaseAll));
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
-    return create(config, frameSource, toolkitConfig -> null);
+    return create(config, frameSource, null, toolkitConfig -> null);
   }
 
   public static ToolkitServices create(
       ToolkitConfig config,
       FrameSource frameSource,
+      ScreenInspector screenInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapabilities.forAccess(config.controlAccess()).forEach(capabilityRegistry::register);
@@ -118,6 +134,8 @@ public record ToolkitServices(
     ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
     ScreenshotService screenshotService =
         new ScreenshotService(config, clientTaskExecutor, runtimeStateService, frameSource);
+    GuiInspectionService guiInspectionService =
+        new GuiInspectionService(config, clientTaskExecutor, runtimeStateService, screenInspector);
 
     CommandDispatcher commandDispatcher =
         new CommandDispatcher(new AccessPolicy(capabilityRegistry));
@@ -132,9 +150,12 @@ public record ToolkitServices(
     commandDispatcher.register(
         ScreenStateCommandHandler.COMMAND, new ScreenStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
+        GuiStateCommandHandler.COMMAND, new GuiStateCommandHandler(guiInspectionService));
+    commandDispatcher.register(
         ScreenshotCommandHandler.COMMAND, new ScreenshotCommandHandler(screenshotService));
 
-    Optional<ActionRuntime> actionRuntime = createActionRuntime(config, inputGatewayFactory);
+    Optional<ActionRuntime> actionRuntime =
+        createActionRuntime(config, screenInspector, inputGatewayFactory);
     actionRuntime.ifPresent(runtime -> registerControlCommands(commandDispatcher, runtime));
 
     return new ToolkitServices(
@@ -150,12 +171,15 @@ public record ToolkitServices(
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
-      ToolkitConfig config, Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
+      ToolkitConfig config,
+      ScreenInspector screenInspector,
+      Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
     if (config.controlAccess() == ControlAccess.NONE) {
       return Optional.empty();
     }
 
-    return Optional.of(new ActionRuntime(config, inputGatewayFactory.apply(config)));
+    return Optional.of(
+        new ActionRuntime(config, inputGatewayFactory.apply(config), screenInspector));
   }
 
   private static void registerControlCommands(
@@ -180,7 +204,7 @@ public record ToolkitServices(
             this.actionRuntime
                 .map(runtime -> runtime.applyVirtualCursor(snapshot))
                 .orElse(snapshot));
-    this.actionRuntime.ifPresent(runtime -> runtime.completePublished(published.sequence()));
+    this.actionRuntime.ifPresent(runtime -> runtime.completePublished(published));
     this.localProfileService.update(profileSource);
   }
 

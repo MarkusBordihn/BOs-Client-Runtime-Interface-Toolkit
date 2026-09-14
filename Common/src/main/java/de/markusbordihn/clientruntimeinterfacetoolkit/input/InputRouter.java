@@ -21,6 +21,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
@@ -30,6 +34,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetMatch;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
@@ -38,23 +47,31 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironmen
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.WidgetResolver;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public final class InputRouter {
 
   private static final int NO_SCAN_CODE = 0;
   private static final int NO_MODIFIERS = 0;
   private static final int ESCAPE_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_ESCAPE);
+  private static final int ENTER_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_ENTER);
+  private static final int END_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_END);
+  private static final int BACKSPACE_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_BACKSPACE);
   private static final int FULLSCREEN_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_FULLSCREEN);
   private static final int DEBUG_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG);
   private static final int DEBUG_QUICK_ACTION_KEY_CODE =
       KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION);
+  private static final Set<KeyModifier> SLOT_MODIFIERS = Set.of(KeyModifier.SHIFT);
 
   private InputRouter() {}
 
@@ -86,12 +103,20 @@ public final class InputRouter {
     if (action instanceof ReleaseAllAction) {
       return InputPlan.of(new InputDelivery.ReleaseAllBindings());
     }
+    if (action instanceof GuiAction guiAction) {
+      return routeGuiAction(guiAction, context);
+    }
 
     return InputPlan.refusedWith(ApiError.unknownCommand(action.command()));
   }
 
   private static InputPlan routeKeyInput(KeyInputAction action, InputContext context) {
     if (action.keyCode() == KeyNames.UNKNOWN_GLFW_KEY_CODE) {
+      if (action.keySource() == KeySource.BINDING) {
+        return InputPlan.refusedWith(
+            ApiError.invalidParams("Unknown or unbound key binding: " + action.keyName()));
+      }
+
       return InputPlan.refusedWith(ApiError.invalidParams("Unknown key name: " + action.keyName()));
     }
     if (action.keyCode() == FULLSCREEN_KEY_CODE) {
@@ -390,5 +415,158 @@ public final class InputRouter {
     }
 
     return InputPlan.of(new InputDelivery.SelectHotbarSlot(action.slot()));
+  }
+
+  private static InputPlan routeGuiAction(GuiAction action, InputContext context) {
+    GuiSnapshot gui = context.gui();
+    if (gui == null || !gui.open()) {
+      return InputPlan.refusedWith(
+          ApiError.policyDenied("A GUI action needs an open screen to act on."));
+    }
+    if (action instanceof GuiClickAction guiClick) {
+      return routeGuiClick(guiClick, gui, context.environment());
+    }
+    if (action instanceof GuiHoverAction guiHover) {
+      return routeGuiHover(guiHover, gui, context.environment());
+    }
+    if (action instanceof GuiTypeAction guiType) {
+      return routeGuiType(guiType, gui, context.environment());
+    }
+    if (!gui.closeOnEscape()) {
+      return InputPlan.refusedWith(
+          ApiError.policyDenied("The open screen does not close on escape."));
+    }
+
+    return InputPlan.of(screenKey(ESCAPE_KEY_CODE, true), screenKey(ESCAPE_KEY_CODE, false));
+  }
+
+  private static InputPlan routeGuiClick(
+      GuiClickAction action, GuiSnapshot gui, InputEnvironment environment) {
+    WidgetMatch match = WidgetResolver.resolve(gui, action.target(), true);
+    if (match.isRefused()) {
+      return InputPlan.refusedWith(match.refusal());
+    }
+
+    GuiTarget target = match.target();
+    if (target.isSlot()) {
+      return routeSlotClick(action, target);
+    }
+    double x = clampedToGui(target.bounds().centerX(), environment.guiWidth());
+    double y = clampedToGui(target.bounds().centerY(), environment.guiHeight());
+    int modifiers = action.glfwModifiers();
+    List<InputDelivery> deliveries = new ArrayList<>();
+    deliveries.add(new InputDelivery.ScreenMouseMove(x, y));
+    for (KeyModifier modifier : action.modifiers()) {
+      deliveries.add(
+          new InputDelivery.ScreenKey(
+              KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, modifiers, true));
+    }
+    deliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), true));
+    deliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), false));
+    for (KeyModifier modifier : action.modifiers()) {
+      deliveries.add(
+          new InputDelivery.ScreenKey(
+              KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, NO_MODIFIERS, false));
+    }
+
+    return InputPlan.of(deliveries)
+        .withCursor(new CursorSnapshot(x, y, CoordinateSpace.GUI))
+        .withTarget(target);
+  }
+
+  private static InputPlan routeSlotClick(GuiClickAction action, GuiTarget target) {
+    if (!SLOT_MODIFIERS.containsAll(action.modifiers())) {
+      return InputPlan.refusedWith(
+          ApiError.invalidParams("A container slot click only accepts the shift modifier."));
+    }
+
+    return InputPlan.of(
+            new InputDelivery.ContainerSlotClick(
+                target.slotIndex(),
+                action.button().code(),
+                action.modifiers().contains(KeyModifier.SHIFT)))
+        .withTarget(target);
+  }
+
+  private static InputPlan routeGuiHover(
+      GuiHoverAction action, GuiSnapshot gui, InputEnvironment environment) {
+    WidgetMatch match = WidgetResolver.resolve(gui, action.target(), false);
+    if (match.isRefused()) {
+      return InputPlan.refusedWith(match.refusal());
+    }
+
+    GuiTarget target = match.target();
+    if (target.isSlot()) {
+      return InputPlan.refusedWith(
+          ApiError.invalidParams("A container slot has no screen bounds and cannot be hovered."));
+    }
+
+    return cursorMovePlan(target.bounds().centerX(), target.bounds().centerY(), environment)
+        .withTarget(target);
+  }
+
+  private static InputPlan routeGuiType(
+      GuiTypeAction action, GuiSnapshot gui, InputEnvironment environment) {
+    WidgetMatch match =
+        action.target() == null
+            ? WidgetResolver.resolveFocusedEditBox(gui)
+            : WidgetResolver.resolve(gui, action.target(), true);
+    if (match.isRefused()) {
+      return InputPlan.refusedWith(match.refusal());
+    }
+
+    WidgetDescriptor widget = match.widget();
+    if (widget == null || widget.role() != WidgetRole.EDIT_BOX) {
+      return InputPlan.refusedWith(
+          ApiError.invalidParams("The target is not a text field and cannot receive text."));
+    }
+    GuiTarget target = match.target();
+    List<InputDelivery> deliveries = new ArrayList<>();
+    CursorSnapshot cursor = null;
+    if (!widget.focused()) {
+      double x = clampedToGui(target.bounds().centerX(), environment.guiWidth());
+      double y = clampedToGui(target.bounds().centerY(), environment.guiHeight());
+      deliveries.add(new InputDelivery.ScreenMouseMove(x, y));
+      deliveries.add(new InputDelivery.ScreenMouseButton(x, y, MouseButton.LEFT.code(), true));
+      deliveries.add(new InputDelivery.ScreenMouseButton(x, y, MouseButton.LEFT.code(), false));
+      cursor = new CursorSnapshot(x, y, CoordinateSpace.GUI);
+    }
+    if (action.clear()) {
+      addClearedText(deliveries, widget.value());
+    }
+    action
+        .text()
+        .codePoints()
+        .forEach(
+            codePoint ->
+                deliveries.add(new InputDelivery.ScreenCharacter(codePoint, NO_MODIFIERS)));
+    if (action.submit()) {
+      deliveries.add(screenKey(ENTER_KEY_CODE, true));
+      deliveries.add(screenKey(ENTER_KEY_CODE, false));
+    }
+    InputPlan plan = InputPlan.of(deliveries).withTarget(target);
+    if (cursor != null) {
+      return plan.withCursor(cursor);
+    }
+
+    return plan;
+  }
+
+  private static void addClearedText(List<InputDelivery> deliveries, String value) {
+    if (value == null || value.isEmpty()) {
+      return;
+    }
+
+    deliveries.add(screenKey(END_KEY_CODE, true));
+    deliveries.add(screenKey(END_KEY_CODE, false));
+    int characters = value.codePointCount(0, value.length());
+    for (int i = 0; i < characters; i++) {
+      deliveries.add(screenKey(BACKSPACE_KEY_CODE, true));
+      deliveries.add(screenKey(BACKSPACE_KEY_CODE, false));
+    }
+  }
+
+  private static InputDelivery screenKey(int keyCode, boolean pressed) {
+    return new InputDelivery.ScreenKey(keyCode, NO_SCAN_CODE, NO_MODIFIERS, pressed);
   }
 }

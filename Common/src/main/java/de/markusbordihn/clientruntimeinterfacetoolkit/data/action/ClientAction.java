@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 public sealed interface ClientAction
     permits CameraLookAction,
+        GuiAction,
         HotbarSelectAction,
         KeyInputAction,
         MouseButtonAction,

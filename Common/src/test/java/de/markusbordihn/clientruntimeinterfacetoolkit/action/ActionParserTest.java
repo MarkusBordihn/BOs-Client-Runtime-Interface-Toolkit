@@ -22,6 +22,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
@@ -30,8 +32,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
@@ -71,6 +75,42 @@ class ActionParserTest {
   }
 
   @Test
+  @DisplayName("Reads a key binding name unchanged and leaves its code unresolved")
+  void readsAKeyBindingName() {
+    KeyInputAction action =
+        (KeyInputAction) ActionParser.keyInput(params("{\"binding\":\"key.chat\"}"));
+
+    Assertions.assertEquals("key.chat", action.keyName());
+    Assertions.assertEquals(KeySource.BINDING, action.keySource());
+    Assertions.assertEquals(KeyNames.UNKNOWN_GLFW_KEY_CODE, action.keyCode());
+  }
+
+  @Test
+  @DisplayName("Keeps the case of a key binding name")
+  void keepsTheCaseOfAKeyBindingName() {
+    KeyInputAction action =
+        (KeyInputAction) ActionParser.keyInput(params("{\"binding\":\"key.hotbar.Add\"}"));
+
+    Assertions.assertEquals("key.hotbar.Add", action.keyName());
+  }
+
+  @Test
+  @DisplayName("Refuses a key and a binding together")
+  void refusesAKeyAndABindingTogether() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.keyInput(params("{\"key\":\"t\",\"binding\":\"key.chat\"}")));
+  }
+
+  @Test
+  @DisplayName("Marks a physical key as such")
+  void marksAPhysicalKeyAsSuch() {
+    KeyInputAction action = (KeyInputAction) ActionParser.keyInput(params("{\"key\":\"e\"}"));
+
+    Assertions.assertEquals(KeySource.PHYSICAL, action.keySource());
+  }
+
+  @Test
   @DisplayName("Reads the modifiers of a key input")
   void readsTheModifiersOfAKeyInput() {
     KeyInputAction action =
@@ -89,7 +129,7 @@ class ActionParserTest {
   }
 
   @Test
-  @DisplayName("Refuses a missing key")
+  @DisplayName("Refuses a key input without a key and without a binding")
   void refusesAMissingKey() {
     Assertions.assertThrows(
         IllegalArgumentException.class, () -> ActionParser.keyInput(params("{}")));
@@ -343,5 +383,75 @@ class ActionParserTest {
         (KeyInputAction) ActionParser.keyInput(params("{\"key\":\"e\",\"modifiers\":null}"));
 
     Assertions.assertEquals(List.of(), action.modifiers());
+  }
+
+  @Test
+  @DisplayName("Reads a click target from a nested target object")
+  void readsANestedClickTarget() {
+    GuiClickAction action =
+        (GuiClickAction) ActionParser.guiClick(params("{\"target\":{\"text\":\"Done\"}}"));
+
+    Assertions.assertEquals(new WidgetTarget.ByText("Done"), action.target());
+  }
+
+  @Test
+  @DisplayName("Keeps text as the payload when a nested target names the edit box")
+  void keepsTextAsThePayloadOfATypeWithANestedTarget() {
+    GuiTypeAction action =
+        (GuiTypeAction)
+            ActionParser.guiType(
+                params("{\"target\":{\"text\":\"World Name\"},\"text\":\"my world\"}"));
+
+    Assertions.assertEquals(new WidgetTarget.ByText("World Name"), action.target());
+    Assertions.assertEquals("my world", action.text());
+  }
+
+  @Test
+  @DisplayName("Still reads a flat edit box target next to the typed text")
+  void readsAFlatTypeTarget() {
+    GuiTypeAction action =
+        (GuiTypeAction) ActionParser.guiType(params("{\"id\":\"w:2\",\"text\":\"abc\"}"));
+
+    Assertions.assertEquals(new WidgetTarget.ById("w:2"), action.target());
+    Assertions.assertEquals("abc", action.text());
+  }
+
+  @Test
+  @DisplayName("Types into the focused widget when no target is named")
+  void typesIntoTheFocusedWidget() {
+    GuiTypeAction action = (GuiTypeAction) ActionParser.guiType(params("{\"text\":\"abc\"}"));
+
+    Assertions.assertNull(action.target());
+  }
+
+  @Test
+  @DisplayName("Refuses a nested target next to a flat one")
+  void refusesANestedTargetNextToAFlatOne() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiClick(params("{\"id\":\"w:0\",\"target\":{\"text\":\"Done\"}}")));
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.guiType(
+                params("{\"id\":\"w:2\",\"target\":{\"text\":\"Name\"},\"text\":\"abc\"}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a nested target that is not an object")
+  void refusesANestedTargetThatIsNotAnObject() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiClick(params("{\"target\":\"w:0\"}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a nested target that names more than one widget")
+  void refusesAnAmbiguousNestedTarget() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.guiClick(
+                params("{\"target\":{\"id\":\"w:0\",\"translationKey\":\"gui.done\"}}")));
   }
 }

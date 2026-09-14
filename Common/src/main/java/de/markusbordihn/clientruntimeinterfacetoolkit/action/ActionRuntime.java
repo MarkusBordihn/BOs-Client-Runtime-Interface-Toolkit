@@ -19,21 +19,31 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
+import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputRouter;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -57,25 +67,75 @@ public final class ActionRuntime {
   private final LongSupplier nanoTimeSource;
   private final long deadlineNanos;
   private final InputGateway gateway;
+  private final ScreenInspector screenInspector;
+  private final GuiQuery targetQuery;
   private long toolkitTick;
   private ConnectionMode lastConnectionMode = ConnectionMode.MENU;
 
-  public ActionRuntime(ToolkitConfig config, InputGateway gateway) {
-    this(config, gateway, System::nanoTime);
+  public ActionRuntime(
+      ToolkitConfig config, InputGateway gateway, ScreenInspector screenInspector) {
+    this(config, gateway, screenInspector, System::nanoTime);
   }
 
-  public ActionRuntime(ToolkitConfig config, InputGateway gateway, LongSupplier nanoTimeSource) {
+  public ActionRuntime(
+      ToolkitConfig config,
+      InputGateway gateway,
+      ScreenInspector screenInspector,
+      LongSupplier nanoTimeSource) {
     this.queue = new ActionQueue(config.actionQueueCapacity());
     this.policy = new ActionPolicy(config.allowMultiplayerControl());
     this.deadlineNanos = TimeUnit.MILLISECONDS.toNanos(config.actionDeadlineMillis());
     this.gateway = gateway;
+    this.screenInspector = screenInspector;
+    this.targetQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
     this.nanoTimeSource = nanoTimeSource;
+  }
+
+  private static String resolvedKeyName(ClientAction action) {
+    if (!(action instanceof KeyInputAction keyInput) || keyInput.keySource() != KeySource.BINDING) {
+      return null;
+    }
+
+    return KeyNames.nameOf(keyInput.keyCode());
+  }
+
+  private static int waitTicks(ClientAction action) {
+    if (action instanceof GuiAction guiAction) {
+      return guiAction.waitTicks();
+    }
+
+    return 0;
+  }
+
+  private static JsonObject response(ExecutedAction executed, RuntimeSnapshot published) {
+    if (executed.guiAction()) {
+      return ActionResponses.guiAccepted(
+          executed.actionId(),
+          executed.executedAtTick(),
+          published.sequence(),
+          executed.target(),
+          published.screen());
+    }
+    if (executed.resolvedKeyName() != null) {
+      return ActionResponses.keyAccepted(
+          executed.actionId(),
+          executed.executedAtTick(),
+          published.sequence(),
+          executed.resolvedKeyName());
+    }
+
+    return ActionResponses.accepted(
+        executed.actionId(), executed.executedAtTick(), published.sequence());
   }
 
   public CommandResult submit(CommandContext context, ClientAction action) {
     if (this.gateway == null) {
       return CommandResult.failed(
           ApiError.capabilityUnavailable(action.command() + ", no input gateway is installed"));
+    }
+    if (action instanceof GuiAction && this.screenInspector == null) {
+      return CommandResult.failed(
+          ApiError.capabilityUnavailable(action.command() + ", no screen inspector is installed"));
     }
     Optional<ApiError> refusal = this.policy.refusalFor(action, context.connectionMode());
     if (refusal.isPresent()) {
@@ -127,16 +187,16 @@ public final class ActionRuntime {
     return snapshot.withCursor(cursor);
   }
 
-  public void completePublished(long sequence) {
-    for (ExecutedAction executed : this.awaitingPublication) {
-      executed
-          .future()
-          .complete(
-              CommandResult.ok(
-                  ActionResponses.accepted(
-                      executed.actionId(), executed.executedAtTick(), sequence)));
+  public void completePublished(RuntimeSnapshot published) {
+    Iterator<ExecutedAction> executedActions = this.awaitingPublication.iterator();
+    while (executedActions.hasNext()) {
+      ExecutedAction executed = executedActions.next();
+      if (executed.readyAtToolkitTick() > this.toolkitTick) {
+        continue;
+      }
+      executed.future().complete(CommandResult.ok(response(executed, published)));
+      executedActions.remove();
     }
-    this.awaitingPublication.clear();
   }
 
   public void sessionClosed(String sessionId) {
@@ -161,16 +221,20 @@ public final class ActionRuntime {
       pending.fail(refusal.get());
       return;
     }
+    ClientAction action = this.withResolvedKeyBinding(pending.action());
     InputPlan plan =
         InputRouter.route(
-            pending.action(),
+            action,
             new InputContext(
-                environment, this.virtualCursor.resolve(environment), this.heldInputs.heldKeys()));
+                environment,
+                this.virtualCursor.resolve(environment),
+                this.heldInputs.heldKeys(),
+                this.inspectedGui(action)));
     if (plan.isRefused()) {
       pending.fail(plan.refusal());
       return;
     }
-    if (pending.action() instanceof ReleaseAllAction) {
+    if (action instanceof ReleaseAllAction) {
       this.heldInputs.releaseAll(this.gateway::deliver);
       this.virtualCursor.reset();
     }
@@ -180,7 +244,30 @@ public final class ActionRuntime {
       this.virtualCursor.moveTo(plan.cursor());
     }
     this.awaitingPublication.add(
-        new ExecutedAction(pending.actionId(), environment.gameTick(), pending.future()));
+        new ExecutedAction(
+            pending.actionId(),
+            environment.gameTick(),
+            this.toolkitTick + waitTicks(action),
+            action instanceof GuiAction,
+            plan.target(),
+            resolvedKeyName(action),
+            pending.future()));
+  }
+
+  private ClientAction withResolvedKeyBinding(ClientAction action) {
+    if (!(action instanceof KeyInputAction keyInput) || keyInput.keySource() != KeySource.BINDING) {
+      return action;
+    }
+
+    return keyInput.withKeyCode(this.gateway.resolveKeyBinding(keyInput.keyName()));
+  }
+
+  private GuiSnapshot inspectedGui(ClientAction action) {
+    if (!(action instanceof GuiAction) || this.screenInspector == null) {
+      return null;
+    }
+
+    return this.screenInspector.inspect(this.targetQuery);
   }
 
   private void releaseClosedSessions() {
@@ -207,8 +294,18 @@ public final class ActionRuntime {
     for (PendingAction pending : this.queue.removeAll()) {
       pending.fail(error);
     }
+    for (ExecutedAction executed : this.awaitingPublication) {
+      executed.future().complete(CommandResult.failed(error));
+    }
+    this.awaitingPublication.clear();
   }
 
   private record ExecutedAction(
-      String actionId, Long executedAtTick, CompletableFuture<CommandResult> future) {}
+      String actionId,
+      Long executedAtTick,
+      long readyAtToolkitTick,
+      boolean guiAction,
+      GuiTarget target,
+      String resolvedKeyName,
+      CompletableFuture<CommandResult> future) {}
 }
