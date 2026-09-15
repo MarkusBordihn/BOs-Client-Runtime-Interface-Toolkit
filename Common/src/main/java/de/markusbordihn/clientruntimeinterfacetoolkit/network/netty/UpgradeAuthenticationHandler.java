@@ -19,39 +19,22 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpHeaderNames;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public class UpgradeAuthenticationHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
-
   private final AuthenticationHandler authenticationHandler;
-  private final ToolkitConfig config;
 
-  public UpgradeAuthenticationHandler(
-      AuthenticationHandler authenticationHandler, ToolkitConfig config) {
+  public UpgradeAuthenticationHandler(AuthenticationHandler authenticationHandler) {
     this.authenticationHandler = authenticationHandler;
-    this.config = config;
   }
 
   @Override
   protected void channelRead0(ChannelHandlerContext context, FullHttpRequest request) {
-    String origin = request.headers().get(HttpHeaderNames.ORIGIN);
-    if (origin != null && !this.config.originAllowed(origin)) {
-      log.warn("Refused WebSocket upgrade from origin {}.", origin);
-      HttpResponses.sendError(context, ApiError.policyDenied("Origin is not allowed to upgrade."));
-      return;
-    }
-
     boolean headerAuthenticated =
         this.authenticationHandler.matchesBearerHeader(
             request.headers().get(HttpHeaderNames.AUTHORIZATION));

@@ -1,4 +1,4 @@
-import groovy.xml.XmlSlurper
+apply from: rootProject.file('gradle/run-artifacts.gradle')
 
 tasks.register('allUnitTests') {
   group = 'verification'
@@ -45,6 +45,18 @@ def clientTestRuns = [
     [loader: 'Forge', task: 'clientInputTest']
 ]
 
+def artifactRunName = { String loader, String task ->
+  return "${loader.toLowerCase(Locale.ROOT)}-${task}".toString()
+}
+
+// Every run whose output is otherwise only reachable inside build/ or run/.
+def artifactCollectors = [
+    [run: 'common-unitTest', project: ':Common', task: 'test'],
+    [run: 'fabric-gameTest', project: ':Fabric', task: 'runGameTest', runDirectory: 'run'],
+    [run: 'forge-gameTestServer', project: ':Forge', task: 'runGameTestServer',
+     runDirectory: 'run/gametestserver']
+]
+
 def clientTestEntryPoints = [
     'allClientTests',
     'allClientSmokeTests',
@@ -76,8 +88,12 @@ tasks.register('clientTestReport') {
         return
       }
 
-      def row =
-          [label: "${run.loader} ${run.task}", failedTests: [], report: null, shutdownFailure: null]
+      def row = [
+          label: "${run.loader} ${run.task}",
+          failedTests: [],
+          report: null,
+          shutdownFailure: null,
+          artifacts: runArtifactsDirectoryOf(artifactRunName(run.loader, run.task))]
       rows << row
       if (!testTask.state.executed) {
         row.outcome = 'NOT RUN'
@@ -88,24 +104,11 @@ tasks.register('clientTestReport') {
       def reportFile = new File(testTask.reports.html.outputLocation.get().asFile, 'index.html')
       row.report = new URI('file', '', reportFile.toURI().path, null, null).toString()
 
-      def tests = 0
-      def failed = 0
-      def skipped = 0
-      def resultFiles = testTask.reports.junitXml.outputLocation.get().asFile.listFiles(
-          { File candidate -> candidate.name.endsWith('.xml') } as FileFilter)
-      (resultFiles ?: []).each { File resultFile ->
-        def suite = new XmlSlurper().parse(resultFile)
-        tests += (suite.attributes()['tests'] ?: '0').toInteger()
-        failed += (suite.attributes()['failures'] ?: '0').toInteger()
-        failed += (suite.attributes()['errors'] ?: '0').toInteger()
-        skipped += (suite.attributes()['skipped'] ?: '0').toInteger()
-        suite.testcase.each { testCase ->
-          if (testCase.failure.size() > 0 || testCase.error.size() > 0) {
-            def attributes = testCase.attributes()
-            row.failedTests << "${attributes['classname']}.${attributes['name']}"
-          }
-        }
-      }
+      def results = junitResultsOf(testTask.reports.junitXml.outputLocation.get().asFile)
+      def tests = results.tests
+      def failed = results.failed
+      def skipped = results.skipped
+      row.failedTests = results.failedTests
 
       def verifyTask =
           project(":${run.loader}").tasks.getByName("verify${run.task.capitalize()}Shutdown")
@@ -144,6 +147,7 @@ tasks.register('clientTestReport') {
       if (row.report != null) {
         logger.quiet("           ${row.report}")
       }
+      logger.quiet("           ${row.artifacts}")
     }
   }
 }
@@ -174,6 +178,48 @@ gradle.projectsEvaluated {
     rootProject.tasks.named('clientTestReport') {
       mustRunAfter project(":${run.loader}").tasks.named("verify${run.task.capitalize()}Shutdown")
     }
+  }
+
+  artifactCollectors.each { collector ->
+    def collectedProject = project(collector.project)
+    def collectTask = tasks.register(
+        "collect${collector.run.split('-').collect { part -> part.capitalize() }.join()}Artifacts") {
+      group = 'verification'
+      description = "Collects the artifacts of ${collector.project}:${collector.task}."
+      outputs.upToDateWhen { false }
+      mustRunAfter "${collector.project}:${collector.task}"
+
+      doLast {
+        def task = collectedProject.tasks.getByName(collector.task)
+        def texts = [:]
+        if (collector.runDirectory != null) {
+          texts['game.log'] =
+              new File(collectedProject.file(collector.runDirectory), 'logs/latest.log')
+        }
+
+        finishRunArtifacts(collector.run, [
+            status: task.state.failure == null ? 'passed' : 'failed',
+            texts: texts,
+            errorExtractFrom: texts.isEmpty() ? null : 'game.log',
+            resultsDirectory: task instanceof Test
+                ? task.reports.junitXml.outputLocation.get().asFile
+                : null,
+            report: task instanceof Test
+                ? new File(task.reports.html.outputLocation.get().asFile, 'index.html')
+                : null])
+      }
+    }
+
+    // ForgeGradle registers its run tasks from its own projectsEvaluated listener, which runs after
+    // this one, so runGameTestServer cannot be looked up by name here.
+    collectedProject.tasks.matching { candidate -> candidate.name == collector.task }
+        .configureEach {
+          finalizedBy collectTask
+          doFirst {
+            beginRunArtifacts(collector.run,
+                [loader: collector.project.substring(1), task: collector.task])
+          }
+        }
   }
 }
 

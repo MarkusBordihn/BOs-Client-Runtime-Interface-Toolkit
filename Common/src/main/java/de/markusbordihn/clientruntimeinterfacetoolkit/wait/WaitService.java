@@ -1,0 +1,201 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionEvaluator;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
+
+public final class WaitService {
+
+  public static final int MAX_PENDING_WAITS_PER_SESSION = 16;
+
+  private static final int SCREEN_INSPECTION_TICK_INTERVAL = 5;
+
+  private final Queue<PendingWait> pending = new ConcurrentLinkedQueue<>();
+  private final RuntimeStateService runtimeStateService;
+  private final ScreenInspector screenInspector;
+  private final GuiQuery screenQuery;
+  private final LongSupplier nanoTimeSource;
+  private final int maxTimeoutMillis;
+
+  private long inspectionTick;
+  private GuiSnapshot inspectedScreen;
+
+  public WaitService(
+      ToolkitConfig config,
+      RuntimeStateService runtimeStateService,
+      ScreenInspector screenInspector) {
+    this(config, runtimeStateService, screenInspector, System::nanoTime);
+  }
+
+  public WaitService(
+      ToolkitConfig config,
+      RuntimeStateService runtimeStateService,
+      ScreenInspector screenInspector,
+      LongSupplier nanoTimeSource) {
+    this.runtimeStateService = runtimeStateService;
+    this.screenInspector = screenInspector;
+    this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
+    this.maxTimeoutMillis = config.waitMaxTimeoutMillis();
+    this.nanoTimeSource = nanoTimeSource;
+  }
+
+  public int maxTimeoutMillis() {
+    return this.maxTimeoutMillis;
+  }
+
+  public boolean hasPending() {
+    return !this.pending.isEmpty();
+  }
+
+  public CommandResult submit(CommandContext context, ConditionSet conditions, int timeoutMillis) {
+    if (conditions.requiresScreenInspection() && this.screenInspector == null) {
+      return CommandResult.failed(
+          ApiError.capabilityUnavailable("wait, no screen inspector is installed"));
+    }
+    RuntimeSnapshot snapshot = this.runtimeStateService.published();
+    if (!conditions.requiresScreenInspection()
+        && ConditionEvaluator.satisfied(conditions, snapshot, null, Set.of())) {
+      return CommandResult.ok(WaitResponses.satisfied(snapshot.sequence(), 0L));
+    }
+    if (this.pendingFor(context.session().id()) >= MAX_PENDING_WAITS_PER_SESSION) {
+      return CommandResult.failed(
+          ApiError.queueFull(
+              "The session already waits on " + MAX_PENDING_WAITS_PER_SESSION + " conditions."));
+    }
+    long now = this.nanoTimeSource.getAsLong();
+    CompletableFuture<CommandResult> future = new CompletableFuture<>();
+    this.pending.add(
+        new PendingWait(
+            context.session().id(),
+            conditions,
+            snapshot.sequence(),
+            now,
+            now + TimeUnit.MILLISECONDS.toNanos(timeoutMillis),
+            future));
+
+    return CommandResult.deferred(future);
+  }
+
+  public void evaluate(RuntimeSnapshot published, List<ToolkitEvent> events) {
+    if (this.pending.isEmpty()) {
+      return;
+    }
+    GuiSnapshot screen = this.inspectScreen();
+    long now = this.nanoTimeSource.getAsLong();
+    Iterator<PendingWait> waits = this.pending.iterator();
+    while (waits.hasNext()) {
+      PendingWait wait = waits.next();
+      events.forEach(wait::recordEvent);
+      if (ConditionEvaluator.satisfied(
+          wait.conditions(), published, screen, wait.receivedFamilies())) {
+        wait.complete(published, now);
+        waits.remove();
+      }
+    }
+  }
+
+  public void expireOverdue() {
+    if (this.pending.isEmpty()) {
+      return;
+    }
+    long now = this.nanoTimeSource.getAsLong();
+    RuntimeSnapshot snapshot = this.runtimeStateService.published();
+    Iterator<PendingWait> waits = this.pending.iterator();
+    while (waits.hasNext()) {
+      PendingWait wait = waits.next();
+      if (wait.overdue(now)) {
+        wait.timeout(snapshot, now);
+        waits.remove();
+      }
+    }
+  }
+
+  public void sessionClosed(String sessionId) {
+    Iterator<PendingWait> waits = this.pending.iterator();
+    while (waits.hasNext()) {
+      PendingWait wait = waits.next();
+      if (wait.sessionId().equals(sessionId)) {
+        wait.fail(ApiError.policyDenied("The session closed before the condition matched."));
+        waits.remove();
+      }
+    }
+  }
+
+  public void stop() {
+    for (PendingWait wait : this.pending) {
+      wait.fail(ApiError.capabilityUnavailable("wait, the toolkit is stopping"));
+    }
+    this.pending.clear();
+  }
+
+  private int pendingFor(String sessionId) {
+    int waiting = 0;
+    for (PendingWait wait : this.pending) {
+      if (wait.sessionId().equals(sessionId)) {
+        waiting++;
+      }
+    }
+
+    return waiting;
+  }
+
+  private GuiSnapshot inspectScreen() {
+    if (this.screenInspector == null || !this.inspectionRequired()) {
+      this.inspectedScreen = null;
+      return null;
+    }
+    if (this.inspectedScreen == null
+        || this.inspectionTick % SCREEN_INSPECTION_TICK_INTERVAL == 0) {
+      this.inspectedScreen = this.screenInspector.inspect(this.screenQuery);
+    }
+    this.inspectionTick++;
+
+    return this.inspectedScreen;
+  }
+
+  private boolean inspectionRequired() {
+    for (PendingWait wait : this.pending) {
+      if (wait.conditions().requiresScreenInspection()) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+}

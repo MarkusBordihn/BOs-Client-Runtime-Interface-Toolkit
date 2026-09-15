@@ -83,6 +83,15 @@ final class ClientWebSocket implements AutoCloseable {
     return JsonParser.parseString(message).getAsJsonObject();
   }
 
+  JsonObject receiveWithin(long timeoutMillis) throws InterruptedException {
+    String message = this.receivedMessages.poll(timeoutMillis, TimeUnit.MILLISECONDS);
+    if (message == null) {
+      return null;
+    }
+
+    return JsonParser.parseString(message).getAsJsonObject();
+  }
+
   byte[] receiveBinaryFrame() throws InterruptedException {
     byte[] frame = this.receivedBinaryFrames.poll(RECEIVE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
     Assertions.assertNotNull(

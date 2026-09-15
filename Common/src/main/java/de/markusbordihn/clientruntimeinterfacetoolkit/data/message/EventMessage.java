@@ -22,7 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.message;
 import com.google.gson.JsonElement;
 import java.util.Objects;
 
-public record EventMessage(String event, long sequence, JsonElement data) {
+public record EventMessage(String event, long sequence, Long gameTick, JsonElement data) {
 
   public EventMessage {
     Objects.requireNonNull(event, "event");

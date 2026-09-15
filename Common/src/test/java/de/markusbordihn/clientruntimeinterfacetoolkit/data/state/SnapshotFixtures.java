@@ -63,6 +63,35 @@ public final class SnapshotFixtures {
         cursor());
   }
 
+  public static RuntimeSnapshot snapshot(
+      long sequence,
+      ConnectionMode connectionMode,
+      PlayerSnapshot player,
+      HotbarSnapshot hotbar,
+      ScreenSnapshot screen) {
+    return new RuntimeSnapshot(
+        sequence,
+        CAPTURED_AT,
+        connectionMode.hasWorld() ? GAME_TICK : null,
+        connectionMode,
+        player,
+        hotbar,
+        screen,
+        window(),
+        cursor());
+  }
+
+  public static PlayerSnapshot player(
+      PositionSnapshot position, VitalsSnapshot vitals, MovementSnapshot movement) {
+    return new PlayerSnapshot(
+        position,
+        new RotationSnapshot(90.0f, -12.5f),
+        vitals,
+        movement,
+        "minecraft:overworld",
+        GameMode.SURVIVAL);
+  }
+
   public static ScreenSnapshot containerScreen() {
     return new ScreenSnapshot(
         true,

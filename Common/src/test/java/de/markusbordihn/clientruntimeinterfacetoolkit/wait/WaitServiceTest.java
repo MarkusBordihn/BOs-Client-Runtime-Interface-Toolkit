@@ -1,0 +1,249 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
+
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class WaitServiceTest {
+
+  private static final int TIMEOUT_MILLIS = 1000;
+
+  private final AtomicLong clock = new AtomicLong();
+  private final RuntimeStateService runtimeStateService = new RuntimeStateService();
+  private final CountingScreenInspector screenInspector = new CountingScreenInspector();
+  private final CommandContext context = CommandFixtures.context();
+
+  private WaitService waitService;
+
+  @BeforeEach
+  void publishFirstSnapshot() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    this.waitService = this.waitService(this.screenInspector);
+  }
+
+  @Test
+  @DisplayName("A condition that already holds is answered without waiting")
+  void conditionThatAlreadyHoldsIsAnsweredWithoutWaiting() {
+    JsonObject result =
+        CommandFixtures.resultOf(this.submit(new StateCondition.WorldLoaded(true), TIMEOUT_MILLIS));
+
+    Assertions.assertTrue(result.get("satisfied").getAsBoolean());
+    Assertions.assertEquals(0L, result.get("elapsedMillis").getAsLong());
+    Assertions.assertFalse(this.waitService.hasPending());
+  }
+
+  @Test
+  @DisplayName("A widget condition waits for the next tick so the screen can be inspected")
+  void widgetConditionWaitsForTheNextTick() {
+    CommandResult result = this.submit(this.presentWidget(), TIMEOUT_MILLIS);
+
+    Assertions.assertInstanceOf(CommandResult.Deferred.class, result);
+    Assertions.assertTrue(this.waitService.hasPending());
+  }
+
+  @Test
+  @DisplayName("A widget condition is refused while no screen inspector is installed")
+  void widgetConditionIsRefusedWithoutScreenInspector() {
+    this.waitService = this.waitService(null);
+
+    this.assertFailed(
+        this.submit(this.presentWidget(), TIMEOUT_MILLIS), ApiErrorCode.CAPABILITY_UNAVAILABLE);
+  }
+
+  @Test
+  @DisplayName("A pending wait is completed by a later snapshot")
+  void pendingWaitIsCompletedByLaterSnapshot() {
+    long startedSequence = this.runtimeStateService.published().sequence();
+    CompletableFuture<CommandResult> future =
+        this.deferred(
+            this.submit(new StateCondition.SequenceAbove(startedSequence), TIMEOUT_MILLIS));
+
+    this.clock.set(TimeUnit.MILLISECONDS.toNanos(250));
+    this.evaluate(List.of());
+
+    JsonObject result = CommandFixtures.resultOf(future.getNow(null));
+    Assertions.assertEquals(startedSequence + 1L, result.get("sequence").getAsLong());
+    Assertions.assertEquals(250L, result.get("elapsedMillis").getAsLong());
+    Assertions.assertFalse(this.waitService.hasPending());
+  }
+
+  @Test
+  @DisplayName("An event condition only counts the events seen since the wait started")
+  void eventConditionCountsEventsSinceTheWaitStarted() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(
+            this.submit(new StateCondition.EventReceived(EventFamily.HOTBAR), TIMEOUT_MILLIS));
+
+    this.evaluate(List.of(EventFixtures.screenChanged(2L)));
+    Assertions.assertNull(future.getNow(null));
+
+    this.evaluate(List.of(EventFixtures.event(EventFamily.HOTBAR, 3L)));
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("An overdue wait is answered with a timeout error")
+  void overdueWaitIsAnsweredWithTimeout() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS));
+
+    this.waitService.expireOverdue();
+    Assertions.assertNull(future.getNow(null));
+
+    this.clock.set(TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MILLIS));
+    this.waitService.expireOverdue();
+
+    this.assertFailed(future.getNow(null), ApiErrorCode.TIMEOUT);
+    Assertions.assertFalse(this.waitService.hasPending());
+  }
+
+  @Test
+  @DisplayName("A session cannot wait on more conditions than the limit allows")
+  void sessionCannotWaitOnMoreConditionsThanTheLimit() {
+    for (int wait = 0; wait < WaitService.MAX_PENDING_WAITS_PER_SESSION; wait++) {
+      Assertions.assertInstanceOf(
+          CommandResult.Deferred.class,
+          this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS));
+    }
+
+    this.assertFailed(
+        this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS),
+        ApiErrorCode.QUEUE_FULL);
+  }
+
+  @Test
+  @DisplayName("A closed session only loses its own waits")
+  void closedSessionOnlyLosesItsOwnWaits() {
+    CompletableFuture<CommandResult> own =
+        this.deferred(this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS));
+    CompletableFuture<CommandResult> other =
+        this.deferred(
+            this.waitService.submit(
+                CommandFixtures.context("s2", ConnectionMode.SINGLEPLAYER),
+                this.conditions(new StateCondition.WorldLoaded(false)),
+                TIMEOUT_MILLIS));
+
+    this.waitService.sessionClosed(this.context.session().id());
+
+    this.assertFailed(own.getNow(null), ApiErrorCode.POLICY_DENIED);
+    Assertions.assertNull(other.getNow(null));
+  }
+
+  @Test
+  @DisplayName("Stopping answers every pending wait")
+  void stoppingAnswersEveryPendingWait() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS));
+
+    this.waitService.stop();
+
+    this.assertFailed(future.getNow(null), ApiErrorCode.CAPABILITY_UNAVAILABLE);
+    Assertions.assertFalse(this.waitService.hasPending());
+  }
+
+  @Test
+  @DisplayName("The open screen is inspected only every fifth tick")
+  void openScreenIsInspectedOnlyEveryFifthTick() {
+    this.submit(new StateCondition.WidgetPresent("Nowhere", null), TIMEOUT_MILLIS);
+    for (int tick = 0; tick < 10; tick++) {
+      this.evaluate(List.of());
+    }
+
+    Assertions.assertEquals(2, this.screenInspector.inspections);
+  }
+
+  @Test
+  @DisplayName("No screen is inspected while no wait asks for one")
+  void noScreenIsInspectedWithoutWidgetCondition() {
+    this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS);
+    this.evaluate(List.of());
+
+    Assertions.assertEquals(0, this.screenInspector.inspections);
+  }
+
+  private WaitService waitService(ScreenInspector screenInspector) {
+    return new WaitService(
+        ToolkitConfig.DEFAULT, this.runtimeStateService, screenInspector, this.clock::get);
+  }
+
+  private CommandResult submit(StateCondition condition, int timeoutMillis) {
+    return this.waitService.submit(this.context, this.conditions(condition), timeoutMillis);
+  }
+
+  private ConditionSet conditions(StateCondition condition) {
+    return new ConditionSet(List.of(condition), true);
+  }
+
+  private StateCondition presentWidget() {
+    return new StateCondition.WidgetPresent(GuiFixtures.BUTTON_TEXT, null);
+  }
+
+  private void evaluate(List<ToolkitEvent> events) {
+    RuntimeSnapshot published = this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    this.waitService.evaluate(published, events);
+  }
+
+  private CompletableFuture<CommandResult> deferred(CommandResult result) {
+    return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
+  }
+
+  private void assertFailed(CommandResult result, ApiErrorCode code) {
+    CommandResult.Failed failed = Assertions.assertInstanceOf(CommandResult.Failed.class, result);
+    Assertions.assertEquals(code, failed.error().code());
+  }
+
+  private static final class CountingScreenInspector implements ScreenInspector {
+
+    private int inspections;
+
+    @Override
+    public GuiSnapshot inspect(GuiQuery query) {
+      this.inspections++;
+      return GuiFixtures.screen();
+    }
+  }
+}

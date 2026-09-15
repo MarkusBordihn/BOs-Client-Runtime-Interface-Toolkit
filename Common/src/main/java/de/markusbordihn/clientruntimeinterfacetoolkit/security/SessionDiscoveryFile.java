@@ -27,11 +27,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.Objects;
-import java.util.Set;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -63,9 +60,8 @@ public final class SessionDiscoveryFile {
     discovery.addProperty("startedAt", Instant.now().toString());
 
     try {
-      Files.createDirectories(this.file.getParent());
+      OwnerOnlyFile.createEmpty(this.file);
       Files.writeString(this.file, MessageCodec.toJson(discovery), StandardCharsets.UTF_8);
-      this.restrictToOwner();
       log.info("Session discovery file written to {}.", this.file);
     } catch (IOException e) {
       log.error("Unable to write {}: {}", this.file, e.getMessage());
@@ -79,19 +75,6 @@ public final class SessionDiscoveryFile {
       }
     } catch (IOException e) {
       log.error("Unable to delete {}: {}", this.file, e.getMessage());
-    }
-  }
-
-  private void restrictToOwner() {
-    if (!this.file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-      return;
-    }
-
-    Set<PosixFilePermission> ownerOnly = PosixFilePermissions.fromString("rw-------");
-    try {
-      Files.setPosixFilePermissions(this.file, ownerOnly);
-    } catch (IOException | UnsupportedOperationException e) {
-      log.warn("Unable to restrict permissions of {}: {}", this.file, e.getMessage());
     }
   }
 }

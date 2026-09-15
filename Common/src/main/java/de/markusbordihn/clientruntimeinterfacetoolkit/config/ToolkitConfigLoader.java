@@ -23,8 +23,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -46,6 +49,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   private static final int MAXIMUM_GUI_MAX_WIDGETS = 4096;
   private static final int MINIMUM_GUI_MAX_DEPTH = 1;
   private static final int MAXIMUM_GUI_MAX_DEPTH = 32;
+  private static final int MINIMUM_EVENT_QUEUE_CAPACITY = 16;
+  private static final int MAXIMUM_EVENT_QUEUE_CAPACITY = 4096;
+  private static final int MINIMUM_WAIT_MAX_TIMEOUT_MILLIS = 100;
+  private static final int MAXIMUM_WAIT_MAX_TIMEOUT_MILLIS = 600000;
 
   private static final String HEADER =
       """
@@ -68,8 +75,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       # authentication                   Reserved. A value of false is refused and logged.
       # rate_limit_per_second            Sustained request budget per authenticated session.
       # rate_limit_burst                 Maximum burst above the sustained budget.
-      # allowed_origins                  Comma separated browser origins allowed to upgrade.
-      #                                  Empty blocks all.
+      # allowed_origins                  Comma separated browser origins allowed on every route.
+      #                                  Empty blocks every request that carries an Origin header.
+      #                                  A native client sends none and stays unaffected; the
+      #                                  session secret is what authenticates it.
       # disable_pause_on_lost_focus      Keeps the game running while a session is attached, so a
       #                                  screenshot of an unfocused window still renders.
       # screenshot_rate_limit_per_second Screenshot budget per client, at most 10.
@@ -102,6 +111,26 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       # gui_max_widgets                  Widgets reported per screen inspection, 16 to 4096. A
       #                                  larger screen is cut off and marked as truncated.
       # gui_max_depth                    Nesting levels an inspection may walk, 1 to 32.
+      # event_queue_capacity             Events buffered per subscribed session, 16 to 4096. A
+      #                                  session that stops reading loses the oldest events and is
+      #                                  told how many with events.dropped.
+      # wait_max_timeout_millis          Upper bound a wait.until may ask for, 100 to 600000.
+      # command_run_enabled              Allows command.run at all. A value of false refuses every
+      #                                  game command, whatever the two lists below say.
+      # command_allowlist                Comma separated commands a session may run even though no
+      #                                  mod released them, without the leading slash. Empty is the
+      #                                  default and the safe value: only commands a mod handed to
+      #                                  the toolkit can run. Every entry names one command and
+      #                                  carries no arguments; an entry with arguments is ignored
+      #                                  and announced. Every entry here is yours to answer for and
+      #                                  is announced while the client starts.
+      # command_blocklist                Comma separated commands the toolkit never runs, not even
+      #                                  when a mod released them or command_allowlist names them.
+      #                                  Entries carry no arguments, same as command_allowlist.
+      #                                  execute, function, schedule and datapack are on the list
+      #                                  because each of them runs another command, which no list of
+      #                                  command names can look into. Removing an entry is announced
+      #                                  while the client starts and is yours to answer for.
       """;
 
   private ToolkitConfigLoader() {
@@ -157,6 +186,55 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     return readOnly;
   }
 
+  private static void warnAboutIgnoredCommandEntries(ToolkitConfig config, String key) {
+    List<String> ignored = new ArrayList<>();
+    for (String entry : config.values().getOrDefault(key, "").split(",")) {
+      String root = GameCommandRequest.normalizeRoot(entry);
+      if (!root.isEmpty() && !GameCommandRequest.isRoot(root)) {
+        ignored.add(entry.trim());
+      }
+    }
+
+    if (!ignored.isEmpty()) {
+      log.warn(
+          "{} ignores {}. An entry names one command and carries no arguments.",
+          key,
+          String.join(", ", ignored));
+    }
+  }
+
+  private static void warnAboutCommandLists(ToolkitConfig config) {
+    warnAboutIgnoredCommandEntries(config, ToolkitConfig.KEY_COMMAND_ALLOWLIST);
+    warnAboutIgnoredCommandEntries(config, ToolkitConfig.KEY_COMMAND_BLOCKLIST);
+
+    List<String> allowlist = config.commandAllowlist();
+    if (!allowlist.isEmpty()) {
+      log.warn(
+          "{}={} releases commands that no mod handed to the toolkit. You changed this list and you"
+              + " answer for what these commands do.",
+          ToolkitConfig.KEY_COMMAND_ALLOWLIST,
+          String.join(", ", allowlist));
+    }
+
+    List<String> blocklist = config.commandBlocklist();
+    List<String> removed = new ArrayList<>(ToolkitConfig.DEFAULT_COMMAND_BLOCKLIST);
+    removed.removeAll(blocklist);
+    if (!removed.isEmpty()) {
+      log.warn(
+          "{} no longer refuses {}. You changed this list and you answer for what a session does"
+              + " with these commands.",
+          ToolkitConfig.KEY_COMMAND_BLOCKLIST,
+          String.join(", ", removed));
+    }
+
+    List<String> added = new ArrayList<>(blocklist);
+    added.removeAll(ToolkitConfig.DEFAULT_COMMAND_BLOCKLIST);
+    if (!added.isEmpty()) {
+      log.info(
+          "{} also refuses {}.", ToolkitConfig.KEY_COMMAND_BLOCKLIST, String.join(", ", added));
+    }
+  }
+
   private static <E extends Enum<E> & WireNamed> void normalizeEnum(
       Properties properties, String key, Class<E> type, E fallback) {
     String value = properties.getProperty(key);
@@ -198,6 +276,7 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
               + " denied there.",
           ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL);
     }
+    warnAboutCommandLists(sanitized);
     return sanitized;
   }
 
@@ -298,6 +377,24 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         defaults.guiMaxDepth(),
         MINIMUM_GUI_MAX_DEPTH,
         MAXIMUM_GUI_MAX_DEPTH);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_EVENT_QUEUE_CAPACITY,
+        defaults.eventQueueCapacity(),
+        MINIMUM_EVENT_QUEUE_CAPACITY,
+        MAXIMUM_EVENT_QUEUE_CAPACITY);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_WAIT_MAX_TIMEOUT_MILLIS,
+        defaults.waitMaxTimeoutMillis(),
+        MINIMUM_WAIT_MAX_TIMEOUT_MILLIS,
+        MAXIMUM_WAIT_MAX_TIMEOUT_MILLIS);
+    normalizeBoolean(
+        properties, ToolkitConfig.KEY_COMMAND_RUN_ENABLED, defaults.commandRunEnabled());
+    normalizeStringList(
+        properties, ToolkitConfig.KEY_COMMAND_ALLOWLIST, defaults.commandAllowlist());
+    normalizeStringList(
+        properties, ToolkitConfig.KEY_COMMAND_BLOCKLIST, defaults.commandBlocklist());
     return new ToolkitConfig(properties);
   }
 

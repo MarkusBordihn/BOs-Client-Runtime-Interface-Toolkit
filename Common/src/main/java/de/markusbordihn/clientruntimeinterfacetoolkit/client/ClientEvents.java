@@ -30,13 +30,19 @@ public final class ClientEvents {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
+  private static boolean drainedInRenderPass;
+
   private ClientEvents() {}
 
   public static void handleClientStartedEvent(Minecraft client) {
-    ClientRuntimeToolkitManager.start(
+    if (!ClientRuntimeToolkitManager.start(
         RenderFrameCapture::capture,
         MinecraftScreenInspector::inspect,
-        config -> new MinecraftInputGateway());
+        config -> new MinecraftInputGateway(),
+        MinecraftGameCommandSender::send)) {
+      return;
+    }
+
     ClientScenarioRunner.start();
   }
 
@@ -45,6 +51,10 @@ public final class ClientEvents {
         ClientRuntimeToolkitManager.mouseGrabPolicy(),
         ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive());
     ClientScenarioRunner.tick();
+    if (!drainedInRenderPass) {
+      ClientRuntimeToolkitManager.drainRenderFrame();
+    }
+    drainedInRenderPass = false;
     ClientRuntimeToolkitManager.drainClientTick();
     FocusPauseGuard.apply(
         ClientRuntimeToolkitManager.shouldSuppressPauseOnLostFocus()
@@ -60,26 +70,27 @@ public final class ClientEvents {
   }
 
   public static void handleRenderHudEvent(GuiGraphics guiGraphics) {
-    handleRenderFrameEvent();
+    MouseGrabGuard.keepGrabsSuppressed();
     if (Minecraft.getInstance().screen == null) {
       ControlOverlay.render(guiGraphics);
     }
   }
 
   public static void handleRenderScreenEvent(GuiGraphics guiGraphics) {
-    handleRenderFrameEvent();
+    MouseGrabGuard.keepGrabsSuppressed();
     ControlOverlay.render(guiGraphics);
+  }
+
+  public static void handleRenderFrameEndEvent() {
+    drainedInRenderPass = true;
+    ClientRuntimeToolkitManager.drainRenderFrame();
   }
 
   public static void handleClientStoppingEvent(Minecraft client) {
     log.info("Stopping {} ...", Constants.MOD_NAME);
+    ClientScenarioRunner.stop();
     MouseGrabGuard.restore();
     FocusPauseGuard.restore();
     ClientRuntimeToolkitManager.stop();
-  }
-
-  private static void handleRenderFrameEvent() {
-    MouseGrabGuard.keepGrabsSuppressed();
-    ClientRuntimeToolkitManager.drainRenderFrame();
   }
 }

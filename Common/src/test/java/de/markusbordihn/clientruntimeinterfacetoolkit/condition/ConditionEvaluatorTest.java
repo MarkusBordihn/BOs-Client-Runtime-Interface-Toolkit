@@ -1,0 +1,174 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class ConditionEvaluatorTest {
+
+  private final RuntimeSnapshot inWorld = SnapshotFixtures.inWorld();
+  private final RuntimeSnapshot atMenu = SnapshotFixtures.atMenu();
+
+  @Test
+  @DisplayName("A sequence condition compares against the published sequence")
+  void sequenceConditionComparesPublishedSequence() {
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.SequenceAbove(SnapshotFixtures.SEQUENCE - 1)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.SequenceAbove(SnapshotFixtures.SEQUENCE)));
+  }
+
+  @Test
+  @DisplayName("A screen condition compares the screen id")
+  void screenConditionComparesScreenId() {
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.ScreenIs(SnapshotFixtures.containerScreen().id())));
+    Assertions.assertFalse(this.satisfied(new StateCondition.ScreenIs("minecraft:title")));
+  }
+
+  @Test
+  @DisplayName("The screen marker none only matches a closed screen")
+  void screenMarkerNoneMatchesClosedScreen() {
+    Assertions.assertFalse(this.satisfied(new StateCondition.ScreenIs(StateCondition.NO_SCREEN)));
+    Assertions.assertTrue(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.ScreenIs(StateCondition.NO_SCREEN)),
+            this.withScreen(ScreenSnapshot.CLOSED),
+            null,
+            Set.of()));
+  }
+
+  @Test
+  @DisplayName("World and player conditions follow the connection mode")
+  void worldAndPlayerConditionsFollowConnectionMode() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.WorldLoaded(true)));
+    Assertions.assertTrue(this.satisfied(new StateCondition.PlayerAvailable(true)));
+    Assertions.assertTrue(
+        ConditionEvaluator.satisfied(
+            this.all(
+                new StateCondition.WorldLoaded(false), new StateCondition.PlayerAvailable(false)),
+            this.atMenu,
+            null,
+            Set.of()));
+  }
+
+  @Test
+  @DisplayName("A position condition measures the distance to the center")
+  void positionConditionMeasuresDistance() {
+    PositionSnapshot center = new PositionSnapshot(10.5, 64.0, -7.25);
+
+    Assertions.assertTrue(this.satisfied(new StateCondition.PositionWithin(center, 2.0)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.PositionWithin(center, 1.5)));
+  }
+
+  @Test
+  @DisplayName("A position condition is never satisfied without a player")
+  void positionConditionNeedsAPlayer() {
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(
+                new StateCondition.PositionWithin(PositionSnapshot.ZERO, 1000.0),
+                new StateCondition.HealthAtLeast(0.0f)),
+            this.atMenu,
+            null,
+            Set.of()));
+  }
+
+  @Test
+  @DisplayName("A health condition is satisfied at the named health")
+  void healthConditionIsSatisfiedAtTheNamedHealth() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.HealthAtLeast(18.0f)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.HealthAtLeast(18.5f)));
+  }
+
+  @Test
+  @DisplayName("A widget condition only matches a visible widget of the inspected screen")
+  void widgetConditionMatchesVisibleWidget() {
+    GuiSnapshot gui = GuiFixtures.screen();
+
+    Assertions.assertTrue(this.satisfied(this.widget(GuiFixtures.BUTTON_TEXT), gui));
+    Assertions.assertFalse(this.satisfied(this.widget(GuiFixtures.HIDDEN_BUTTON_TEXT), gui));
+    Assertions.assertFalse(this.satisfied(this.widget("Nowhere"), gui));
+    Assertions.assertFalse(this.satisfied(this.widget(GuiFixtures.BUTTON_TEXT), null));
+  }
+
+  @Test
+  @DisplayName("An event condition reads the families received since the wait started")
+  void eventConditionReadsReceivedFamilies() {
+    ConditionSet conditions = this.all(new StateCondition.EventReceived(EventFamily.HOTBAR));
+
+    Assertions.assertTrue(
+        ConditionEvaluator.satisfied(
+            conditions, this.inWorld, null, Set.of(EventFamily.HOTBAR, EventFamily.SCREEN)));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(conditions, this.inWorld, null, Set.of(EventFamily.SCREEN)));
+  }
+
+  @Test
+  @DisplayName("All needs every condition, any needs a single one")
+  void allNeedsEveryConditionAnyNeedsOne() {
+    List<StateCondition> mixed =
+        List.of(new StateCondition.WorldLoaded(true), new StateCondition.HealthAtLeast(20.0f));
+
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(new ConditionSet(mixed, true), this.inWorld, null, Set.of()));
+    Assertions.assertTrue(
+        ConditionEvaluator.satisfied(new ConditionSet(mixed, false), this.inWorld, null, Set.of()));
+  }
+
+  private boolean satisfied(StateCondition condition) {
+    return this.satisfied(condition, null);
+  }
+
+  private boolean satisfied(StateCondition condition, GuiSnapshot gui) {
+    return ConditionEvaluator.satisfied(this.all(condition), this.inWorld, gui, Set.of());
+  }
+
+  private StateCondition widget(String text) {
+    return new StateCondition.WidgetPresent(text, null);
+  }
+
+  private ConditionSet all(StateCondition... conditions) {
+    return new ConditionSet(List.of(conditions), true);
+  }
+
+  private RuntimeSnapshot withScreen(ScreenSnapshot screen) {
+    return SnapshotFixtures.snapshot(
+        SnapshotFixtures.SEQUENCE,
+        ConnectionMode.SINGLEPLAYER,
+        SnapshotFixtures.player(),
+        SnapshotFixtures.hotbar(),
+        screen);
+  }
+}

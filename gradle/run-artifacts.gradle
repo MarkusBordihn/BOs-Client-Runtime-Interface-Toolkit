@@ -1,0 +1,335 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import groovy.xml.XmlSlurper
+import java.time.Instant
+
+// Everything a run produces lands under build/ or run/, which are generated directories nobody reads
+// by hand and which a tool assisting on this repository is not allowed to read at all. This collects
+// the few files that are actually worth reading into one directory outside both, one directory per
+// task, so the last result of every run is reachable by a fixed path.
+
+def artifactsRoot = new File(rootProject.projectDir, '.client_runtime_interface_toolkit')
+
+// A scenario that loops writes a log until the disk is full, and the copy has to stay small enough
+// to be read in one piece.
+def maximumCopyBytes = 5 * 1024 * 1024
+def maximumErrorLines = 2000
+
+def directoryOf = { String runName ->
+  return new File(artifactsRoot, runName)
+}
+
+def readRun = { File runDirectory ->
+  def file = new File(runDirectory, 'run.json')
+  if (!file.isFile()) {
+    return null
+  }
+
+  try {
+    return new JsonSlurper().parse(file) as Map
+  } catch (Exception e) {
+    return null
+  }
+}
+
+def writeRun = { File runDirectory, Map facts ->
+  runDirectory.mkdirs()
+  new File(runDirectory, 'run.json').text =
+      JsonOutput.prettyPrint(JsonOutput.toJson(facts)) + System.lineSeparator()
+}
+
+def readTail = { File source, String secret ->
+  def length = source.length()
+  def truncated = length > maximumCopyBytes
+  def text = null
+  source.withInputStream { stream ->
+    if (truncated) {
+      def skipped = 0L
+      while (skipped < length - maximumCopyBytes) {
+        def step = stream.skip(length - maximumCopyBytes - skipped)
+        if (step <= 0) {
+          break
+        }
+        skipped += step
+      }
+    }
+    text = stream.getText('UTF-8')
+  }
+
+  if (secret != null && !secret.isEmpty()) {
+    text = text.replace(secret, '<redacted>')
+  }
+
+  return [text: text, truncated: truncated]
+}
+
+def copyText = { File source, File target, String secret ->
+  if (source == null || !source.isFile()) {
+    return [copied: false, truncated: false]
+  }
+
+  def tail = readTail(source, secret)
+  target.parentFile.mkdirs()
+  target.text = (tail.truncated
+      ? "... the first ${source.length() - maximumCopyBytes} bytes were dropped ..." +
+          System.lineSeparator()
+      : '') + tail.text
+  return [copied: true, truncated: tail.truncated]
+}
+
+def writeErrorExtract = { File source, File target ->
+  if (!source.isFile()) {
+    return 0
+  }
+
+  def lines = source.readLines().findAll { line -> line =~ /\bWARN\b|\bERROR\b|\bFATAL\b/ }
+  def kept = lines.size() > maximumErrorLines
+      ? lines.subList(lines.size() - maximumErrorLines, lines.size())
+      : lines
+  target.text = kept.isEmpty()
+      ? 'No warning, error or fatal line.' + System.lineSeparator()
+      : kept.join(System.lineSeparator()) + System.lineSeparator()
+  return lines.size()
+}
+
+// The same numbers clientTestReport prints, read from the same files, so a summary on disk and a
+// summary in the console can never disagree.
+def junitResults = { File resultDirectory ->
+  def results =
+      [tests: 0, passed: 0, skipped: 0, failed: 0, failedTests: [], failures: [], files: []]
+  if (resultDirectory == null || !resultDirectory.isDirectory()) {
+    return results
+  }
+
+  def resultFiles = resultDirectory.listFiles(
+      { File candidate -> candidate.name.endsWith('.xml') } as FileFilter)
+  (resultFiles ?: []).each { File resultFile ->
+    results.files << resultFile
+    def suite = new XmlSlurper().parse(resultFile)
+    results.tests += (suite.attributes()['tests'] ?: '0').toInteger()
+    results.failed += (suite.attributes()['failures'] ?: '0').toInteger()
+    results.failed += (suite.attributes()['errors'] ?: '0').toInteger()
+    results.skipped += (suite.attributes()['skipped'] ?: '0').toInteger()
+    suite.testcase.each { testCase ->
+      def problems = []
+      testCase.failure.each { problems << it }
+      testCase.error.each { problems << it }
+      if (problems.isEmpty()) {
+        return
+      }
+
+      def attributes = testCase.attributes()
+      def name = "${attributes['classname']}.${attributes['name']}".toString()
+      results.failedTests << name
+      problems.each { problem ->
+        results.failures << [
+            test: name,
+            message: (problem.attributes()['message'] ?: '').toString(),
+            detail: problem.text()]
+      }
+    }
+  }
+
+  results.passed = results.tests - results.failed - results.skipped
+  return results
+}
+
+def writeSummary = { File runDirectory, Map facts, Map results ->
+  def lines = ["# ${facts.run}", '', "- Status: ${facts.status}"]
+  if (facts.startedAt != null) {
+    lines << "- Started: ${facts.startedAt}"
+  }
+  if (facts.finishedAt != null) {
+    lines << "- Finished: ${facts.finishedAt}"
+  }
+  if (facts.scenario != null) {
+    lines << "- Scenario: ${facts.scenario.toString().isEmpty() ? 'none' : facts.scenario}"
+  }
+  if (results.tests > 0) {
+    lines << ("- Tests: ${results.tests} run, ${results.passed} passed, ${results.skipped} skipped," +
+        " ${results.failed} failed")
+  }
+  (facts.notes ?: []).each { note -> lines << "- ${note}" }
+  if (facts.report != null) {
+    lines << "- Report: ${facts.report}"
+  }
+
+  if (!results.failedTests.isEmpty()) {
+    lines << ''
+    lines << '## Failed'
+    lines << ''
+    results.failedTests.each { failedTest -> lines << "- ${failedTest}" }
+  }
+
+  new File(runDirectory, 'summary.md').text =
+      lines.join(System.lineSeparator()) + System.lineSeparator()
+
+  def failuresFile = new File(runDirectory, 'failures.md')
+  if (results.failures.isEmpty()) {
+    failuresFile.delete()
+    return
+  }
+
+  def failureLines = ["# Failures of ${facts.run}"]
+  results.failures.each { failure ->
+    failureLines << ''
+    failureLines << "## ${failure.test}"
+    failureLines << ''
+    failureLines << failure.message
+    failureLines << ''
+    failureLines << '```text'
+    failureLines << failure.detail
+    failureLines << '```'
+  }
+  failuresFile.text = failureLines.join(System.lineSeparator()) + System.lineSeparator()
+}
+
+def writeIndex = {
+  if (!artifactsRoot.isDirectory()) {
+    return
+  }
+
+  def rows = (artifactsRoot.listFiles({ File candidate -> candidate.isDirectory() } as FileFilter)
+      ?: []).collect { File runDirectory -> [directory: runDirectory, facts: readRun(runDirectory)] }
+      .findAll { row -> row.facts != null }
+      .sort { row -> row.directory.name }
+
+  def lines = [
+      '# Run artifacts',
+      '',
+      'One directory per task, holding the artifacts of its last run. Everything here is generated',
+      'and ignored by git; delete the directory at any time.',
+      '',
+      '| Run | Status | Finished | Tests |',
+      '| --- | --- | --- | --- |']
+  rows.each { row ->
+    def facts = row.facts
+    def counts = facts.tests == null || facts.tests == 0
+        ? '-'
+        : "${facts.tests} run, ${facts.failed ?: 0} failed"
+    lines << ("| [${row.directory.name}](${row.directory.name}/summary.md) | ${facts.status}" +
+        " | ${facts.finishedAt ?: '-'} | ${counts} |")
+  }
+
+  artifactsRoot.mkdirs()
+  new File(artifactsRoot, 'index.md').text =
+      lines.join(System.lineSeparator()) + System.lineSeparator()
+}
+
+// A directory that still holds the previous result while the current run is in flight is worse than
+// no directory at all, so a run starts by throwing its own away.
+ext.beginRunArtifacts = { String runName, Map facts ->
+  try {
+    def runDirectory = directoryOf(runName)
+    runDirectory.deleteDir()
+    def started = new LinkedHashMap()
+    started.run = runName
+    started.status = 'running'
+    started.startedAt = Instant.now().toString()
+    facts.each { key, value -> started[key] = value == null ? null : value.toString() }
+    writeRun(runDirectory, started)
+    writeIndex()
+    return runDirectory
+  } catch (Exception e) {
+    logger.warn("Could not prepare the run artifacts of ${runName}: ${e.message}")
+    return directoryOf(runName)
+  }
+}
+
+// Collecting artifacts must never decide whether a build passes. A collector that throws would
+// either hide a test result or invent a failure that no test reported.
+ext.finishRunArtifacts = { String runName, Map options ->
+  def runDirectory = directoryOf(runName)
+  def facts = readRun(runDirectory) ?: [run: runName, status: 'incomplete']
+  def results = [tests: 0, passed: 0, skipped: 0, failed: 0, failedTests: [], failures: [], files: []]
+
+  try {
+    runDirectory.mkdirs()
+    def secret = options.secret
+    def truncated = []
+
+    (options.texts ?: [:]).each { String targetName, File source ->
+      def outcome = copyText(source, new File(runDirectory, targetName), secret)
+      if (outcome.truncated) {
+        truncated << targetName
+      }
+    }
+
+    if (options.errorExtractFrom != null) {
+      writeErrorExtract(
+          new File(runDirectory, options.errorExtractFrom),
+          new File(runDirectory, 'game-errors.log'))
+    }
+
+    results = junitResults(options.resultsDirectory as File)
+    if (!results.files.isEmpty()) {
+      def resultsDirectory = new File(runDirectory, 'results')
+      resultsDirectory.deleteDir()
+      resultsDirectory.mkdirs()
+      results.files.each { File resultFile ->
+        copyText(resultFile, new File(resultsDirectory, resultFile.name), secret)
+      }
+    }
+
+    (options.facts ?: [:]).each { key, value ->
+      facts[key] = value == null ? null : value.toString()
+    }
+    facts.finishedAt = Instant.now().toString()
+    facts.tests = results.tests
+    facts.passed = results.passed
+    facts.skipped = results.skipped
+    facts.failed = results.failed
+    def notes = (options.notes ?: []).collect { note -> note.toString() }
+    if (notes.isEmpty()) {
+      facts.remove('notes')
+    } else {
+      facts.notes = notes
+    }
+    if (!truncated.isEmpty()) {
+      facts.truncated = truncated
+    }
+    if (options.report != null) {
+      facts.report =
+          new URI('file', '', (options.report as File).toURI().path, null, null).toString()
+    }
+    facts.status = options.status ?: (results.failed == 0 ? 'passed' : 'failed')
+  } catch (Exception e) {
+    facts.collectorError = "${e.class.simpleName}: ${e.message}".toString()
+    logger.warn("Could not collect the run artifacts of ${runName}: ${e.message}")
+  }
+
+  try {
+    writeRun(runDirectory, facts)
+    writeSummary(runDirectory, facts, results)
+    writeIndex()
+    logger.lifecycle("Run artifacts of ${runName} are in ${runDirectory}.")
+  } catch (Exception e) {
+    logger.warn("Could not write the run artifacts of ${runName}: ${e.message}")
+  }
+}
+
+ext.runArtifactsDirectoryOf = directoryOf
+ext.junitResultsOf = junitResults
+
+tasks.register('collectRunArtifacts') {
+  group = 'verification'
+  description = 'Collects the log and the effective config of a client that was started by hand.'
+  outputs.upToDateWhen { false }
+
+  doLast {
+    def loader = project.findProperty('clientruntime.collectLoader') ?: 'Fabric'
+    def loaderProject = project(":${loader}")
+    def runDirectory = loaderProject.clientSmokeTestRunDirectory
+    def runName = "${loader.toString().toLowerCase(Locale.ROOT)}-manual"
+
+    beginRunArtifacts(runName, [loader: loader, task: 'runClient'])
+    finishRunArtifacts(runName, [
+        status: 'incomplete',
+        texts: [
+            'game.log': new File(runDirectory, 'logs/latest.log'),
+            'toolkit.properties':
+                new File(runDirectory, "config/${project.mod_id}/toolkit.properties")],
+        errorExtractFrom: 'game.log',
+        notes: ['Collected by hand from a client this build did not start or stop.']])
+  }
+}

@@ -21,12 +21,19 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -117,6 +124,84 @@ class AuthenticationClientTest {
         Assertions.assertInstanceOf(WebSocketHandshakeException.class, failure.getCause());
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED.httpStatus(), handshakeFailure.getResponse().statusCode());
+  }
+
+  @Test
+  @DisplayName("A status request from a foreign origin is refused with 403")
+  void statusFromForeignOriginIsRefused() throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        this.httpClient.send(
+            HttpRequest.newBuilder(this.client.statusUri())
+                .GET()
+                .header("Origin", "http://evil.example")
+                .header("Authorization", this.client.bearerHeader())
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED.httpStatus(), response.statusCode());
+  }
+
+  @Test
+  @DisplayName("A status request naming a foreign host is refused before the secret is looked at")
+  void statusForForeignHostIsRefused() throws IOException {
+    Assertions.assertEquals(
+        ApiErrorCode.POLICY_DENIED.httpStatus(),
+        this.rawStatusCode(
+            this.client.statusUri().getPath(),
+            "evil.example:" + this.client.port(),
+            List.of("Authorization: " + this.client.bearerHeader())));
+  }
+
+  @Test
+  @DisplayName("An upgrade naming a foreign host is refused with 403")
+  void upgradeForForeignHostIsRefused() throws IOException {
+    Assertions.assertEquals(
+        ApiErrorCode.POLICY_DENIED.httpStatus(),
+        this.rawStatusCode(
+            this.client.webSocketUri().getPath(),
+            "evil.example:" + this.client.port(),
+            List.of(
+                "Upgrade: websocket",
+                "Connection: Upgrade",
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+                "Sec-WebSocket-Version: 13",
+                "Authorization: " + this.client.bearerHeader())));
+  }
+
+  @Test
+  @DisplayName("A status request naming the loopback host is answered")
+  void statusForLoopbackHostIsAnswered() throws IOException {
+    Assertions.assertEquals(
+        200,
+        this.rawStatusCode(
+            this.client.statusUri().getPath(),
+            "127.0.0.1:" + this.client.port(),
+            List.of("Authorization: " + this.client.bearerHeader())));
+  }
+
+  private int rawStatusCode(String requestTarget, String hostHeader, List<String> extraHeaders)
+      throws IOException {
+    StringBuilder request = new StringBuilder();
+    request.append("GET ").append(requestTarget).append(" HTTP/1.1\r\n");
+    request.append("Host: ").append(hostHeader).append("\r\n");
+    extraHeaders.forEach(header -> request.append(header).append("\r\n"));
+    request.append("\r\n");
+
+    try (Socket socket = new Socket()) {
+      socket.connect(
+          new InetSocketAddress(InetAddress.getLoopbackAddress(), this.client.port()),
+          RunningClient.CONNECT_TIMEOUT_MILLIS);
+      socket.setSoTimeout(RunningClient.CONNECT_TIMEOUT_MILLIS);
+      socket.getOutputStream().write(request.toString().getBytes(StandardCharsets.US_ASCII));
+      socket.getOutputStream().flush();
+
+      BufferedReader reader =
+          new BufferedReader(
+              new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+      String statusLine = reader.readLine();
+      Assertions.assertNotNull(statusLine, "The runtime interface answered nothing.");
+      return Integer.parseInt(statusLine.split(" ")[1]);
+    }
   }
 
   private HttpResponse<String> requestStatus(String authorizationHeader)

@@ -1,0 +1,151 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class ConditionParserTest {
+
+  @Test
+  @DisplayName("Every condition name is parsed into its own type")
+  void everyConditionNameIsParsed() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":["
+                + "{\"sequenceAbove\":42},"
+                + "{\"screen\":\"minecraft:title\"},"
+                + "{\"worldLoaded\":true},"
+                + "{\"playerAvailable\":true},"
+                + "{\"positionWithin\":{\"x\":1,\"y\":2,\"z\":3,\"radius\":0.5}},"
+                + "{\"healthAtLeast\":15.5},"
+                + "{\"widgetPresent\":{\"translationKey\":\"gui.done\"}},"
+                + "{\"eventReceived\":\"player.health\"}]}");
+
+    Assertions.assertTrue(conditions.requireAll());
+    Assertions.assertEquals(new StateCondition.SequenceAbove(42L), conditions.conditions().get(0));
+    Assertions.assertEquals(
+        new StateCondition.ScreenIs("minecraft:title"), conditions.conditions().get(1));
+    Assertions.assertEquals(new StateCondition.WorldLoaded(true), conditions.conditions().get(2));
+    Assertions.assertEquals(
+        new StateCondition.PlayerAvailable(true), conditions.conditions().get(3));
+    Assertions.assertEquals(0.5, this.positionWithin(conditions, 4).radius());
+    Assertions.assertEquals(
+        new StateCondition.HealthAtLeast(15.5f), conditions.conditions().get(5));
+    Assertions.assertEquals(
+        new StateCondition.WidgetPresent(null, "gui.done"), conditions.conditions().get(6));
+    Assertions.assertEquals(
+        new StateCondition.EventReceived(EventFamily.PLAYER_HEALTH),
+        conditions.conditions().get(7));
+  }
+
+  @Test
+  @DisplayName("Any marks the condition set as a disjunction")
+  void anyMarksTheSetAsDisjunction() {
+    Assertions.assertFalse(this.parse("{\"any\":[{\"worldLoaded\":true}]}").requireAll());
+  }
+
+  @Test
+  @DisplayName("Only a widget condition asks for a screen inspection")
+  void onlyWidgetConditionAsksForScreenInspection() {
+    Assertions.assertFalse(
+        this.parse("{\"all\":[{\"worldLoaded\":true}]}").requiresScreenInspection());
+    Assertions.assertTrue(
+        this.parse("{\"all\":[{\"widgetPresent\":{\"text\":\"Done\"}}]}")
+            .requiresScreenInspection());
+  }
+
+  @Test
+  @DisplayName("A screen condition accepts the marker for a closed screen")
+  void screenConditionAcceptsClosedMarker() {
+    StateCondition.ScreenIs condition =
+        Assertions.assertInstanceOf(
+            StateCondition.ScreenIs.class,
+            this.parse("{\"all\":[{\"screen\":\"none\"}]}").conditions().get(0));
+
+    Assertions.assertTrue(condition.expectsClosedScreen());
+  }
+
+  @Test
+  @DisplayName("Neither, both or an empty list of conditions is refused")
+  void malformedConditionSetsAreRefused() {
+    this.assertRefused("{}");
+    this.assertRefused("{\"all\":[{\"worldLoaded\":true}],\"any\":[{\"worldLoaded\":true}]}");
+    this.assertRefused("{\"all\":[]}");
+    this.assertRefused("{\"all\":{\"worldLoaded\":true}}");
+  }
+
+  @Test
+  @DisplayName("A condition object must name exactly one known condition")
+  void conditionObjectMustNameExactlyOneKnownCondition() {
+    this.assertRefused("{\"all\":[{}]}");
+    this.assertRefused("{\"all\":[{\"worldLoaded\":true,\"playerAvailable\":true}]}");
+    this.assertRefused("{\"all\":[\"worldLoaded\"]}");
+    this.assertRefused("{\"all\":[{\"moodAtLeast\":3}]}");
+  }
+
+  @Test
+  @DisplayName("A condition value of the wrong type is refused")
+  void conditionValueOfWrongTypeIsRefused() {
+    this.assertRefused("{\"all\":[{\"worldLoaded\":\"yes\"}]}");
+    this.assertRefused("{\"all\":[{\"sequenceAbove\":\"42\"}]}");
+    this.assertRefused("{\"all\":[{\"screen\":7}]}");
+    this.assertRefused("{\"all\":[{\"eventReceived\":\"player.mood\"}]}");
+  }
+
+  @Test
+  @DisplayName("A position needs every coordinate and a positive radius")
+  void positionNeedsCoordinatesAndPositiveRadius() {
+    this.assertRefused("{\"all\":[{\"positionWithin\":{\"x\":1,\"y\":2,\"radius\":4}}]}");
+    this.assertRefused("{\"all\":[{\"positionWithin\":{\"x\":1,\"y\":2,\"z\":3,\"radius\":0}}]}");
+    this.assertRefused("{\"all\":[{\"positionWithin\":{\"x\":1,\"y\":2,\"z\":3}}]}");
+  }
+
+  @Test
+  @DisplayName("A widget condition needs a text or a translation key")
+  void widgetConditionNeedsTextOrTranslationKey() {
+    this.assertRefused("{\"all\":[{\"widgetPresent\":{}}]}");
+    this.assertRefused("{\"all\":[{\"widgetPresent\":{\"text\":7}}]}");
+  }
+
+  private StateCondition.PositionWithin positionWithin(ConditionSet conditions, int index) {
+    return Assertions.assertInstanceOf(
+        StateCondition.PositionWithin.class, conditions.conditions().get(index));
+  }
+
+  private ConditionSet parse(String params) {
+    return ConditionParser.parse(this.params(params));
+  }
+
+  private void assertRefused(String params) {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ConditionParser.parse(this.params(params)), params);
+  }
+
+  private JsonObject params(String params) {
+    return JsonParser.parseString(params).getAsJsonObject();
+  }
+}

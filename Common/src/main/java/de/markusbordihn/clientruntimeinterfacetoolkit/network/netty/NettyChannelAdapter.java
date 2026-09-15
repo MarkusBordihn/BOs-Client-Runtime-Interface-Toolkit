@@ -48,6 +48,11 @@ final class NettyChannelAdapter implements Session.Channel {
   }
 
   @Override
+  public boolean isWritable() {
+    return this.channel.isActive() && this.channel.isWritable();
+  }
+
+  @Override
   public void close() {
     this.channel.close();
   }

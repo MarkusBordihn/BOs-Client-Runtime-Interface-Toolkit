@@ -76,6 +76,7 @@ public final class MessageCodec {
     root.addProperty("type", "event");
     root.addProperty("event", message.event());
     root.addProperty("sequence", message.sequence());
+    root.addProperty("gameTick", message.gameTick());
     root.add("data", message.data());
     return GSON.toJson(root);
   }

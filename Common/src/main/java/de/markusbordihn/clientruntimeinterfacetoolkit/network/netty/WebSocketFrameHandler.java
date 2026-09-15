@@ -46,6 +46,7 @@ import io.netty.handler.codec.http.websocketx.CloseWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.timeout.ReadTimeoutHandler;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -155,6 +156,10 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
 
   private void onHandshakeComplete(ChannelHandlerContext context) {
     Channel channel = context.channel();
+    if (channel.pipeline().get(ReadTimeoutHandler.class) != null) {
+      channel.pipeline().remove(ReadTimeoutHandler.class);
+    }
+
     Session session =
         new Session(
             this.sessionRegistry.nextSessionId(),

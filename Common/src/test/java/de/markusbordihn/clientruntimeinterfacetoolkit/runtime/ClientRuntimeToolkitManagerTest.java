@@ -1,0 +1,87 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ClientRuntimeToolkitManagerTest {
+
+  @TempDir Path configDirectory;
+
+  private Path gameConfigDirectory;
+  private Path toolkitDirectory;
+
+  @BeforeEach
+  void redirectConfigDirectory() throws IOException {
+    this.gameConfigDirectory = Constants.CONFIG_DIR;
+    Constants.CONFIG_DIR = this.configDirectory;
+    this.toolkitDirectory = ConfigLoader.configDirectory();
+    Files.createDirectories(this.toolkitDirectory);
+  }
+
+  @AfterEach
+  void restoreConfigDirectory() {
+    ClientRuntimeToolkitManager.stop();
+    Constants.CONFIG_DIR = this.gameConfigDirectory;
+  }
+
+  @Test
+  @DisplayName("A disabled runtime interface builds nothing and touches no policy")
+  void aDisabledRuntimeInterfaceStaysOut() throws IOException {
+    Files.writeString(
+        this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME),
+        """
+        enabled=false
+        runtime_profile=test
+        """,
+        StandardCharsets.UTF_8);
+
+    boolean started =
+        ClientRuntimeToolkitManager.start(
+            () -> {
+              throw new AssertionError("A disabled runtime interface captured a frame.");
+            },
+            query -> {
+              throw new AssertionError("A disabled runtime interface inspected a screen.");
+            },
+            config -> {
+              throw new AssertionError("A disabled runtime interface built an input gateway.");
+            },
+            command -> {
+              throw new AssertionError("A disabled runtime interface sent a game command.");
+            });
+
+    Assertions.assertFalse(started);
+    Assertions.assertEquals(MouseGrabPolicy.VANILLA, ClientRuntimeToolkitManager.mouseGrabPolicy());
+  }
+}

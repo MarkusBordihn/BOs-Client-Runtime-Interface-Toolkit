@@ -65,6 +65,12 @@ public final class ClientScenarioRunner {
     }
   }
 
+  public static void stop() {
+    scenario = ClientScenario.EMPTY;
+    stage = Stage.DISABLED;
+    stageTicks = 0;
+  }
+
   public static boolean isActive() {
     return stage != Stage.DISABLED;
   }

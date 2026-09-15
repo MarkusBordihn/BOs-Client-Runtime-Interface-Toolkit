@@ -50,6 +50,13 @@ public final class ClientEventHandler {
   }
 
   @SubscribeEvent
+  public static void onRenderTick(TickEvent.RenderTickEvent event) {
+    if (event.phase == TickEvent.Phase.END) {
+      ClientEvents.handleRenderFrameEndEvent();
+    }
+  }
+
+  @SubscribeEvent
   public static void onRenderGui(RenderGuiEvent.Post event) {
     ClientEvents.handleRenderHudEvent(event.getGuiGraphics());
   }

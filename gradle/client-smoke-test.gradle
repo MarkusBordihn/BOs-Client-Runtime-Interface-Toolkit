@@ -113,6 +113,8 @@ def requestStop = { ProcessHandle handle ->
 def registerClientRun = {
   String testTaskName, String scenario, Map runWindow, String testDescription ->
   def suffix = testTaskName.capitalize()
+  def runName = "${project.name.toLowerCase(Locale.ROOT)}-${testTaskName}".toString()
+  def artifactDirectory = rootProject.runArtifactsDirectoryOf(runName)
 
   // Gradle cannot run a task in the background, and the loader run tasks assemble their command
   // line only while they execute, so the client is started by a detached Gradle build of the run
@@ -133,6 +135,15 @@ def registerClientRun = {
       // drive a single run at another resolution by hand. A run that is killed before the focus
       // guard restores pauseOnLostFocus leaves the suppressed value behind, so it is pinned back.
       def window = requestedWindow(runWindow)
+      rootProject.beginRunArtifacts(runName, [
+          loader: project.name,
+          task: testTaskName,
+          scenario: scenario,
+          window: "${window.width}x${window.height}",
+          guiScale: window.guiScale,
+          minecraftVersion: project.minecraft_version,
+          modVersion: project.version])
+
       def optionsFile = new File(clientRunDirectory, 'options.txt')
       def options = optionsFile.isFile()
           ? optionsFile.readLines().findAll { line -> line.contains(':') }.collectEntries { line ->
@@ -189,6 +200,10 @@ def registerClientRun = {
             "The ${project.name} client did not write ${sessionFile} within ${startupTimeoutSeconds} s."
                 + System.lineSeparator() + tailOf(logFile, 40))
       }
+
+      def session = announcedSession()
+      project.ext.clientSmokeTestPort = session?.port
+      project.ext.clientSmokeTestProcessId = session?.pid
 
       logger.lifecycle("The ${project.name} client is ready, session file ${sessionFile}.")
     }
@@ -348,11 +363,67 @@ def registerClientRun = {
     }
   }
 
+  // A run whose shutdown verification throws is the run whose log is worth reading most, so this is a
+  // finalizer and never asserts anything itself. It also finalizes the start, because a client that
+  // never came up leaves its reason in the console log and in no test report.
+  def collectArtifacts = tasks.register("collect${suffix}Artifacts") {
+    group = 'verification'
+    description = "Collects the artifacts of ${testTaskName} into ${artifactDirectory}."
+    outputs.upToDateWhen { false }
+    mustRunAfter verifyShutdown
+
+    doLast {
+      def testTask = tasks.getByName(testTaskName)
+      def notes = []
+      if (project.hasProperty('clientSmokeTestStoppedCleanly')
+          && !project.clientSmokeTestStoppedCleanly) {
+        notes << 'The client had to be killed instead of shutting down on its own.'
+      }
+
+      def shutdownFailure = verifyShutdown.get().state.failure
+      if (shutdownFailure != null) {
+        notes << ('Shutdown verification failed: '
+            + (shutdownFailure.cause?.message ?: shutdownFailure.message))
+      }
+
+      // A client that never came up leaves a test task that never ran, and a run without a result
+      // must not be reported as one.
+      def status = null
+      if (!testTask.state.executed) {
+        notes << 'The client did not start, so no test ran.'
+        status = 'incomplete'
+      } else if (testTask.state.failure != null || shutdownFailure != null) {
+        status = 'failed'
+      }
+
+      rootProject.finishRunArtifacts(runName, [
+          secret: project.findProperty('clientSmokeTestSecret'),
+          status: status,
+          facts: [
+              port: project.findProperty('clientSmokeTestPort'),
+              processId: project.findProperty('clientSmokeTestProcessId')],
+          notes: notes,
+          texts: [
+              'console.log': new File(project.buildDir, "${testTaskName}.log"),
+              'game.log': clientLogFile,
+              'options.txt': new File(clientRunDirectory, 'options.txt'),
+              'toolkit.properties':
+                  new File(clientRunDirectory, "config/${project.mod_id}/toolkit.properties")],
+          errorExtractFrom: 'game.log',
+          resultsDirectory: testTask.reports.junitXml.outputLocation.get().asFile,
+          report: new File(testTask.reports.html.outputLocation.get().asFile, 'index.html')])
+    }
+  }
+
+  startClient.configure {
+    finalizedBy collectArtifacts
+  }
+
   tasks.register(testTaskName, Test) {
     group = 'verification'
     description = testDescription
     dependsOn startClient
-    finalizedBy stopClient, verifyShutdown
+    finalizedBy stopClient, verifyShutdown, collectArtifacts
 
     testClassesDirs = project(':Common').sourceSets.clientTest.output.classesDirs
     classpath = project(':Common').sourceSets.clientTest.runtimeClasspath
@@ -370,7 +441,7 @@ def registerClientRun = {
       systemProperty 'clientruntime.expectedMinecraftVersion', project.minecraft_version
       systemProperty 'clientruntime.testScenario', scenario
       systemProperty 'clientruntime.screenshotDirectory',
-          new File(project.buildDir, 'client-screenshots').absolutePath
+          new File(artifactDirectory, 'screenshots').absolutePath
     }
   }
 }

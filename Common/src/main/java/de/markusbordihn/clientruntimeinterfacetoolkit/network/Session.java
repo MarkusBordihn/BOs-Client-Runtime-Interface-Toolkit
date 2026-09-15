@@ -77,6 +77,10 @@ public final class Session {
     this.channel.sendBinary(frame);
   }
 
+  public boolean isWritable() {
+    return this.channel.isWritable();
+  }
+
   public void close() {
     this.channel.close();
   }
@@ -92,6 +96,8 @@ public final class Session {
     void send(String message);
 
     void sendBinary(byte[] frame);
+
+    boolean isWritable();
 
     void close();
   }

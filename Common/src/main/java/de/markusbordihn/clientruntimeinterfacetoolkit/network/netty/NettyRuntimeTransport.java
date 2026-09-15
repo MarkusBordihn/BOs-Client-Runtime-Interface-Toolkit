@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.LoopbackHostPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -39,6 +40,7 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.util.concurrent.DefaultThreadFactory;
 import java.net.InetSocketAddress;
 import java.util.Objects;
@@ -52,6 +54,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
 
   public static final int MAX_HTTP_CONTENT_LENGTH = 64 * 1024;
   public static final int MAX_WEBSOCKET_FRAME_SIZE = ToolkitConfig.MAX_TEXT_FRAME_BYTES;
+  public static final int REQUEST_TIMEOUT_SECONDS = 10;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final long SHUTDOWN_QUIET_PERIOD_MILLIS = 1000L;
@@ -166,8 +169,13 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
     protected void initChannel(SocketChannel channel) {
       channel
           .pipeline()
+          .addLast(new ReadTimeoutHandler(REQUEST_TIMEOUT_SECONDS))
           .addLast(new HttpServerCodec())
           .addLast(new HttpObjectAggregator(MAX_HTTP_CONTENT_LENGTH))
+          .addLast(
+              new HttpRequestGuardHandler(
+                  new LoopbackHostPolicy(channel.localAddress().getPort()),
+                  NettyRuntimeTransport.this.config))
           .addLast(
               new HttpStatusHandler(
                   NettyRuntimeTransport.this.statusHandler,
@@ -175,9 +183,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   NettyRuntimeTransport.this.connectionMode,
                   NettyRuntimeTransport.this.httpRateLimiter))
           .addLast(
-              new UpgradeAuthenticationHandler(
-                  NettyRuntimeTransport.this.authenticationHandler,
-                  NettyRuntimeTransport.this.config))
+              new UpgradeAuthenticationHandler(NettyRuntimeTransport.this.authenticationHandler))
           .addLast(
               new WebSocketServerProtocolHandler(
                   HttpStatusHandler.WEBSOCKET_PATH, null, false, MAX_WEBSOCKET_FRAME_SIZE))

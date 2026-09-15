@@ -85,6 +85,14 @@ public final class ToolkitCapabilities {
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
 
+  public static final Capability EVENTS =
+      new Capability(
+          "events", "1.0", CapabilityStability.STABLE, RequiredEnvironment.ANY, SubjectScope.SELF);
+
+  public static final Capability WAIT =
+      new Capability(
+          "wait", "1.0", CapabilityStability.STABLE, RequiredEnvironment.ANY, SubjectScope.SELF);
+
   public static final Capability INPUT_KEY =
       new Capability(
           "input.key",
@@ -149,6 +157,14 @@ public final class ToolkitCapabilities {
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
 
+  public static final Capability COMMAND_RUN =
+      new Capability(
+          "command.run",
+          "1.0",
+          CapabilityStability.EXPERIMENTAL,
+          RequiredEnvironment.WORLD,
+          SubjectScope.SELF);
+
   public static final List<Capability> OBSERVING =
       List.of(
           STATE_CLIENT,
@@ -157,7 +173,9 @@ public final class ToolkitCapabilities {
           STATE_PROFILE_SELF,
           STATE_SCREEN,
           STATE_GUI,
-          CAPTURE_SCREENSHOT);
+          CAPTURE_SCREENSHOT,
+          EVENTS,
+          WAIT);
 
   public static final List<Capability> CONTROLLING =
       List.of(
@@ -168,7 +186,8 @@ public final class ToolkitCapabilities {
           CONTROL_PLAYER,
           CONTROL_HOTBAR,
           GUI_INTERACT,
-          CONTROL_RELEASE);
+          CONTROL_RELEASE,
+          COMMAND_RUN);
 
   public static final List<Capability> ALL =
       Stream.concat(OBSERVING.stream(), CONTROLLING.stream()).toList();

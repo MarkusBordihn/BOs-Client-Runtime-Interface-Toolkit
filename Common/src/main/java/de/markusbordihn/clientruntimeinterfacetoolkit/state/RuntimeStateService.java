@@ -43,6 +43,10 @@ public final class RuntimeStateService {
     return this.latest.get();
   }
 
+  public RuntimeSnapshot published() {
+    return this.latest.get();
+  }
+
   public long nanosSinceLastRead() {
     return System.nanoTime() - this.lastReadAt.get();
   }

@@ -40,8 +40,7 @@ class ImageEncoderBenchmark {
 
   private static final int WARMUP_ROUNDS = 3;
   private static final int MEASURED_ROUNDS = 10;
-  private static final List<String> EVIDENCE_DIRECTORIES =
-      List.of("Fabric/build/client-screenshots", "Forge/build/client-screenshots");
+  private static final String RUN_ARTIFACTS_DIRECTORY = ".client_runtime_interface_toolkit";
 
   private static EncodedImage encode(CapturedFrame frame, ImageFormat format) throws IOException {
     return ImageEncoder.encode(frame, format, ScreenshotService.BASE64_IMAGE_BUDGET_BYTES);
@@ -136,23 +135,31 @@ class ImageEncoderBenchmark {
   @Test
   @DisplayName("The frames the client tests captured are measured when they are present")
   void measureTheCapturedClientFrames() throws IOException {
-    Path repositoryRoot = Path.of(System.getProperty("user.dir")).getParent();
+    Path artifactsRoot =
+        Path.of(System.getProperty("user.dir")).getParent().resolve(RUN_ARTIFACTS_DIRECTORY);
+    List<Path> directories = List.of();
+    if (Files.isDirectory(artifactsRoot)) {
+      try (Stream<Path> runs = Files.list(artifactsRoot)) {
+        directories =
+            runs.map(run -> run.resolve("screenshots")).filter(Files::isDirectory).toList();
+      }
+    }
+
+    if (directories.isEmpty()) {
+      System.out.println(artifactsRoot + " holds no screenshots, run clientScenarioTest first");
+      return;
+    }
+
     System.out.printf(
         "%-20s %-6s %-6s %15s %8s %10s%n",
         "frame", "requested", "encoded", "size", "vs png", "encode");
-    for (String evidenceDirectory : EVIDENCE_DIRECTORIES) {
-      Path directory = repositoryRoot.resolve(evidenceDirectory);
-      if (!Files.isDirectory(directory)) {
-        System.out.println(directory + " is missing, run clientScenarioTest to capture it");
-        continue;
-      }
-
-      String loader = directory.getParent().getParent().getFileName().toString();
+    for (Path directory : directories) {
+      String run = directory.getParent().getFileName().toString();
       try (Stream<Path> frames = Files.list(directory)) {
         for (Path frameFile : frames.filter(file -> file.toString().endsWith(".png")).toList()) {
           CapturedFrame frame = readFrame(frameFile);
           measure(
-              loader
+              run
                   + " "
                   + frameFile.getFileName().toString().replace(".png", "")
                   + " "

@@ -140,15 +140,28 @@ class MessageCodecTest {
   }
 
   @Test
-  @DisplayName("Event envelope carries the sequence number")
+  @DisplayName("Event envelope carries the sequence number and the game tick")
   void eventEnvelopeCarriesSequence() {
     JsonObject encoded =
         this.parseEncoded(
-            MessageCodec.encode(new EventMessage("state.changed", 7, new JsonObject())));
+            MessageCodec.encode(new EventMessage("state.changed", 7, 90000L, new JsonObject())));
 
     Assertions.assertEquals("event", encoded.get("type").getAsString());
     Assertions.assertEquals("state.changed", encoded.get("event").getAsString());
     Assertions.assertEquals(7, encoded.get("sequence").getAsLong());
+    Assertions.assertEquals(90000L, encoded.get("gameTick").getAsLong());
+  }
+
+  @Test
+  @DisplayName("Event envelope keeps the game tick null outside a world")
+  void eventEnvelopeKeepsGameTickNull() {
+    JsonObject encoded =
+        this.parseEncoded(
+            MessageCodec.encode(
+                new EventMessage("lifecycle.worldUnloaded", 8, null, new JsonObject())));
+
+    Assertions.assertTrue(encoded.has("gameTick"));
+    Assertions.assertTrue(encoded.get("gameTick").isJsonNull());
   }
 
   @Test

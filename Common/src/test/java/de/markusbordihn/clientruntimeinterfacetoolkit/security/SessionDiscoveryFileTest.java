@@ -27,9 +27,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -94,6 +98,31 @@ class SessionDiscoveryFileTest {
     JsonObject discovery = this.writeAndRead(SessionSecret.of("session-secret"));
 
     Assertions.assertEquals("session-secret", discovery.get("secret").getAsString());
+  }
+
+  @Test
+  @DisplayName("Discovery file is restricted to its owner before the secret reaches the disk")
+  void discoveryFileIsRestrictedToOwner() throws IOException {
+    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    discoveryFile.write(PORT, SessionSecret.of("session-secret"));
+
+    Set<String> attributeViews =
+        this.toolkitDirectory.getFileSystem().supportedFileAttributeViews();
+    Assumptions.assumeTrue(
+        attributeViews.contains("posix") || attributeViews.contains("acl"),
+        "File system supports neither POSIX permissions nor access control lists");
+
+    if (attributeViews.contains("posix")) {
+      Assertions.assertEquals(
+          PosixFilePermissions.fromString(OwnerOnlyFile.OWNER_ONLY_PERMISSIONS),
+          Files.getPosixFilePermissions(discoveryFile.path()));
+      return;
+    }
+
+    AclFileAttributeView attributeView =
+        Files.getFileAttributeView(discoveryFile.path(), AclFileAttributeView.class);
+    Assertions.assertEquals(1, attributeView.getAcl().size());
+    Assertions.assertEquals(attributeView.getOwner(), attributeView.getAcl().get(0).principal());
   }
 
   @Test

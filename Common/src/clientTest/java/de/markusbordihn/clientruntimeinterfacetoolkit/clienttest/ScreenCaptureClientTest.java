@@ -23,16 +23,21 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.BinaryFrameWriter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
+import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -42,8 +47,10 @@ import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -62,6 +69,13 @@ class ScreenCaptureClientTest {
   private static final int BRIGHTNESS_MINIMUM = 8;
   private static final int BRIGHTNESS_MAXIMUM = 247;
   private static final int TEXT_FRAME_SAFE_WIDTH = 800;
+  private static final String INVENTORY_SCREEN_ID = "minecraft:inventory";
+  private static final String INVENTORY_KEY = "e";
+  private static final int PIXEL_CHANGE_THRESHOLD = 24;
+  private static final double CHANGED_PIXEL_RATIO_MINIMUM = 0.5d;
+  private static final long SCENARIO_TIMEOUT_MILLIS = 180_000L;
+  private static final long OBSERVATION_TIMEOUT_MILLIS = 15_000L;
+  private static final long POLL_INTERVAL_MILLIS = 250L;
 
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
@@ -155,6 +169,44 @@ class ScreenCaptureClientTest {
     }
 
     return transparentCount;
+  }
+
+  private static double changedPixelRatio(BufferedImage before, BufferedImage after) {
+    Assertions.assertEquals(before.getWidth(), after.getWidth(), "Compared widths");
+    Assertions.assertEquals(before.getHeight(), after.getHeight(), "Compared heights");
+
+    int changedCount = 0;
+    for (int y = 0; y < before.getHeight(); y++) {
+      for (int x = 0; x < before.getWidth(); x++) {
+        if (channelDistance(before.getRGB(x, y), after.getRGB(x, y)) > PIXEL_CHANGE_THRESHOLD) {
+          changedCount++;
+        }
+      }
+    }
+
+    return changedCount / (double) (before.getWidth() * before.getHeight());
+  }
+
+  private static int channelDistance(int before, int after) {
+    return Math.max(
+        Math.abs((before >> 16 & 0xFF) - (after >> 16 & 0xFF)),
+        Math.max(
+            Math.abs((before >> 8 & 0xFF) - (after >> 8 & 0xFF)),
+            Math.abs((before & 0xFF) - (after & 0xFF))));
+  }
+
+  private static JsonObject keyParams(String keyName) {
+    JsonObject params = new JsonObject();
+    params.addProperty("key", keyName);
+    return params;
+  }
+
+  private static String screenId(JsonObject screen) {
+    if (!screen.has("id")) {
+      return "";
+    }
+
+    return screen.get("id").getAsString();
   }
 
   private static BufferedImage decode(byte[] imageBytes) throws IOException {
@@ -347,6 +399,47 @@ class ScreenCaptureClientTest {
   }
 
   @Test
+  @DisplayName("TC-012 A capture with an open screen shows the screen, not the frame below it")
+  void captureWithAnOpenScreenShowsTheScreen() throws IOException, InterruptedException {
+    this.assumeInputScenario();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      this.closeOpenScreen(webSocket);
+
+      byte[] withoutScreenBytes =
+          imageBytesOf(
+              this.requestScreenshot(webSocket, params(CoordinateSpace.GUI, ImageTransfer.BASE64))
+                  .getAsJsonObject("image"));
+      Path withoutScreenEvidence =
+          saveScreenshot("gui-without-screen", ImageFormat.PNG.wireName(), withoutScreenBytes);
+
+      this.openInventory(webSocket);
+
+      JsonObject result =
+          this.requestScreenshot(webSocket, params(CoordinateSpace.GUI, ImageTransfer.BASE64));
+      Assertions.assertEquals(
+          INVENTORY_SCREEN_ID, screenId(result.getAsJsonObject("screen")), result.toString());
+
+      byte[] withScreenBytes = imageBytesOf(result.getAsJsonObject("image"));
+      Path withScreenEvidence =
+          saveScreenshot("gui-with-screen", ImageFormat.PNG.wireName(), withScreenBytes);
+
+      double changedRatio = changedPixelRatio(decode(withoutScreenBytes), decode(withScreenBytes));
+      Assertions.assertTrue(
+          changedRatio >= CHANGED_PIXEL_RATIO_MINIMUM,
+          "Only "
+              + Math.round(changedRatio * 100.0)
+              + "% of the pixels changed when the inventory opened, so the capture shows the frame"
+              + " rendered before the screen, compare "
+              + withoutScreenEvidence
+              + " and "
+              + withScreenEvidence);
+
+      this.closeOpenScreen(webSocket);
+    }
+  }
+
+  @Test
   @DisplayName("TC-012 An auto capture answers with the format the encoder settled on")
   void autoCaptureAnswersWithTheResolvedFormat() throws IOException, InterruptedException {
     try (ClientWebSocket webSocket = this.openSession()) {
@@ -481,6 +574,105 @@ class ScreenCaptureClientTest {
           acceptedCount < BURST_REQUEST_COUNT,
           "The burst was answered " + acceptedCount + " times without a refusal.");
     }
+  }
+
+  private void assumeInputScenario() throws IOException, InterruptedException {
+    Assumptions.assumeTrue(
+        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
+        "The input client test scenario is not running, start it with -D"
+            + ClientScenarios.SCENARIO_PROPERTY
+            + "="
+            + ClientScenarios.INPUT.id());
+
+    long deadline = System.currentTimeMillis() + SCENARIO_TIMEOUT_MILLIS;
+    while (!this.playerIsInAWorld()) {
+      Assertions.assertTrue(
+          System.currentTimeMillis() < deadline,
+          "The input client test scenario did not load its world in time.");
+      Thread.sleep(POLL_INTERVAL_MILLIS);
+    }
+  }
+
+  private boolean playerIsInAWorld() throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        this.httpClient.send(
+            HttpRequest.newBuilder(this.client.statusUri())
+                .header("Authorization", this.client.bearerHeader())
+                .GET()
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    Assertions.assertEquals(200, response.statusCode());
+
+    JsonObject status = JsonParser.parseString(response.body()).getAsJsonObject();
+
+    return status.get("worldLoaded").getAsBoolean() && status.get("playerAvailable").getAsBoolean();
+  }
+
+  private void openInventory(ClientWebSocket webSocket) throws InterruptedException {
+    JsonObject pressed = this.exchange(webSocket, KeyInputAction.COMMAND, keyParams(INVENTORY_KEY));
+    Assertions.assertEquals("response", pressed.get("type").getAsString(), pressed.toString());
+    this.awaitScreen(
+        webSocket, screen -> INVENTORY_SCREEN_ID.equals(screenId(screen)), "the inventory open");
+  }
+
+  private void closeOpenScreen(ClientWebSocket webSocket) throws InterruptedException {
+    if (!this.screenState(webSocket).get("open").getAsBoolean()) {
+      return;
+    }
+
+    this.exchange(webSocket, GuiCloseAction.COMMAND);
+    this.awaitScreen(
+        webSocket, screen -> !screen.get("open").getAsBoolean(), "every screen closed");
+  }
+
+  private void awaitScreen(
+      ClientWebSocket webSocket, Predicate<JsonObject> matches, String expectation)
+      throws InterruptedException {
+    long deadline = System.currentTimeMillis() + OBSERVATION_TIMEOUT_MILLIS;
+    JsonObject screen = this.screenState(webSocket);
+    while (!matches.test(screen)) {
+      if (System.currentTimeMillis() > deadline) {
+        Assertions.fail("The client never reported " + expectation + ", last report " + screen);
+      }
+
+      Thread.sleep(POLL_INTERVAL_MILLIS);
+      screen = this.screenState(webSocket);
+    }
+  }
+
+  private JsonObject screenState(ClientWebSocket webSocket) throws InterruptedException {
+    JsonObject message = this.exchange(webSocket, ScreenStateCommandHandler.COMMAND);
+    Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
+
+    return message.getAsJsonObject("result").getAsJsonObject("screen");
+  }
+
+  private JsonObject exchange(ClientWebSocket webSocket, String command)
+      throws InterruptedException {
+    return this.exchangeWith(webSocket, command, () -> webSocket.sendRequest(command, command));
+  }
+
+  private JsonObject exchange(ClientWebSocket webSocket, String command, JsonObject params)
+      throws InterruptedException {
+    return this.exchangeWith(
+        webSocket, command, () -> webSocket.sendRequest(command, command, params));
+  }
+
+  private JsonObject exchangeWith(ClientWebSocket webSocket, String command, Runnable sender)
+      throws InterruptedException {
+    for (int attempt = 0; attempt < RATE_LIMIT_RETRY_COUNT; attempt++) {
+      sender.run();
+
+      JsonObject message = webSocket.receive();
+      if (isRateLimited(message)) {
+        Thread.sleep(RATE_LIMIT_BACKOFF_MILLIS);
+        continue;
+      }
+
+      return message;
+    }
+
+    return Assertions.fail("The command " + command + " stayed rate limited for every attempt.");
   }
 
   private ClientWebSocket openSession() throws InterruptedException {

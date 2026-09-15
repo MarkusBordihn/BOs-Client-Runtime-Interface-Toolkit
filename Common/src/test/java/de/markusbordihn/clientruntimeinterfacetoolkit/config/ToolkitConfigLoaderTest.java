@@ -365,6 +365,78 @@ class ToolkitConfigLoaderTest {
   }
 
   @Test
+  @DisplayName("No mod released a command by default")
+  void noCommandIsReleasedByDefault() {
+    Assertions.assertTrue(ToolkitConfig.DEFAULT.commandAllowlist().isEmpty());
+    Assertions.assertEquals(
+        ToolkitConfig.DEFAULT_COMMAND_BLOCKLIST, ToolkitConfig.DEFAULT.commandBlocklist());
+    Assertions.assertTrue(ToolkitConfig.DEFAULT.commandRunEnabled());
+  }
+
+  @Test
+  @DisplayName("Command lists are read without their slashes and in lower case")
+  void commandListsAreReadWithoutSlashesAndInLowerCase() throws IOException {
+    this.writeConfiguration(
+        """
+        command_allowlist=/Gamemode, time , gamemode
+        command_blocklist=/STOP
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(List.of("gamemode", "time"), config.commandAllowlist());
+    Assertions.assertEquals(List.of("stop"), config.commandBlocklist());
+  }
+
+  @Test
+  @DisplayName("A list entry that carries arguments is ignored")
+  void listEntryWithArgumentsIsIgnored() throws IOException {
+    this.writeConfiguration(
+        """
+        command_allowlist=gamemode creative, time
+        command_blocklist=ban somebody, stop
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(List.of("time"), config.commandAllowlist());
+    Assertions.assertEquals(List.of("stop"), config.commandBlocklist());
+  }
+
+  @Test
+  @DisplayName("The wrapper commands that run another command are refused by default")
+  void wrapperCommandsAreRefusedByDefault() {
+    Assertions.assertTrue(
+        ToolkitConfig.DEFAULT
+            .commandBlocklist()
+            .containsAll(List.of("datapack", "execute", "function", "schedule")));
+  }
+
+  @Test
+  @DisplayName("An emptied blocklist is kept as the user set it")
+  void emptiedBlocklistIsKept() throws IOException {
+    this.writeConfiguration(
+        """
+        command_blocklist=
+        """);
+
+    Assertions.assertTrue(ToolkitConfigLoader.INSTANCE.load().commandBlocklist().isEmpty());
+  }
+
+  @Test
+  @DisplayName("The default blocklist is written back with the configuration")
+  void defaultBlocklistIsWrittenBack() throws IOException {
+    ToolkitConfigLoader.INSTANCE.load();
+
+    String written =
+        Files.readString(
+            this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME), StandardCharsets.UTF_8);
+    Assertions.assertTrue(written.contains("command_allowlist="));
+    Assertions.assertTrue(written.contains("command_blocklist=ban,ban-ip"));
+    Assertions.assertTrue(written.contains("# command_blocklist"));
+  }
+
+  @Test
   @DisplayName("Empty origin list blocks every browser origin")
   void emptyOriginListBlocksEveryOrigin() {
     Assertions.assertTrue(ToolkitConfig.DEFAULT.allowedOrigins().isEmpty());

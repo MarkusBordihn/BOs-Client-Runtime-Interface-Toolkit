@@ -96,14 +96,14 @@ public class HttpStatusHandler extends SimpleChannelInboundHandler<FullHttpReque
       return;
     }
 
-    if (!this.rateLimiter.tryAcquire()) {
-      HttpResponses.sendError(context, ApiError.rateLimited());
-      return;
-    }
-
     if (!this.authenticationHandler.matchesBearerHeader(
         request.headers().get(HttpHeaderNames.AUTHORIZATION))) {
       HttpResponses.sendError(context, ApiError.unauthorized());
+      return;
+    }
+
+    if (!this.rateLimiter.tryAcquire()) {
+      HttpResponses.sendError(context, ApiError.rateLimited());
       return;
     }
 

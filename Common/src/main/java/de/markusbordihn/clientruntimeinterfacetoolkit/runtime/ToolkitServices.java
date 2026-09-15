@@ -45,10 +45,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputActio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.SnapshotDiffer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandGrants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
@@ -60,6 +69,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHa
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitService;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -73,6 +84,8 @@ public record ToolkitServices(
     CaptureSchedule captureSchedule,
     ClientTaskExecutor clientTaskExecutor,
     ScreenshotService screenshotService,
+    EventDispatcher eventDispatcher,
+    WaitService waitService,
     Optional<ActionRuntime> actionRuntime) {
 
   private static final List<ControlCommand> CONTROL_COMMANDS =
@@ -115,14 +128,15 @@ public record ToolkitServices(
               ActionParser::releaseAll));
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
-    return create(config, frameSource, null, toolkitConfig -> null);
+    return create(config, frameSource, null, toolkitConfig -> null, null);
   }
 
   public static ToolkitServices create(
       ToolkitConfig config,
       FrameSource frameSource,
       ScreenInspector screenInspector,
-      Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
+      Function<ToolkitConfig, InputGateway> inputGatewayFactory,
+      GameCommandSender gameCommandSender) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapabilities.forAccess(config.controlAccess()).forEach(capabilityRegistry::register);
 
@@ -136,6 +150,8 @@ public record ToolkitServices(
         new ScreenshotService(config, clientTaskExecutor, runtimeStateService, frameSource);
     GuiInspectionService guiInspectionService =
         new GuiInspectionService(config, clientTaskExecutor, runtimeStateService, screenInspector);
+    EventDispatcher eventDispatcher = new EventDispatcher(config.eventQueueCapacity());
+    WaitService waitService = new WaitService(config, runtimeStateService, screenInspector);
 
     CommandDispatcher commandDispatcher =
         new CommandDispatcher(new AccessPolicy(capabilityRegistry));
@@ -153,10 +169,27 @@ public record ToolkitServices(
         GuiStateCommandHandler.COMMAND, new GuiStateCommandHandler(guiInspectionService));
     commandDispatcher.register(
         ScreenshotCommandHandler.COMMAND, new ScreenshotCommandHandler(screenshotService));
+    commandDispatcher.register(
+        EventSubscribeCommandHandler.COMMAND, new EventSubscribeCommandHandler(eventDispatcher));
+    commandDispatcher.register(
+        EventUnsubscribeCommandHandler.COMMAND,
+        new EventUnsubscribeCommandHandler(eventDispatcher));
+    commandDispatcher.register(WaitCommandHandler.COMMAND, new WaitCommandHandler(waitService));
 
     Optional<ActionRuntime> actionRuntime =
         createActionRuntime(config, screenInspector, inputGatewayFactory);
     actionRuntime.ifPresent(runtime -> registerControlCommands(commandDispatcher, runtime));
+    if (config.controlAccess() != ControlAccess.NONE) {
+      commandDispatcher.register(
+          GameCommandRunHandler.COMMAND,
+          new GameCommandRunHandler(
+              new GameCommandService(
+                  config,
+                  clientTaskExecutor,
+                  runtimeStateService,
+                  gameCommandSender,
+                  GameCommandGrants.INSTANCE)));
+    }
 
     return new ToolkitServices(
         capabilityRegistry,
@@ -167,6 +200,8 @@ public record ToolkitServices(
         new CaptureSchedule(),
         clientTaskExecutor,
         screenshotService,
+        eventDispatcher,
+        waitService,
         actionRuntime);
   }
 
@@ -194,26 +229,35 @@ public record ToolkitServices(
 
   public boolean captureDue(int connectedSessions) {
     return this.actionRuntime.map(ActionRuntime::awaitsPublication).orElse(false)
+        || this.eventDispatcher.hasSubscribers()
+        || this.waitService.hasPending()
         || this.captureSchedule.captureDue(
             connectedSessions, this.runtimeStateService.nanosSinceLastRead());
   }
 
   public void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {
+    RuntimeSnapshot previous = this.runtimeStateService.published();
     RuntimeSnapshot published =
         this.runtimeStateService.publish(
             this.actionRuntime
                 .map(runtime -> runtime.applyVirtualCursor(snapshot))
                 .orElse(snapshot));
     this.actionRuntime.ifPresent(runtime -> runtime.completePublished(published));
+    List<ToolkitEvent> events = this.observedEvents(previous, published);
+    this.eventDispatcher.publish(events);
+    this.waitService.evaluate(published, events);
     this.localProfileService.update(profileSource);
   }
 
   public void sessionClosed(String sessionId) {
     this.actionRuntime.ifPresent(runtime -> runtime.sessionClosed(sessionId));
+    this.eventDispatcher.sessionClosed(sessionId);
+    this.waitService.sessionClosed(sessionId);
   }
 
   public void drainClientTick() {
     this.actionRuntime.ifPresent(ActionRuntime::drain);
+    this.waitService.expireOverdue();
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
     this.clientTaskExecutor.expireOverdue();
   }
@@ -228,9 +272,19 @@ public record ToolkitServices(
 
   public void stop() {
     this.actionRuntime.ifPresent(ActionRuntime::stop);
+    this.waitService.stop();
+    this.eventDispatcher.stop();
     this.clientTaskExecutor.cancelAll();
     this.screenshotService.stop();
     this.localProfileService.stop();
+  }
+
+  private List<ToolkitEvent> observedEvents(RuntimeSnapshot previous, RuntimeSnapshot published) {
+    if (!this.eventDispatcher.hasSubscribers() && !this.waitService.hasPending()) {
+      return List.of();
+    }
+
+    return SnapshotDiffer.diff(previous, published);
   }
 
   private record ControlCommand(

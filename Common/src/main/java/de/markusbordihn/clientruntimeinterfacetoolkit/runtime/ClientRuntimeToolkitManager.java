@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverla
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
@@ -57,16 +58,22 @@ public final class ClientRuntimeToolkitManager {
 
   private ClientRuntimeToolkitManager() {}
 
-  public static synchronized void start(
+  public static synchronized boolean start(
       FrameSource frameSource,
       ScreenInspector screenInspector,
-      Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
+      Function<ToolkitConfig, InputGateway> inputGatewayFactory,
+      GameCommandSender gameCommandSender) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
-      return;
+      return false;
     }
 
     ToolkitConfig config = StartupControlAccess.pin(ToolkitConfigLoader.INSTANCE.load());
+    if (!config.enabled()) {
+      log.info("Runtime interface is disabled by configuration.");
+      return false;
+    }
+
     mouseGrabPolicy = config.mouseGrabPolicy();
     log.info(
         "Runtime profile {} runs with control access {}, mouse grab policy {} and pause on lost"
@@ -75,17 +82,14 @@ public final class ClientRuntimeToolkitManager {
         config.controlAccess().wireName(),
         mouseGrabPolicy.wireName(),
         config.disablePauseOnLostFocus());
-    if (!config.enabled()) {
-      log.info("Runtime interface is disabled by configuration.");
-      return;
-    }
 
     pauseOnLostFocusDisabled = config.disablePauseOnLostFocus();
     controlOverlayState.start(
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
 
     ToolkitServices startedServices =
-        ToolkitServices.create(config, frameSource, screenInspector, inputGatewayFactory);
+        ToolkitServices.create(
+            config, frameSource, screenInspector, inputGatewayFactory, gameCommandSender);
     SessionSecret sessionSecret = SessionSecret.generate();
     services = startedServices;
 
@@ -103,7 +107,7 @@ public final class ClientRuntimeToolkitManager {
       log.error("Unable to start the runtime interface on port {}.", config.port(), e);
       services = null;
       startedServices.stop();
-      return;
+      return false;
     }
 
     transport = startedTransport;
@@ -112,6 +116,7 @@ public final class ClientRuntimeToolkitManager {
 
     shutdownHook = new Thread(ClientRuntimeToolkitManager::stop, Constants.MOD_ID + "-shutdown");
     Runtime.getRuntime().addShutdownHook(shutdownHook);
+    return true;
   }
 
   public static boolean captureDue() {

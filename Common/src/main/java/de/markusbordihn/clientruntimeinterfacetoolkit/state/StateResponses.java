@@ -95,7 +95,7 @@ public final class StateResponses {
     return described;
   }
 
-  private static JsonObject describePosition(PositionSnapshot position) {
+  public static JsonObject describePosition(PositionSnapshot position) {
     JsonObject described = new JsonObject();
     described.addProperty("x", position.x());
     described.addProperty("y", position.y());
@@ -110,7 +110,7 @@ public final class StateResponses {
     return described;
   }
 
-  private static JsonObject describeVitals(VitalsSnapshot vitals) {
+  public static JsonObject describeVitals(VitalsSnapshot vitals) {
     JsonObject described = new JsonObject();
     described.addProperty("health", vitals.health());
     described.addProperty("maxHealth", vitals.maxHealth());
@@ -120,7 +120,7 @@ public final class StateResponses {
     return described;
   }
 
-  private static JsonObject describeMovement(MovementSnapshot movement) {
+  public static JsonObject describeMovement(MovementSnapshot movement) {
     JsonObject described = new JsonObject();
     described.addProperty("moving", movement.moving());
     described.addProperty("sprinting", movement.sprinting());

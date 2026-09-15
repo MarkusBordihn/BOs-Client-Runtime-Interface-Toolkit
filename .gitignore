@@ -34,6 +34,9 @@ npm-debug.log
 # Ghost Reference Index
 .ghost-reference-index
 
+# Client Runtime Interface Toolkit
+.client_runtime_interface_toolkit
+
 # Other
 .DS_Store
 generated

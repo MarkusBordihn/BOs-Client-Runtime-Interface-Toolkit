@@ -36,6 +36,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
@@ -44,12 +45,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -81,7 +86,8 @@ class ToolkitServicesTest {
           GuiHoverAction.COMMAND,
           GuiTypeAction.COMMAND,
           GuiCloseAction.COMMAND,
-          ReleaseAllAction.COMMAND);
+          ReleaseAllAction.COMMAND,
+          GameCommandRunHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
 
   private final ToolkitServices services =
@@ -118,6 +124,9 @@ class ToolkitServicesTest {
             ScreenStateCommandHandler.COMMAND,
             GuiStateCommandHandler.COMMAND,
             ScreenshotCommandHandler.COMMAND,
+            EventSubscribeCommandHandler.COMMAND,
+            EventUnsubscribeCommandHandler.COMMAND,
+            WaitCommandHandler.COMMAND,
             KeyInputAction.COMMAND,
             TextInputAction.COMMAND,
             MouseMoveAction.COMMAND,
@@ -130,19 +139,35 @@ class ToolkitServicesTest {
             GuiHoverAction.COMMAND,
             GuiTypeAction.COMMAND,
             GuiCloseAction.COMMAND,
-            ReleaseAllAction.COMMAND),
+            ReleaseAllAction.COMMAND,
+            GameCommandRunHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 
   @Test
-  @DisplayName("Every capability is offered in every connection mode")
+  @DisplayName("Every capability that does not need a world is offered in every connection mode")
   void everyCapabilityIsOfferedInEveryConnectionMode() {
     for (ConnectionMode connectionMode : ConnectionMode.values()) {
+      int expected =
+          connectionMode.hasWorld()
+              ? ToolkitCapabilities.ALL.size()
+              : ToolkitCapabilities.ALL.size() - 1;
+
       Assertions.assertEquals(
-          ToolkitCapabilities.ALL.size(),
+          expected,
           this.services.capabilityRegistry().active(connectionMode).size(),
           "Missing capabilities in " + connectionMode);
     }
+  }
+
+  @Test
+  @DisplayName("command.run is the only capability that needs a loaded world")
+  void commandRunIsTheOnlyCapabilityThatNeedsAWorld() {
+    Assertions.assertEquals(
+        List.of(ToolkitCapabilities.COMMAND_RUN),
+        ToolkitCapabilities.ALL.stream()
+            .filter(capability -> capability.environment() == RequiredEnvironment.WORLD)
+            .toList());
   }
 
   @Test

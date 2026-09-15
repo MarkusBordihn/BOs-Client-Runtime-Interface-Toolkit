@@ -20,8 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,6 +60,31 @@ public final class ToolkitConfig {
   public static final String KEY_ACTION_DEADLINE_MILLIS = "action_deadline_millis";
   public static final String KEY_GUI_MAX_WIDGETS = "gui_max_widgets";
   public static final String KEY_GUI_MAX_DEPTH = "gui_max_depth";
+  public static final String KEY_EVENT_QUEUE_CAPACITY = "event_queue_capacity";
+  public static final String KEY_WAIT_MAX_TIMEOUT_MILLIS = "wait_max_timeout_millis";
+  public static final String KEY_COMMAND_RUN_ENABLED = "command_run_enabled";
+  public static final String KEY_COMMAND_ALLOWLIST = "command_allowlist";
+  public static final String KEY_COMMAND_BLOCKLIST = "command_blocklist";
+
+  public static final List<String> DEFAULT_COMMAND_BLOCKLIST =
+      List.of(
+          "ban",
+          "ban-ip",
+          "banlist",
+          "datapack",
+          "deop",
+          "execute",
+          "function",
+          "kick",
+          "op",
+          "pardon",
+          "pardon-ip",
+          "restart",
+          "schedule",
+          "setidletimeout",
+          "stop",
+          "whitelist");
+
   public static final ToolkitConfig DEFAULT = new ToolkitConfig(new Properties());
   private static final Map<String, String> DEFAULT_VALUES = defaultValues();
   private final Properties properties;
@@ -90,6 +117,11 @@ public final class ToolkitConfig {
     values.put(KEY_ACTION_DEADLINE_MILLIS, "2000");
     values.put(KEY_GUI_MAX_WIDGETS, "500");
     values.put(KEY_GUI_MAX_DEPTH, "12");
+    values.put(KEY_EVENT_QUEUE_CAPACITY, "256");
+    values.put(KEY_WAIT_MAX_TIMEOUT_MILLIS, "60000");
+    values.put(KEY_COMMAND_RUN_ENABLED, "true");
+    values.put(KEY_COMMAND_ALLOWLIST, "");
+    values.put(KEY_COMMAND_BLOCKLIST, String.join(",", DEFAULT_COMMAND_BLOCKLIST));
     return Collections.unmodifiableMap(values);
   }
 
@@ -182,6 +214,26 @@ public final class ToolkitConfig {
     return this.intValue(KEY_GUI_MAX_DEPTH);
   }
 
+  public int eventQueueCapacity() {
+    return this.intValue(KEY_EVENT_QUEUE_CAPACITY);
+  }
+
+  public int waitMaxTimeoutMillis() {
+    return this.intValue(KEY_WAIT_MAX_TIMEOUT_MILLIS);
+  }
+
+  public boolean commandRunEnabled() {
+    return Boolean.parseBoolean(this.value(KEY_COMMAND_RUN_ENABLED));
+  }
+
+  public List<String> commandAllowlist() {
+    return this.commandRoots(KEY_COMMAND_ALLOWLIST);
+  }
+
+  public List<String> commandBlocklist() {
+    return this.commandRoots(KEY_COMMAND_BLOCKLIST);
+  }
+
   public boolean isLoopbackBindAddress() {
     String bindAddress = this.bindAddress();
     return LOOPBACK_ADDRESS.equals(bindAddress)
@@ -229,6 +281,23 @@ public final class ToolkitConfig {
     } catch (NumberFormatException e) {
       return Integer.parseInt(DEFAULT_VALUES.get(key));
     }
+  }
+
+  private List<String> commandRoots(String key) {
+    String value = this.value(key);
+    if (value.isBlank()) {
+      return List.of();
+    }
+
+    List<String> roots = new ArrayList<>();
+    for (String entry : value.split(",")) {
+      String root = GameCommandRequest.normalizeRoot(entry);
+      if (GameCommandRequest.isRoot(root) && !roots.contains(root)) {
+        roots.add(root);
+      }
+    }
+
+    return List.copyOf(roots);
   }
 
   @Override
