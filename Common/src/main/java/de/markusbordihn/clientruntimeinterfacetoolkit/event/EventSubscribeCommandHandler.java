@@ -26,7 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.Objects;
 import java.util.Set;
@@ -63,25 +63,27 @@ public final class EventSubscribeCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    Set<EventFamily> families;
+    Set<EventName> events;
     boolean coalesce;
     try {
-      families = EventFamilyParser.parse(params);
+      events = EventSelectionParser.parse(params);
       coalesce = coalesce(params);
     } catch (IllegalArgumentException e) {
       return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
     }
-    if (families.isEmpty()) {
+    if (events.isEmpty()) {
       return CommandResult.failed(
           ApiError.invalidParams(
               "Parameter "
-                  + EventFamilyParser.PARAM_FAMILIES
-                  + " must name at least one event family."));
+                  + EventSelectionParser.PARAM_FAMILIES
+                  + " or "
+                  + EventSelectionParser.PARAM_EVENTS
+                  + " must name at least one event."));
     }
 
     return CommandResult.ok(
         EventResponses.subscribed(
-            this.eventDispatcher.subscribe(context.session(), families, coalesce),
+            this.eventDispatcher.subscribe(context.session(), events, coalesce),
             this.eventDispatcher.queueCapacity()));
   }
 }

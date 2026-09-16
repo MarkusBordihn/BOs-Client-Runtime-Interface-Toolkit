@@ -27,21 +27,20 @@ public final class EventFixtures {
   private EventFixtures() {}
 
   public static ToolkitEvent screenChanged(long sequence) {
-    return event(EventFamily.SCREEN, "screen.changed", sequence, false);
+    return event(EventName.SCREEN_CHANGED, sequence, false);
   }
 
-  public static ToolkitEvent coalescable(EventFamily family, long sequence) {
-    return event(family, family.wireName() + ".changed", sequence, true);
+  public static ToolkitEvent coalescable(EventName name, long sequence) {
+    return event(name, sequence, true);
   }
 
-  public static ToolkitEvent event(EventFamily family, long sequence) {
-    return event(family, family.wireName() + ".changed", sequence, false);
+  public static ToolkitEvent event(EventName name, long sequence) {
+    return event(name, sequence, false);
   }
 
-  private static ToolkitEvent event(
-      EventFamily family, String name, long sequence, boolean coalescable) {
+  private static ToolkitEvent event(EventName name, long sequence, boolean coalescable) {
     JsonObject data = new JsonObject();
     data.addProperty("sequence", sequence);
-    return new ToolkitEvent(family, name, sequence, SnapshotFixtures.GAME_TICK, data, coalescable);
+    return new ToolkitEvent(name, sequence, SnapshotFixtures.GAME_TICK, data, coalescable);
   }
 }

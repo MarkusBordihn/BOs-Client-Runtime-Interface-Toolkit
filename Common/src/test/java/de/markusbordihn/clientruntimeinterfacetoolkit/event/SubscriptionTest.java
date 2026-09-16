@@ -19,12 +19,11 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
-import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -36,11 +35,21 @@ class SubscriptionTest {
   private static final int CAPACITY = 4;
 
   @Test
-  @DisplayName("An event of a family that is not subscribed is ignored")
-  void unsubscribedFamilyIsIgnored() {
-    Subscription subscription = this.subscription(Set.of(EventFamily.SCREEN), false);
+  @DisplayName("An event that is not subscribed is ignored")
+  void unsubscribedEventIsIgnored() {
+    Subscription subscription = this.subscription(Set.of(EventName.SCREEN_CHANGED), false);
 
-    subscription.offer(EventFixtures.event(EventFamily.HOTBAR, 1L));
+    subscription.offer(EventFixtures.event(EventName.HOTBAR_CHANGED, 1L));
+
+    Assertions.assertNull(subscription.poll());
+  }
+
+  @Test
+  @DisplayName("An unselected name of a subscribed family is ignored")
+  void unselectedNameOfSubscribedFamilyIsIgnored() {
+    Subscription subscription = this.subscription(Set.of(EventName.WORLD_CHANGED), false);
+
+    subscription.offer(EventFixtures.event(EventName.WORLD_TIME_CHANGED, 1L));
 
     Assertions.assertNull(subscription.poll());
   }
@@ -48,11 +57,11 @@ class SubscriptionTest {
   @Test
   @DisplayName("Coalescing is only applied while it is switched on")
   void coalescingIsOnlyAppliedWhileSwitchedOn() {
-    Subscription coalescing = this.subscription(Set.of(EventFamily.PLAYER_MOVEMENT), true);
-    Subscription verbatim = this.subscription(Set.of(EventFamily.PLAYER_MOVEMENT), false);
+    Subscription coalescing = this.subscription(Set.of(EventName.PLAYER_MOVEMENT_CHANGED), true);
+    Subscription verbatim = this.subscription(Set.of(EventName.PLAYER_MOVEMENT_CHANGED), false);
 
     for (long sequence = 1L; sequence <= 3L; sequence++) {
-      ToolkitEvent event = EventFixtures.coalescable(EventFamily.PLAYER_MOVEMENT, sequence);
+      ToolkitEvent event = EventFixtures.coalescable(EventName.PLAYER_MOVEMENT_CHANGED, sequence);
       coalescing.offer(event);
       verbatim.offer(event);
     }
@@ -64,7 +73,7 @@ class SubscriptionTest {
   @Test
   @DisplayName("A full queue drops the oldest event")
   void fullQueueDropsOldestEvent() {
-    Subscription subscription = this.subscription(Set.of(EventFamily.SCREEN), false);
+    Subscription subscription = this.subscription(Set.of(EventName.SCREEN_CHANGED), false);
     for (long sequence = 1L; sequence <= CAPACITY + 2L; sequence++) {
       subscription.offer(EventFixtures.screenChanged(sequence));
     }
@@ -76,7 +85,7 @@ class SubscriptionTest {
   @Test
   @DisplayName("Drops are reported at most once per second")
   void dropsAreReportedAtMostOncePerSecond() {
-    Subscription subscription = this.subscription(Set.of(EventFamily.SCREEN), false);
+    Subscription subscription = this.subscription(Set.of(EventName.SCREEN_CHANGED), false);
     subscription.recordDrop(EventFixtures.screenChanged(1L));
 
     Subscription.DropReport first =
@@ -84,7 +93,7 @@ class SubscriptionTest {
     subscription.recordDrop(EventFixtures.screenChanged(2L));
 
     Assertions.assertEquals(1, first.count());
-    Assertions.assertEquals(List.of(EventFamily.SCREEN.wireName()), first.families());
+    Assertions.assertEquals(Set.of(EventName.SCREEN_CHANGED), first.events());
     Assertions.assertNull(
         subscription.pollDropReport(Subscription.DROP_REPORT_INTERVAL_NANOS + 1L));
     Assertions.assertEquals(
@@ -95,26 +104,27 @@ class SubscriptionTest {
   @DisplayName("Nothing is reported while no event was dropped")
   void nothingIsReportedWithoutDrops() {
     Assertions.assertNull(
-        this.subscription(Set.of(EventFamily.SCREEN), false).pollDropReport(Long.MAX_VALUE));
+        this.subscription(Set.of(EventName.SCREEN_CHANGED), false).pollDropReport(Long.MAX_VALUE));
   }
 
   @Test
-  @DisplayName("A resubscribe replaces the families and clears the coalescing state")
-  void resubscribeReplacesFamilies() {
-    Subscription subscription = this.subscription(Set.of(EventFamily.PLAYER_MOVEMENT), true);
-    subscription.offer(EventFixtures.coalescable(EventFamily.PLAYER_MOVEMENT, 1L));
-    subscription.resubscribe(Set.of(EventFamily.PLAYER_MOVEMENT, EventFamily.HOTBAR), true);
-    subscription.offer(EventFixtures.coalescable(EventFamily.PLAYER_MOVEMENT, 2L));
+  @DisplayName("A resubscribe replaces the events and clears the coalescing state")
+  void resubscribeReplacesEvents() {
+    Subscription subscription = this.subscription(Set.of(EventName.PLAYER_MOVEMENT_CHANGED), true);
+    subscription.offer(EventFixtures.coalescable(EventName.PLAYER_MOVEMENT_CHANGED, 1L));
+    subscription.resubscribe(
+        Set.of(EventName.PLAYER_MOVEMENT_CHANGED, EventName.HOTBAR_CHANGED), true);
+    subscription.offer(EventFixtures.coalescable(EventName.PLAYER_MOVEMENT_CHANGED, 2L));
 
     Assertions.assertEquals(
-        Set.of(EventFamily.PLAYER_MOVEMENT, EventFamily.HOTBAR), subscription.families());
+        Set.of(EventName.PLAYER_MOVEMENT_CHANGED, EventName.HOTBAR_CHANGED), subscription.events());
     Assertions.assertEquals(2, this.drain(subscription));
   }
 
   @Test
   @DisplayName("A subscription is only scheduled once until it was dispatched")
   void subscriptionIsOnlyScheduledOnce() {
-    Subscription subscription = this.subscription(Set.of(EventFamily.SCREEN), false);
+    Subscription subscription = this.subscription(Set.of(EventName.SCREEN_CHANGED), false);
 
     Assertions.assertTrue(subscription.markScheduled());
     Assertions.assertFalse(subscription.markScheduled());
@@ -122,11 +132,11 @@ class SubscriptionTest {
     Assertions.assertTrue(subscription.markScheduled());
   }
 
-  private Subscription subscription(Set<EventFamily> families, boolean coalesce) {
+  private Subscription subscription(Set<EventName> events, boolean coalesce) {
     Session session =
         new Session(
             "s1", Mockito.mock(Session.Channel.class), new RequestRateLimiter(100, 200, () -> 0L));
-    return new Subscription(session, families, coalesce, CAPACITY);
+    return new Subscription(session, events, coalesce, CAPACITY);
   }
 
   private int drain(Subscription subscription) {

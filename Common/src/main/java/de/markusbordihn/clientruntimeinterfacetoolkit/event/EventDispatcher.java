@@ -20,7 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import java.util.EnumSet;
@@ -65,34 +65,43 @@ public final class EventDispatcher {
     return !this.subscriptions.isEmpty();
   }
 
-  public Set<EventFamily> subscribe(Session session, Set<EventFamily> families, boolean coalesce) {
+  public Set<EventName> selectedEvents() {
+    Set<EventName> selected = EnumSet.noneOf(EventName.class);
+    for (Subscription subscription : this.subscriptions.values()) {
+      selected.addAll(subscription.events());
+    }
+
+    return selected;
+  }
+
+  public Set<EventName> subscribe(Session session, Set<EventName> events, boolean coalesce) {
     Subscription subscription =
         this.subscriptions.computeIfAbsent(
             session.id(),
-            sessionId -> new Subscription(session, families, coalesce, this.queueCapacity));
-    subscription.resubscribe(families, coalesce);
-    return subscription.families();
+            sessionId -> new Subscription(session, events, coalesce, this.queueCapacity));
+    subscription.resubscribe(events, coalesce);
+    return subscription.events();
   }
 
-  public Set<EventFamily> unsubscribe(Session session, Set<EventFamily> families) {
+  public Set<EventName> unsubscribe(Session session, Set<EventName> events) {
     Subscription subscription = this.subscriptions.get(session.id());
     if (subscription == null) {
       return Set.of();
     }
-    if (families.isEmpty()) {
+    if (events.isEmpty()) {
       this.subscriptions.remove(session.id());
       return Set.of();
     }
-    Set<EventFamily> remaining = EnumSet.noneOf(EventFamily.class);
-    remaining.addAll(subscription.families());
-    remaining.removeAll(families);
+    Set<EventName> remaining = EnumSet.noneOf(EventName.class);
+    remaining.addAll(subscription.events());
+    remaining.removeAll(events);
     if (remaining.isEmpty()) {
       this.subscriptions.remove(session.id());
       return Set.of();
     }
 
     subscription.resubscribe(remaining, subscription.coalesce());
-    return subscription.families();
+    return subscription.events();
   }
 
   public void publish(List<ToolkitEvent> events) {

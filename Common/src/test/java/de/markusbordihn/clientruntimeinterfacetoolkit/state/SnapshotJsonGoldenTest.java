@@ -24,11 +24,14 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.EnumSet;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,6 +76,64 @@ class SnapshotJsonGoldenTest {
   }
 
   @Test
+  @DisplayName("Inventory state matches the golden file")
+  void inventoryStateMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.inventory.json"), StateResponses.inventory(SnapshotFixtures.inWorld()));
+  }
+
+  @Test
+  @DisplayName("Inventory state at the menu matches the golden file")
+  void inventoryStateAtMenuMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.inventory.menu.json"), StateResponses.inventory(SnapshotFixtures.atMenu()));
+  }
+
+  @Test
+  @DisplayName("A block target matches the golden file")
+  void blockTargetMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.target.block.json"), StateResponses.target(SnapshotFixtures.inWorld()));
+  }
+
+  @Test
+  @DisplayName("An entity target matches the golden file")
+  void entityTargetMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.target.entity.json"),
+        StateResponses.target(SnapshotFixtures.inWorldLookingAt(SnapshotFixtures.entityTarget())));
+  }
+
+  @Test
+  @DisplayName("A target hitting nothing matches the golden file")
+  void missedTargetMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.target.miss.json"),
+        StateResponses.target(SnapshotFixtures.inWorldLookingAt(TargetSnapshot.MISS)));
+  }
+
+  @Test
+  @DisplayName("Target state at the menu matches the golden file")
+  void targetStateAtMenuMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.target.menu.json"), StateResponses.target(SnapshotFixtures.atMenu()));
+  }
+
+  @Test
+  @DisplayName("World state matches the golden file")
+  void worldStateMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.world.json"), StateResponses.world(SnapshotFixtures.inWorld()));
+  }
+
+  @Test
+  @DisplayName("World state at the menu matches the golden file")
+  void worldStateAtMenuMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.world.menu.json"), StateResponses.world(SnapshotFixtures.atMenu()));
+  }
+
+  @Test
   @DisplayName("Screen state matches the golden file")
   void screenStateMatchesGoldenFile() {
     Assertions.assertEquals(
@@ -112,6 +173,18 @@ class SnapshotJsonGoldenTest {
   @DisplayName("Profile state before the first capture matches the golden file")
   void profileStateWithoutCaptureMatchesGoldenFile() {
     Assertions.assertEquals(golden("state.profile.unavailable.json"), StateResponses.profile(null));
+  }
+
+  @Test
+  @DisplayName("A bundled read matches the golden file")
+  void bundledStateMatchesGoldenFile() {
+    Assertions.assertEquals(
+        golden("state.bundle.json"),
+        StateResponses.bundle(
+            EnumSet.of(
+                StateSection.PLAYER, StateSection.WORLD, StateSection.SCREEN, StateSection.PROFILE),
+            SnapshotFixtures.inWorld(),
+            SnapshotFixtures.profile()));
   }
 
   @Test

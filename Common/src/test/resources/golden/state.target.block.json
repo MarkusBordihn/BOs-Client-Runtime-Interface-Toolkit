@@ -1,0 +1,14 @@
+{
+  "sequence": 4711,
+  "capturedAt": "2026-09-12T12:34:56.120Z",
+  "available": true,
+  "scope": "SELF",
+  "gameTick": 88213,
+  "target": {
+    "type": "block",
+    "id": "minecraft:stone",
+    "position": {"x": 10, "y": 63, "z": -3},
+    "side": "up",
+    "distance": 3.2
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "sequence": 4711,
+  "capturedAt": "2026-09-12T12:34:56.120Z",
+  "gameTick": 88213,
+  "available": true,
+  "scope": "SELF",
+  "world": {
+    "dimension": "minecraft:overworld",
+    "dayTime": 6000,
+    "gameTime": 90000,
+    "raining": false,
+    "thundering": false,
+    "difficulty": "normal",
+    "hardcore": false,
+    "spawnPosition": {"x": 0, "y": 64, "z": 0}
+  }
+}

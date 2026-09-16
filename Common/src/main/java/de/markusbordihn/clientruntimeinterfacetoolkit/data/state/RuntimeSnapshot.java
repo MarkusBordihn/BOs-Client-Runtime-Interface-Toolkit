@@ -29,6 +29,9 @@ public record RuntimeSnapshot(
     ConnectionMode connectionMode,
     PlayerSnapshot player,
     HotbarSnapshot hotbar,
+    InventorySnapshot inventory,
+    TargetSnapshot target,
+    WorldSnapshot world,
     ScreenSnapshot screen,
     WindowSnapshot window,
     CursorSnapshot cursor) {
@@ -39,6 +42,9 @@ public record RuntimeSnapshot(
           Instant.EPOCH,
           null,
           ConnectionMode.MENU,
+          null,
+          null,
+          null,
           null,
           null,
           ScreenSnapshot.CLOSED,
@@ -54,7 +60,18 @@ public record RuntimeSnapshot(
       WindowSnapshot window,
       CursorSnapshot cursor) {
     return new RuntimeSnapshot(
-        0L, Instant.EPOCH, gameTick, connectionMode, player, hotbar, screen, window, cursor);
+        0L,
+        Instant.EPOCH,
+        gameTick,
+        connectionMode,
+        player,
+        hotbar,
+        null,
+        null,
+        null,
+        screen,
+        window,
+        cursor);
   }
 
   public RuntimeSnapshot withPublication(long sequence, Instant capturedAt) {
@@ -65,6 +82,9 @@ public record RuntimeSnapshot(
         this.connectionMode,
         this.player,
         this.hotbar,
+        this.inventory,
+        this.target,
+        this.world,
         this.screen,
         this.window,
         this.cursor);
@@ -78,9 +98,29 @@ public record RuntimeSnapshot(
         this.connectionMode,
         this.player,
         this.hotbar,
+        this.inventory,
+        this.target,
+        this.world,
         this.screen,
         this.window,
         cursor);
+  }
+
+  public RuntimeSnapshot withWorldState(
+      InventorySnapshot inventory, TargetSnapshot target, WorldSnapshot world) {
+    return new RuntimeSnapshot(
+        this.sequence,
+        this.capturedAt,
+        this.gameTick,
+        this.connectionMode,
+        this.player,
+        this.hotbar,
+        inventory,
+        target,
+        world,
+        this.screen,
+        this.window,
+        this.cursor);
   }
 
   public boolean playerAvailable() {

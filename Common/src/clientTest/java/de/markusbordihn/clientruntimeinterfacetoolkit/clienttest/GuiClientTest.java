@@ -35,6 +35,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -350,6 +351,34 @@ class GuiClientTest {
   }
 
   @Test
+  @DisplayName("A shift click moves an item between the slots state.inventory.get reports")
+  void quickMoveShowsUpInTheInventoryState() throws IOException, InterruptedException {
+    this.assumeInputScenario();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      this.openInventory(webSocket);
+
+      int menuSlot = this.menuSlotOfFilledHotbarSlot(webSocket);
+      int hotbarSlot = menuSlot - FIRST_HOTBAR_MENU_SLOT;
+      String item = this.hotbarItem(webSocket, hotbarSlot);
+      Assertions.assertEquals(item, this.inventoryItem(webSocket, hotbarSlot));
+
+      this.clickSlot(webSocket, slotParams(menuSlot, KeyModifier.SHIFT));
+      this.awaitInventoryItem(webSocket, hotbarSlot, ItemStackSnapshot.AIR_ITEM);
+
+      int storageSlot = storageSlotCarrying(this.guiState(webSocket), item);
+      Assertions.assertEquals(item, this.inventoryItem(webSocket, storageSlot));
+
+      this.clickSlot(webSocket, slotParams(storageSlot, KeyModifier.SHIFT));
+      this.awaitInventoryCarrying(webSocket, item);
+      Assertions.assertEquals(
+          ItemStackSnapshot.AIR_ITEM, this.inventoryItem(webSocket, storageSlot));
+
+      this.closeOpenScreen(webSocket);
+    }
+  }
+
+  @Test
   @DisplayName("A hover carries the virtual cursor onto the widget")
   void hoversAWidget() throws IOException, InterruptedException {
     this.assumeInputScenario();
@@ -511,6 +540,49 @@ class GuiClientTest {
         connection -> this.hotbarSlotCarrying(connection, item),
         slot -> slot >= 0,
         slot -> "No hotbar slot carries " + item + " again.");
+  }
+
+  private void awaitInventoryItem(ClientWebSocket webSocket, int slot, String expectedItem)
+      throws InterruptedException {
+    this.awaitState(
+        webSocket,
+        connection -> this.inventoryItem(connection, slot),
+        expectedItem::equals,
+        item ->
+            "Inventory slot " + slot + " carries " + item + " instead of " + expectedItem + ".");
+  }
+
+  private void awaitInventoryCarrying(ClientWebSocket webSocket, String item)
+      throws InterruptedException {
+    this.awaitState(
+        webSocket,
+        connection -> this.hotbarSlotOfInventoryCarrying(connection, item),
+        slot -> slot >= 0,
+        slot -> "No hotbar slot of the inventory carries " + item + " again.");
+  }
+
+  private int hotbarSlotOfInventoryCarrying(ClientWebSocket webSocket, String item)
+      throws InterruptedException {
+    for (int slot = 0; slot < HOTBAR_SLOT_COUNT; slot++) {
+      if (item.equals(this.inventoryItem(webSocket, slot))) {
+        return slot;
+      }
+    }
+
+    return -1;
+  }
+
+  private String inventoryItem(ClientWebSocket webSocket, int slot) throws InterruptedException {
+    JsonObject result = this.result(webSocket, InventoryStateCommandHandler.COMMAND);
+    Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
+
+    return result
+        .getAsJsonObject("inventory")
+        .getAsJsonArray("slots")
+        .get(slot)
+        .getAsJsonObject()
+        .get("item")
+        .getAsString();
   }
 
   private int menuSlotOfFilledHotbarSlot(ClientWebSocket webSocket) throws InterruptedException {

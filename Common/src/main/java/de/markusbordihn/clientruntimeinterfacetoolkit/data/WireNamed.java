@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data;
 
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
 public interface WireNamed {
@@ -29,9 +28,9 @@ public interface WireNamed {
     if (wireName == null) {
       return null;
     }
-    String normalized = wireName.trim().toLowerCase(Locale.ROOT);
+    String normalized = wireName.trim();
     for (E constant : type.getEnumConstants()) {
-      if (constant.wireName().equals(normalized)) {
+      if (constant.wireName().equalsIgnoreCase(normalized)) {
         return constant;
       }
     }

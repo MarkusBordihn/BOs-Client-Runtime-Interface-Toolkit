@@ -1,0 +1,68 @@
+{
+  "sequence": 4711,
+  "capturedAt": "2026-09-12T12:34:56.120Z",
+  "gameTick": 88213,
+  "available": true,
+  "scope": "SELF",
+  "state": {
+    "player": {
+      "position": {"x": 12.5, "y": 64.0, "z": -7.25},
+      "rotation": {"yaw": 90.0, "pitch": -12.5},
+      "vitals": {"health": 18.0, "maxHealth": 20.0, "absorption": 0.0, "food": 17, "armor": 4},
+      "movement": {
+        "moving": true,
+        "sprinting": false,
+        "sneaking": false,
+        "swimming": false,
+        "onGround": true
+      },
+      "dimension": "minecraft:overworld",
+      "gameMode": "survival"
+    },
+    "world": {
+      "dimension": "minecraft:overworld",
+      "dayTime": 6000,
+      "gameTime": 90000,
+      "raining": false,
+      "thundering": false,
+      "difficulty": "normal",
+      "hardcore": false,
+      "spawnPosition": {"x": 0, "y": 64, "z": 0}
+    },
+    "screen": {
+      "open": true,
+      "className": "net.minecraft.client.gui.screens.inventory.InventoryScreen",
+      "id": "minecraft:inventory",
+      "title": "Crafting",
+      "titleKey": "container.crafting",
+      "isPauseScreen": false,
+      "isContainerScreen": true
+    },
+    "window": {
+      "width": 1920,
+      "height": 1080,
+      "guiScale": 3,
+      "guiWidth": 640,
+      "guiHeight": 360,
+      "focused": true,
+      "minimized": false,
+      "mouseGrabbed": false
+    },
+    "cursor": {
+      "x": 320.0,
+      "y": 180.5,
+      "space": "gui"
+    },
+    "profile": {
+      "name": "Steve",
+      "uuid": "8667ba71-b85a-4004-af54-457a9734eed7",
+      "skin": {
+        "url": "https://textures.minecraft.net/texture/1a2b3c",
+        "model": "slim"
+      },
+      "cape": {
+        "url": "https://textures.minecraft.net/texture/4d5e6f"
+      }
+    }
+  }
+}

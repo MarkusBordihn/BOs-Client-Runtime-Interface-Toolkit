@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.EventMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
@@ -33,38 +34,52 @@ public final class EventResponses {
 
   private EventResponses() {}
 
-  public static JsonObject subscribed(Collection<EventFamily> families, int queueCapacity) {
-    JsonObject result = new JsonObject();
-    result.add("subscribed", wireNames(families));
+  public static JsonObject subscribed(Collection<EventName> events, int queueCapacity) {
+    JsonObject result = selection(events);
     result.addProperty("queueCapacity", queueCapacity);
     return result;
   }
 
-  public static JsonObject unsubscribed(Collection<EventFamily> families) {
-    JsonObject result = new JsonObject();
-    result.add("subscribed", wireNames(families));
-    return result;
+  public static JsonObject unsubscribed(Collection<EventName> events) {
+    return selection(events);
   }
 
   public static String frame(ToolkitEvent event) {
     return MessageCodec.encode(
-        new EventMessage(event.name(), event.sequence(), event.gameTick(), event.data()));
+        new EventMessage(
+            event.name().wireName(), event.sequence(), event.gameTick(), event.data()));
   }
 
   public static String droppedFrame(Subscription.DropReport report) {
-    JsonArray families = new JsonArray();
-    report.families().forEach(families::add);
-
     JsonObject data = new JsonObject();
     data.addProperty("count", report.count());
-    data.add("families", families);
+    data.add("families", familyNames(report.events()));
+    data.add("events", eventNames(report.events()));
     return MessageCodec.encode(
         new EventMessage(DROPPED, report.sequence(), report.gameTick(), data));
   }
 
-  private static JsonArray wireNames(Collection<EventFamily> families) {
+  private static JsonObject selection(Collection<EventName> events) {
+    JsonObject result = new JsonObject();
+    result.add("subscribed", familyNames(events));
+    result.add("events", eventNames(events));
+    return result;
+  }
+
+  private static JsonArray familyNames(Collection<EventName> events) {
     JsonArray names = new JsonArray();
-    families.stream().sorted().map(EventFamily::wireName).forEach(names::add);
+    events.stream()
+        .map(EventName::family)
+        .distinct()
+        .sorted()
+        .map(EventFamily::wireName)
+        .forEach(names::add);
+    return names;
+  }
+
+  private static JsonArray eventNames(Collection<EventName> events) {
+    JsonArray names = new JsonArray();
+    events.stream().sorted().map(EventName::wireName).forEach(names::add);
     return names;
   }
 }

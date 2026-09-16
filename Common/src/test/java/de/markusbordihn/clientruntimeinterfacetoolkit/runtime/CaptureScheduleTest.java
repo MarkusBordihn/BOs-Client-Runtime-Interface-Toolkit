@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -84,5 +86,36 @@ class CaptureScheduleTest {
 
     Assertions.assertEquals(
         TICKS / CaptureSchedule.IDLE_INTERVAL_TICKS, this.captures(TICKS, 0, LONG_AGO));
+  }
+
+  @Test
+  @DisplayName("Nobody asking for the inventory leaves it out of the capture")
+  void idleScheduleDoesNotDemandTheInventory() {
+    Assertions.assertFalse(this.schedule.inventoryDemanded(Set.of(), Set.of()));
+  }
+
+  @Test
+  @DisplayName("A read of the inventory demands it from then on")
+  void readOfTheInventoryDemandsIt() {
+    this.schedule.markInventoryRead();
+
+    Assertions.assertTrue(this.schedule.inventoryDemanded(Set.of(), Set.of()));
+  }
+
+  @Test
+  @DisplayName("A subscribed or awaited inventory event demands the inventory")
+  void subscribedOrAwaitedInventoryEventDemandsIt() {
+    Assertions.assertTrue(
+        this.schedule.inventoryDemanded(Set.of(EventName.INVENTORY_CHANGED), Set.of()));
+    Assertions.assertTrue(
+        this.schedule.inventoryDemanded(Set.of(), Set.of(EventName.INVENTORY_CHANGED)));
+  }
+
+  @Test
+  @DisplayName("An event of another family does not demand the inventory")
+  void anotherEventDoesNotDemandTheInventory() {
+    Assertions.assertFalse(
+        this.schedule.inventoryDemanded(
+            Set.of(EventName.HOTBAR_CHANGED), Set.of(EventName.WORLD_CHANGED)));
   }
 }

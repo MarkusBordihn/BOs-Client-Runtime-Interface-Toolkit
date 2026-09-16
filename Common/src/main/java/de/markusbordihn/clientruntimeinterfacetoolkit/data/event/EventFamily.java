@@ -20,19 +20,19 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.event;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.Locale;
 
 public enum EventFamily implements WireNamed {
-  LIFECYCLE("lifecycle"),
-  SCREEN("screen"),
-  PLAYER_MOVEMENT("player.movement"),
-  PLAYER_HEALTH("player.health"),
-  HOTBAR("hotbar");
+  LIFECYCLE,
+  SCREEN,
+  PLAYER_MOVEMENT,
+  PLAYER_HEALTH,
+  HOTBAR,
+  INVENTORY,
+  TARGET,
+  WORLD;
 
-  private final String wireName;
-
-  EventFamily(String wireName) {
-    this.wireName = wireName;
-  }
+  private final String wireName = this.name().toLowerCase(Locale.ROOT).replace('_', '.');
 
   @Override
   public String wireName() {

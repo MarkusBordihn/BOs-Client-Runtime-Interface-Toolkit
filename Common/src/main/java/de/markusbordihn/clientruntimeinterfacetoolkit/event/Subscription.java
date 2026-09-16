@@ -19,11 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
@@ -40,18 +39,18 @@ public final class Subscription {
   private final Coalescer coalescer = new Coalescer();
   private final AtomicBoolean scheduled = new AtomicBoolean();
   private final AtomicInteger droppedCount = new AtomicInteger();
-  private final Set<EventFamily> droppedFamilies = EnumSet.noneOf(EventFamily.class);
+  private final Set<EventName> droppedEvents = EnumSet.noneOf(EventName.class);
 
-  private volatile Set<EventFamily> families;
+  private volatile Set<EventName> events;
   private volatile boolean coalesce;
   private volatile long lastSequence;
   private volatile Long lastGameTick;
   private long lastDropReportNanos;
 
-  public Subscription(Session session, Set<EventFamily> families, boolean coalesce, int capacity) {
+  public Subscription(Session session, Set<EventName> events, boolean coalesce, int capacity) {
     this.session = session;
     this.queue = new ArrayBlockingQueue<>(capacity);
-    this.families = Set.copyOf(families);
+    this.events = Set.copyOf(events);
     this.coalesce = coalesce;
   }
 
@@ -59,26 +58,26 @@ public final class Subscription {
     return this.session;
   }
 
-  public Set<EventFamily> families() {
-    return this.families;
+  public Set<EventName> events() {
+    return this.events;
   }
 
   public boolean coalesce() {
     return this.coalesce;
   }
 
-  public void resubscribe(Set<EventFamily> families, boolean coalesce) {
-    this.families = Set.copyOf(families);
+  public void resubscribe(Set<EventName> events, boolean coalesce) {
+    this.events = Set.copyOf(events);
     this.coalesce = coalesce;
     this.coalescer.reset();
   }
 
   public boolean isEmpty() {
-    return this.families.isEmpty();
+    return this.events.isEmpty();
   }
 
   public void offer(ToolkitEvent event) {
-    if (!this.families.contains(event.family())) {
+    if (!this.events.contains(event.name())) {
       return;
     }
     this.lastSequence = event.sequence();
@@ -110,8 +109,8 @@ public final class Subscription {
 
   public void recordDrop(ToolkitEvent event) {
     this.droppedCount.incrementAndGet();
-    synchronized (this.droppedFamilies) {
-      this.droppedFamilies.add(event.family());
+    synchronized (this.droppedEvents) {
+      this.droppedEvents.add(event.name());
     }
   }
 
@@ -121,15 +120,15 @@ public final class Subscription {
       return null;
     }
     this.lastDropReportNanos = nowNanos;
-    List<String> families;
-    synchronized (this.droppedFamilies) {
-      families = this.droppedFamilies.stream().map(EventFamily::wireName).toList();
-      this.droppedFamilies.clear();
+    Set<EventName> events;
+    synchronized (this.droppedEvents) {
+      events = Set.copyOf(this.droppedEvents);
+      this.droppedEvents.clear();
     }
 
     return new DropReport(
-        this.droppedCount.getAndSet(0), families, this.lastSequence, this.lastGameTick);
+        this.droppedCount.getAndSet(0), events, this.lastSequence, this.lastGameTick);
   }
 
-  public record DropReport(int count, List<String> families, long sequence, Long gameTick) {}
+  public record DropReport(int count, Set<EventName> events, long sequence, Long gameTick) {}
 }

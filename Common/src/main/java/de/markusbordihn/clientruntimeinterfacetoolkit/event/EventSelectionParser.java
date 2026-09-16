@@ -19,53 +19,58 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import java.util.EnumSet;
 import java.util.Set;
 
-public final class EventFamilyParser {
+public final class EventSelectionParser {
 
   public static final String PARAM_FAMILIES = "families";
+  public static final String PARAM_EVENTS = "events";
 
-  private EventFamilyParser() {}
+  private EventSelectionParser() {}
 
-  public static Set<EventFamily> parse(JsonObject params) {
-    JsonElement value = params.get(PARAM_FAMILIES);
+  public static Set<EventName> parse(JsonObject params) {
+    Set<EventName> selected = EnumSet.noneOf(EventName.class);
+    for (JsonElement entry : array(params, PARAM_FAMILIES, EventFamily.class)) {
+      selected.addAll(EventName.of(entry(entry, PARAM_FAMILIES, EventFamily.class)));
+    }
+    for (JsonElement entry : array(params, PARAM_EVENTS, EventName.class)) {
+      selected.add(entry(entry, PARAM_EVENTS, EventName.class));
+    }
+
+    return selected;
+  }
+
+  private static <E extends Enum<E> & WireNamed> JsonArray array(
+      JsonObject params, String parameter, Class<E> type) {
+    JsonElement value = params.get(parameter);
     if (value == null || value.isJsonNull()) {
-      return Set.of();
+      return new JsonArray();
     }
     if (!value.isJsonArray()) {
       throw new IllegalArgumentException(
-          "Parameter "
-              + PARAM_FAMILIES
-              + " must be an array of "
-              + WireNamed.wireNames(EventFamily.class)
-              + ".");
-    }
-    Set<EventFamily> families = EnumSet.noneOf(EventFamily.class);
-    for (JsonElement entry : value.getAsJsonArray()) {
-      families.add(family(entry));
+          "Parameter " + parameter + " must be an array of " + WireNamed.wireNames(type) + ".");
     }
 
-    return families;
+    return value.getAsJsonArray();
   }
 
-  private static EventFamily family(JsonElement entry) {
+  private static <E extends Enum<E> & WireNamed> E entry(
+      JsonElement entry, String parameter, Class<E> type) {
     if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
-      EventFamily family = WireNamed.fromWireName(EventFamily.class, entry.getAsString());
-      if (family != null) {
-        return family;
+      E value = WireNamed.fromWireName(type, entry.getAsString());
+      if (value != null) {
+        return value;
       }
     }
 
     throw new IllegalArgumentException(
-        "Parameter "
-            + PARAM_FAMILIES
-            + " must only contain "
-            + WireNamed.wireNames(EventFamily.class)
-            + ".");
+        "Parameter " + parameter + " must only contain " + WireNamed.wireNames(type) + ".");
   }
 }

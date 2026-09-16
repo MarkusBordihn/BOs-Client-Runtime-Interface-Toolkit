@@ -19,12 +19,17 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class CaptureSchedule {
 
   public static final int IDLE_INTERVAL_TICKS = 20;
   public static final long DEMAND_GRACE_NANOS = TimeUnit.SECONDS.toNanos(5L);
+
+  private final AtomicBoolean inventoryRead = new AtomicBoolean();
 
   private int skippedTicks;
 
@@ -41,5 +46,15 @@ public final class CaptureSchedule {
 
     this.skippedTicks++;
     return false;
+  }
+
+  public void markInventoryRead() {
+    this.inventoryRead.set(true);
+  }
+
+  public boolean inventoryDemanded(Set<EventName> selectedEvents, Set<EventName> awaitedEvents) {
+    return this.inventoryRead.get()
+        || selectedEvents.contains(EventName.INVENTORY_CHANGED)
+        || awaitedEvents.contains(EventName.INVENTORY_CHANGED);
   }
 }

@@ -21,15 +21,21 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
@@ -55,11 +61,15 @@ class SnapshotDifferTest {
 
     Assertions.assertEquals(
         List.of(
-            SnapshotDiffer.WORLD_LOADED,
-            SnapshotDiffer.SCREEN_CHANGED,
-            SnapshotDiffer.MOVEMENT_CHANGED,
-            SnapshotDiffer.HEALTH_CHANGED,
-            SnapshotDiffer.HOTBAR_CHANGED),
+            EventName.LIFECYCLE_WORLD_LOADED,
+            EventName.SCREEN_CHANGED,
+            EventName.PLAYER_MOVEMENT_CHANGED,
+            EventName.PLAYER_HEALTH_CHANGED,
+            EventName.HOTBAR_CHANGED,
+            EventName.INVENTORY_CHANGED,
+            EventName.TARGET_CHANGED,
+            EventName.WORLD_CHANGED,
+            EventName.WORLD_TIME_CHANGED),
         events.stream().map(ToolkitEvent::name).toList());
   }
 
@@ -70,7 +80,7 @@ class SnapshotDifferTest {
         SnapshotDiffer.diff(SnapshotFixtures.inWorld(), SnapshotFixtures.atMenu()).get(0);
 
     Assertions.assertEquals(EventFamily.LIFECYCLE, event.family());
-    Assertions.assertEquals(SnapshotDiffer.WORLD_UNLOADED, event.name());
+    Assertions.assertEquals(EventName.LIFECYCLE_WORLD_UNLOADED, event.name());
     Assertions.assertEquals(
         ConnectionMode.MENU.name(), event.data().get("connectionMode").getAsString());
     Assertions.assertNull(event.gameTick());
@@ -140,6 +150,141 @@ class SnapshotDifferTest {
     Assertions.assertEquals(3, event.data().get("selectedSlot").getAsInt());
     Assertions.assertEquals(1, event.data().getAsJsonArray("changedSlots").size());
     Assertions.assertEquals(0, event.data().getAsJsonArray("changedSlots").get(0).getAsInt());
+  }
+
+  @Test
+  @DisplayName("An inventory change names the changed slots and the carried stack")
+  void inventoryChangeNamesChangedSlots() {
+    List<ItemStackSnapshot> slots = new ArrayList<>(SnapshotFixtures.inventory().slots());
+    slots.set(13, ItemStackSnapshot.empty(13));
+    InventorySnapshot carrying =
+        new InventorySnapshot(
+            2,
+            slots,
+            new ItemStackSnapshot(
+                InventorySnapshot.CURSOR_SLOT, "minecraft:cobblestone", 42, "Cobblestone", 0, 0));
+
+    ToolkitEvent event =
+        this.single(
+            SnapshotDiffer.diff(
+                SnapshotFixtures.inWorld(),
+                this.inWorld(carrying, SnapshotFixtures.blockTarget())));
+
+    Assertions.assertEquals(EventFamily.INVENTORY, event.family());
+    Assertions.assertEquals(2, event.data().get("selectedSlot").getAsInt());
+    Assertions.assertEquals(
+        List.of(13, InventorySnapshot.CURSOR_SLOT),
+        event.data().getAsJsonArray("changedSlots").asList().stream()
+            .map(slot -> slot.getAsInt())
+            .toList());
+    Assertions.assertEquals(
+        "minecraft:cobblestone", event.data().getAsJsonObject("cursor").get("item").getAsString());
+  }
+
+  @Test
+  @DisplayName("A capture without the inventory reports no inventory change")
+  void captureWithoutTheInventoryReportsNoChange() {
+    Assertions.assertTrue(
+        SnapshotDiffer.diff(
+                SnapshotFixtures.inWorld(), this.inWorld(null, SnapshotFixtures.blockTarget()))
+            .isEmpty());
+  }
+
+  @Test
+  @DisplayName("Only a target that stays the same block or entity is coalescable")
+  void onlyContinuedTargetIsCoalescable() {
+    TargetSnapshot closer =
+        new TargetSnapshot.Block(
+            "minecraft:stone", new BlockPositionSnapshot(10, 63, -3), BlockSide.UP, 2.4d);
+    TargetSnapshot next =
+        new TargetSnapshot.Block(
+            "minecraft:stone", new BlockPositionSnapshot(11, 63, -3), BlockSide.UP, 2.4d);
+
+    Assertions.assertTrue(
+        this.single(
+                SnapshotDiffer.diff(
+                    SnapshotFixtures.inWorld(), this.inWorld(SnapshotFixtures.inventory(), closer)))
+            .coalescable());
+    Assertions.assertFalse(
+        this.single(
+                SnapshotDiffer.diff(
+                    SnapshotFixtures.inWorld(), this.inWorld(SnapshotFixtures.inventory(), next)))
+            .coalescable());
+  }
+
+  @Test
+  @DisplayName("Losing the target reports a miss")
+  void losingTargetReportsMiss() {
+    ToolkitEvent event =
+        this.single(
+            SnapshotDiffer.diff(
+                SnapshotFixtures.inWorld(),
+                this.inWorld(SnapshotFixtures.inventory(), TargetSnapshot.MISS)));
+
+    Assertions.assertEquals(EventFamily.TARGET, event.family());
+    Assertions.assertFalse(event.coalescable());
+    Assertions.assertEquals(
+        "miss", event.data().getAsJsonObject("target").get("type").getAsString());
+  }
+
+  @Test
+  @DisplayName("The time is reported once per game second")
+  void timeIsReportedOncePerGameSecond() {
+    Assertions.assertTrue(
+        SnapshotDiffer.diff(SnapshotFixtures.inWorld(), this.atDayTime(6019L)).isEmpty());
+
+    ToolkitEvent event =
+        this.single(SnapshotDiffer.diff(SnapshotFixtures.inWorld(), this.atDayTime(6020L)));
+
+    Assertions.assertEquals(EventFamily.WORLD, event.family());
+    Assertions.assertEquals(EventName.WORLD_TIME_CHANGED, event.name());
+    Assertions.assertEquals(6020L, event.data().get("dayTime").getAsLong());
+  }
+
+  @Test
+  @DisplayName("Starting rain reports the world without waiting for the next second")
+  void startingRainReportsTheWorld() {
+    WorldSnapshot world = SnapshotFixtures.world();
+    RuntimeSnapshot raining =
+        SnapshotFixtures.inWorld()
+            .withWorldState(
+                SnapshotFixtures.inventory(),
+                SnapshotFixtures.blockTarget(),
+                new WorldSnapshot(
+                    world.dimension(),
+                    world.dayTime(),
+                    world.gameTime(),
+                    true,
+                    false,
+                    world.difficulty(),
+                    world.hardcore(),
+                    world.spawnPosition()));
+
+    ToolkitEvent event = this.single(SnapshotDiffer.diff(SnapshotFixtures.inWorld(), raining));
+
+    Assertions.assertEquals(EventName.WORLD_CHANGED, event.name());
+    Assertions.assertTrue(event.data().getAsJsonObject("world").get("raining").getAsBoolean());
+  }
+
+  private RuntimeSnapshot inWorld(InventorySnapshot inventory, TargetSnapshot target) {
+    return SnapshotFixtures.inWorld().withWorldState(inventory, target, SnapshotFixtures.world());
+  }
+
+  private RuntimeSnapshot atDayTime(long dayTime) {
+    WorldSnapshot world = SnapshotFixtures.world();
+    return SnapshotFixtures.inWorld()
+        .withWorldState(
+            SnapshotFixtures.inventory(),
+            SnapshotFixtures.blockTarget(),
+            new WorldSnapshot(
+                world.dimension(),
+                dayTime,
+                world.gameTime() + dayTime - world.dayTime(),
+                world.raining(),
+                world.thundering(),
+                world.difficulty(),
+                world.hardcore(),
+                world.spawnPosition()));
   }
 
   private ToolkitEvent single(List<ToolkitEvent> events) {

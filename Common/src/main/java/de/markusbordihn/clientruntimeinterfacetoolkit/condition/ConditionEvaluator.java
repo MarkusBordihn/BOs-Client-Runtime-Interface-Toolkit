@@ -21,12 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import java.util.Collections;
 import java.util.Set;
 
 public final class ConditionEvaluator {
@@ -37,9 +38,9 @@ public final class ConditionEvaluator {
       ConditionSet conditions,
       RuntimeSnapshot snapshot,
       GuiSnapshot gui,
-      Set<EventFamily> receivedFamilies) {
+      Set<EventName> receivedEvents) {
     for (StateCondition condition : conditions.conditions()) {
-      boolean matched = matches(condition, snapshot, gui, receivedFamilies);
+      boolean matched = matches(condition, snapshot, gui, receivedEvents);
       if (matched != conditions.requireAll()) {
         return matched;
       }
@@ -52,7 +53,7 @@ public final class ConditionEvaluator {
       StateCondition condition,
       RuntimeSnapshot snapshot,
       GuiSnapshot gui,
-      Set<EventFamily> receivedFamilies) {
+      Set<EventName> receivedEvents) {
     if (condition instanceof StateCondition.SequenceAbove sequenceAbove) {
       return snapshot.sequence() > sequenceAbove.sequence();
     }
@@ -76,7 +77,10 @@ public final class ConditionEvaluator {
       return widgetMatches(widgetPresent, gui);
     }
     if (condition instanceof StateCondition.EventReceived eventReceived) {
-      return receivedFamilies.contains(eventReceived.family());
+      return !Collections.disjoint(receivedEvents, eventReceived.events());
+    }
+    if (condition instanceof StateCondition.DimensionIs dimensionIs) {
+      return snapshot.world() != null && dimensionIs.id().equals(snapshot.world().dimension());
     }
 
     return false;

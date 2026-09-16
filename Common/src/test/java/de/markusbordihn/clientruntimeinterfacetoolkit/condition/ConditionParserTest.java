@@ -24,6 +24,8 @@ import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +45,8 @@ class ConditionParserTest {
                 + "{\"positionWithin\":{\"x\":1,\"y\":2,\"z\":3,\"radius\":0.5}},"
                 + "{\"healthAtLeast\":15.5},"
                 + "{\"widgetPresent\":{\"translationKey\":\"gui.done\"}},"
-                + "{\"eventReceived\":\"player.health\"}]}");
+                + "{\"eventReceived\":\"player.health\"},"
+                + "{\"dimension\":\"minecraft:the_end\"}]}");
 
     Assertions.assertTrue(conditions.requireAll());
     Assertions.assertEquals(new StateCondition.SequenceAbove(42L), conditions.conditions().get(0));
@@ -58,8 +61,18 @@ class ConditionParserTest {
     Assertions.assertEquals(
         new StateCondition.WidgetPresent(null, "gui.done"), conditions.conditions().get(6));
     Assertions.assertEquals(
-        new StateCondition.EventReceived(EventFamily.PLAYER_HEALTH),
+        new StateCondition.EventReceived(EventName.of(EventFamily.PLAYER_HEALTH)),
         conditions.conditions().get(7));
+    Assertions.assertEquals(
+        new StateCondition.DimensionIs("minecraft:the_end"), conditions.conditions().get(8));
+  }
+
+  @Test
+  @DisplayName("An event condition takes a single name next to a family")
+  void eventConditionTakesSingleName() {
+    Assertions.assertEquals(
+        new StateCondition.EventReceived(Set.of(EventName.WORLD_CHANGED)),
+        this.parse("{\"all\":[{\"eventReceived\":\"world.changed\"}]}").conditions().get(0));
   }
 
   @Test
@@ -114,6 +127,7 @@ class ConditionParserTest {
     this.assertRefused("{\"all\":[{\"sequenceAbove\":\"42\"}]}");
     this.assertRefused("{\"all\":[{\"screen\":7}]}");
     this.assertRefused("{\"all\":[{\"eventReceived\":\"player.mood\"}]}");
+    this.assertRefused("{\"all\":[{\"dimension\":7}]}");
   }
 
   @Test

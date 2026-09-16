@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondit
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
@@ -39,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixture
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -115,12 +117,30 @@ class WaitServiceTest {
   void eventConditionCountsEventsSinceTheWaitStarted() {
     CompletableFuture<CommandResult> future =
         this.deferred(
-            this.submit(new StateCondition.EventReceived(EventFamily.HOTBAR), TIMEOUT_MILLIS));
+            this.submit(
+                new StateCondition.EventReceived(EventName.of(EventFamily.HOTBAR)),
+                TIMEOUT_MILLIS));
 
     this.evaluate(List.of(EventFixtures.screenChanged(2L)));
     Assertions.assertNull(future.getNow(null));
 
-    this.evaluate(List.of(EventFixtures.event(EventFamily.HOTBAR, 3L)));
+    this.evaluate(List.of(EventFixtures.event(EventName.HOTBAR_CHANGED, 3L)));
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("An event condition naming one event is not satisfied by a sibling")
+  void eventConditionNamingOneEventIsNotSatisfiedBySibling() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(
+            this.submit(
+                new StateCondition.EventReceived(Set.of(EventName.WORLD_CHANGED)), TIMEOUT_MILLIS));
+
+    this.evaluate(List.of(EventFixtures.event(EventName.WORLD_TIME_CHANGED, 2L)));
+    Assertions.assertNull(future.getNow(null));
+
+    this.evaluate(List.of(EventFixtures.event(EventName.WORLD_CHANGED, 3L)));
     Assertions.assertTrue(
         CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
   }

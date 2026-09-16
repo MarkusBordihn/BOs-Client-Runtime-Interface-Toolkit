@@ -16,6 +16,6 @@
       "onGround": true
     },
     "dimension": "minecraft:overworld",
-    "gameMode": "SURVIVAL"
+    "gameMode": "survival"
   }
 }

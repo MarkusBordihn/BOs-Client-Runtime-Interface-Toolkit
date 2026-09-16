@@ -158,7 +158,7 @@ class MessageCodecTest {
     JsonObject encoded =
         this.parseEncoded(
             MessageCodec.encode(
-                new EventMessage("lifecycle.worldUnloaded", 8, null, new JsonObject())));
+                new EventMessage("lifecycle.world.unloaded", 8, null, new JsonObject())));
 
     Assertions.assertTrue(encoded.has("gameTick"));
     Assertions.assertTrue(encoded.get("gameTick").isJsonNull());

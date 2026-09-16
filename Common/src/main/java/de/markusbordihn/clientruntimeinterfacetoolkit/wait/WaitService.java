@@ -24,13 +24,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Queue;
@@ -83,6 +86,19 @@ public final class WaitService {
     return !this.pending.isEmpty();
   }
 
+  public Set<EventName> awaitedEvents() {
+    Set<EventName> awaited = EnumSet.noneOf(EventName.class);
+    for (PendingWait wait : this.pending) {
+      for (StateCondition condition : wait.conditions().conditions()) {
+        if (condition instanceof StateCondition.EventReceived eventReceived) {
+          awaited.addAll(eventReceived.events());
+        }
+      }
+    }
+
+    return awaited;
+  }
+
   public CommandResult submit(CommandContext context, ConditionSet conditions, int timeoutMillis) {
     if (conditions.requiresScreenInspection() && this.screenInspector == null) {
       return CommandResult.failed(
@@ -123,7 +139,7 @@ public final class WaitService {
       PendingWait wait = waits.next();
       events.forEach(wait::recordEvent);
       if (ConditionEvaluator.satisfied(
-          wait.conditions(), published, screen, wait.receivedFamilies())) {
+          wait.conditions(), published, screen, wait.receivedEvents())) {
         wait.complete(published, now);
         waits.remove();
       }

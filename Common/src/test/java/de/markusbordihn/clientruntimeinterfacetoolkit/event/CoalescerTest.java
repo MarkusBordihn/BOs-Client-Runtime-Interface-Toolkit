@@ -19,8 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -49,12 +49,23 @@ class CoalescerTest {
   }
 
   @Test
-  @DisplayName("Every family keeps its own sequence gap")
-  void everyFamilyKeepsItsOwnGap() {
+  @DisplayName("Every event name keeps its own sequence gap")
+  void everyEventNameKeepsItsOwnGap() {
     Assertions.assertTrue(this.coalescer.accept(this.movement(10L)));
     Assertions.assertTrue(
-        this.coalescer.accept(EventFixtures.coalescable(EventFamily.HOTBAR, 11L)));
+        this.coalescer.accept(EventFixtures.coalescable(EventName.HOTBAR_CHANGED, 11L)));
     Assertions.assertFalse(this.coalescer.accept(this.movement(11L)));
+  }
+
+  @Test
+  @DisplayName("Two names of one family do not share a sequence gap")
+  void twoNamesOfOneFamilyDoNotShareAGap() {
+    Assertions.assertTrue(
+        this.coalescer.accept(EventFixtures.coalescable(EventName.WORLD_CHANGED, 10L)));
+    Assertions.assertTrue(
+        this.coalescer.accept(EventFixtures.coalescable(EventName.WORLD_TIME_CHANGED, 11L)));
+    Assertions.assertFalse(
+        this.coalescer.accept(EventFixtures.coalescable(EventName.WORLD_CHANGED, 11L)));
   }
 
   @Test
@@ -67,6 +78,6 @@ class CoalescerTest {
   }
 
   private ToolkitEvent movement(long sequence) {
-    return EventFixtures.coalescable(EventFamily.PLAYER_MOVEMENT, sequence);
+    return EventFixtures.coalescable(EventName.PLAYER_MOVEMENT_CHANGED, sequence);
   }
 }

@@ -30,13 +30,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ScenarioSlot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SkinModel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -68,6 +72,13 @@ class LocalStateClientTest {
 
   private static final Set<String> DOCUMENTED_CAPABILITIES =
       ToolkitCapabilities.ALL.stream().map(Capability::id).collect(Collectors.toSet());
+  private static final Map<String, String> BUNDLED_SECTION_COMMANDS =
+      Map.of(
+          "player", PlayerStateCommandHandler.COMMAND,
+          "hotbar", HotbarStateCommandHandler.COMMAND,
+          "inventory", InventoryStateCommandHandler.COMMAND,
+          "profile", ProfileStateCommandHandler.COMMAND,
+          "world", WorldStateCommandHandler.COMMAND);
   private static final int PARALLEL_READER_COUNT = 8;
   private static final long PARALLEL_READER_DURATION_MILLIS = 30_000L;
   private static final long RATE_LIMIT_BACKOFF_MILLIS = 100L;
@@ -140,6 +151,17 @@ class LocalStateClientTest {
         && ApiErrorCode.RATE_LIMITED
             .name()
             .equals(message.getAsJsonObject("error").get("code").getAsString());
+  }
+
+  private static JsonObject include(String... sections) {
+    JsonArray include = new JsonArray();
+    for (String section : sections) {
+      include.add(section);
+    }
+    JsonObject params = new JsonObject();
+    params.add("include", include);
+
+    return params;
   }
 
   @BeforeEach
@@ -256,6 +278,122 @@ class LocalStateClientTest {
       } while (System.currentTimeMillis() < deadline);
 
       throw lastFailure;
+    }
+  }
+
+  @Test
+  @DisplayName("TC-006 The inventory carries forty one slots, the cursor and the selected slot")
+  void inventoryCarriesEverySlot() throws IOException, InterruptedException {
+    this.assumeWorldLoaded();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      JsonObject result = this.request(webSocket, InventoryStateCommandHandler.COMMAND);
+      Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
+
+      JsonObject inventory = result.getAsJsonObject("inventory");
+      int selectedSlot = inventory.get("selectedSlot").getAsInt();
+      Assertions.assertTrue(selectedSlot >= 0 && selectedSlot < HotbarSnapshot.SLOT_COUNT);
+
+      JsonArray slots = inventory.getAsJsonArray("slots");
+      Assertions.assertEquals(InventorySnapshot.SLOT_COUNT, slots.size());
+      for (int slot = 0; slot < InventorySnapshot.SLOT_COUNT; slot++) {
+        JsonObject described = slots.get(slot).getAsJsonObject();
+        Assertions.assertEquals(slot, described.get("slot").getAsInt());
+        Assertions.assertTrue(
+            described.get("item").getAsString().contains(":"), described.toString());
+      }
+
+      Assertions.assertEquals(
+          InventorySnapshot.CURSOR_SLOT,
+          inventory.getAsJsonObject("cursor").get("slot").getAsInt(),
+          inventory.toString());
+    }
+  }
+
+  @Test
+  @DisplayName("TC-006 Two inventory reads in a row are both answered in full")
+  void twoInventoryReadsAreBothAnswered() throws IOException, InterruptedException {
+    this.assumeWorldLoaded();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      for (int read = 1; read <= 2; read++) {
+        JsonObject result = this.request(webSocket, InventoryStateCommandHandler.COMMAND);
+
+        Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
+        Assertions.assertEquals(
+            InventorySnapshot.SLOT_COUNT,
+            result.getAsJsonObject("inventory").getAsJsonArray("slots").size(),
+            "Read " + read);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("TC-006 A bundled read answers the same sections as the single commands")
+  void bundledReadMatchesTheSingleCommands() throws IOException, InterruptedException {
+    this.assumeWorldLoaded();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      JsonObject bundle =
+          this.request(
+              webSocket,
+              BundledStateCommandHandler.COMMAND,
+              include("player", "hotbar", "inventory", "target", "world", "profile"));
+
+      Assertions.assertTrue(bundle.get("available").getAsBoolean(), bundle.toString());
+      JsonObject state = bundle.getAsJsonObject("state");
+      Assertions.assertEquals(
+          Set.of("player", "hotbar", "inventory", "target", "world", "profile"), state.keySet());
+      for (Map.Entry<String, String> section : BUNDLED_SECTION_COMMANDS.entrySet()) {
+        JsonObject single = this.request(webSocket, section.getValue());
+
+        Assertions.assertEquals(
+            single.getAsJsonObject(section.getKey()).keySet(),
+            state.getAsJsonObject(section.getKey()).keySet(),
+            section.getKey());
+      }
+      Assertions.assertEquals(
+          InventorySnapshot.SLOT_COUNT,
+          state.getAsJsonObject("inventory").getAsJsonArray("slots").size());
+    }
+  }
+
+  @Test
+  @DisplayName("TC-006 A bundled read of an unknown section is refused")
+  void bundledReadOfAnUnknownSectionIsRefused() throws InterruptedException {
+    try (ClientWebSocket webSocket = this.openSession()) {
+      webSocket.sendRequest("bundle", BundledStateCommandHandler.COMMAND, include("weather"));
+
+      JsonObject message = webSocket.receive();
+
+      Assertions.assertEquals("error", message.get("type").getAsString(), message.toString());
+      Assertions.assertEquals(
+          ApiErrorCode.INVALID_PARAMS.name(),
+          message.getAsJsonObject("error").get("code").getAsString());
+    }
+  }
+
+  @Test
+  @DisplayName("TC-006 The first nine inventory slots repeat the hotbar the scenario placed")
+  void inventoryRepeatsTheHotbar() throws IOException, InterruptedException {
+    this.assumeWorldLoaded();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      JsonArray hotbarSlots =
+          this.request(webSocket, HotbarStateCommandHandler.COMMAND)
+              .getAsJsonObject("hotbar")
+              .getAsJsonArray("slots");
+      JsonArray inventorySlots =
+          this.request(webSocket, InventoryStateCommandHandler.COMMAND)
+              .getAsJsonObject("inventory")
+              .getAsJsonArray("slots");
+
+      for (int slot = 0; slot < HotbarSnapshot.SLOT_COUNT; slot++) {
+        Assertions.assertEquals(
+            hotbarSlots.get(slot).getAsJsonObject().get("item").getAsString(),
+            inventorySlots.get(slot).getAsJsonObject().get("item").getAsString(),
+            "Slot " + slot);
+      }
     }
   }
 
@@ -462,10 +600,22 @@ class LocalStateClientTest {
     return this.request(webSocket, command, command);
   }
 
+  private JsonObject request(ClientWebSocket webSocket, String command, JsonObject params)
+      throws InterruptedException {
+    webSocket.sendRequest(command, command, params);
+
+    return this.response(webSocket, command);
+  }
+
   private JsonObject request(ClientWebSocket webSocket, String id, String command)
       throws InterruptedException {
     webSocket.sendRequest(id, command);
 
+    return this.response(webSocket, command);
+  }
+
+  private JsonObject response(ClientWebSocket webSocket, String command)
+      throws InterruptedException {
     JsonObject message = webSocket.receive();
     Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
     Assertions.assertEquals(command, message.get("command").getAsString());

@@ -19,7 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import java.util.EnumMap;
 import java.util.Map;
@@ -28,17 +28,17 @@ public final class Coalescer {
 
   public static final int MINIMUM_SEQUENCE_GAP = 5;
 
-  private final Map<EventFamily, Long> lastAcceptedSequence = new EnumMap<>(EventFamily.class);
+  private final Map<EventName, Long> lastAcceptedSequence = new EnumMap<>(EventName.class);
 
   public boolean accept(ToolkitEvent event) {
-    Long lastAccepted = this.lastAcceptedSequence.get(event.family());
+    Long lastAccepted = this.lastAcceptedSequence.get(event.name());
     if (event.coalescable()
         && lastAccepted != null
         && event.sequence() - lastAccepted < MINIMUM_SEQUENCE_GAP) {
       return false;
     }
 
-    this.lastAcceptedSequence.put(event.family(), event.sequence());
+    this.lastAcceptedSequence.put(event.name(), event.sequence());
     return true;
   }
 

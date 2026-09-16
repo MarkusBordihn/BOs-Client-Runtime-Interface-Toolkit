@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -61,12 +62,13 @@ public final class ClientEvents {
             || ClientScenarioRunner.isActive()
             || MouseGrabGuard.isSuppressing());
 
-    if (!ClientRuntimeToolkitManager.captureDue()) {
+    CaptureDemand demand = ClientRuntimeToolkitManager.captureDemand();
+    if (!demand.due()) {
       return;
     }
 
     ClientRuntimeToolkitManager.tick(
-        LocalStateCapture.captureSnapshot(), LocalStateCapture.captureProfileSource());
+        LocalStateCapture.captureSnapshot(demand), LocalStateCapture.captureProfileSource());
   }
 
   public static void handleRenderHudEvent(GuiGraphics guiGraphics) {

@@ -29,10 +29,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.event.SnapshotDiffer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
@@ -110,8 +110,16 @@ class EventsClientTest {
   }
 
   private static List<String> wireNames(JsonObject result) {
+    return strings(result.getAsJsonArray("subscribed"));
+  }
+
+  private static List<String> eventNames(JsonObject result) {
+    return strings(result.getAsJsonArray("events"));
+  }
+
+  private static List<String> strings(JsonArray array) {
     List<String> names = new ArrayList<>();
-    for (JsonElement entry : result.getAsJsonArray("subscribed")) {
+    for (JsonElement entry : array) {
       names.add(entry.getAsString());
     }
 
@@ -125,6 +133,16 @@ class EventsClientTest {
     }
     JsonObject params = new JsonObject();
     params.add("families", names);
+    return params;
+  }
+
+  private static JsonObject eventParams(EventName... events) {
+    JsonArray names = new JsonArray();
+    for (EventName event : events) {
+      names.add(event.wireName());
+    }
+    JsonObject params = new JsonObject();
+    params.add("events", names);
     return params;
   }
 
@@ -190,7 +208,7 @@ class EventsClientTest {
       acceptedResult(
           this.exchange(webSocket, KeyInputAction.COMMAND, keyParams(KeyNames.KEY_ESCAPE)));
 
-      JsonObject event = this.awaitEvent(webSocket, SnapshotDiffer.SCREEN_CHANGED);
+      JsonObject event = this.awaitEvent(webSocket, EventName.SCREEN_CHANGED.wireName());
       JsonObject data = event.getAsJsonObject("data");
       Assertions.assertEquals(
           PAUSE_SCREEN_ID, screenId(data.getAsJsonObject("to")), event.toString());
@@ -212,7 +230,7 @@ class EventsClientTest {
 
       int selectedSlot = this.selectAnotherHotbarSlot(webSocket);
 
-      JsonObject event = this.awaitEvent(webSocket, SnapshotDiffer.HOTBAR_CHANGED);
+      JsonObject event = this.awaitEvent(webSocket, EventName.HOTBAR_CHANGED.wireName());
       Assertions.assertEquals(
           selectedSlot,
           event.getAsJsonObject("data").get("selectedSlot").getAsInt(),
@@ -230,7 +248,7 @@ class EventsClientTest {
       this.subscribe(webSocket, EventFamily.HOTBAR);
 
       this.selectAnotherHotbarSlot(webSocket);
-      this.awaitEvent(webSocket, SnapshotDiffer.HOTBAR_CHANGED);
+      this.awaitEvent(webSocket, EventName.HOTBAR_CHANGED.wireName());
 
       acceptedResult(
           this.exchange(webSocket, KeyInputAction.COMMAND, keyParams(KeyNames.KEY_ESCAPE)));
@@ -240,11 +258,37 @@ class EventsClientTest {
       Assertions.assertNull(
           this.pollFrame(
               webSocket,
-              frame -> isEvent(frame, SnapshotDiffer.SCREEN_CHANGED),
+              frame -> isEvent(frame, EventName.SCREEN_CHANGED.wireName()),
               SILENCE_TIMEOUT_MILLIS),
-          "The client sent " + SnapshotDiffer.SCREEN_CHANGED + " without a subscription for it.");
+          "The client sent "
+              + EventName.SCREEN_CHANGED.wireName()
+              + " without a subscription for it.");
 
       this.closeOpenScreen(webSocket);
+    }
+  }
+
+  @Test
+  @DisplayName("A session subscribed to a single event name is spared its siblings")
+  void sessionSubscribedToASingleNameIsSparedItsSiblings()
+      throws IOException, InterruptedException {
+    this.assumeInputScenario();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      JsonObject result = this.subscribe(webSocket, EventName.WORLD_CHANGED);
+
+      Assertions.assertEquals(List.of(EventFamily.WORLD.wireName()), wireNames(result));
+      Assertions.assertEquals(List.of(EventName.WORLD_CHANGED.wireName()), eventNames(result));
+      Assertions.assertNull(
+          this.pollFrame(
+              webSocket,
+              frame -> isEvent(frame, EventName.WORLD_TIME_CHANGED.wireName()),
+              SILENCE_TIMEOUT_MILLIS),
+          "The client sent "
+              + EventName.WORLD_TIME_CHANGED.wireName()
+              + " to a session that only asked for "
+              + EventName.WORLD_CHANGED.wireName()
+              + ".");
     }
   }
 
@@ -263,7 +307,7 @@ class EventsClientTest {
       Thread.sleep(FLOOD_MILLIS);
       Assertions.assertTrue(webSocket.isOpen(), "The event flood closed the connection.");
 
-      this.awaitEvent(webSocket, SnapshotDiffer.MOVEMENT_CHANGED);
+      this.awaitEvent(webSocket, EventName.PLAYER_MOVEMENT_CHANGED.wireName());
       Assertions.assertTrue(
           this.screenState(webSocket).getAsJsonObject("screen").has("open"),
           "The connection stopped answering commands after the event flood.");
@@ -286,6 +330,15 @@ class EventsClientTest {
       throws InterruptedException {
     JsonObject message =
         this.exchange(webSocket, EventSubscribeCommandHandler.COMMAND, familyParams(families));
+    Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
+
+    return message.getAsJsonObject("result");
+  }
+
+  private JsonObject subscribe(ClientWebSocket webSocket, EventName... events)
+      throws InterruptedException {
+    JsonObject message =
+        this.exchange(webSocket, EventSubscribeCommandHandler.COMMAND, eventParams(events));
     Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
 
     return message.getAsJsonObject("result");

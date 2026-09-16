@@ -10,7 +10,8 @@ def sessionFile = new File(clientRunDirectory, "config/${project.mod_id}/session
 def clientLogFile = new File(clientRunDirectory, 'logs/latest.log')
 def stoppingMarker = "Stopping ${project.mod_name} ..."
 def captureCostPattern =
-    /Captured the local player state over \d+ ticks, (\d+) ns on average and (\d+) ns at worst\./
+    /Captured the local player state over \d+ ticks after \d+ warm up ticks, / +
+        /(\d+) ns on average and (\d+) ns at worst\./
 def captureCostBudgetNanos =
     (project.findProperty('clientruntime.captureCostBudgetNanos') ?: 150_000) as long
 def pauseSuppressedMarker =
@@ -79,7 +80,9 @@ def pinEarlyWindowSize = { File fmlConfigFile, Map window ->
 
 // A test run must never take the desktop mouse from whoever started it, and a later milestone must
 // not change what a run does by changing a default. The test profile pins both, and the loader
-// rewrites the rest of the file itself.
+// rewrites the rest of the file itself. `time`, `summon` and `kill` are the game commands a run
+// releases, because the world and target state tests need a day time and a test animal they set up
+// themselves; everything else stays denied.
 def pinRuntimeProfile = { File toolkitPropertiesFile ->
   def properties = new Properties()
   if (toolkitPropertiesFile.isFile()) {
@@ -87,6 +90,7 @@ def pinRuntimeProfile = { File toolkitPropertiesFile ->
   }
 
   properties.setProperty('runtime_profile', 'test')
+  properties.setProperty('command_allowlist', 'time,summon,kill')
   toolkitPropertiesFile.parentFile.mkdirs()
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }

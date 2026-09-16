@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContex
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.ArrayList;
@@ -103,6 +104,92 @@ class EventCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Subscribing to a single name answers with that name and its family")
+  void subscribingToSingleNameAnswersWithThatName() {
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.subscribeHandler.handle(this.context, this.events(EventName.WORLD_CHANGED)));
+
+    Assertions.assertEquals(List.of(EventFamily.WORLD.wireName()), this.wireNames(result));
+    Assertions.assertEquals(List.of(EventName.WORLD_CHANGED.wireName()), this.eventNames(result));
+  }
+
+  @Test
+  @DisplayName("Families and names are combined into one selection")
+  void familiesAndNamesAreCombined() {
+    JsonObject params = this.families(EventFamily.SCREEN);
+    params.add("events", this.wireNameArray(EventName.WORLD_CHANGED));
+
+    JsonObject result =
+        CommandFixtures.resultOf(this.subscribeHandler.handle(this.context, params));
+
+    Assertions.assertEquals(
+        List.of(EventFamily.SCREEN.wireName(), EventFamily.WORLD.wireName()),
+        this.wireNames(result));
+    Assertions.assertEquals(
+        List.of(EventName.SCREEN_CHANGED.wireName(), EventName.WORLD_CHANGED.wireName()),
+        this.eventNames(result));
+  }
+
+  @Test
+  @DisplayName("A name outside the requested families is accepted")
+  void nameOutsideRequestedFamiliesIsAccepted() {
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.subscribeHandler.handle(
+                this.context, this.events(EventName.LIFECYCLE_WORLD_LOADED)));
+
+    Assertions.assertEquals(
+        List.of(EventName.LIFECYCLE_WORLD_LOADED.wireName()), this.eventNames(result));
+  }
+
+  @Test
+  @DisplayName("An unknown event name is refused")
+  void unknownEventNameIsRefused() {
+    JsonArray names = new JsonArray();
+    names.add("world.moonChanged");
+    JsonObject params = new JsonObject();
+    params.add("events", names);
+
+    this.assertInvalid(this.subscribeHandler.handle(this.context, params));
+  }
+
+  @Test
+  @DisplayName("Two empty selections are refused")
+  void twoEmptySelectionsAreRefused() {
+    JsonObject params = this.families();
+    params.add("events", new JsonArray());
+
+    this.assertInvalid(this.subscribeHandler.handle(this.context, params));
+  }
+
+  @Test
+  @DisplayName("Unsubscribing a single name keeps the rest of its family")
+  void unsubscribingSingleNameKeepsTheRestOfItsFamily() {
+    this.subscribeHandler.handle(this.context, this.families(EventFamily.WORLD));
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.unsubscribeHandler.handle(
+                this.context, this.events(EventName.WORLD_TIME_CHANGED)));
+
+    Assertions.assertEquals(List.of(EventFamily.WORLD.wireName()), this.wireNames(result));
+    Assertions.assertEquals(List.of(EventName.WORLD_CHANGED.wireName()), this.eventNames(result));
+  }
+
+  @Test
+  @DisplayName("Unsubscribing every name of a family drops it")
+  void unsubscribingEveryNameOfAFamilyDropsIt() {
+    this.subscribeHandler.handle(this.context, this.families(EventFamily.WORLD));
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.unsubscribeHandler.handle(
+                this.context, this.events(EventName.WORLD_CHANGED, EventName.WORLD_TIME_CHANGED)));
+
+    Assertions.assertEquals(List.of(), this.wireNames(result));
+    Assertions.assertFalse(this.eventDispatcher.hasSubscribers());
+  }
+
+  @Test
   @DisplayName("A coalesce flag that is not a boolean is refused")
   void nonBooleanCoalesceIsRefused() {
     JsonObject params = this.families(EventFamily.SCREEN);
@@ -159,9 +246,33 @@ class EventCommandHandlerTest {
     return params;
   }
 
+  private JsonObject events(EventName... events) {
+    JsonObject params = new JsonObject();
+    params.add("events", this.wireNameArray(events));
+
+    return params;
+  }
+
+  private JsonArray wireNameArray(EventName... events) {
+    JsonArray names = new JsonArray();
+    for (EventName event : events) {
+      names.add(event.wireName());
+    }
+
+    return names;
+  }
+
   private List<String> wireNames(JsonObject result) {
+    return this.strings(result.getAsJsonArray("subscribed"));
+  }
+
+  private List<String> eventNames(JsonObject result) {
+    return this.strings(result.getAsJsonArray("events"));
+  }
+
+  private List<String> strings(JsonArray array) {
     List<String> names = new ArrayList<>();
-    for (JsonElement entry : result.getAsJsonArray("subscribed")) {
+    for (JsonElement entry : array) {
       names.add(entry.getAsString());
     }
 

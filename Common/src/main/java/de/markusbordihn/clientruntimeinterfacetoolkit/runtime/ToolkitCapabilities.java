@@ -37,6 +37,14 @@ public final class ToolkitCapabilities {
           RequiredEnvironment.ANY,
           SubjectScope.SELF);
 
+  public static final Capability STATE_BUNDLE =
+      new Capability(
+          "state.bundle",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
   public static final Capability STATE_PLAYER_SELF_BASIC =
       new Capability(
           "state.player.self.basic",
@@ -51,6 +59,30 @@ public final class ToolkitCapabilities {
           "1.0",
           CapabilityStability.STABLE,
           RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability STATE_INVENTORY_SELF =
+      new Capability(
+          "state.inventory.self",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.ANY,
+          SubjectScope.SELF);
+
+  public static final Capability STATE_TARGET_SELF =
+      new Capability(
+          "state.target.self",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.WORLD,
+          SubjectScope.SELF);
+
+  public static final Capability STATE_WORLD_BASIC =
+      new Capability(
+          "state.world.basic",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.WORLD,
           SubjectScope.SELF);
 
   public static final Capability STATE_PROFILE_SELF =
@@ -168,8 +200,12 @@ public final class ToolkitCapabilities {
   public static final List<Capability> OBSERVING =
       List.of(
           STATE_CLIENT,
+          STATE_BUNDLE,
           STATE_PLAYER_SELF_BASIC,
           STATE_HOTBAR_SELF,
+          STATE_INVENTORY_SELF,
+          STATE_TARGET_SELF,
+          STATE_WORLD_BASIC,
           STATE_PROFILE_SELF,
           STATE_SCREEN,
           STATE_GUI,

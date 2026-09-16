@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -124,15 +125,47 @@ class ConditionEvaluatorTest {
   }
 
   @Test
-  @DisplayName("An event condition reads the families received since the wait started")
-  void eventConditionReadsReceivedFamilies() {
-    ConditionSet conditions = this.all(new StateCondition.EventReceived(EventFamily.HOTBAR));
+  @DisplayName("An event condition reads the events received since the wait started")
+  void eventConditionReadsReceivedEvents() {
+    ConditionSet conditions =
+        this.all(new StateCondition.EventReceived(EventName.of(EventFamily.HOTBAR)));
 
     Assertions.assertTrue(
         ConditionEvaluator.satisfied(
-            conditions, this.inWorld, null, Set.of(EventFamily.HOTBAR, EventFamily.SCREEN)));
+            conditions,
+            this.inWorld,
+            null,
+            Set.of(EventName.HOTBAR_CHANGED, EventName.SCREEN_CHANGED)));
     Assertions.assertFalse(
-        ConditionEvaluator.satisfied(conditions, this.inWorld, null, Set.of(EventFamily.SCREEN)));
+        ConditionEvaluator.satisfied(
+            conditions, this.inWorld, null, Set.of(EventName.SCREEN_CHANGED)));
+  }
+
+  @Test
+  @DisplayName("An event condition naming one event ignores its siblings")
+  void eventConditionNamingOneEventIgnoresSiblings() {
+    ConditionSet conditions =
+        this.all(new StateCondition.EventReceived(Set.of(EventName.WORLD_CHANGED)));
+
+    Assertions.assertTrue(
+        ConditionEvaluator.satisfied(
+            conditions, this.inWorld, null, Set.of(EventName.WORLD_CHANGED)));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            conditions, this.inWorld, null, Set.of(EventName.WORLD_TIME_CHANGED)));
+  }
+
+  @Test
+  @DisplayName("A dimension condition only matches the dimension of a loaded world")
+  void dimensionConditionMatchesTheLoadedWorld() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.DimensionIs("minecraft:overworld")));
+    Assertions.assertFalse(this.satisfied(new StateCondition.DimensionIs("minecraft:the_end")));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.DimensionIs("minecraft:overworld")),
+            this.atMenu,
+            null,
+            Set.of()));
   }
 
   @Test

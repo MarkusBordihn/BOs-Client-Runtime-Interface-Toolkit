@@ -1,0 +1,13 @@
+{
+  "sequence": 4711,
+  "capturedAt": "2026-09-12T12:34:56.120Z",
+  "available": true,
+  "scope": "SELF",
+  "gameTick": 88213,
+  "target": {
+    "type": "entity",
+    "id": "minecraft:cow",
+    "position": {"x": 10.5, "y": 64.0, "z": -3.5},
+    "distance": 2.1
+  }
+}

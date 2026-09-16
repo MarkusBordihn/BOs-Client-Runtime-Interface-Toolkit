@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -50,15 +51,21 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeComm
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -70,8 +77,20 @@ class ToolkitServicesTest {
       List.of(
           PlayerStateCommandHandler.COMMAND,
           HotbarStateCommandHandler.COMMAND,
+          InventoryStateCommandHandler.COMMAND,
           ProfileStateCommandHandler.COMMAND,
           ScreenStateCommandHandler.COMMAND);
+  private static final List<String> WORLD_STATE_COMMANDS =
+      List.of(TargetStateCommandHandler.COMMAND, WorldStateCommandHandler.COMMAND);
+  private static final List<String> BUDGETED_COMMANDS =
+      List.of(
+          StatusCommandHandler.COMMAND,
+          PlayerStateCommandHandler.COMMAND,
+          HotbarStateCommandHandler.COMMAND,
+          ProfileStateCommandHandler.COMMAND,
+          ScreenStateCommandHandler.COMMAND,
+          TargetStateCommandHandler.COMMAND,
+          WorldStateCommandHandler.COMMAND);
   private static final List<String> CONTROL_COMMANDS =
       List.of(
           KeyInputAction.COMMAND,
@@ -89,6 +108,7 @@ class ToolkitServicesTest {
           ReleaseAllAction.COMMAND,
           GameCommandRunHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
+  private static final int INVENTORY_PAYLOAD_LIMIT_BYTES = 12 * 1024;
 
   private final ToolkitServices services =
       ToolkitServices.create(ToolkitConfig.DEFAULT, CaptureFixtures::frame);
@@ -97,6 +117,16 @@ class ToolkitServicesTest {
           ToolkitConfig.DEFAULT.with(
               ToolkitConfig.KEY_CONTROL_ACCESS, ControlAccess.NONE.wireName()),
           CaptureFixtures::frame);
+
+  private static List<Capability> worldBoundCapabilities() {
+    return ToolkitCapabilities.ALL.stream()
+        .filter(capability -> capability.environment() == RequiredEnvironment.WORLD)
+        .toList();
+  }
+
+  private static List<String> everyStateCommand() {
+    return Stream.concat(STATE_COMMANDS.stream(), WORLD_STATE_COMMANDS.stream()).toList();
+  }
 
   @AfterEach
   void stopServices() {
@@ -118,8 +148,12 @@ class ToolkitServicesTest {
     Assertions.assertEquals(
         Set.of(
             StatusCommandHandler.COMMAND,
+            BundledStateCommandHandler.COMMAND,
             PlayerStateCommandHandler.COMMAND,
             HotbarStateCommandHandler.COMMAND,
+            InventoryStateCommandHandler.COMMAND,
+            TargetStateCommandHandler.COMMAND,
+            WorldStateCommandHandler.COMMAND,
             ProfileStateCommandHandler.COMMAND,
             ScreenStateCommandHandler.COMMAND,
             GuiStateCommandHandler.COMMAND,
@@ -151,7 +185,7 @@ class ToolkitServicesTest {
       int expected =
           connectionMode.hasWorld()
               ? ToolkitCapabilities.ALL.size()
-              : ToolkitCapabilities.ALL.size() - 1;
+              : ToolkitCapabilities.ALL.size() - worldBoundCapabilities().size();
 
       Assertions.assertEquals(
           expected,
@@ -161,13 +195,14 @@ class ToolkitServicesTest {
   }
 
   @Test
-  @DisplayName("command.run is the only capability that needs a loaded world")
-  void commandRunIsTheOnlyCapabilityThatNeedsAWorld() {
+  @DisplayName("Only the target, world and game command capabilities need a loaded world")
+  void onlyTargetWorldAndGameCommandNeedAWorld() {
     Assertions.assertEquals(
-        List.of(ToolkitCapabilities.COMMAND_RUN),
-        ToolkitCapabilities.ALL.stream()
-            .filter(capability -> capability.environment() == RequiredEnvironment.WORLD)
-            .toList());
+        List.of(
+            ToolkitCapabilities.STATE_TARGET_SELF,
+            ToolkitCapabilities.STATE_WORLD_BASIC,
+            ToolkitCapabilities.COMMAND_RUN),
+        worldBoundCapabilities());
   }
 
   @Test
@@ -210,7 +245,7 @@ class ToolkitServicesTest {
   void readOnlyAnswersEveryStateCommand() {
     this.readOnlyServices.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
 
-    for (String command : STATE_COMMANDS) {
+    for (String command : everyStateCommand()) {
       JsonObject result =
           CommandFixtures.resultOf(
               this.readOnlyServices
@@ -237,7 +272,7 @@ class ToolkitServicesTest {
   void aTickMakesTheStateAvailable() {
     this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
 
-    for (String command : STATE_COMMANDS) {
+    for (String command : everyStateCommand()) {
       JsonObject result = this.dispatch(command, ConnectionMode.SINGLEPLAYER);
 
       Assertions.assertTrue(result.get("available").getAsBoolean(), command);
@@ -277,8 +312,8 @@ class ToolkitServicesTest {
   void combinedPayloadStaysBelowTheLimit() {
     this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
 
-    int payloadBytes = this.payloadBytes(StatusCommandHandler.COMMAND);
-    for (String command : STATE_COMMANDS) {
+    int payloadBytes = 0;
+    for (String command : BUDGETED_COMMANDS) {
       payloadBytes += this.payloadBytes(command);
     }
 
@@ -287,10 +322,28 @@ class ToolkitServicesTest {
   }
 
   @Test
+  @DisplayName("A full inventory stays below its own documented limit")
+  void inventoryPayloadStaysBelowTheLimit() {
+    this.services.tick(
+        SnapshotFixtures.inWorld()
+            .withWorldState(
+                SnapshotFixtures.fullInventory(),
+                SnapshotFixtures.blockTarget(),
+                SnapshotFixtures.world()),
+        SnapshotFixtures.profileSource());
+
+    int payloadBytes = this.payloadBytes(InventoryStateCommandHandler.COMMAND);
+
+    Assertions.assertTrue(
+        payloadBytes < INVENTORY_PAYLOAD_LIMIT_BYTES,
+        "Inventory payload is " + payloadBytes + " bytes.");
+  }
+
+  @Test
   @DisplayName("A connected session captures on every tick")
   void aConnectedSessionCapturesOnEveryTick() {
     for (int tick = 0; tick < 2 * CaptureSchedule.IDLE_INTERVAL_TICKS; tick++) {
-      Assertions.assertTrue(this.services.captureDue(1), "Tick " + tick + " was skipped.");
+      Assertions.assertTrue(this.services.captureDemand(1).due(), "Tick " + tick + " was skipped.");
     }
   }
 
@@ -298,14 +351,74 @@ class ToolkitServicesTest {
   @DisplayName("A freshly started toolkit captures on every tick without a session")
   void aFreshToolkitCapturesDuringTheStartupGrace() {
     for (int tick = 0; tick < 2 * CaptureSchedule.IDLE_INTERVAL_TICKS; tick++) {
-      Assertions.assertTrue(this.services.captureDue(0), "Tick " + tick + " was skipped.");
+      Assertions.assertTrue(this.services.captureDemand(0).due(), "Tick " + tick + " was skipped.");
     }
+  }
+
+  @Test
+  @DisplayName("Nobody asking for the inventory leaves it out of the capture")
+  void nobodyAskingLeavesTheInventoryOut() {
+    Assertions.assertFalse(this.services.captureDemand(1).inventory());
+  }
+
+  @Test
+  @DisplayName("A read of the inventory demands it from the next capture on")
+  void aReadDemandsTheInventory() {
+    this.dispatch(InventoryStateCommandHandler.COMMAND, ConnectionMode.SINGLEPLAYER);
+
+    Assertions.assertTrue(this.services.captureDemand(1).inventory());
+  }
+
+  @Test
+  @DisplayName("A subscription to inventory.changed demands the inventory")
+  void aSubscriptionDemandsTheInventory() {
+    this.dispatch(EventSubscribeCommandHandler.COMMAND, "{\"events\":[\"inventory.changed\"]}");
+
+    Assertions.assertTrue(this.services.captureDemand(1).inventory());
+  }
+
+  @Test
+  @DisplayName("A wait for inventory.changed demands the inventory")
+  void aWaitDemandsTheInventory() {
+    this.dispatch(
+        WaitCommandHandler.COMMAND,
+        "{\"all\":[{\"eventReceived\":\"inventory.changed\"}],\"timeoutMillis\":1000}");
+
+    Assertions.assertTrue(this.services.captureDemand(1).inventory());
+  }
+
+  @Test
+  @DisplayName("The first inventory read is answered from the next capture")
+  void theFirstInventoryReadIsAnsweredFromTheNextCapture() {
+    this.services.tick(
+        SnapshotFixtures.inWorld()
+            .withWorldState(null, SnapshotFixtures.blockTarget(), SnapshotFixtures.world()),
+        SnapshotFixtures.profileSource());
+
+    CompletableFuture<CommandResult> answer =
+        Assertions.assertInstanceOf(
+                CommandResult.Deferred.class,
+                this.dispatch(InventoryStateCommandHandler.COMMAND, "{}"))
+            .future();
+    Assertions.assertNull(answer.getNow(null));
+    this.services.tick(SnapshotFixtures.inWorld(), SnapshotFixtures.profileSource());
+
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(answer.getNow(null)).get("available").getAsBoolean());
   }
 
   private int payloadBytes(String command) {
     return MessageCodec.toJson(this.dispatch(command, ConnectionMode.SINGLEPLAYER))
         .getBytes(StandardCharsets.UTF_8)
         .length;
+  }
+
+  private CommandResult dispatch(String command, String params) {
+    return this.services
+        .commandDispatcher()
+        .dispatch(
+            CommandFixtures.context(ConnectionMode.SINGLEPLAYER),
+            new RequestMessage("r1", command, JsonParser.parseString(params).getAsJsonObject()));
   }
 
   private JsonObject dispatch(String command, ConnectionMode connectionMode) {

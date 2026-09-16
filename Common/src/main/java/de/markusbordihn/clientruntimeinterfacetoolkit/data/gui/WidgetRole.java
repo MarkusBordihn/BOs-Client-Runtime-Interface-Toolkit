@@ -20,25 +20,22 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.gui;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.Locale;
 
 public enum WidgetRole implements WireNamed {
-  BUTTON("button"),
-  CHECKBOX("checkbox"),
-  SLIDER("slider"),
-  EDIT_BOX("editbox"),
-  LIST("list"),
-  LIST_ENTRY("listEntry"),
-  TAB("tab"),
-  CYCLE("cycle"),
-  IMAGE("image"),
-  CONTAINER("container"),
-  UNKNOWN("unknown");
+  BUTTON,
+  CHECKBOX,
+  SLIDER,
+  EDIT_BOX,
+  LIST,
+  LIST_ENTRY,
+  TAB,
+  CYCLE,
+  IMAGE,
+  CONTAINER,
+  UNKNOWN;
 
-  private final String wireName;
-
-  WidgetRole(String wireName) {
-    this.wireName = wireName;
-  }
+  private final String wireName = this.name().toLowerCase(Locale.ROOT).replace("_", "");
 
   @Override
   public String wireName() {

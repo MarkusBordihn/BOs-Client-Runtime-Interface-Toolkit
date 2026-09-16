@@ -26,10 +26,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class ConditionParser {
 
@@ -44,6 +46,7 @@ public final class ConditionParser {
   private static final String HEALTH_AT_LEAST = "healthAtLeast";
   private static final String WIDGET_PRESENT = "widgetPresent";
   private static final String EVENT_RECEIVED = "eventReceived";
+  private static final String DIMENSION = "dimension";
 
   private static final String FIELD_TEXT = "text";
   private static final String FIELD_TRANSLATION_KEY = "translationKey";
@@ -58,7 +61,8 @@ public final class ConditionParser {
           POSITION_WITHIN,
           HEALTH_AT_LEAST,
           WIDGET_PRESENT,
-          EVENT_RECEIVED);
+          EVENT_RECEIVED,
+          DIMENSION);
 
   private ConditionParser() {}
 
@@ -112,6 +116,8 @@ public final class ConditionParser {
         return widgetPresent(name, value);
       case EVENT_RECEIVED:
         return eventReceived(name, value);
+      case DIMENSION:
+        return new StateCondition.DimensionIs(string(name, value));
       default:
         throw new IllegalArgumentException(
             "Unknown condition "
@@ -151,17 +157,24 @@ public final class ConditionParser {
   }
 
   private static StateCondition eventReceived(String name, JsonElement value) {
-    EventFamily family = WireNamed.fromWireName(EventFamily.class, string(name, value));
-    if (family == null) {
+    String wireName = string(name, value);
+    EventFamily family = WireNamed.fromWireName(EventFamily.class, wireName);
+    if (family != null) {
+      return new StateCondition.EventReceived(EventName.of(family));
+    }
+    EventName event = WireNamed.fromWireName(EventName.class, wireName);
+    if (event == null) {
       throw new IllegalArgumentException(
           "Condition "
               + name
               + " must name one of "
               + WireNamed.wireNames(EventFamily.class)
+              + " or one of "
+              + WireNamed.wireNames(EventName.class)
               + ".");
     }
 
-    return new StateCondition.EventReceived(family);
+    return new StateCondition.EventReceived(Set.of(event));
   }
 
   private static JsonObject object(String name, JsonElement value) {

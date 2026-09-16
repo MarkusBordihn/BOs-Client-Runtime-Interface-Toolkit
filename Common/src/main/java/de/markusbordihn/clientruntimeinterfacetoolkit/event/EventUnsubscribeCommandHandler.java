@@ -25,7 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.Objects;
 import java.util.Set;
@@ -47,14 +47,14 @@ public final class EventUnsubscribeCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    Set<EventFamily> families;
+    Set<EventName> events;
     try {
-      families = EventFamilyParser.parse(params);
+      events = EventSelectionParser.parse(params);
     } catch (IllegalArgumentException e) {
       return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
     }
 
     return CommandResult.ok(
-        EventResponses.unsubscribed(this.eventDispatcher.unsubscribe(context.session(), families)));
+        EventResponses.unsubscribed(this.eventDispatcher.unsubscribe(context.session(), events)));
   }
 }

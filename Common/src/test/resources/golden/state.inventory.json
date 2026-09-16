@@ -1,0 +1,180 @@
+{
+  "sequence": 4711,
+  "capturedAt": "2026-09-12T12:34:56.120Z",
+  "gameTick": 88213,
+  "available": true,
+  "scope": "SELF",
+  "inventory": {
+    "selectedSlot": 2,
+    "slots": [
+      {
+        "slot": 0, "item": "minecraft:stone_sword", "count": 1, "displayName": "Stone Sword",
+        "damage": 12, "maxDamage": 131
+      },
+      {
+        "slot": 1, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 2, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 3, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 4, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 5, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 6, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 7, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 8, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 9, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 10, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 11, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 12, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 13, "item": "minecraft:cobblestone", "count": 42, "displayName": "Cobblestone",
+        "damage": 0, "maxDamage": 0
+      },
+      {
+        "slot": 14, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 15, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 16, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 17, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 18, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 19, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 20, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 21, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 22, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 23, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 24, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 25, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 26, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 27, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 28, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 29, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 30, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 31, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 32, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 33, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 34, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 35, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 36, "item": "minecraft:leather_boots", "count": 1, "displayName": "Leather Boots",
+        "damage": 3, "maxDamage": 65
+      },
+      {
+        "slot": 37, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 38, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 39, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+        "maxDamage": 0
+      },
+      {
+        "slot": 40, "item": "minecraft:shield", "count": 1, "displayName": "Shield", "damage": 0,
+        "maxDamage": 336
+      }
+    ],
+    "cursor": {
+      "slot": -1, "item": "minecraft:air", "count": 0, "displayName": "", "damage": 0,
+      "maxDamage": 0
+    }
+  }
+}

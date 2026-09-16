@@ -21,25 +21,21 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 public final class SnapshotDiffer {
-
-  public static final String WORLD_LOADED = "lifecycle.worldLoaded";
-  public static final String WORLD_UNLOADED = "lifecycle.worldUnloaded";
-  public static final String SCREEN_CHANGED = "screen.changed";
-  public static final String MOVEMENT_CHANGED = "player.movement.changed";
-  public static final String HEALTH_CHANGED = "player.health.changed";
-  public static final String HOTBAR_CHANGED = "hotbar.changed";
 
   private SnapshotDiffer() {}
 
@@ -50,6 +46,10 @@ public final class SnapshotDiffer {
     events = append(events, movementEvent(previous, current));
     events = append(events, healthEvent(previous, current));
     events = append(events, hotbarEvent(previous, current));
+    events = append(events, inventoryEvent(previous, current));
+    events = append(events, targetEvent(previous, current));
+    events = append(events, worldEvent(previous, current));
+    events = append(events, worldTimeEvent(previous, current));
     return events;
   }
 
@@ -72,7 +72,10 @@ public final class SnapshotDiffer {
 
     JsonObject data = new JsonObject();
     data.addProperty("connectionMode", current.connectionMode().name());
-    return event(EventFamily.LIFECYCLE, hasWorld ? WORLD_LOADED : WORLD_UNLOADED, current, data);
+    return event(
+        hasWorld ? EventName.LIFECYCLE_WORLD_LOADED : EventName.LIFECYCLE_WORLD_UNLOADED,
+        current,
+        data);
   }
 
   private static ToolkitEvent screenEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {
@@ -83,7 +86,7 @@ public final class SnapshotDiffer {
     JsonObject data = new JsonObject();
     data.add("from", StateResponses.describeScreen(previous.screen()));
     data.add("to", StateResponses.describeScreen(current.screen()));
-    return event(EventFamily.SCREEN, SCREEN_CHANGED, current, data);
+    return event(EventName.SCREEN_CHANGED, current, data);
   }
 
   private static ToolkitEvent movementEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {
@@ -106,8 +109,7 @@ public final class SnapshotDiffer {
     boolean continuesMovement =
         before != null && before.movement().moving() == player.movement().moving();
     return new ToolkitEvent(
-        EventFamily.PLAYER_MOVEMENT,
-        MOVEMENT_CHANGED,
+        EventName.PLAYER_MOVEMENT_CHANGED,
         current.sequence(),
         current.gameTick(),
         data,
@@ -129,7 +131,7 @@ public final class SnapshotDiffer {
     JsonObject data = new JsonObject();
     data.add("from", StateResponses.describeVitals(vitalsBefore));
     data.add("to", StateResponses.describeVitals(player.vitals()));
-    return event(EventFamily.PLAYER_HEALTH, HEALTH_CHANGED, current, data);
+    return event(EventName.PLAYER_HEALTH_CHANGED, current, data);
   }
 
   private static ToolkitEvent hotbarEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {
@@ -141,7 +143,7 @@ public final class SnapshotDiffer {
     JsonObject data = new JsonObject();
     data.addProperty("selectedSlot", hotbar.selectedSlot());
     data.add("changedSlots", changedSlots(previous.hotbar(), hotbar));
-    return event(EventFamily.HOTBAR, HOTBAR_CHANGED, current, data);
+    return event(EventName.HOTBAR_CHANGED, current, data);
   }
 
   private static JsonArray changedSlots(HotbarSnapshot before, HotbarSnapshot hotbar) {
@@ -155,8 +157,73 @@ public final class SnapshotDiffer {
     return changed;
   }
 
-  private static ToolkitEvent event(
-      EventFamily family, String name, RuntimeSnapshot current, JsonObject data) {
-    return new ToolkitEvent(family, name, current.sequence(), current.gameTick(), data, false);
+  private static ToolkitEvent inventoryEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {
+    InventorySnapshot inventory = current.inventory();
+    if (inventory == null || inventory.equals(previous.inventory())) {
+      return null;
+    }
+
+    JsonObject data = new JsonObject();
+    data.addProperty("selectedSlot", inventory.selectedSlot());
+    data.add("changedSlots", changedInventorySlots(previous.inventory(), inventory));
+    data.add("cursor", StateResponses.describeItemStack(inventory.cursor()));
+    return event(EventName.INVENTORY_CHANGED, current, data);
+  }
+
+  private static JsonArray changedInventorySlots(
+      InventorySnapshot before, InventorySnapshot inventory) {
+    JsonArray changed = new JsonArray();
+    for (int index = 0; index < InventorySnapshot.SLOT_COUNT; index++) {
+      if (before == null
+          || !Objects.equals(before.slots().get(index), inventory.slots().get(index))) {
+        changed.add(index);
+      }
+    }
+    if (before == null || !Objects.equals(before.cursor(), inventory.cursor())) {
+      changed.add(InventorySnapshot.CURSOR_SLOT);
+    }
+
+    return changed;
+  }
+
+  private static ToolkitEvent targetEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {
+    TargetSnapshot target = current.target();
+    if (target == null || target.equals(previous.target())) {
+      return null;
+    }
+
+    JsonObject data = new JsonObject();
+    data.add("target", StateResponses.describeTarget(target));
+    boolean continuesTarget = previous.target() != null && target.sameTarget(previous.target());
+    return new ToolkitEvent(
+        EventName.TARGET_CHANGED, current.sequence(), current.gameTick(), data, continuesTarget);
+  }
+
+  private static ToolkitEvent worldEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {
+    WorldSnapshot world = current.world();
+    if (world == null || world.sameEnvironment(previous.world())) {
+      return null;
+    }
+
+    JsonObject data = new JsonObject();
+    data.add("world", StateResponses.describeWorld(world));
+    return event(EventName.WORLD_CHANGED, current, data);
+  }
+
+  private static ToolkitEvent worldTimeEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {
+    WorldSnapshot world = current.world();
+    WorldSnapshot before = previous.world();
+    if (world == null || (before != null && before.dayTimeSecond() == world.dayTimeSecond())) {
+      return null;
+    }
+
+    JsonObject data = new JsonObject();
+    data.addProperty("dayTime", world.dayTime());
+    data.addProperty("gameTime", world.gameTime());
+    return event(EventName.WORLD_TIME_CHANGED, current, data);
+  }
+
+  private static ToolkitEvent event(EventName name, RuntimeSnapshot current, JsonObject data) {
+    return new ToolkitEvent(name, current.sequence(), current.gameTick(), data, false);
   }
 }

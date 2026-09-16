@@ -48,6 +48,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
@@ -63,12 +64,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitService;
 import java.util.List;
@@ -151,16 +156,28 @@ public record ToolkitServices(
     GuiInspectionService guiInspectionService =
         new GuiInspectionService(config, clientTaskExecutor, runtimeStateService, screenInspector);
     EventDispatcher eventDispatcher = new EventDispatcher(config.eventQueueCapacity());
+    CaptureSchedule captureSchedule = new CaptureSchedule();
     WaitService waitService = new WaitService(config, runtimeStateService, screenInspector);
 
-    CommandDispatcher commandDispatcher =
-        new CommandDispatcher(new AccessPolicy(capabilityRegistry));
+    AccessPolicy accessPolicy = new AccessPolicy(capabilityRegistry);
+    CommandDispatcher commandDispatcher = new CommandDispatcher(accessPolicy);
     commandDispatcher.register(
         StatusCommandHandler.COMMAND, new StatusCommandHandler(statusHandler));
+    commandDispatcher.register(
+        BundledStateCommandHandler.COMMAND,
+        new BundledStateCommandHandler(
+            runtimeStateService, localProfileService, captureSchedule, accessPolicy));
     commandDispatcher.register(
         PlayerStateCommandHandler.COMMAND, new PlayerStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
         HotbarStateCommandHandler.COMMAND, new HotbarStateCommandHandler(runtimeStateService));
+    commandDispatcher.register(
+        InventoryStateCommandHandler.COMMAND,
+        new InventoryStateCommandHandler(runtimeStateService, captureSchedule));
+    commandDispatcher.register(
+        TargetStateCommandHandler.COMMAND, new TargetStateCommandHandler(runtimeStateService));
+    commandDispatcher.register(
+        WorldStateCommandHandler.COMMAND, new WorldStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
         ProfileStateCommandHandler.COMMAND, new ProfileStateCommandHandler(localProfileService));
     commandDispatcher.register(
@@ -197,7 +214,7 @@ public record ToolkitServices(
         localProfileService,
         statusHandler,
         commandDispatcher,
-        new CaptureSchedule(),
+        captureSchedule,
         clientTaskExecutor,
         screenshotService,
         eventDispatcher,
@@ -227,7 +244,18 @@ public record ToolkitServices(
     }
   }
 
-  public boolean captureDue(int connectedSessions) {
+  public CaptureDemand captureDemand(int connectedSessions) {
+    if (!this.captureDue(connectedSessions)) {
+      return CaptureDemand.NONE;
+    }
+
+    return new CaptureDemand(
+        true,
+        this.captureSchedule.inventoryDemanded(
+            this.eventDispatcher.selectedEvents(), this.waitService.awaitedEvents()));
+  }
+
+  private boolean captureDue(int connectedSessions) {
     return this.actionRuntime.map(ActionRuntime::awaitsPublication).orElse(false)
         || this.eventDispatcher.hasSubscribers()
         || this.waitService.hasPending()
@@ -273,6 +301,7 @@ public record ToolkitServices(
   public void stop() {
     this.actionRuntime.ifPresent(ActionRuntime::stop);
     this.waitService.stop();
+    this.runtimeStateService.stop();
     this.eventDispatcher.stop();
     this.clientTaskExecutor.cancelAll();
     this.screenshotService.stop();

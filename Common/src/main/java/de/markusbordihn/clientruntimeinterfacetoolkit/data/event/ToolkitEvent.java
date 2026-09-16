@@ -23,16 +23,14 @@ import com.google.gson.JsonObject;
 import java.util.Objects;
 
 public record ToolkitEvent(
-    EventFamily family,
-    String name,
-    long sequence,
-    Long gameTick,
-    JsonObject data,
-    boolean coalescable) {
+    EventName name, long sequence, Long gameTick, JsonObject data, boolean coalescable) {
 
   public ToolkitEvent {
-    Objects.requireNonNull(family, "family");
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(data, "data");
+  }
+
+  public EventFamily family() {
+    return this.name.family();
   }
 }

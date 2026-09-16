@@ -21,7 +21,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.authlib.properties.Property;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
@@ -30,6 +32,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapsho
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryCapture;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetCapture;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldCapture;
 import java.util.Collection;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -48,17 +53,19 @@ public final class LocalStateCapture {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final String TEXTURES_PROPERTY = "textures";
+  private static final int WARMUP_TICKS = 20;
   private static final int MEASURED_TICKS = 100;
+  private static final InventoryCapture inventoryCapture = new InventoryCapture();
 
-  private static int measuredTicks;
+  private static int capturedTicks;
   private static long measuredNanos;
   private static long slowestNanos;
 
   private LocalStateCapture() {}
 
-  public static RuntimeSnapshot captureSnapshot() {
+  public static RuntimeSnapshot captureSnapshot(CaptureDemand demand) {
     long startedAt = System.nanoTime();
-    RuntimeSnapshot snapshot = capture();
+    RuntimeSnapshot snapshot = capture(demand);
     logCaptureCost(System.nanoTime() - startedAt);
     return snapshot;
   }
@@ -73,7 +80,7 @@ public final class LocalStateCapture {
     return new ProfileSource(user.getName(), user.getProfileId(), texturesProperty(user));
   }
 
-  private static RuntimeSnapshot capture() {
+  private static RuntimeSnapshot capture(CaptureDemand demand) {
     Minecraft minecraft = Minecraft.getInstance();
     LocalPlayer player = minecraft.player;
     ClientLevel level = minecraft.level;
@@ -89,13 +96,25 @@ public final class LocalStateCapture {
     }
 
     return RuntimeSnapshot.captured(
-        ClientConnectionMode.current(),
-        level.getGameTime(),
-        capturePlayer(player, level, minecraft.gameMode),
-        HotbarCapture.capture(player.getInventory()),
-        ScreenStateCapture.captureScreen(minecraft),
-        ScreenStateCapture.captureWindow(minecraft),
-        ScreenStateCapture.captureCursor(minecraft));
+            ClientConnectionMode.current(),
+            level.getGameTime(),
+            capturePlayer(player, level, minecraft.gameMode),
+            HotbarCapture.capture(player.getInventory()),
+            ScreenStateCapture.captureScreen(minecraft),
+            ScreenStateCapture.captureWindow(minecraft),
+            ScreenStateCapture.captureCursor(minecraft))
+        .withWorldState(
+            captureInventory(demand, player),
+            TargetCapture.capture(level, minecraft.hitResult, player.getEyePosition()),
+            WorldCapture.capture(level));
+  }
+
+  private static InventorySnapshot captureInventory(CaptureDemand demand, LocalPlayer player) {
+    if (!demand.inventory()) {
+      return null;
+    }
+
+    return inventoryCapture.capture(player.getInventory(), player.containerMenu.getCarried());
   }
 
   private static PlayerSnapshot capturePlayer(
@@ -157,20 +176,28 @@ public final class LocalStateCapture {
     return textures.iterator().next().getValue();
   }
 
+  // The first captures of a demanded section load and compile its capture classes, which costs
+  // milliseconds once. Counting them would report the warm up rather than the per tick cost.
   private static void logCaptureCost(long durationNanos) {
-    if (measuredTicks >= MEASURED_TICKS) {
+    if (capturedTicks >= WARMUP_TICKS + MEASURED_TICKS) {
       return;
     }
 
-    measuredTicks++;
+    capturedTicks++;
+    log.debug("Captured the local player state in {} ns.", durationNanos);
+    if (capturedTicks <= WARMUP_TICKS) {
+      return;
+    }
+
     measuredNanos += durationNanos;
     slowestNanos = Math.max(slowestNanos, durationNanos);
-    log.debug("Captured the local player state in {} ns.", durationNanos);
 
-    if (measuredTicks == MEASURED_TICKS) {
+    if (capturedTicks == WARMUP_TICKS + MEASURED_TICKS) {
       log.info(
-          "Captured the local player state over {} ticks, {} ns on average and {} ns at worst.",
+          "Captured the local player state over {} ticks after {} warm up ticks, {} ns on average"
+              + " and {} ns at worst.",
           MEASURED_TICKS,
+          WARMUP_TICKS,
           measuredNanos / MEASURED_TICKS,
           slowestNanos);
     }

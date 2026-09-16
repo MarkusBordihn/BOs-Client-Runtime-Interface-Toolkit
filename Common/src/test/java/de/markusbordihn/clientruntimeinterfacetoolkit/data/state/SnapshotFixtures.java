@@ -45,9 +45,16 @@ public final class SnapshotFixtures {
         ConnectionMode.SINGLEPLAYER,
         player(),
         hotbar(),
+        inventory(),
+        blockTarget(),
+        world(),
         containerScreen(),
         window(),
         cursor());
+  }
+
+  public static RuntimeSnapshot inWorldLookingAt(TargetSnapshot target) {
+    return inWorld().withWorldState(inventory(), target, world());
   }
 
   public static RuntimeSnapshot atMenu() {
@@ -56,6 +63,9 @@ public final class SnapshotFixtures {
         CAPTURED_AT,
         null,
         ConnectionMode.MENU,
+        null,
+        null,
+        null,
         null,
         null,
         titleScreen(),
@@ -76,6 +86,9 @@ public final class SnapshotFixtures {
         connectionMode,
         player,
         hotbar,
+        null,
+        null,
+        null,
         screen,
         window(),
         cursor());
@@ -140,6 +153,66 @@ public final class SnapshotFixtures {
     }
 
     return new HotbarSnapshot(2, slots);
+  }
+
+  public static InventorySnapshot inventory() {
+    List<ItemStackSnapshot> slots = new ArrayList<>(InventorySnapshot.SLOT_COUNT);
+    for (int slot = 0; slot < InventorySnapshot.SLOT_COUNT; slot++) {
+      slots.add(ItemStackSnapshot.empty(slot));
+    }
+    slots.set(0, new ItemStackSnapshot(0, "minecraft:stone_sword", 1, "Stone Sword", 12, 131));
+    slots.set(13, new ItemStackSnapshot(13, "minecraft:cobblestone", 42, "Cobblestone", 0, 0));
+    slots.set(
+        InventorySnapshot.FIRST_ARMOR_SLOT,
+        new ItemStackSnapshot(
+            InventorySnapshot.FIRST_ARMOR_SLOT,
+            "minecraft:leather_boots",
+            1,
+            "Leather Boots",
+            3,
+            65));
+    slots.set(
+        InventorySnapshot.OFFHAND_SLOT,
+        new ItemStackSnapshot(
+            InventorySnapshot.OFFHAND_SLOT, "minecraft:shield", 1, "Shield", 0, 336));
+
+    return new InventorySnapshot(2, slots, ItemStackSnapshot.empty(InventorySnapshot.CURSOR_SLOT));
+  }
+
+  public static InventorySnapshot fullInventory() {
+    List<ItemStackSnapshot> slots = new ArrayList<>(InventorySnapshot.SLOT_COUNT);
+    for (int slot = 0; slot < InventorySnapshot.SLOT_COUNT; slot++) {
+      slots.add(packedSlot(slot));
+    }
+
+    return new InventorySnapshot(2, slots, packedSlot(InventorySnapshot.CURSOR_SLOT));
+  }
+
+  private static ItemStackSnapshot packedSlot(int slot) {
+    return new ItemStackSnapshot(
+        slot, "minecraft:netherite_chestplate", 64, "Netherite Chestplate", 407, 592);
+  }
+
+  public static TargetSnapshot blockTarget() {
+    return new TargetSnapshot.Block(
+        "minecraft:stone", new BlockPositionSnapshot(10, 63, -3), BlockSide.UP, 3.2d);
+  }
+
+  public static TargetSnapshot entityTarget() {
+    return new TargetSnapshot.Entity(
+        "minecraft:cow", new PositionSnapshot(10.5d, 64.0d, -3.5d), 2.1d);
+  }
+
+  public static WorldSnapshot world() {
+    return new WorldSnapshot(
+        "minecraft:overworld",
+        6000L,
+        90000L,
+        false,
+        false,
+        Difficulty.NORMAL,
+        false,
+        new BlockPositionSnapshot(0, 64, 0));
   }
 
   public static ProfileSource profileSource() {

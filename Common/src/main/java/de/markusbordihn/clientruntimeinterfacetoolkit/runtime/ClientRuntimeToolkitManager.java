@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
@@ -119,14 +120,14 @@ public final class ClientRuntimeToolkitManager {
     return true;
   }
 
-  public static boolean captureDue() {
+  public static CaptureDemand captureDemand() {
     RuntimeTransport currentTransport = transport;
     ToolkitServices currentServices = services;
     if (currentTransport == null || currentServices == null) {
-      return false;
+      return CaptureDemand.NONE;
     }
 
-    return currentServices.captureDue(currentTransport.sessions().size());
+    return currentServices.captureDemand(currentTransport.sessions().size());
   }
 
   public static boolean shouldSuppressPauseOnLostFocus() {

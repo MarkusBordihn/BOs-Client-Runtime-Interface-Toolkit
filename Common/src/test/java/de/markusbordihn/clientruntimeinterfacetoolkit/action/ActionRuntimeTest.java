@@ -96,6 +96,9 @@ class ActionRuntimeTest {
         ConnectionMode.SINGLEPLAYER,
         null,
         null,
+        null,
+        null,
+        null,
         SnapshotFixtures.titleScreen(),
         WindowSnapshot.EMPTY,
         CursorSnapshot.ORIGIN);

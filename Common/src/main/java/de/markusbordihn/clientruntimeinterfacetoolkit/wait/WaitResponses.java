@@ -60,6 +60,9 @@ public final class WaitResponses {
       summary.append(StateCondition.NO_SCREEN);
     }
     summary.append(", world ").append(snapshot.connectionMode().hasWorld());
+    if (snapshot.world() != null) {
+      summary.append(", dimension ").append(snapshot.world().dimension());
+    }
     if (snapshot.playerAvailable()) {
       PositionSnapshot position = snapshot.player().position();
       summary.append(

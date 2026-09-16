@@ -19,9 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Objects;
+import java.util.Set;
 
 public sealed interface StateCondition {
 
@@ -65,10 +66,17 @@ public sealed interface StateCondition {
     }
   }
 
-  record EventReceived(EventFamily family) implements StateCondition {
+  record EventReceived(Set<EventName> events) implements StateCondition {
 
     public EventReceived {
-      Objects.requireNonNull(family, "family");
+      events = Set.copyOf(Objects.requireNonNull(events, "events"));
+    }
+  }
+
+  record DimensionIs(String id) implements StateCondition {
+
+    public DimensionIs {
+      Objects.requireNonNull(id, "id");
     }
   }
 }

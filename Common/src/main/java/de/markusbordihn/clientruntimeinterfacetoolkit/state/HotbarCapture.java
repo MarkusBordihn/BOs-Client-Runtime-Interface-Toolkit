@@ -23,9 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
 
 public final class HotbarCapture {
 
@@ -34,24 +32,9 @@ public final class HotbarCapture {
   public static HotbarSnapshot capture(Inventory inventory) {
     List<ItemStackSnapshot> slots = new ArrayList<>(HotbarSnapshot.SLOT_COUNT);
     for (int slot = 0; slot < HotbarSnapshot.SLOT_COUNT; slot++) {
-      slots.add(captureItemStack(slot, inventory.getItem(slot)));
+      slots.add(ItemStackCapture.capture(slot, inventory.getItem(slot)));
     }
 
     return new HotbarSnapshot(inventory.selected, slots);
-  }
-
-  @SuppressWarnings("deprecation")
-  public static ItemStackSnapshot captureItemStack(int slot, ItemStack itemStack) {
-    if (itemStack.isEmpty()) {
-      return ItemStackSnapshot.empty(slot);
-    }
-
-    return new ItemStackSnapshot(
-        slot,
-        BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString(),
-        itemStack.getCount(),
-        itemStack.getHoverName().getString(),
-        itemStack.getDamageValue(),
-        itemStack.getMaxDamage());
   }
 }

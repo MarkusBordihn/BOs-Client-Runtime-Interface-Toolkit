@@ -27,7 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.WidgetRoleMapper;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemStackCapture;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -86,9 +86,7 @@ public final class MinecraftScreenInspector {
     for (Slot slot : menuSlots) {
       slots.add(
           new SlotDescriptor(
-              slot.index,
-              slot.isActive(),
-              HotbarCapture.captureItemStack(slot.index, slot.getItem())));
+              slot.index, slot.isActive(), ItemStackCapture.capture(slot.index, slot.getItem())));
     }
 
     return slots;

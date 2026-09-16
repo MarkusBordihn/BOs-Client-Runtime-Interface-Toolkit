@@ -22,7 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import java.util.EnumSet;
@@ -35,7 +35,7 @@ public final class PendingWait {
   private final String sessionId;
   private final ConditionSet conditions;
   private final CompletableFuture<CommandResult> future;
-  private final Set<EventFamily> receivedFamilies = EnumSet.noneOf(EventFamily.class);
+  private final Set<EventName> receivedEvents = EnumSet.noneOf(EventName.class);
   private final long startedSequence;
   private final long startedNanos;
   private final long deadlineNanos;
@@ -63,12 +63,12 @@ public final class PendingWait {
     return this.conditions;
   }
 
-  public Set<EventFamily> receivedFamilies() {
-    return this.receivedFamilies;
+  public Set<EventName> receivedEvents() {
+    return this.receivedEvents;
   }
 
   public void recordEvent(ToolkitEvent event) {
-    this.receivedFamilies.add(event.family());
+    this.receivedEvents.add(event.name());
   }
 
   public boolean overdue(long nowNanos) {

@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -49,6 +50,7 @@ class WaitClientTest {
   private static final String CHAT_BINDING = "key.chat";
   private static final String RETURN_TO_GAME_TRANSLATION_KEY = "menu.returnToGame";
   private static final String UNREACHABLE_CONDITION = "{\"healthAtLeast\":1000}";
+  private static final String UNREACHABLE_DIMENSION = "clientruntimeinterfacetoolkit:nowhere";
   private static final String LAST_STATE_MARKER = "last state";
 
   private static final double TELEPORT_OFFSET_BLOCKS = 1.0d;
@@ -146,6 +148,12 @@ class WaitClientTest {
     return condition;
   }
 
+  private static JsonObject dimensionCondition(String expectedDimension) {
+    JsonObject condition = new JsonObject();
+    condition.addProperty("dimension", expectedDimension);
+    return condition;
+  }
+
   private static JsonObject keyParams(String keyName) {
     JsonObject params = new JsonObject();
     params.addProperty("key", keyName);
@@ -200,6 +208,32 @@ class WaitClientTest {
       Assertions.assertEquals(ApiErrorCode.TIMEOUT.name(), errorCode(message));
       String description = message.getAsJsonObject("error").get("message").getAsString();
       Assertions.assertTrue(description.contains(LAST_STATE_MARKER), description);
+    }
+  }
+
+  @Test
+  @DisplayName("A wait for the dimension of the player holds, another dimension times out")
+  void waitForTheDimensionOfThePlayerHolds() throws IOException, InterruptedException {
+    this.assumeInputScenario();
+
+    try (ClientWebSocket webSocket = this.openSession()) {
+      String dimension = this.worldState(webSocket).get("dimension").getAsString();
+
+      satisfiedResult(
+          this.exchange(
+              webSocket,
+              WaitCommandHandler.COMMAND,
+              conditionParams(dimensionCondition(dimension), WAIT_TIMEOUT_MILLIS)));
+
+      JsonObject message =
+          this.exchange(
+              webSocket,
+              WaitCommandHandler.COMMAND,
+              conditionParams(
+                  dimensionCondition(UNREACHABLE_DIMENSION), UNREACHABLE_TIMEOUT_MILLIS));
+      Assertions.assertEquals(ApiErrorCode.TIMEOUT.name(), errorCode(message));
+      String description = message.getAsJsonObject("error").get("message").getAsString();
+      Assertions.assertTrue(description.contains(dimension), description);
     }
   }
 
@@ -332,6 +366,13 @@ class WaitClientTest {
     Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
 
     return result.getAsJsonObject("player");
+  }
+
+  private JsonObject worldState(ClientWebSocket webSocket) throws InterruptedException {
+    JsonObject result = this.result(webSocket, WorldStateCommandHandler.COMMAND);
+    Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
+
+    return result.getAsJsonObject("world");
   }
 
   private JsonObject screenState(ClientWebSocket webSocket) throws InterruptedException {

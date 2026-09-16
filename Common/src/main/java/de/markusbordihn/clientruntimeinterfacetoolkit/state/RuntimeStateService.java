@@ -21,6 +21,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import java.time.Instant;
+import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -28,6 +31,8 @@ public final class RuntimeStateService {
 
   private final AtomicReference<RuntimeSnapshot> latest =
       new AtomicReference<>(RuntimeSnapshot.EMPTY);
+  private final Queue<CompletableFuture<RuntimeSnapshot>> awaitingPublication =
+      new ConcurrentLinkedQueue<>();
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong lastReadAt = new AtomicLong(System.nanoTime());
 
@@ -35,6 +40,7 @@ public final class RuntimeStateService {
     RuntimeSnapshot published =
         snapshot.withPublication(this.sequence.incrementAndGet(), Instant.now());
     this.latest.set(published);
+    this.releaseAwaiting(published);
     return published;
   }
 
@@ -47,7 +53,25 @@ public final class RuntimeStateService {
     return this.latest.get();
   }
 
+  public CompletableFuture<RuntimeSnapshot> next() {
+    CompletableFuture<RuntimeSnapshot> awaiting = new CompletableFuture<>();
+    this.awaitingPublication.add(awaiting);
+    return awaiting;
+  }
+
   public long nanosSinceLastRead() {
     return System.nanoTime() - this.lastReadAt.get();
+  }
+
+  public void stop() {
+    this.releaseAwaiting(this.latest.get());
+  }
+
+  private void releaseAwaiting(RuntimeSnapshot published) {
+    CompletableFuture<RuntimeSnapshot> awaiting = this.awaitingPublication.poll();
+    while (awaiting != null) {
+      awaiting.complete(published);
+      awaiting = this.awaitingPublication.poll();
+    }
   }
 }
