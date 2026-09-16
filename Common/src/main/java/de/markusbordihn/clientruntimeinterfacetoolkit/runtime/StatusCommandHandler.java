@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import java.util.Objects;
@@ -38,7 +39,7 @@ public final class StatusCommandHandler implements CommandHandler {
 
   @Override
   public Capability capability() {
-    return ToolkitCapabilities.STATE_CLIENT;
+    return ToolkitCapability.STATE_CLIENT.capability();
   }
 
   @Override

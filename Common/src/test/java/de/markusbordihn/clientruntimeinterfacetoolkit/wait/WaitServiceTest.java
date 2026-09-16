@@ -38,6 +38,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.List;
 import java.util.Set;
@@ -185,6 +187,7 @@ class WaitServiceTest {
             this.waitService.submit(
                 CommandFixtures.context("s2", ConnectionMode.SINGLEPLAYER),
                 this.conditions(new StateCondition.WorldLoaded(false)),
+                Set.of(),
                 TIMEOUT_MILLIS));
 
     this.waitService.sessionClosed(this.context.session().id());
@@ -227,11 +230,17 @@ class WaitServiceTest {
 
   private WaitService waitService(ScreenInspector screenInspector) {
     return new WaitService(
-        ToolkitConfig.DEFAULT, this.runtimeStateService, screenInspector, this.clock::get);
+        ToolkitConfig.DEFAULT,
+        this.runtimeStateService,
+        new LocalProfileService(),
+        new CaptureSchedule(),
+        screenInspector,
+        this.clock::get);
   }
 
   private CommandResult submit(StateCondition condition, int timeoutMillis) {
-    return this.waitService.submit(this.context, this.conditions(condition), timeoutMillis);
+    return this.waitService.submit(
+        this.context, this.conditions(condition), Set.of(), timeoutMillis);
   }
 
   private ConditionSet conditions(StateCondition condition) {

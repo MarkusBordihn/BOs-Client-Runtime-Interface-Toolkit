@@ -38,7 +38,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecret;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
 import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -91,15 +91,17 @@ public final class ClientRuntimeToolkitManager {
     ToolkitServices startedServices =
         ToolkitServices.create(
             config, frameSource, screenInspector, inputGatewayFactory, gameCommandSender);
-    SessionSecret sessionSecret = SessionSecret.generate();
+    SessionSecretService sessionSecretService = startedServices.sessionSecretService();
     services = startedServices;
 
     RuntimeTransport startedTransport =
         new NettyRuntimeTransport(
             config,
-            new AuthenticationHandler(sessionSecret),
+            new AuthenticationHandler(sessionSecretService),
             startedServices.commandDispatcher(),
             startedServices.statusHandler(),
+            startedServices.contractCatalog(),
+            startedServices.metrics(),
             ClientRuntimeToolkitManager::connectionMode,
             ClientRuntimeToolkitManager::sessionClosed);
     try {
@@ -112,8 +114,13 @@ public final class ClientRuntimeToolkitManager {
     }
 
     transport = startedTransport;
-    discoveryFile = new SessionDiscoveryFile(ConfigLoader.configDirectory());
-    discoveryFile.write(startedTransport.boundPort(), sessionSecret);
+    SessionDiscoveryFile startedDiscoveryFile =
+        new SessionDiscoveryFile(ConfigLoader.configDirectory());
+    startedDiscoveryFile.removeIfStale();
+    startedDiscoveryFile.write(startedTransport.boundPort(), sessionSecretService.current());
+    sessionSecretService.onRotated(
+        rotated -> startedDiscoveryFile.write(startedTransport.boundPort(), rotated));
+    discoveryFile = startedDiscoveryFile;
 
     shutdownHook = new Thread(ClientRuntimeToolkitManager::stop, Constants.MOD_ID + "-shutdown");
     Runtime.getRuntime().addShutdownHook(shutdownHook);

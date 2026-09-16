@@ -20,8 +20,11 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
@@ -36,25 +39,32 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.QueryStringDecoder;
 import java.util.function.Supplier;
 
-public class HttpStatusHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
+public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
   public static final String STATUS_PATH = "/api/v1/status";
+  public static final String CONTRACT_PATH = "/api/v1/contract";
   public static final String WEBSOCKET_PATH = "/api/v1/ws";
 
   private final StatusHandler statusHandler;
+  private final ContractCatalog contractCatalog;
   private final AuthenticationHandler authenticationHandler;
   private final Supplier<ConnectionMode> connectionMode;
   private final RequestRateLimiter rateLimiter;
+  private final Metrics metrics;
 
-  public HttpStatusHandler(
+  public HttpEndpointHandler(
       StatusHandler statusHandler,
+      ContractCatalog contractCatalog,
       AuthenticationHandler authenticationHandler,
       Supplier<ConnectionMode> connectionMode,
-      RequestRateLimiter rateLimiter) {
+      RequestRateLimiter rateLimiter,
+      Metrics metrics) {
     this.statusHandler = statusHandler;
+    this.contractCatalog = contractCatalog;
     this.authenticationHandler = authenticationHandler;
     this.connectionMode = connectionMode;
     this.rateLimiter = rateLimiter;
+    this.metrics = metrics;
   }
 
   private static boolean isWebSocketUpgrade(FullHttpRequest request) {
@@ -83,9 +93,17 @@ public class HttpStatusHandler extends SimpleChannelInboundHandler<FullHttpReque
       return;
     }
 
-    if (!STATUS_PATH.equals(path)) {
+    long startedAtNanos = this.metrics.nanoTime();
+    ApiErrorCode failure = this.respond(context, request, path);
+    this.metrics.recordRequest(startedAtNanos, failure);
+  }
+
+  private ApiErrorCode respond(
+      ChannelHandlerContext context, FullHttpRequest request, String path) {
+    boolean statusRequested = STATUS_PATH.equals(path);
+    if (!statusRequested && !CONTRACT_PATH.equals(path)) {
       HttpResponses.sendError(context, ApiError.unknownCommand(path));
-      return;
+      return ApiErrorCode.UNKNOWN_COMMAND;
     }
 
     if (!HttpMethod.GET.equals(request.method())) {
@@ -93,21 +111,25 @@ public class HttpStatusHandler extends SimpleChannelInboundHandler<FullHttpReque
           context,
           HttpResponseStatus.METHOD_NOT_ALLOWED,
           ApiError.invalidParams("Only GET is supported."));
-      return;
+      return ApiErrorCode.INVALID_PARAMS;
     }
 
     if (!this.authenticationHandler.matchesBearerHeader(
         request.headers().get(HttpHeaderNames.AUTHORIZATION))) {
       HttpResponses.sendError(context, ApiError.unauthorized());
-      return;
+      return ApiErrorCode.UNAUTHORIZED;
     }
 
     if (!this.rateLimiter.tryAcquire()) {
       HttpResponses.sendError(context, ApiError.rateLimited());
-      return;
+      return ApiErrorCode.RATE_LIMITED;
     }
 
-    JsonObject status = this.statusHandler.status(this.connectionMode.get());
-    HttpResponses.sendJson(context, HttpResponseStatus.OK, MessageCodec.toJson(status));
+    JsonObject body =
+        statusRequested
+            ? this.statusHandler.status(this.connectionMode.get())
+            : this.contractCatalog.document();
+    HttpResponses.sendJson(context, HttpResponseStatus.OK, MessageCodec.toJson(body));
+    return null;
   }
 }

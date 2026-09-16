@@ -25,6 +25,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ClientScenario;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ScenarioSlot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -33,7 +34,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SkinModel;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
@@ -71,7 +71,7 @@ import org.junit.jupiter.api.Test;
 class LocalStateClientTest {
 
   private static final Set<String> DOCUMENTED_CAPABILITIES =
-      ToolkitCapabilities.ALL.stream().map(Capability::id).collect(Collectors.toSet());
+      ToolkitCapability.ALL.stream().map(Capability::id).collect(Collectors.toSet());
   private static final Map<String, String> BUNDLED_SECTION_COMMANDS =
       Map.of(
           "player", PlayerStateCommandHandler.COMMAND,

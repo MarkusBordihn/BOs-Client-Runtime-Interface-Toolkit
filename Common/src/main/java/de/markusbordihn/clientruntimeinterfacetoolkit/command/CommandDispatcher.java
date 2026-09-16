@@ -24,13 +24,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.logging.log4j.LogManager;
@@ -40,22 +44,35 @@ public final class CommandDispatcher {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
-  private final Map<String, CommandHandler> handlers = new ConcurrentHashMap<>();
+  private final Map<String, Registration> registrations = new ConcurrentHashMap<>();
   private final AccessPolicy accessPolicy;
 
   public CommandDispatcher(AccessPolicy accessPolicy) {
     this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy");
   }
 
-  public void register(String command, CommandHandler handler) {
-    CommandHandler previous = this.handlers.putIfAbsent(command, handler);
+  public void register(CommandContract contract, CommandHandler handler) {
+    Objects.requireNonNull(contract, "contract");
+    Objects.requireNonNull(handler, "handler");
+    Registration previous =
+        this.registrations.putIfAbsent(contract.command(), new Registration(contract, handler));
     if (previous != null) {
-      throw new IllegalStateException("Command is already registered: " + command);
+      throw new IllegalStateException("Command is already registered: " + contract.command());
     }
   }
 
   public Set<String> commands() {
-    return Collections.unmodifiableSet(new TreeSet<>(this.handlers.keySet()));
+    return Collections.unmodifiableSet(new TreeSet<>(this.registrations.keySet()));
+  }
+
+  public List<CommandDescriptor> describe() {
+    return new TreeMap<>(this.registrations)
+        .values().stream()
+            .map(
+                registration ->
+                    new CommandDescriptor(
+                        registration.contract(), registration.handler().capability()))
+            .toList();
   }
 
   public CommandResult dispatch(CommandContext context, RequestMessage request) {
@@ -63,11 +80,12 @@ public final class CommandDispatcher {
       return CommandResult.failed(ApiError.rateLimited());
     }
 
-    CommandHandler handler = this.handlers.get(request.command());
-    if (handler == null) {
+    Registration registration = this.registrations.get(request.command());
+    if (registration == null) {
       return CommandResult.failed(ApiError.unknownCommand(request.command()));
     }
 
+    CommandHandler handler = registration.handler();
     Capability capability = handler.capability();
     Optional<ApiError> refusal = this.accessPolicy.refusalFor(capability, context.connectionMode());
     if (refusal.isPresent()) {
@@ -81,4 +99,6 @@ public final class CommandDispatcher {
       return CommandResult.failed(ApiError.internal());
     }
   }
+
+  private record Registration(CommandContract contract, CommandHandler handler) {}
 }

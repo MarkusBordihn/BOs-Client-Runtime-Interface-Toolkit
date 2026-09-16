@@ -28,29 +28,24 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
@@ -64,6 +59,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
@@ -89,47 +86,67 @@ public record ToolkitServices(
     CaptureSchedule captureSchedule,
     ClientTaskExecutor clientTaskExecutor,
     ScreenshotService screenshotService,
+    GuiInspectionService guiInspectionService,
     EventDispatcher eventDispatcher,
     WaitService waitService,
-    Optional<ActionRuntime> actionRuntime) {
+    Optional<ActionRuntime> actionRuntime,
+    Metrics metrics,
+    ContractCatalog contractCatalog,
+    SessionSecretService sessionSecretService) {
 
   private static final List<ControlCommand> CONTROL_COMMANDS =
       List.of(
           new ControlCommand(
-              KeyInputAction.COMMAND, ToolkitCapabilities.INPUT_KEY, ActionParser::keyInput),
+              CommandContracts.INPUT_KEY,
+              ToolkitCapability.INPUT_KEY.capability(),
+              ActionParser::keyInput),
           new ControlCommand(
-              TextInputAction.COMMAND, ToolkitCapabilities.INPUT_TEXT, ActionParser::textInput),
+              CommandContracts.INPUT_TEXT,
+              ToolkitCapability.INPUT_TEXT.capability(),
+              ActionParser::textInput),
           new ControlCommand(
-              MouseMoveAction.COMMAND, ToolkitCapabilities.INPUT_MOUSE, ActionParser::mouseMove),
+              CommandContracts.INPUT_MOUSE_MOVE,
+              ToolkitCapability.INPUT_MOUSE.capability(),
+              ActionParser::mouseMove),
           new ControlCommand(
-              MouseButtonAction.COMMAND,
-              ToolkitCapabilities.INPUT_MOUSE,
+              CommandContracts.INPUT_MOUSE_BUTTON,
+              ToolkitCapability.INPUT_MOUSE.capability(),
               ActionParser::mouseButton),
           new ControlCommand(
-              MouseScrollAction.COMMAND,
-              ToolkitCapabilities.INPUT_MOUSE,
+              CommandContracts.INPUT_MOUSE_SCROLL,
+              ToolkitCapability.INPUT_MOUSE.capability(),
               ActionParser::mouseScroll),
           new ControlCommand(
-              CameraLookAction.COMMAND, ToolkitCapabilities.CAMERA_LOOK, ActionParser::cameraLook),
+              CommandContracts.CAMERA_LOOK,
+              ToolkitCapability.CAMERA_LOOK.capability(),
+              ActionParser::cameraLook),
           new ControlCommand(
-              PlayerMoveAction.COMMAND,
-              ToolkitCapabilities.CONTROL_PLAYER,
+              CommandContracts.CONTROL_PLAYER_MOVE,
+              ToolkitCapability.CONTROL_PLAYER.capability(),
               ActionParser::playerMove),
           new ControlCommand(
-              HotbarSelectAction.COMMAND,
-              ToolkitCapabilities.CONTROL_HOTBAR,
+              CommandContracts.CONTROL_HOTBAR_SELECT,
+              ToolkitCapability.CONTROL_HOTBAR.capability(),
               ActionParser::hotbarSelect),
           new ControlCommand(
-              GuiClickAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiClick),
+              CommandContracts.GUI_CLICK,
+              ToolkitCapability.GUI_INTERACT.capability(),
+              ActionParser::guiClick),
           new ControlCommand(
-              GuiHoverAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiHover),
+              CommandContracts.GUI_HOVER,
+              ToolkitCapability.GUI_INTERACT.capability(),
+              ActionParser::guiHover),
           new ControlCommand(
-              GuiTypeAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiType),
+              CommandContracts.GUI_TYPE,
+              ToolkitCapability.GUI_INTERACT.capability(),
+              ActionParser::guiType),
           new ControlCommand(
-              GuiCloseAction.COMMAND, ToolkitCapabilities.GUI_INTERACT, ActionParser::guiClose),
+              CommandContracts.GUI_CLOSE,
+              ToolkitCapability.GUI_INTERACT.capability(),
+              ActionParser::guiClose),
           new ControlCommand(
-              ReleaseAllAction.COMMAND,
-              ToolkitCapabilities.CONTROL_RELEASE,
+              CommandContracts.CONTROL_RELEASE_ALL,
+              ToolkitCapability.CONTROL_RELEASE.capability(),
               ActionParser::releaseAll));
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
@@ -143,7 +160,8 @@ public record ToolkitServices(
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
-    ToolkitCapabilities.forAccess(config.controlAccess()).forEach(capabilityRegistry::register);
+    ToolkitCapability.forConfig(config.controlAccess(), config.diagnosticsEnabled())
+        .forEach(capabilityRegistry::register);
 
     RuntimeStateService runtimeStateService = new RuntimeStateService();
     LocalProfileService localProfileService = new LocalProfileService();
@@ -157,48 +175,55 @@ public record ToolkitServices(
         new GuiInspectionService(config, clientTaskExecutor, runtimeStateService, screenInspector);
     EventDispatcher eventDispatcher = new EventDispatcher(config.eventQueueCapacity());
     CaptureSchedule captureSchedule = new CaptureSchedule();
-    WaitService waitService = new WaitService(config, runtimeStateService, screenInspector);
+    WaitService waitService =
+        new WaitService(
+            config, runtimeStateService, localProfileService, captureSchedule, screenInspector);
 
     AccessPolicy accessPolicy = new AccessPolicy(capabilityRegistry);
     CommandDispatcher commandDispatcher = new CommandDispatcher(accessPolicy);
+    ContractCatalog contractCatalog = new ContractCatalog(commandDispatcher, capabilityRegistry);
+    SessionSecretService sessionSecretService = new SessionSecretService();
+    commandDispatcher.register(CommandContracts.STATUS, new StatusCommandHandler(statusHandler));
     commandDispatcher.register(
-        StatusCommandHandler.COMMAND, new StatusCommandHandler(statusHandler));
+        CommandContracts.CONTRACT, new ContractCommandHandler(contractCatalog));
     commandDispatcher.register(
-        BundledStateCommandHandler.COMMAND,
+        CommandContracts.SESSION_ROTATE, new SessionRotateCommandHandler(sessionSecretService));
+    commandDispatcher.register(
+        CommandContracts.STATE_BUNDLE,
         new BundledStateCommandHandler(
             runtimeStateService, localProfileService, captureSchedule, accessPolicy));
     commandDispatcher.register(
-        PlayerStateCommandHandler.COMMAND, new PlayerStateCommandHandler(runtimeStateService));
+        CommandContracts.STATE_PLAYER, new PlayerStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
-        HotbarStateCommandHandler.COMMAND, new HotbarStateCommandHandler(runtimeStateService));
+        CommandContracts.STATE_HOTBAR, new HotbarStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
-        InventoryStateCommandHandler.COMMAND,
+        CommandContracts.STATE_INVENTORY,
         new InventoryStateCommandHandler(runtimeStateService, captureSchedule));
     commandDispatcher.register(
-        TargetStateCommandHandler.COMMAND, new TargetStateCommandHandler(runtimeStateService));
+        CommandContracts.STATE_TARGET, new TargetStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
-        WorldStateCommandHandler.COMMAND, new WorldStateCommandHandler(runtimeStateService));
+        CommandContracts.STATE_WORLD, new WorldStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
-        ProfileStateCommandHandler.COMMAND, new ProfileStateCommandHandler(localProfileService));
+        CommandContracts.STATE_PROFILE, new ProfileStateCommandHandler(localProfileService));
     commandDispatcher.register(
-        ScreenStateCommandHandler.COMMAND, new ScreenStateCommandHandler(runtimeStateService));
+        CommandContracts.STATE_SCREEN, new ScreenStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
-        GuiStateCommandHandler.COMMAND, new GuiStateCommandHandler(guiInspectionService));
+        CommandContracts.STATE_GUI, new GuiStateCommandHandler(guiInspectionService));
     commandDispatcher.register(
-        ScreenshotCommandHandler.COMMAND, new ScreenshotCommandHandler(screenshotService));
+        CommandContracts.CAPTURE_SCREENSHOT, new ScreenshotCommandHandler(screenshotService));
     commandDispatcher.register(
-        EventSubscribeCommandHandler.COMMAND, new EventSubscribeCommandHandler(eventDispatcher));
+        CommandContracts.EVENTS_SUBSCRIBE, new EventSubscribeCommandHandler(eventDispatcher));
     commandDispatcher.register(
-        EventUnsubscribeCommandHandler.COMMAND,
-        new EventUnsubscribeCommandHandler(eventDispatcher));
-    commandDispatcher.register(WaitCommandHandler.COMMAND, new WaitCommandHandler(waitService));
+        CommandContracts.EVENTS_UNSUBSCRIBE, new EventUnsubscribeCommandHandler(eventDispatcher));
+    commandDispatcher.register(
+        CommandContracts.WAIT_UNTIL, new WaitCommandHandler(waitService, accessPolicy));
 
     Optional<ActionRuntime> actionRuntime =
         createActionRuntime(config, screenInspector, inputGatewayFactory);
     actionRuntime.ifPresent(runtime -> registerControlCommands(commandDispatcher, runtime));
     if (config.controlAccess() != ControlAccess.NONE) {
       commandDispatcher.register(
-          GameCommandRunHandler.COMMAND,
+          CommandContracts.COMMAND_RUN,
           new GameCommandRunHandler(
               new GameCommandService(
                   config,
@@ -206,6 +231,19 @@ public record ToolkitServices(
                   runtimeStateService,
                   gameCommandSender,
                   GameCommandGrants.INSTANCE)));
+    }
+
+    Metrics metrics = new Metrics();
+    if (config.diagnosticsEnabled()) {
+      commandDispatcher.register(
+          CommandContracts.DIAGNOSTICS,
+          new DiagnosticsCommandHandler(
+              new DiagnosticsHandler(
+                  metrics,
+                  runtimeStateService,
+                  clientTaskExecutor,
+                  eventDispatcher,
+                  actionRuntime)));
     }
 
     return new ToolkitServices(
@@ -217,9 +255,13 @@ public record ToolkitServices(
         captureSchedule,
         clientTaskExecutor,
         screenshotService,
+        guiInspectionService,
         eventDispatcher,
         waitService,
-        actionRuntime);
+        actionRuntime,
+        metrics,
+        contractCatalog,
+        sessionSecretService);
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
@@ -238,7 +280,7 @@ public record ToolkitServices(
       CommandDispatcher commandDispatcher, ActionRuntime actionRuntime) {
     for (ControlCommand controlCommand : CONTROL_COMMANDS) {
       commandDispatcher.register(
-          controlCommand.command(),
+          controlCommand.contract(),
           new ActionCommandHandler(
               controlCommand.capability(), controlCommand.parser(), actionRuntime));
     }
@@ -264,6 +306,7 @@ public record ToolkitServices(
   }
 
   public void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {
+    long startedAtNanos = this.metrics.nanoTime();
     RuntimeSnapshot previous = this.runtimeStateService.published();
     RuntimeSnapshot published =
         this.runtimeStateService.publish(
@@ -275,6 +318,7 @@ public record ToolkitServices(
     this.eventDispatcher.publish(events);
     this.waitService.evaluate(published, events);
     this.localProfileService.update(profileSource);
+    this.metrics.recordTick(this.metrics.nanoTime() - startedAtNanos);
   }
 
   public void sessionClosed(String sessionId) {
@@ -305,6 +349,7 @@ public record ToolkitServices(
     this.eventDispatcher.stop();
     this.clientTaskExecutor.cancelAll();
     this.screenshotService.stop();
+    this.guiInspectionService.stop();
     this.localProfileService.stop();
   }
 
@@ -317,5 +362,5 @@ public record ToolkitServices(
   }
 
   private record ControlCommand(
-      String command, Capability capability, Function<JsonObject, ClientAction> parser) {}
+      CommandContract contract, Capability capability, Function<JsonObject, ClientAction> parser) {}
 }

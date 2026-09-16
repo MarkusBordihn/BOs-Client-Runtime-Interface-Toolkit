@@ -1,0 +1,3707 @@
+{
+  "apiVersion": "1",
+  "commands": [
+    {
+      "command": "camera.look",
+      "summary": "Turns the camera to or by the given angles.",
+      "capability": "camera.look",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "mode",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "absolute",
+            "relative"
+          ]
+        },
+        {
+          "name": "yaw",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "pitch",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "ticks",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "capture.screenshot",
+      "summary": "Captures the current frame as an image.",
+      "capability": "capture.screenshot",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "space",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "gui",
+            "window"
+          ]
+        },
+        {
+          "name": "maxWidth",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "format",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "png",
+            "jpeg",
+            "auto"
+          ]
+        },
+        {
+          "name": "transfer",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "binary",
+            "base64"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "image",
+          "type": "object",
+          "shape": "captureImage",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "window",
+          "type": "object",
+          "shape": "captureWindow",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "screen",
+          "type": "object",
+          "shape": "captureScreen",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "PAYLOAD_TOO_LARGE",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "command.run",
+      "summary": "Sends a game command as the local player. A true sent means the command left the client, never that the server accepted or executed it.",
+      "capability": "command.run",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "command",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "sent",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "command",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "root",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "releasedBy",
+          "type": "string",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "contract.get",
+      "summary": "Describes every command, event, error code and capability this client exposes.",
+      "capability": "contract",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "apiVersion",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "toolkitVersion",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "commands",
+          "type": "array",
+          "itemType": "object",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "events",
+          "type": "array",
+          "itemType": "object",
+          "shape": "event",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "errors",
+          "type": "array",
+          "itemType": "object",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capabilities",
+          "type": "array",
+          "itemType": "object",
+          "shape": "capability",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "shapes",
+          "type": "object",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "stateSections",
+          "type": "object",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "control.hotbar.select",
+      "summary": "Selects a hotbar slot.",
+      "capability": "control.hotbar",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "slot",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "control.player.move",
+      "summary": "Holds movement input for a number of ticks.",
+      "capability": "control.player",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "forward",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "strafe",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "jump",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "sneak",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "sprint",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "ticks",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "control.releaseAll",
+      "summary": "Releases every key and button the toolkit holds.",
+      "capability": "control.release",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "diagnostics.get",
+      "summary": "Reports uptime, queue depths, latency percentiles and drop counters.",
+      "capability": "diagnostics",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "uptimeMillis",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "snapshot",
+          "type": "object",
+          "shape": "diagnosticsSnapshot",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "requests",
+          "type": "object",
+          "shape": "diagnosticsRequests",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executor",
+          "type": "object",
+          "shape": "diagnosticsExecutor",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "actions",
+          "type": "object",
+          "shape": "diagnosticsActions",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "events",
+          "type": "object",
+          "shape": "diagnosticsEvents",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "sessions",
+          "type": "object",
+          "shape": "diagnosticsSessions",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "events.subscribe",
+      "summary": "Subscribes the session to event families or single event names.",
+      "capability": "events",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "families",
+          "type": "array",
+          "itemType": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "lifecycle",
+            "screen",
+            "player.movement",
+            "player.health",
+            "hotbar",
+            "inventory",
+            "target",
+            "world"
+          ]
+        },
+        {
+          "name": "events",
+          "type": "array",
+          "itemType": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "lifecycle.world.loaded",
+            "lifecycle.world.unloaded",
+            "screen.changed",
+            "player.movement.changed",
+            "player.health.changed",
+            "hotbar.changed",
+            "inventory.changed",
+            "target.changed",
+            "world.changed",
+            "world.time.changed"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "name": "subscribed",
+          "type": "array",
+          "itemType": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "events",
+          "type": "array",
+          "itemType": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "queueCapacity",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "events.unsubscribe",
+      "summary": "Removes event families or single event names from the subscription.",
+      "capability": "events",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "families",
+          "type": "array",
+          "itemType": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "lifecycle",
+            "screen",
+            "player.movement",
+            "player.health",
+            "hotbar",
+            "inventory",
+            "target",
+            "world"
+          ]
+        },
+        {
+          "name": "events",
+          "type": "array",
+          "itemType": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "lifecycle.world.loaded",
+            "lifecycle.world.unloaded",
+            "screen.changed",
+            "player.movement.changed",
+            "player.health.changed",
+            "hotbar.changed",
+            "inventory.changed",
+            "target.changed",
+            "world.changed",
+            "world.time.changed"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "name": "subscribed",
+          "type": "array",
+          "itemType": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "events",
+          "type": "array",
+          "itemType": "string",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "gui.click",
+      "summary": "Clicks a widget or container slot of the open screen.",
+      "capability": "gui.interact",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "target",
+          "type": "object",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "translationKey",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "slot",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "button",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "left",
+            "right",
+            "middle"
+          ]
+        },
+        {
+          "name": "waitTicks",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "object",
+          "shape": "guiTarget",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "screenAfter",
+          "type": "object",
+          "shape": "screen",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "gui.close",
+      "summary": "Closes the open screen.",
+      "capability": "gui.interact",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "object",
+          "shape": "guiTarget",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "screenAfter",
+          "type": "object",
+          "shape": "screen",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "gui.hover",
+      "summary": "Moves the virtual cursor onto a widget or slot.",
+      "capability": "gui.interact",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "target",
+          "type": "object",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "translationKey",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "slot",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "object",
+          "shape": "guiTarget",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "screenAfter",
+          "type": "object",
+          "shape": "screen",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "gui.type",
+      "summary": "Types text into an edit box of the open screen.",
+      "capability": "gui.interact",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "object",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "translationKey",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "slot",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "clear",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "submit",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "object",
+          "shape": "guiTarget",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "screenAfter",
+          "type": "object",
+          "shape": "screen",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "input.key",
+      "summary": "Presses, releases or taps a key or a client key binding. A binding answers the key it resolved to and, in keySharedWith, every other binding on that same key.",
+      "capability": "input.key",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "key",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "binding",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "action",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "press",
+            "release",
+            "tap"
+          ]
+        },
+        {
+          "name": "modifiers",
+          "type": "array",
+          "itemType": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "shift",
+            "ctrl",
+            "alt",
+            "super"
+          ]
+        },
+        {
+          "name": "holdTicks",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "keySharedWith",
+          "type": "array",
+          "itemType": "string",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "input.mouse.button",
+      "summary": "Presses, releases or clicks a mouse button.",
+      "capability": "input.mouse",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "button",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "left",
+            "right",
+            "middle"
+          ]
+        },
+        {
+          "name": "action",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "press",
+            "release",
+            "click"
+          ]
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "input.mouse.move",
+      "summary": "Moves the virtual cursor in gui coordinates.",
+      "capability": "input.mouse",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "mode",
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "absolute",
+            "relative"
+          ]
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "dx",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "dy",
+          "type": "number",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "input.mouse.scroll",
+      "summary": "Scrolls the mouse wheel.",
+      "capability": "input.mouse",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "delta",
+          "type": "number",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "input.text",
+      "summary": "Types text into the focused edit box.",
+      "capability": "input.text",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "object",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "clear",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "submit",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "actionId",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "accepted",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "executedAtTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "sequenceAfter",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "QUEUE_FULL",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "session.rotate",
+      "summary": "Replaces the session secret and rewrites the discovery file.",
+      "capability": "session",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "secret",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "rotatedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.get",
+      "summary": "Reads several state sections in one request.",
+      "capability": "state.bundle",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "include",
+          "type": "array",
+          "itemType": "string",
+          "required": true,
+          "nullable": false,
+          "allowedValues": [
+            "player",
+            "hotbar",
+            "inventory",
+            "target",
+            "world",
+            "screen",
+            "profile"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "object",
+          "shape": "stateBundle",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "unavailable",
+          "type": "array",
+          "itemType": "string",
+          "required": true,
+          "nullable": false,
+          "allowedValues": [
+            "player",
+            "hotbar",
+            "inventory",
+            "target",
+            "world",
+            "screen",
+            "profile"
+          ]
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.gui.get",
+      "summary": "Lists the widgets and container slots of the open screen.",
+      "capability": "state.gui",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "includeInvisible",
+          "type": "boolean",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "maxDepth",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "maxWidgets",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "truncated",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "screen",
+          "type": "object",
+          "shape": "screen",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "widgets",
+          "type": "array",
+          "itemType": "object",
+          "shape": "guiWidget",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "slots",
+          "type": "array",
+          "itemType": "object",
+          "shape": "guiSlot",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.hotbar.get",
+      "summary": "Reads the nine hotbar slots and the selection.",
+      "capability": "state.hotbar.self",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "hotbar",
+          "type": "object",
+          "shape": "hotbar",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.inventory.get",
+      "summary": "Reads all inventory slots and the carried stack.",
+      "capability": "state.inventory.self",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "inventory",
+          "type": "object",
+          "shape": "inventory",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.player.get",
+      "summary": "Reads position, rotation, vitals and movement.",
+      "capability": "state.player.self.basic",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "player",
+          "type": "object",
+          "shape": "player",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.profile.get",
+      "summary": "Reads the local player profile with skin and cape textures.",
+      "capability": "state.profile.self",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "profile",
+          "type": "object",
+          "shape": "profile",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.screen.get",
+      "summary": "Reads the open screen together with window and cursor.",
+      "capability": "state.screen",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "screen",
+          "type": "object",
+          "shape": "screen",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "window",
+          "type": "object",
+          "shape": "window",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "cursor",
+          "type": "object",
+          "shape": "cursor",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.target.get",
+      "summary": "Reads the block or entity under the crosshair.",
+      "capability": "state.target.self",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "object",
+          "shape": "target",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "state.world.get",
+      "summary": "Reads dimension, time, weather, difficulty and spawn point.",
+      "capability": "state.world.basic",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "gameTick",
+          "type": "integer",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "world",
+          "type": "object",
+          "shape": "world",
+          "required": true,
+          "nullable": true
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "status.get",
+      "summary": "Reports api version, loader, runtime profile and the capabilities active right now.",
+      "capability": "state.client",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "apiVersion",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "toolkitVersion",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "minecraftVersion",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "loader",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "runtimeProfile",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "controlAccess",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "connectionMode",
+          "type": "string",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "worldLoaded",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "playerAvailable",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capabilities",
+          "type": "array",
+          "itemType": "object",
+          "shape": "capability",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "limits",
+          "type": "object",
+          "shape": "limits",
+          "required": true,
+          "nullable": false
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "wait.until",
+      "summary": "Waits until the given conditions hold or time runs out. Exactly one of all and any is required, and every entry names exactly one condition. With include the answer carries the state the wait matched on.",
+      "capability": "wait",
+      "capabilityVersion": "1.0",
+      "params": [
+        {
+          "name": "all",
+          "type": "array",
+          "itemType": "object",
+          "shape": "waitCondition",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "any",
+          "type": "array",
+          "itemType": "object",
+          "shape": "waitCondition",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "include",
+          "type": "array",
+          "itemType": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "player",
+            "hotbar",
+            "inventory",
+            "target",
+            "world",
+            "screen",
+            "profile"
+          ]
+        },
+        {
+          "name": "timeoutMillis",
+          "type": "integer",
+          "required": false,
+          "nullable": false
+        }
+      ],
+      "result": [
+        {
+          "name": "satisfied",
+          "type": "boolean",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "sequence",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "elapsedMillis",
+          "type": "integer",
+          "required": true,
+          "nullable": false
+        },
+        {
+          "name": "capturedAt",
+          "type": "string",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "object",
+          "shape": "stateBundle",
+          "required": false,
+          "nullable": false
+        },
+        {
+          "name": "unavailable",
+          "type": "array",
+          "itemType": "string",
+          "required": false,
+          "nullable": false,
+          "allowedValues": [
+            "player",
+            "hotbar",
+            "inventory",
+            "target",
+            "world",
+            "screen",
+            "profile"
+          ]
+        }
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE",
+        "INTERNAL",
+        "INVALID_PARAMS",
+        "POLICY_DENIED",
+        "RATE_LIMITED",
+        "TIMEOUT",
+        "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "lifecycle.world.loaded",
+      "family": "lifecycle"
+    },
+    {
+      "name": "lifecycle.world.unloaded",
+      "family": "lifecycle"
+    },
+    {
+      "name": "screen.changed",
+      "family": "screen"
+    },
+    {
+      "name": "player.movement.changed",
+      "family": "player.movement"
+    },
+    {
+      "name": "player.health.changed",
+      "family": "player.health"
+    },
+    {
+      "name": "hotbar.changed",
+      "family": "hotbar"
+    },
+    {
+      "name": "inventory.changed",
+      "family": "inventory"
+    },
+    {
+      "name": "target.changed",
+      "family": "target"
+    },
+    {
+      "name": "world.changed",
+      "family": "world"
+    },
+    {
+      "name": "world.time.changed",
+      "family": "world"
+    }
+  ],
+  "errors": [
+    {
+      "code": "UNAUTHORIZED",
+      "httpStatus": 401
+    },
+    {
+      "code": "RATE_LIMITED",
+      "httpStatus": 429
+    },
+    {
+      "code": "UNKNOWN_COMMAND",
+      "httpStatus": 404
+    },
+    {
+      "code": "INVALID_PARAMS",
+      "httpStatus": 400
+    },
+    {
+      "code": "CAPABILITY_UNAVAILABLE",
+      "httpStatus": 503
+    },
+    {
+      "code": "POLICY_DENIED",
+      "httpStatus": 403
+    },
+    {
+      "code": "PAYLOAD_TOO_LARGE",
+      "httpStatus": 413
+    },
+    {
+      "code": "TIMEOUT",
+      "httpStatus": 504
+    },
+    {
+      "code": "QUEUE_FULL",
+      "httpStatus": 503
+    },
+    {
+      "code": "INTERNAL",
+      "httpStatus": 500
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "camera.look",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "capture.screenshot",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "command.run",
+      "version": "1.0",
+      "stability": "experimental",
+      "environment": "WORLD",
+      "scope": "SELF"
+    },
+    {
+      "id": "contract",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "control.hotbar",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "control.player",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "control.release",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "diagnostics",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "events",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "gui.interact",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "input.key",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "input.mouse",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "input.text",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "session",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.bundle",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.client",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.gui",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.hotbar.self",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.inventory.self",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.player.self.basic",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.profile.self",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.screen",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.target.self",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "WORLD",
+      "scope": "SELF"
+    },
+    {
+      "id": "state.world.basic",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "WORLD",
+      "scope": "SELF"
+    },
+    {
+      "id": "wait",
+      "version": "1.0",
+      "stability": "stable",
+      "environment": "ANY",
+      "scope": "SELF"
+    }
+  ],
+  "shapes": {
+    "position": [
+      {
+        "name": "x",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "y",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "z",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "blockPosition": [
+      {
+        "name": "x",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "y",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "z",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "point": [
+      {
+        "name": "x",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "y",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "rotation": [
+      {
+        "name": "yaw",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "pitch",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "vitals": [
+      {
+        "name": "health",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "maxHealth",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "absorption",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "food",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "armor",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "movement": [
+      {
+        "name": "moving",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "sprinting",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "sneaking",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "swimming",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "onGround",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "player": [
+      {
+        "name": "position",
+        "type": "object",
+        "shape": "position",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "rotation",
+        "type": "object",
+        "shape": "rotation",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "vitals",
+        "type": "object",
+        "shape": "vitals",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "movement",
+        "type": "object",
+        "shape": "movement",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "dimension",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "gameMode",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "itemStack": [
+      {
+        "name": "slot",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "item",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "count",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "displayName",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "damage",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "maxDamage",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "hotbar": [
+      {
+        "name": "selectedSlot",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "slots",
+        "type": "array",
+        "itemType": "object",
+        "shape": "itemStack",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "inventory": [
+      {
+        "name": "selectedSlot",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "slots",
+        "type": "array",
+        "itemType": "object",
+        "shape": "itemStack",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "cursor",
+        "type": "object",
+        "shape": "itemStack",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "target": [
+      {
+        "name": "type",
+        "type": "string",
+        "required": true,
+        "nullable": false,
+        "allowedValues": [
+          "block",
+          "entity",
+          "miss"
+        ]
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "position",
+        "type": "object",
+        "shape": "position",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "side",
+        "type": "string",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "distance",
+        "type": "number",
+        "required": false,
+        "nullable": false
+      }
+    ],
+    "world": [
+      {
+        "name": "dimension",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "dayTime",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "gameTime",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "raining",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "thundering",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "difficulty",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "hardcore",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "spawnPosition",
+        "type": "object",
+        "shape": "blockPosition",
+        "required": true,
+        "nullable": true
+      }
+    ],
+    "screen": [
+      {
+        "name": "open",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "titleKey",
+        "type": "string",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "isPauseScreen",
+        "type": "boolean",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "isContainerScreen",
+        "type": "boolean",
+        "required": false,
+        "nullable": false
+      }
+    ],
+    "window": [
+      {
+        "name": "width",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "height",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "guiScale",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "guiWidth",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "guiHeight",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "focused",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "minimized",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "mouseGrabbed",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "cursor": [
+      {
+        "name": "x",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "y",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "space",
+        "type": "string",
+        "required": true,
+        "nullable": false,
+        "allowedValues": [
+          "gui",
+          "window"
+        ]
+      }
+    ],
+    "skinTexture": [
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "model",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "capeTexture": [
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      }
+    ],
+    "profile": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "uuid",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "skin",
+        "type": "object",
+        "shape": "skinTexture",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "cape",
+        "type": "object",
+        "shape": "capeTexture",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "pending",
+        "type": "boolean",
+        "required": false,
+        "nullable": false
+      }
+    ],
+    "stateBundle": [
+      {
+        "name": "player",
+        "type": "object",
+        "shape": "player",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "hotbar",
+        "type": "object",
+        "shape": "hotbar",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "inventory",
+        "type": "object",
+        "shape": "inventory",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "target",
+        "type": "object",
+        "shape": "target",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "world",
+        "type": "object",
+        "shape": "world",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "screen",
+        "type": "object",
+        "shape": "screen",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "window",
+        "type": "object",
+        "shape": "window",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "cursor",
+        "type": "object",
+        "shape": "cursor",
+        "required": false,
+        "nullable": true
+      },
+      {
+        "name": "profile",
+        "type": "object",
+        "shape": "profile",
+        "required": false,
+        "nullable": true
+      }
+    ],
+    "guiBounds": [
+      {
+        "name": "x",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "y",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "width",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "height",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "center",
+        "type": "object",
+        "shape": "point",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "guiWidget": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "role",
+        "type": "string",
+        "required": true,
+        "nullable": false,
+        "allowedValues": [
+          "button",
+          "checkbox",
+          "slider",
+          "editbox",
+          "list",
+          "listentry",
+          "tab",
+          "cycle",
+          "image",
+          "container",
+          "unknown"
+        ]
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "translationKey",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "tooltip",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "tooltipTranslationKey",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "bounds",
+        "type": "object",
+        "shape": "guiBounds",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "visible",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "focused",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "hovered",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      }
+    ],
+    "guiSlot": [
+      {
+        "name": "index",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "active",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "item",
+        "type": "object",
+        "shape": "itemStack",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "guiTarget": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "role",
+        "type": "string",
+        "required": true,
+        "nullable": false,
+        "allowedValues": [
+          "button",
+          "checkbox",
+          "slider",
+          "editbox",
+          "list",
+          "listentry",
+          "tab",
+          "cycle",
+          "image",
+          "container",
+          "unknown"
+        ]
+      },
+      {
+        "name": "slot",
+        "type": "integer",
+        "required": true,
+        "nullable": true
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "bounds",
+        "type": "object",
+        "shape": "guiBounds",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "capability": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "stability",
+        "type": "string",
+        "required": true,
+        "nullable": false,
+        "allowedValues": [
+          "experimental",
+          "stable"
+        ]
+      },
+      {
+        "name": "environment",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "limits": [
+      {
+        "name": "maxTextFrameBytes",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "maxBinaryFrameBytes",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "captureImage": [
+      {
+        "name": "format",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "width",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "height",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "space",
+        "type": "string",
+        "required": true,
+        "nullable": false,
+        "allowedValues": [
+          "gui",
+          "window"
+        ]
+      },
+      {
+        "name": "scale",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "transfer",
+        "type": "string",
+        "required": true,
+        "nullable": false,
+        "allowedValues": [
+          "binary",
+          "base64"
+        ]
+      },
+      {
+        "name": "byteCount",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "captureWindow": [
+      {
+        "name": "width",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "height",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "guiScale",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "guiWidth",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "guiHeight",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "captureScreen": [
+      {
+        "name": "open",
+        "type": "boolean",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": false,
+        "nullable": true
+      }
+    ],
+    "event": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "family",
+        "type": "string",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "waitArea": [
+      {
+        "name": "x",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "y",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "z",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "radius",
+        "type": "number",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "waitWidget": [
+      {
+        "name": "text",
+        "type": "string",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "translationKey",
+        "type": "string",
+        "required": false,
+        "nullable": false
+      }
+    ],
+    "waitCondition": [
+      {
+        "name": "sequenceAbove",
+        "type": "integer",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "screen",
+        "type": "string",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "worldLoaded",
+        "type": "boolean",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "playerAvailable",
+        "type": "boolean",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "positionWithin",
+        "type": "object",
+        "shape": "waitArea",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "healthAtLeast",
+        "type": "number",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "widgetPresent",
+        "type": "object",
+        "shape": "waitWidget",
+        "required": false,
+        "nullable": false
+      },
+      {
+        "name": "eventReceived",
+        "type": "string",
+        "required": false,
+        "nullable": false,
+        "allowedValues": [
+          "lifecycle",
+          "screen",
+          "player.movement",
+          "player.health",
+          "hotbar",
+          "inventory",
+          "target",
+          "world",
+          "lifecycle.world.loaded",
+          "lifecycle.world.unloaded",
+          "screen.changed",
+          "player.movement.changed",
+          "player.health.changed",
+          "hotbar.changed",
+          "inventory.changed",
+          "target.changed",
+          "world.changed",
+          "world.time.changed"
+        ]
+      },
+      {
+        "name": "dimension",
+        "type": "string",
+        "required": false,
+        "nullable": false
+      }
+    ],
+    "diagnosticsSnapshot": [
+      {
+        "name": "ageMillis",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "sequence",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "tickMicrosP50",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "tickMicrosP99",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "diagnosticsRequests": [
+      {
+        "name": "total",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "latencyMillisP50",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "latencyMillisP99",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "unauthorized",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "rateLimited",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "failed",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "diagnosticsExecutor": [
+      {
+        "name": "clientQueueDepth",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "renderQueueDepth",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "rejected",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "timeouts",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "diagnosticsActions": [
+      {
+        "name": "queueDepth",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "rejected",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "diagnosticsEvents": [
+      {
+        "name": "delivered",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "dropped",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "subscribers",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ],
+    "diagnosticsSessions": [
+      {
+        "name": "active",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "peak",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      {
+        "name": "rejected",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      }
+    ]
+  },
+  "stateSections": {
+    "player": [
+      "player"
+    ],
+    "hotbar": [
+      "hotbar"
+    ],
+    "inventory": [
+      "inventory"
+    ],
+    "target": [
+      "target"
+    ],
+    "world": [
+      "world"
+    ],
+    "screen": [
+      "screen",
+      "window",
+      "cursor"
+    ],
+    "profile": [
+      "profile"
+    ]
+  }
+}

@@ -23,13 +23,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -56,8 +56,10 @@ class EventCommandHandlerTest {
   @Test
   @DisplayName("Both commands need the events capability")
   void bothCommandsNeedTheEventsCapability() {
-    Assertions.assertEquals(ToolkitCapabilities.EVENTS, this.subscribeHandler.capability());
-    Assertions.assertEquals(ToolkitCapabilities.EVENTS, this.unsubscribeHandler.capability());
+    Assertions.assertEquals(
+        ToolkitCapability.EVENTS.capability(), this.subscribeHandler.capability());
+    Assertions.assertEquals(
+        ToolkitCapability.EVENTS.capability(), this.unsubscribeHandler.capability());
   }
 
   @Test

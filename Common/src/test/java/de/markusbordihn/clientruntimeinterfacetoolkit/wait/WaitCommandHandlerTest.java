@@ -21,12 +21,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -43,8 +47,21 @@ class WaitCommandHandlerTest {
   private final AtomicLong clock = new AtomicLong();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private final WaitService waitService =
-      new WaitService(ToolkitConfig.DEFAULT, this.runtimeStateService, null, this.clock::get);
-  private final WaitCommandHandler handler = new WaitCommandHandler(this.waitService);
+      new WaitService(
+          ToolkitConfig.DEFAULT,
+          this.runtimeStateService,
+          new LocalProfileService(),
+          new CaptureSchedule(),
+          null,
+          this.clock::get);
+  private final WaitCommandHandler handler =
+      new WaitCommandHandler(this.waitService, new AccessPolicy(registry()));
+
+  private static CapabilityRegistry registry() {
+    CapabilityRegistry registry = new CapabilityRegistry();
+    ToolkitCapability.ALL.forEach(registry::register);
+    return registry;
+  }
 
   @BeforeEach
   void publishFirstSnapshot() {
@@ -54,7 +71,7 @@ class WaitCommandHandlerTest {
   @Test
   @DisplayName("The command needs the wait capability")
   void commandNeedsTheWaitCapability() {
-    Assertions.assertEquals(ToolkitCapabilities.WAIT, this.handler.capability());
+    Assertions.assertEquals(ToolkitCapability.WAIT.capability(), this.handler.capability());
   }
 
   @Test

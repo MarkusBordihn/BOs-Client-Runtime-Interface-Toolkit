@@ -22,11 +22,11 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.Objects;
 
 public final class InventoryStateCommandHandler implements CommandHandler {
@@ -44,7 +44,7 @@ public final class InventoryStateCommandHandler implements CommandHandler {
 
   @Override
   public Capability capability() {
-    return ToolkitCapabilities.STATE_INVENTORY_SELF;
+    return ToolkitCapability.STATE_INVENTORY_SELF.capability();
   }
 
   @Override

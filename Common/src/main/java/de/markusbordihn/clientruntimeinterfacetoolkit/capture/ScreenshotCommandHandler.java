@@ -24,13 +24,13 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.Objects;
 
 public final class ScreenshotCommandHandler implements CommandHandler {
@@ -125,7 +125,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
 
   @Override
   public Capability capability() {
-    return ToolkitCapabilities.CAPTURE_SCREENSHOT;
+    return ToolkitCapability.CAPTURE_SCREENSHOT.capability();
   }
 
   @Override

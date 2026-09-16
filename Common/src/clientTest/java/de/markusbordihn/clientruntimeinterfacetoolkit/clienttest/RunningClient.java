@@ -38,6 +38,7 @@ record RunningClient(
     String secret,
     long processId,
     String loader,
+    int schemaVersion,
     String apiVersion,
     String toolkitVersion,
     String minecraftVersion) {
@@ -46,6 +47,7 @@ record RunningClient(
   static final int CONNECT_TIMEOUT_MILLIS = 2000;
 
   private static final String STATUS_PATH = "/api/v1/status";
+  private static final String CONTRACT_PATH = "/api/v1/contract";
   private static final String WEBSOCKET_PATH = "/api/v1/ws";
 
   static RunningClient required() {
@@ -70,6 +72,7 @@ record RunningClient(
                   session.get("secret").getAsString(),
                   session.get("pid").getAsLong(),
                   session.get("loader").getAsString(),
+                  session.get("schemaVersion").getAsInt(),
                   session.get("apiVersion").getAsString(),
                   session.get("toolkitVersion").getAsString(),
                   session.get("minecraftVersion").getAsString());
@@ -117,6 +120,10 @@ record RunningClient(
 
   URI statusUri() {
     return URI.create("http://127.0.0.1:" + this.port + STATUS_PATH);
+  }
+
+  URI contractUri() {
+    return URI.create("http://127.0.0.1:" + this.port + CONTRACT_PATH);
   }
 
   URI webSocketUri() {

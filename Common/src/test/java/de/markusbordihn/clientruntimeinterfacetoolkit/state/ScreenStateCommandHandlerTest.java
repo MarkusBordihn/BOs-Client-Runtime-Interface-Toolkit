@@ -20,12 +20,12 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class ScreenStateCommandHandlerTest {
   @DisplayName("The handler requires the screen state capability")
   void handlerRequiresScreenCapability() {
     Assertions.assertEquals("state.screen.get", ScreenStateCommandHandler.COMMAND);
-    Assertions.assertEquals(ToolkitCapabilities.STATE_SCREEN, this.handler.capability());
+    Assertions.assertEquals(ToolkitCapability.STATE_SCREEN.capability(), this.handler.capability());
   }
 
   @Test

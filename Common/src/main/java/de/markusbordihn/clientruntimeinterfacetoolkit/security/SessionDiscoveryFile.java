@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
@@ -35,6 +36,7 @@ import org.apache.logging.log4j.Logger;
 public final class SessionDiscoveryFile {
 
   public static final String FILE_NAME = "session.json";
+  public static final int SCHEMA_VERSION = 1;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
@@ -50,6 +52,7 @@ public final class SessionDiscoveryFile {
 
   public void write(int port, SessionSecret sessionSecret) {
     JsonObject discovery = new JsonObject();
+    discovery.addProperty("schemaVersion", SCHEMA_VERSION);
     discovery.addProperty("apiVersion", ApiVersion.CURRENT);
     discovery.addProperty("toolkitVersion", Constants.MOD_VERSION);
     discovery.addProperty("minecraftVersion", Constants.MINECRAFT_VERSION);
@@ -66,6 +69,30 @@ public final class SessionDiscoveryFile {
     } catch (IOException e) {
       log.error("Unable to write {}: {}", this.file, e.getMessage());
     }
+  }
+
+  public boolean removeIfStale() {
+    if (!Files.exists(this.file)) {
+      return false;
+    }
+
+    try {
+      JsonObject discovery =
+          JsonParser.parseString(Files.readString(this.file, StandardCharsets.UTF_8))
+              .getAsJsonObject();
+      long pid = discovery.has("pid") ? discovery.get("pid").getAsLong() : -1L;
+      if (pid == ProcessHandle.current().pid()
+          || ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isPresent()) {
+        return false;
+      }
+
+      log.info("Session discovery file {} belongs to the ended process {}.", this.file, pid);
+    } catch (IOException | RuntimeException e) {
+      log.warn("Session discovery file {} is unreadable: {}", this.file, e.getMessage());
+    }
+
+    this.delete();
+    return true;
   }
 
   public void delete() {

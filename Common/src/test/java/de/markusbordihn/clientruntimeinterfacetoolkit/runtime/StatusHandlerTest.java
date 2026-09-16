@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegis
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
@@ -67,7 +68,7 @@ class StatusHandlerTest {
     Constants.MINECRAFT_VERSION = "1.20.1";
     Constants.LOADER_NAME = "fabric";
 
-    this.registry.register(ToolkitCapabilities.STATE_CLIENT);
+    this.registry.register(ToolkitCapability.STATE_CLIENT.capability());
     this.registry.register(NEEDS_WORLD);
     this.statusHandler =
         new StatusHandler(this.registry, this.runtimeStateService, ToolkitConfig.DEFAULT);
@@ -146,7 +147,7 @@ class StatusHandlerTest {
         this.capabilities(this.statusHandler.status(ConnectionMode.MENU)).get(0).getAsJsonObject();
 
     Assertions.assertEquals(
-        ToolkitCapabilities.STATE_CLIENT.id(), capability.get("id").getAsString());
+        ToolkitCapability.STATE_CLIENT.capability().id(), capability.get("id").getAsString());
     Assertions.assertEquals("1.0", capability.get("version").getAsString());
     Assertions.assertEquals(
         CapabilityStability.STABLE.wireName(), capability.get("stability").getAsString());

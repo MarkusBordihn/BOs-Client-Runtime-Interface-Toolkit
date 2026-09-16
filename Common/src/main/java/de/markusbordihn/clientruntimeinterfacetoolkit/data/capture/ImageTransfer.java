@@ -19,9 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.capture;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Locale;
 
-public enum ImageTransfer {
+public enum ImageTransfer implements WireNamed {
   BINARY,
   BASE64;
 
@@ -37,6 +38,7 @@ public enum ImageTransfer {
     return null;
   }
 
+  @Override
   public String wireName() {
     return this.wireName;
   }

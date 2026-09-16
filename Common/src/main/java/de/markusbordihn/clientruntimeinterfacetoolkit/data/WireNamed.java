@@ -38,6 +38,24 @@ public interface WireNamed {
     return null;
   }
 
+  static String camelCaseOf(String constantName) {
+    StringBuilder wireName = new StringBuilder(constantName.length());
+    boolean startOfWord = false;
+    for (int i = 0; i < constantName.length(); i++) {
+      char character = constantName.charAt(i);
+      if (character == '_') {
+        startOfWord = true;
+      } else if (startOfWord) {
+        wireName.append(character);
+        startOfWord = false;
+      } else {
+        wireName.append(Character.toLowerCase(character));
+      }
+    }
+
+    return wireName.toString();
+  }
+
   static <E extends Enum<E> & WireNamed> String wireNames(Class<E> type) {
     return Arrays.stream(type.getEnumConstants())
         .map(WireNamed::wireName)

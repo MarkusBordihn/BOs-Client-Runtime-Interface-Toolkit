@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
@@ -28,7 +29,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinit
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,7 +56,7 @@ class GameCommandRunHandlerTest {
   @Test
   @DisplayName("The command needs the command.run capability")
   void commandNeedsTheCommandRunCapability() {
-    Assertions.assertEquals(ToolkitCapabilities.COMMAND_RUN, this.handler.capability());
+    Assertions.assertEquals(ToolkitCapability.COMMAND_RUN.capability(), this.handler.capability());
   }
 
   @Test

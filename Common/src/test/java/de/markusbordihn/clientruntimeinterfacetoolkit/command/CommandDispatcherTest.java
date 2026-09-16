@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
@@ -58,6 +59,11 @@ class CommandDispatcherTest {
           RequiredEnvironment.WORLD,
           SubjectScope.SELF);
 
+  private static final CommandContract STATUS =
+      CommandContract.of("status.get", "Reads the status.");
+  private static final CommandContract WORLD_QUERY =
+      CommandContract.of("world.query", "Reads the world.");
+
   private final CapabilityRegistry registry = new CapabilityRegistry();
 
   private CommandDispatcher dispatcher;
@@ -75,8 +81,7 @@ class CommandDispatcherTest {
   @DisplayName("Registered command is dispatched to its handler")
   void registeredCommandIsDispatched() {
     this.dispatcher.register(
-        "status.get",
-        this.handler(ALWAYS_AVAILABLE, () -> CommandResult.ok(new JsonPrimitive("ok"))));
+        STATUS, this.handler(ALWAYS_AVAILABLE, () -> CommandResult.ok(new JsonPrimitive("ok"))));
 
     CommandResult.Ok result =
         Assertions.assertInstanceOf(CommandResult.Ok.class, this.dispatch("status.get"));
@@ -88,10 +93,10 @@ class CommandDispatcherTest {
   void duplicateCommandRegistrationIsRefused() {
     CommandHandler handler =
         this.handler(ALWAYS_AVAILABLE, () -> CommandResult.ok(new JsonObject()));
-    this.dispatcher.register("status.get", handler);
+    this.dispatcher.register(STATUS, handler);
 
     Assertions.assertThrows(
-        IllegalStateException.class, () -> this.dispatcher.register("status.get", handler));
+        IllegalStateException.class, () -> this.dispatcher.register(STATUS, handler));
   }
 
   @Test
@@ -113,7 +118,7 @@ class CommandDispatcherTest {
   @DisplayName("Capability policy is applied before the handler runs")
   void capabilityPolicyIsAppliedBeforeHandler() {
     this.dispatcher.register(
-        "world.query",
+        WORLD_QUERY,
         this.handler(
             NEEDS_WORLD,
             () -> {
@@ -128,7 +133,7 @@ class CommandDispatcherTest {
   @DisplayName("Handler failure is reported as INTERNAL without leaking the cause")
   void handlerFailureIsReportedAsInternal() {
     this.dispatcher.register(
-        "status.get",
+        STATUS,
         this.handler(
             ALWAYS_AVAILABLE,
             () -> {

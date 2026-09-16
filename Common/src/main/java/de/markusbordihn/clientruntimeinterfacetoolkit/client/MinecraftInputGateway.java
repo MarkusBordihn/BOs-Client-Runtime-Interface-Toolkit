@@ -23,9 +23,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -149,6 +152,31 @@ public final class MinecraftInputGateway implements InputGateway {
     return key.getValue();
   }
 
+  private static List<String> bindingsSharing(
+      Minecraft minecraft, KeyMapping resolved, int keyCode) {
+    if (keyCode == KeyNames.UNKNOWN_GLFW_KEY_CODE) {
+      return List.of();
+    }
+
+    List<String> shared = new ArrayList<>();
+    for (KeyMapping keyMapping : minecraft.options.keyMappings) {
+      if (keyMapping != resolved && keyboardCodeOf(keyMapping) == keyCode) {
+        shared.add(shortBindingName(keyMapping));
+      }
+    }
+
+    return shared;
+  }
+
+  private static String shortBindingName(KeyMapping keyMapping) {
+    String name = keyMapping.getName();
+    if (name.startsWith(KEY_BINDING_NAME_PREFIX)) {
+      return name.substring(KEY_BINDING_NAME_PREFIX.length());
+    }
+
+    return name;
+  }
+
   @Override
   public InputEnvironment environment() {
     Minecraft minecraft = Minecraft.getInstance();
@@ -185,19 +213,20 @@ public final class MinecraftInputGateway implements InputGateway {
   }
 
   @Override
-  public int resolveKeyBinding(String bindingName) {
+  public KeyBindingResolution resolveKeyBinding(String bindingName) {
     Minecraft minecraft = Minecraft.getInstance();
     if (!onClientThread(minecraft)) {
-      return KeyNames.UNKNOWN_GLFW_KEY_CODE;
+      return KeyBindingResolution.of(KeyNames.UNKNOWN_GLFW_KEY_CODE);
     }
 
     for (KeyMapping keyMapping : minecraft.options.keyMappings) {
       if (namesBinding(keyMapping, bindingName)) {
-        return keyboardCodeOf(keyMapping);
+        int keyCode = keyboardCodeOf(keyMapping);
+        return new KeyBindingResolution(keyCode, bindingsSharing(minecraft, keyMapping, keyCode));
       }
     }
 
-    return KeyNames.UNKNOWN_GLFW_KEY_CODE;
+    return KeyBindingResolution.of(KeyNames.UNKNOWN_GLFW_KEY_CODE);
   }
 
   @Override

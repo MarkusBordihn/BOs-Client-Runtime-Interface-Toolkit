@@ -20,7 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 public enum StateSection implements WireNamed {
   PLAYER,
@@ -28,13 +31,25 @@ public enum StateSection implements WireNamed {
   INVENTORY,
   TARGET,
   WORLD,
-  SCREEN,
+  SCREEN(StateResultKey.WINDOW, StateResultKey.CURSOR),
   PROFILE;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
+  private final List<StateResultKey> resultKeys;
+
+  StateSection(StateResultKey... additionalResultKeys) {
+    this.resultKeys =
+        Stream.concat(
+                Stream.of(StateResultKey.valueOf(this.name())), Arrays.stream(additionalResultKeys))
+            .toList();
+  }
 
   @Override
   public String wireName() {
     return this.wireName;
+  }
+
+  public List<StateResultKey> resultKeys() {
+    return this.resultKeys;
   }
 }

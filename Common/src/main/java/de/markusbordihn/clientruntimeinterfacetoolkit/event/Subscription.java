@@ -29,6 +29,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
 
 public final class Subscription {
 
@@ -40,6 +41,7 @@ public final class Subscription {
   private final AtomicBoolean scheduled = new AtomicBoolean();
   private final AtomicInteger droppedCount = new AtomicInteger();
   private final Set<EventName> droppedEvents = EnumSet.noneOf(EventName.class);
+  private final LongAdder droppedTotal;
 
   private volatile Set<EventName> events;
   private volatile boolean coalesce;
@@ -48,10 +50,20 @@ public final class Subscription {
   private long lastDropReportNanos;
 
   public Subscription(Session session, Set<EventName> events, boolean coalesce, int capacity) {
+    this(session, events, coalesce, capacity, new LongAdder());
+  }
+
+  public Subscription(
+      Session session,
+      Set<EventName> events,
+      boolean coalesce,
+      int capacity,
+      LongAdder droppedTotal) {
     this.session = session;
     this.queue = new ArrayBlockingQueue<>(capacity);
     this.events = Set.copyOf(events);
     this.coalesce = coalesce;
+    this.droppedTotal = droppedTotal;
   }
 
   public Session session() {
@@ -109,6 +121,7 @@ public final class Subscription {
 
   public void recordDrop(ToolkitEvent event) {
     this.droppedCount.incrementAndGet();
+    this.droppedTotal.increment();
     synchronized (this.droppedEvents) {
       this.droppedEvents.add(event.name());
     }

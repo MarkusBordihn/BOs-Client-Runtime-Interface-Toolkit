@@ -25,6 +25,9 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
@@ -38,31 +41,11 @@ public final class ConditionParser {
   public static final String PARAM_ALL = "all";
   public static final String PARAM_ANY = "any";
 
-  private static final String SEQUENCE_ABOVE = "sequenceAbove";
-  private static final String SCREEN = "screen";
-  private static final String WORLD_LOADED = "worldLoaded";
-  private static final String PLAYER_AVAILABLE = "playerAvailable";
-  private static final String POSITION_WITHIN = "positionWithin";
-  private static final String HEALTH_AT_LEAST = "healthAtLeast";
-  private static final String WIDGET_PRESENT = "widgetPresent";
-  private static final String EVENT_RECEIVED = "eventReceived";
-  private static final String DIMENSION = "dimension";
+  private static final String FIELD_TEXT = WaitWidgetField.TEXT.wireName();
+  private static final String FIELD_TRANSLATION_KEY = WaitWidgetField.TRANSLATION_KEY.wireName();
+  private static final String FIELD_RADIUS = WaitAreaField.RADIUS.wireName();
 
-  private static final String FIELD_TEXT = "text";
-  private static final String FIELD_TRANSLATION_KEY = "translationKey";
-  private static final String FIELD_RADIUS = "radius";
-
-  private static final List<String> CONDITION_NAMES =
-      List.of(
-          SEQUENCE_ABOVE,
-          SCREEN,
-          WORLD_LOADED,
-          PLAYER_AVAILABLE,
-          POSITION_WITHIN,
-          HEALTH_AT_LEAST,
-          WIDGET_PRESENT,
-          EVENT_RECEIVED,
-          DIMENSION);
+  private static final String CONDITION_NAMES = WireNamed.wireNames(WaitConditionField.class);
 
   private ConditionParser() {}
 
@@ -93,39 +76,39 @@ public final class ConditionParser {
           "Parameter "
               + parameter
               + " must only contain objects naming exactly one of "
-              + String.join(", ", CONDITION_NAMES)
+              + CONDITION_NAMES
               + ".");
     }
     Map.Entry<String, JsonElement> condition = entry.getAsJsonObject().entrySet().iterator().next();
     String name = condition.getKey();
     JsonElement value = condition.getValue();
-    switch (name) {
-      case SEQUENCE_ABOVE:
-        return new StateCondition.SequenceAbove(number(name, value).longValue());
-      case SCREEN:
-        return new StateCondition.ScreenIs(string(name, value));
-      case WORLD_LOADED:
-        return new StateCondition.WorldLoaded(bool(name, value));
-      case PLAYER_AVAILABLE:
-        return new StateCondition.PlayerAvailable(bool(name, value));
-      case POSITION_WITHIN:
-        return positionWithin(name, value);
-      case HEALTH_AT_LEAST:
-        return new StateCondition.HealthAtLeast(number(name, value).floatValue());
-      case WIDGET_PRESENT:
-        return widgetPresent(name, value);
-      case EVENT_RECEIVED:
-        return eventReceived(name, value);
-      case DIMENSION:
-        return new StateCondition.DimensionIs(string(name, value));
-      default:
-        throw new IllegalArgumentException(
-            "Unknown condition "
-                + name
-                + ", expected one of "
-                + String.join(", ", CONDITION_NAMES)
-                + ".");
+    WaitConditionField field = conditionField(name);
+    if (field == null) {
+      throw new IllegalArgumentException(
+          "Unknown condition " + name + ", expected one of " + CONDITION_NAMES + ".");
     }
+
+    return switch (field) {
+      case SEQUENCE_ABOVE -> new StateCondition.SequenceAbove(number(name, value).longValue());
+      case SCREEN -> new StateCondition.ScreenIs(string(name, value));
+      case WORLD_LOADED -> new StateCondition.WorldLoaded(bool(name, value));
+      case PLAYER_AVAILABLE -> new StateCondition.PlayerAvailable(bool(name, value));
+      case POSITION_WITHIN -> positionWithin(name, value);
+      case HEALTH_AT_LEAST -> new StateCondition.HealthAtLeast(number(name, value).floatValue());
+      case WIDGET_PRESENT -> widgetPresent(name, value);
+      case EVENT_RECEIVED -> eventReceived(name, value);
+      case DIMENSION -> new StateCondition.DimensionIs(string(name, value));
+    };
+  }
+
+  private static WaitConditionField conditionField(String name) {
+    for (WaitConditionField candidate : WaitConditionField.values()) {
+      if (candidate.wireName().equals(name)) {
+        return candidate;
+      }
+    }
+
+    return null;
   }
 
   private static StateCondition positionWithin(String name, JsonElement value) {
@@ -138,9 +121,9 @@ public final class ConditionParser {
 
     return new StateCondition.PositionWithin(
         new PositionSnapshot(
-            coordinate(name, center, "x"),
-            coordinate(name, center, "y"),
-            coordinate(name, center, "z")),
+            coordinate(name, center, WaitAreaField.X.wireName()),
+            coordinate(name, center, WaitAreaField.Y.wireName()),
+            coordinate(name, center, WaitAreaField.Z.wireName())),
         radius);
   }
 

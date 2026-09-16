@@ -23,6 +23,9 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImageField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureScreenField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureWindowField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
@@ -42,13 +45,14 @@ public final class CaptureResponses {
       ImageTransfer transfer,
       int byteCount) {
     JsonObject image = new JsonObject();
-    image.addProperty("format", format.wireName());
-    image.addProperty("width", scaledFrame.width());
-    image.addProperty("height", scaledFrame.height());
-    image.addProperty("space", space.wireName());
-    image.addProperty("scale", (double) scaledFrame.width() / sourceWidth);
-    image.addProperty("transfer", transfer.wireName());
-    image.addProperty("byteCount", byteCount);
+    image.addProperty(CaptureImageField.FORMAT.wireName(), format.wireName());
+    image.addProperty(CaptureImageField.WIDTH.wireName(), scaledFrame.width());
+    image.addProperty(CaptureImageField.HEIGHT.wireName(), scaledFrame.height());
+    image.addProperty(CaptureImageField.SPACE.wireName(), space.wireName());
+    image.addProperty(
+        CaptureImageField.SCALE.wireName(), (double) scaledFrame.width() / sourceWidth);
+    image.addProperty(CaptureImageField.TRANSFER.wireName(), transfer.wireName());
+    image.addProperty(CaptureImageField.BYTE_COUNT.wireName(), byteCount);
 
     JsonObject result = new JsonObject();
     result.addProperty("sequence", snapshot.sequence());
@@ -62,19 +66,19 @@ public final class CaptureResponses {
 
   private static JsonObject describeWindow(WindowSnapshot window) {
     JsonObject described = new JsonObject();
-    described.addProperty("width", window.width());
-    described.addProperty("height", window.height());
-    described.addProperty("guiScale", window.guiScale());
-    described.addProperty("guiWidth", window.guiWidth());
-    described.addProperty("guiHeight", window.guiHeight());
+    described.addProperty(CaptureWindowField.WIDTH.wireName(), window.width());
+    described.addProperty(CaptureWindowField.HEIGHT.wireName(), window.height());
+    described.addProperty(CaptureWindowField.GUI_SCALE.wireName(), window.guiScale());
+    described.addProperty(CaptureWindowField.GUI_WIDTH.wireName(), window.guiWidth());
+    described.addProperty(CaptureWindowField.GUI_HEIGHT.wireName(), window.guiHeight());
     return described;
   }
 
   private static JsonObject describeCapturedScreen(ScreenSnapshot screen) {
     JsonObject described = new JsonObject();
-    described.addProperty("open", screen.open());
+    described.addProperty(CaptureScreenField.OPEN.wireName(), screen.open());
     if (screen.open()) {
-      described.addProperty("id", screen.id());
+      described.addProperty(CaptureScreenField.ID.wireName(), screen.id());
     }
 
     return described;

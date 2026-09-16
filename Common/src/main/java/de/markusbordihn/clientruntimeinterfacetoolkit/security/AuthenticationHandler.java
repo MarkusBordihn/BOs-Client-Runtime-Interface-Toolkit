@@ -28,10 +28,14 @@ public final class AuthenticationHandler {
 
   private static final String BEARER_PREFIX = "bearer ";
 
-  private final SessionSecret secret;
+  private final SessionSecretService secretService;
 
   public AuthenticationHandler(SessionSecret secret) {
-    this.secret = Objects.requireNonNull(secret, "secret");
+    this(new SessionSecretService(secret));
+  }
+
+  public AuthenticationHandler(SessionSecretService secretService) {
+    this.secretService = Objects.requireNonNull(secretService, "secretService");
   }
 
   public boolean matchesBearerHeader(String authorizationHeader) {
@@ -52,7 +56,7 @@ public final class AuthenticationHandler {
   }
 
   public boolean matchesSecret(String candidate) {
-    return candidate != null && !candidate.isEmpty() && this.secret.matches(candidate);
+    return candidate != null && !candidate.isEmpty() && this.secretService.matches(candidate);
   }
 
   public boolean failureLimitReached(int failureCount) {

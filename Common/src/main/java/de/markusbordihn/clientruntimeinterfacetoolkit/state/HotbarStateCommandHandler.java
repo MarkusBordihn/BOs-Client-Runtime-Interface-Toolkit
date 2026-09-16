@@ -22,9 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.Objects;
 
 public final class HotbarStateCommandHandler implements CommandHandler {
@@ -39,7 +39,7 @@ public final class HotbarStateCommandHandler implements CommandHandler {
 
   @Override
   public Capability capability() {
-    return ToolkitCapabilities.STATE_HOTBAR_SELF;
+    return ToolkitCapability.STATE_HOTBAR_SELF.capability();
   }
 
   @Override

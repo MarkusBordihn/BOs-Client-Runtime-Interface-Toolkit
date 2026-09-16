@@ -20,10 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SkinModel;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -48,7 +48,8 @@ class ProfileStateCommandHandlerTest {
   @DisplayName("The handler requires the self profile capability")
   void handlerRequiresProfileCapability() {
     Assertions.assertEquals("state.profile.get", ProfileStateCommandHandler.COMMAND);
-    Assertions.assertEquals(ToolkitCapabilities.STATE_PROFILE_SELF, this.handler.capability());
+    Assertions.assertEquals(
+        ToolkitCapability.STATE_PROFILE_SELF.capability(), this.handler.capability());
   }
 
   @Test

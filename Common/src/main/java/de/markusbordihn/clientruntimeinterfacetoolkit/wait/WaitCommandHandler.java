@@ -25,11 +25,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateSectionAccess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateSectionParser;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 public final class WaitCommandHandler implements CommandHandler {
 
@@ -38,28 +44,38 @@ public final class WaitCommandHandler implements CommandHandler {
   private static final String PARAM_TIMEOUT_MILLIS = "timeoutMillis";
 
   private final WaitService waitService;
+  private final AccessPolicy accessPolicy;
 
-  public WaitCommandHandler(WaitService waitService) {
+  public WaitCommandHandler(WaitService waitService, AccessPolicy accessPolicy) {
     this.waitService = Objects.requireNonNull(waitService, "waitService");
+    this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy");
   }
 
   @Override
   public Capability capability() {
-    return ToolkitCapabilities.WAIT;
+    return ToolkitCapability.WAIT.capability();
   }
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     ConditionSet conditions;
+    Set<StateSection> include;
     int timeoutMillis;
     try {
       conditions = ConditionParser.parse(params);
+      include = StateSectionParser.parseOptional(params);
       timeoutMillis = this.timeoutMillis(params);
     } catch (IllegalArgumentException e) {
       return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
     }
 
-    return this.waitService.submit(context, conditions, timeoutMillis);
+    Optional<ApiError> refusal =
+        StateSectionAccess.refusalFor(include, this.accessPolicy, context.connectionMode());
+    if (refusal.isPresent()) {
+      return CommandResult.failed(refusal.get());
+    }
+
+    return this.waitService.submit(context, conditions, include, timeoutMillis);
   }
 
   private int timeoutMillis(JsonObject params) {

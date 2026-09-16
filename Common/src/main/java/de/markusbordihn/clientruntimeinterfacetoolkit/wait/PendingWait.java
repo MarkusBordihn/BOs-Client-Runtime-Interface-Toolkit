@@ -24,7 +24,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -34,6 +36,7 @@ public final class PendingWait {
 
   private final String sessionId;
   private final ConditionSet conditions;
+  private final Set<StateSection> include;
   private final CompletableFuture<CommandResult> future;
   private final Set<EventName> receivedEvents = EnumSet.noneOf(EventName.class);
   private final long startedSequence;
@@ -43,12 +46,14 @@ public final class PendingWait {
   public PendingWait(
       String sessionId,
       ConditionSet conditions,
+      Set<StateSection> include,
       long startedSequence,
       long startedNanos,
       long deadlineNanos,
       CompletableFuture<CommandResult> future) {
     this.sessionId = sessionId;
     this.conditions = conditions;
+    this.include = include;
     this.startedSequence = startedSequence;
     this.startedNanos = startedNanos;
     this.deadlineNanos = deadlineNanos;
@@ -63,6 +68,10 @@ public final class PendingWait {
     return this.conditions;
   }
 
+  public Set<StateSection> include() {
+    return this.include;
+  }
+
   public Set<EventName> receivedEvents() {
     return this.receivedEvents;
   }
@@ -75,10 +84,11 @@ public final class PendingWait {
     return nowNanos - this.deadlineNanos >= 0;
   }
 
-  public void complete(RuntimeSnapshot snapshot, long nowNanos) {
+  public void complete(RuntimeSnapshot snapshot, ProfileSnapshot profile, long nowNanos) {
     this.future.complete(
         CommandResult.ok(
-            WaitResponses.satisfied(snapshot.sequence(), this.elapsedMillis(nowNanos))));
+            WaitResponses.satisfied(
+                snapshot, this.elapsedMillis(nowNanos), this.include, profile)));
   }
 
   public void timeout(RuntimeSnapshot snapshot, long nowNanos) {

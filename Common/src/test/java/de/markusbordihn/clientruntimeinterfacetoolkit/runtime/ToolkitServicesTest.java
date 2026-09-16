@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
@@ -38,6 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputActio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
@@ -46,11 +48,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
@@ -119,7 +123,7 @@ class ToolkitServicesTest {
           CaptureFixtures::frame);
 
   private static List<Capability> worldBoundCapabilities() {
-    return ToolkitCapabilities.ALL.stream()
+    return ToolkitCapability.ALL.stream()
         .filter(capability -> capability.environment() == RequiredEnvironment.WORLD)
         .toList();
   }
@@ -138,7 +142,7 @@ class ToolkitServicesTest {
   @DisplayName("Every documented capability is registered exactly once")
   void everyDocumentedCapabilityIsRegistered() {
     Assertions.assertEquals(
-        ToolkitCapabilities.ALL.stream().map(Capability::id).collect(Collectors.toSet()),
+        ToolkitCapability.ALL.stream().map(Capability::id).collect(Collectors.toSet()),
         this.services.capabilityRegistry().all().keySet());
   }
 
@@ -174,7 +178,10 @@ class ToolkitServicesTest {
             GuiTypeAction.COMMAND,
             GuiCloseAction.COMMAND,
             ReleaseAllAction.COMMAND,
-            GameCommandRunHandler.COMMAND),
+            GameCommandRunHandler.COMMAND,
+            ContractCommandHandler.COMMAND,
+            DiagnosticsCommandHandler.COMMAND,
+            SessionRotateCommandHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 
@@ -184,8 +191,8 @@ class ToolkitServicesTest {
     for (ConnectionMode connectionMode : ConnectionMode.values()) {
       int expected =
           connectionMode.hasWorld()
-              ? ToolkitCapabilities.ALL.size()
-              : ToolkitCapabilities.ALL.size() - worldBoundCapabilities().size();
+              ? ToolkitCapability.ALL.size()
+              : ToolkitCapability.ALL.size() - worldBoundCapabilities().size();
 
       Assertions.assertEquals(
           expected,
@@ -199,9 +206,9 @@ class ToolkitServicesTest {
   void onlyTargetWorldAndGameCommandNeedAWorld() {
     Assertions.assertEquals(
         List.of(
-            ToolkitCapabilities.STATE_TARGET_SELF,
-            ToolkitCapabilities.STATE_WORLD_BASIC,
-            ToolkitCapabilities.COMMAND_RUN),
+            ToolkitCapability.STATE_TARGET_SELF.capability(),
+            ToolkitCapability.STATE_WORLD_BASIC.capability(),
+            ToolkitCapability.COMMAND_RUN.capability()),
         worldBoundCapabilities());
   }
 
@@ -209,7 +216,7 @@ class ToolkitServicesTest {
   @DisplayName("A read only client registers the observing capabilities and nothing else")
   void readOnlyRegistersOnlyTheObservingCapabilities() {
     Assertions.assertEquals(
-        ToolkitCapabilities.OBSERVING.stream().map(Capability::id).collect(Collectors.toSet()),
+        ToolkitCapability.OBSERVING.stream().map(Capability::id).collect(Collectors.toSet()),
         this.readOnlyServices.capabilityRegistry().all().keySet());
   }
 

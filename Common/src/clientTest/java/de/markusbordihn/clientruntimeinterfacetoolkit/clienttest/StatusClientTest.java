@@ -24,9 +24,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -78,7 +78,7 @@ class StatusClientTest {
     Assertions.assertFalse(status.get("worldLoaded").getAsBoolean());
     Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
     Assertions.assertTrue(
-        capabilityIds(status).contains(ToolkitCapabilities.STATE_CLIENT.id()),
+        capabilityIds(status).contains(ToolkitCapability.STATE_CLIENT.capability().id()),
         "The client state capability is not offered at the main menu.");
   }
 
@@ -109,7 +109,7 @@ class StatusClientTest {
 
     Assertions.assertEquals("full", status.get("controlAccess").getAsString(), "control_access");
     Assertions.assertTrue(
-        capabilityIds(status).contains(ToolkitCapabilities.INPUT_KEY.id()),
+        capabilityIds(status).contains(ToolkitCapability.INPUT_KEY.capability().id()),
         "The key input capability is not offered to a run that drives the client.");
   }
 

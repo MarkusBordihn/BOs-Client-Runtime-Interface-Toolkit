@@ -1,0 +1,204 @@
+{
+  "status.get": {
+    "apiVersion": "1",
+    "toolkitVersion": "",
+    "minecraftVersion": "",
+    "loader": "",
+    "runtimeProfile": "test",
+    "controlAccess": "full",
+    "connectionMode": "MENU",
+    "worldLoaded": false,
+    "playerAvailable": false,
+    "capabilities": [
+      {
+        "id": "camera.look",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "capture.screenshot",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "contract",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "control.hotbar",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "control.player",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "control.release",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "diagnostics",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "events",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "gui.interact",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "input.key",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "input.mouse",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "input.text",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "session",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.bundle",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.client",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.gui",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.hotbar.self",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.inventory.self",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.player.self.basic",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.profile.self",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "state.screen",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "wait",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      }
+    ],
+    "limits": {
+      "maxTextFrameBytes": 0,
+      "maxBinaryFrameBytes": 0
+    }
+  },
+  "state.player.get": {
+    "id": "state.player.get",
+    "type": "response",
+    "command": "state.player.get",
+    "result": {
+      "sequence": 0,
+      "capturedAt": "",
+      "gameTick": null,
+      "available": false,
+      "scope": "SELF",
+      "player": null
+    }
+  },
+  "state.target.get": {
+    "id": "state.target.get",
+    "type": "error",
+    "command": "state.target.get",
+    "error": {
+      "code": "POLICY_DENIED",
+      "message": "Capability state.target.self requires environment WORLD, current connection mode is MENU."
+    }
+  },
+  "nothing.here": {
+    "id": "nothing.here",
+    "type": "error",
+    "command": "nothing.here",
+    "error": {
+      "code": "UNKNOWN_COMMAND",
+      "message": "Unknown command: nothing.here"
+    }
+  }
+}

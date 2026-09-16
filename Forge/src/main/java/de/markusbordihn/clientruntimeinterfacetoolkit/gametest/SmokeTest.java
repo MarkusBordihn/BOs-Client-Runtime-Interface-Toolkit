@@ -61,6 +61,11 @@ public class SmokeTest {
   }
 
   @GameTest(template = "gametest.3x3x3")
+  public void testContractResourceIsReadableFromTheModJar(GameTestHelper helper) {
+    ContractTestHelper.contractResourceIsReadableFromTheModJar(helper);
+  }
+
+  @GameTest(template = "gametest.3x3x3")
   public void testHotbarReportsTheSeededItems(GameTestHelper helper) {
     LocalStateTestHelper.hotbarReportsTheSeededItems(helper);
   }

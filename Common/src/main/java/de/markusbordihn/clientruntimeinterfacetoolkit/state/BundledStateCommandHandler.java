@@ -23,14 +23,13 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -38,16 +37,6 @@ import java.util.Set;
 public final class BundledStateCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "state.get";
-
-  private static final Map<StateSection, Capability> SECTION_CAPABILITIES =
-      Map.of(
-          StateSection.PLAYER, ToolkitCapabilities.STATE_PLAYER_SELF_BASIC,
-          StateSection.HOTBAR, ToolkitCapabilities.STATE_HOTBAR_SELF,
-          StateSection.INVENTORY, ToolkitCapabilities.STATE_INVENTORY_SELF,
-          StateSection.TARGET, ToolkitCapabilities.STATE_TARGET_SELF,
-          StateSection.WORLD, ToolkitCapabilities.STATE_WORLD_BASIC,
-          StateSection.SCREEN, ToolkitCapabilities.STATE_SCREEN,
-          StateSection.PROFILE, ToolkitCapabilities.STATE_PROFILE_SELF);
 
   private final RuntimeStateService runtimeStateService;
   private final LocalProfileService localProfileService;
@@ -67,7 +56,7 @@ public final class BundledStateCommandHandler implements CommandHandler {
 
   @Override
   public Capability capability() {
-    return ToolkitCapabilities.STATE_BUNDLE;
+    return ToolkitCapability.STATE_BUNDLE.capability();
   }
 
   @Override
@@ -79,7 +68,8 @@ public final class BundledStateCommandHandler implements CommandHandler {
       return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
     }
 
-    Optional<ApiError> refusal = this.refusalFor(sections, context);
+    Optional<ApiError> refusal =
+        StateSectionAccess.refusalFor(sections, this.accessPolicy, context.connectionMode());
     if (refusal.isPresent()) {
       return CommandResult.failed(refusal.get());
     }
@@ -97,18 +87,6 @@ public final class BundledStateCommandHandler implements CommandHandler {
         this.runtimeStateService
             .next()
             .thenApply(published -> CommandResult.ok(this.bundle(sections, published))));
-  }
-
-  private Optional<ApiError> refusalFor(Set<StateSection> sections, CommandContext context) {
-    for (StateSection section : sections) {
-      Optional<ApiError> refusal =
-          this.accessPolicy.refusalFor(SECTION_CAPABILITIES.get(section), context.connectionMode());
-      if (refusal.isPresent()) {
-        return refusal;
-      }
-    }
-
-    return Optional.empty();
   }
 
   private JsonObject bundle(Set<StateSection> sections, RuntimeSnapshot snapshot) {

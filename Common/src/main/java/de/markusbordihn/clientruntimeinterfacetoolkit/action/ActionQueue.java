@@ -24,11 +24,13 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Predicate;
 
 public final class ActionQueue {
 
   private final List<PendingAction> pending = new ArrayList<>();
+  private final LongAdder rejected = new LongAdder();
   private final int capacity;
 
   public ActionQueue(int capacity) {
@@ -37,6 +39,7 @@ public final class ActionQueue {
 
   public synchronized boolean offer(PendingAction action) {
     if (this.pending.size() >= this.capacity) {
+      this.rejected.increment();
       return false;
     }
     this.pending.add(action);
@@ -45,6 +48,10 @@ public final class ActionQueue {
 
   public synchronized int size() {
     return this.pending.size();
+  }
+
+  public long rejectedCount() {
+    return this.rejected.sum();
   }
 
   public synchronized List<PendingAction> select(int limit) {

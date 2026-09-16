@@ -19,9 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.capture;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Locale;
 
-public enum ImageFormat {
+public enum ImageFormat implements WireNamed {
   PNG(true, true),
   JPEG(true, false),
   WEBP(false, true),
@@ -46,6 +47,7 @@ public enum ImageFormat {
     return null;
   }
 
+  @Override
   public String wireName() {
     return this.wireName;
   }

@@ -1,0 +1,112 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.capability;
+
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityAccess.CONTROL;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityAccess.OBSERVE;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability.EXPERIMENTAL;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability.STABLE;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment.ANY;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment.WORLD;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+// The order of the constants is the order the toolkit offers them in, observing ones first, so a
+// session that reads the list top down sees what it may read before what it may drive.
+public enum ToolkitCapability {
+  STATE_CLIENT(OBSERVE),
+  STATE_BUNDLE(OBSERVE),
+  STATE_PLAYER_SELF_BASIC(OBSERVE),
+  STATE_HOTBAR_SELF(OBSERVE),
+  STATE_INVENTORY_SELF(OBSERVE),
+  STATE_TARGET_SELF(OBSERVE, WORLD),
+  STATE_WORLD_BASIC(OBSERVE, WORLD),
+  STATE_PROFILE_SELF(OBSERVE),
+  STATE_SCREEN(OBSERVE),
+  STATE_GUI(OBSERVE),
+  CAPTURE_SCREENSHOT(OBSERVE),
+  EVENTS(OBSERVE),
+  WAIT(OBSERVE),
+  CONTRACT(OBSERVE),
+  DIAGNOSTICS(OBSERVE),
+  SESSION(OBSERVE),
+  INPUT_KEY(CONTROL),
+  INPUT_TEXT(CONTROL),
+  INPUT_MOUSE(CONTROL),
+  CAMERA_LOOK(CONTROL),
+  CONTROL_PLAYER(CONTROL),
+  CONTROL_HOTBAR(CONTROL),
+  GUI_INTERACT(CONTROL),
+  CONTROL_RELEASE(CONTROL),
+  COMMAND_RUN(CONTROL, WORLD, EXPERIMENTAL);
+
+  public static final List<Capability> OBSERVING = offeredFor(OBSERVE);
+  public static final List<Capability> CONTROLLING = offeredFor(CONTROL);
+  public static final List<Capability> ALL =
+      Arrays.stream(values()).map(ToolkitCapability::capability).toList();
+  private static final String VERSION = "1.0";
+  private final CapabilityAccess access;
+  private final Capability capability;
+
+  ToolkitCapability(CapabilityAccess access) {
+    this(access, ANY, STABLE);
+  }
+
+  ToolkitCapability(CapabilityAccess access, RequiredEnvironment environment) {
+    this(access, environment, STABLE);
+  }
+
+  ToolkitCapability(
+      CapabilityAccess access, RequiredEnvironment environment, CapabilityStability stability) {
+    this.access = access;
+    this.capability =
+        new Capability(
+            this.name().toLowerCase(Locale.ROOT).replace('_', '.'),
+            VERSION,
+            stability,
+            environment,
+            SubjectScope.SELF);
+  }
+
+  public static List<Capability> forConfig(
+      ControlAccess controlAccess, boolean diagnosticsEnabled) {
+    List<Capability> offered = controlAccess == ControlAccess.NONE ? OBSERVING : ALL;
+    if (diagnosticsEnabled) {
+      return offered;
+    }
+
+    return offered.stream().filter(capability -> capability != DIAGNOSTICS.capability).toList();
+  }
+
+  private static List<Capability> offeredFor(CapabilityAccess access) {
+    return Arrays.stream(values())
+        .filter(candidate -> candidate.access == access)
+        .map(ToolkitCapability::capability)
+        .toList();
+  }
+
+  public Capability capability() {
+    return this.capability;
+  }
+}

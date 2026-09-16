@@ -45,6 +45,7 @@ class SessionDiscoveryFileTest {
   private static final String MINECRAFT_VERSION = "1.20.1";
   private static final String LOADER_NAME = "fabric";
   private static final int PORT = 25576;
+  private static final long ENDED_PROCESS_ID = Integer.MAX_VALUE;
 
   @TempDir private Path toolkitDirectory;
 
@@ -74,6 +75,8 @@ class SessionDiscoveryFileTest {
   void discoveryFileDescribesRuntime() throws IOException {
     JsonObject discovery = this.writeAndRead(SessionSecret.of("session-secret"));
 
+    Assertions.assertEquals(
+        SessionDiscoveryFile.SCHEMA_VERSION, discovery.get("schemaVersion").getAsInt());
     Assertions.assertEquals(ApiVersion.CURRENT, discovery.get("apiVersion").getAsString());
     Assertions.assertEquals(TOOLKIT_VERSION, discovery.get("toolkitVersion").getAsString());
     Assertions.assertEquals(MINECRAFT_VERSION, discovery.get("minecraftVersion").getAsString());
@@ -135,6 +138,52 @@ class SessionDiscoveryFileTest {
     Assertions.assertFalse(Files.exists(discoveryFile.path()));
 
     Assertions.assertDoesNotThrow(discoveryFile::delete);
+  }
+
+  @Test
+  @DisplayName("A discovery file of the running client survives the stale check")
+  void liveDiscoveryFileSurvivesStaleCheck() {
+    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    discoveryFile.write(PORT, SessionSecret.of("session-secret"));
+
+    Assertions.assertFalse(discoveryFile.removeIfStale());
+    Assertions.assertTrue(Files.exists(discoveryFile.path()));
+  }
+
+  @Test
+  @DisplayName("A discovery file of an ended client is removed")
+  void endedClientDiscoveryFileIsRemoved() throws IOException {
+    Assumptions.assumeTrue(
+        ProcessHandle.of(ENDED_PROCESS_ID).isEmpty(), "Process " + ENDED_PROCESS_ID + " is alive");
+    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    discoveryFile.write(PORT, SessionSecret.of("session-secret"));
+    this.replaceProcessId(discoveryFile.path());
+
+    Assertions.assertTrue(discoveryFile.removeIfStale());
+    Assertions.assertFalse(Files.exists(discoveryFile.path()));
+  }
+
+  @Test
+  @DisplayName("An unreadable discovery file is removed instead of blocking the start")
+  void unreadableDiscoveryFileIsRemoved() throws IOException {
+    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    Files.writeString(discoveryFile.path(), "not json", StandardCharsets.UTF_8);
+
+    Assertions.assertTrue(discoveryFile.removeIfStale());
+    Assertions.assertFalse(Files.exists(discoveryFile.path()));
+  }
+
+  @Test
+  @DisplayName("A missing discovery file is nothing to clean up")
+  void missingDiscoveryFileIsNothingToCleanUp() {
+    Assertions.assertFalse(new SessionDiscoveryFile(this.toolkitDirectory).removeIfStale());
+  }
+
+  private void replaceProcessId(Path file) throws IOException {
+    JsonObject discovery =
+        JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+    discovery.addProperty("pid", ENDED_PROCESS_ID);
+    Files.writeString(file, discovery.toString(), StandardCharsets.UTF_8);
   }
 
   private JsonObject writeAndRead(SessionSecret sessionSecret) throws IOException {

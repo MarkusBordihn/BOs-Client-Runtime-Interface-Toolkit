@@ -20,10 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,8 @@ class PlayerStateCommandHandlerTest {
   @DisplayName("The handler requires the basic self player state capability")
   void handlerRequiresPlayerStateCapability() {
     Assertions.assertEquals("state.player.get", PlayerStateCommandHandler.COMMAND);
-    Assertions.assertEquals(ToolkitCapabilities.STATE_PLAYER_SELF_BASIC, this.handler.capability());
+    Assertions.assertEquals(
+        ToolkitCapability.STATE_PLAYER_SELF_BASIC.capability(), this.handler.capability());
     Assertions.assertEquals(SubjectScope.SELF, this.handler.capability().scope());
   }
 

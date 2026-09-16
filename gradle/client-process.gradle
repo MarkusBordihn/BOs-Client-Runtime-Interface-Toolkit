@@ -1,0 +1,63 @@
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+ext.runsOnWindows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
+
+ext.tailOfLogFile = { File logFile, int lineCount ->
+  if (!logFile.isFile()) {
+    return "${logFile} was never written."
+  }
+
+  def lines = logFile.readLines()
+  return lines.subList(Math.max(0, lines.size() - lineCount), lines.size())
+      .join(System.lineSeparator())
+}
+
+ext.destroyProcessTree = { ProcessHandle handle ->
+  handle.descendants().forEach { descendant -> descendant.destroyForcibly() }
+  handle.destroyForcibly()
+}
+
+// ProcessHandle.destroy() is TerminateProcess on Windows, which runs neither the client stopping
+// event nor the JVM shutdown hook. taskkill without /F posts WM_CLOSE to the game window, which is
+// the same path as closing the game by hand; everywhere else destroy() sends SIGTERM.
+ext.requestProcessStop = { ProcessHandle handle ->
+  if (!project.runsOnWindows) {
+    handle.destroy()
+    return
+  }
+
+  def taskkill = new ProcessBuilder(['taskkill', '/PID', Long.toString(handle.pid())])
+  taskkill.redirectErrorStream(true)
+  taskkill.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+  taskkill.start().waitFor()
+}
+
+ext.awaitProcessExit = { ProcessHandle handle, int timeoutSeconds ->
+  try {
+    handle.onExit().get(timeoutSeconds, TimeUnit.SECONDS)
+    return true
+  } catch (TimeoutException e) {
+    return false
+  }
+}
+
+// Gradle cannot run a task in the background, and the loader run tasks assemble their command line
+// only while they execute, so the client is started by a detached Gradle build of the run task.
+ext.startDetachedClientBuild = { String scenario, File consoleLogFile ->
+  def wrapper = new File(rootProject.projectDir, project.runsOnWindows ? 'gradlew.bat' : 'gradlew')
+  def command = [
+      wrapper.absolutePath,
+      '--console=plain',
+      "${project.path}:${project.clientSmokeTestRunTask}".toString()]
+  if (!scenario.isEmpty()) {
+    command << "-Pclientruntime.testScenario=${scenario}".toString()
+  }
+
+  consoleLogFile.parentFile.mkdirs()
+  def builder = new ProcessBuilder(command)
+  builder.directory(rootProject.projectDir)
+  builder.redirectErrorStream(true)
+  builder.redirectOutput(consoleLogFile)
+  return builder.start()
+}

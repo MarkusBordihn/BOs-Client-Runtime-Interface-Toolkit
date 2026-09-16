@@ -23,16 +23,19 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateResultKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,7 +54,7 @@ class BundledStateCommandHandlerTest {
 
   private static CapabilityRegistry registry() {
     CapabilityRegistry registry = new CapabilityRegistry();
-    ToolkitCapabilities.ALL.forEach(registry::register);
+    ToolkitCapability.ALL.forEach(registry::register);
     return registry;
   }
 
@@ -63,7 +66,7 @@ class BundledStateCommandHandlerTest {
   @DisplayName("The handler requires the bundled state capability")
   void handlerRequiresBundledStateCapability() {
     Assertions.assertEquals("state.get", BundledStateCommandHandler.COMMAND);
-    Assertions.assertEquals(ToolkitCapabilities.STATE_BUNDLE, this.handler.capability());
+    Assertions.assertEquals(ToolkitCapability.STATE_BUNDLE.capability(), this.handler.capability());
     Assertions.assertEquals(SubjectScope.SELF, this.handler.capability().scope());
   }
 
@@ -87,7 +90,7 @@ class BundledStateCommandHandlerTest {
         this.result("{\"include\":[\"player\",\"hotbar\",\"target\",\"world\",\"profile\"]}");
 
     Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
-    Assertions.assertFalse(result.has("unavailable"), result.toString());
+    Assertions.assertTrue(result.getAsJsonArray("unavailable").isEmpty(), result.toString());
     Assertions.assertEquals(
         Set.of("player", "hotbar", "target", "world", "profile"),
         result.getAsJsonObject("state").keySet());
@@ -102,6 +105,22 @@ class BundledStateCommandHandlerTest {
     Assertions.assertEquals(
         Set.of("screen", "window", "cursor"),
         this.result("{\"include\":[\"screen\"]}").getAsJsonObject("state").keySet());
+  }
+
+  @Test
+  @DisplayName("Every section writes exactly the result keys the contract names")
+  void everySectionWritesTheContractedResultKeys() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    this.localProfileService.update(SnapshotFixtures.profileSource());
+
+    for (StateSection section : StateSection.values()) {
+      Assertions.assertEquals(
+          section.resultKeys().stream().map(StateResultKey::wireName).collect(Collectors.toSet()),
+          this.result("{\"include\":[\"" + section.wireName() + "\"]}")
+              .getAsJsonObject("state")
+              .keySet(),
+          section.wireName());
+    }
   }
 
   @Test

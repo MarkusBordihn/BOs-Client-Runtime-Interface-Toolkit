@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
@@ -33,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.InboundMessag
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.ResponseMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.InvalidMessageException;
@@ -67,6 +69,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
   private final Supplier<ConnectionMode> connectionMode;
   private final ToolkitConfig config;
   private final Consumer<String> sessionClosed;
+  private final Metrics metrics;
 
   public WebSocketFrameHandler(
       AuthenticationHandler authenticationHandler,
@@ -74,13 +77,15 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
       SessionRegistry sessionRegistry,
       Supplier<ConnectionMode> connectionMode,
       ToolkitConfig config,
-      Consumer<String> sessionClosed) {
+      Consumer<String> sessionClosed,
+      Metrics metrics) {
     this.authenticationHandler = authenticationHandler;
     this.commandDispatcher = commandDispatcher;
     this.sessionRegistry = sessionRegistry;
     this.connectionMode = connectionMode;
     this.config = config;
     this.sessionClosed = sessionClosed;
+    this.metrics = metrics;
   }
 
   @Override
@@ -99,6 +104,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     if (session != null) {
       this.sessionRegistry.remove(session.id());
       this.sessionClosed.accept(session.id());
+      this.metrics.sessionClosed();
     }
     super.channelInactive(context);
   }
@@ -116,6 +122,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
 
   @Override
   protected void channelRead0(ChannelHandlerContext context, TextWebSocketFrame frame) {
+    long startedAtNanos = this.metrics.nanoTime();
     Session session = context.channel().attr(ChannelSessionAttributes.SESSION).get();
     if (session == null) {
       context.close();
@@ -124,6 +131,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
 
     if (!session.isAuthenticated() && !session.tryAcquireHandshakeBudget()) {
       session.send(MessageCodec.encode(new ErrorMessage(null, null, ApiError.rateLimited())));
+      this.metrics.recordRequest(startedAtNanos, ApiErrorCode.RATE_LIMITED);
       return;
     }
 
@@ -132,11 +140,12 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
       message = MessageCodec.parse(frame.text());
     } catch (InvalidMessageException e) {
       session.send(MessageCodec.encode(new ErrorMessage(null, null, e.error())));
+      this.metrics.recordRequest(startedAtNanos, e.error().code());
       return;
     }
 
     if (message instanceof AuthenticationMessage authenticationMessage) {
-      this.handleAuthentication(session, authenticationMessage);
+      this.handleAuthentication(session, authenticationMessage, startedAtNanos);
       return;
     }
 
@@ -145,13 +154,14 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
       session.send(
           MessageCodec.encode(
               new ErrorMessage(request.id(), request.command(), ApiError.unauthorized())));
+      this.metrics.recordRequest(startedAtNanos, ApiErrorCode.UNAUTHORIZED);
       return;
     }
 
     CommandContext commandContext =
         new CommandContext(session, this.connectionMode.get(), request.id());
     CommandResult result = this.commandDispatcher.dispatch(commandContext, request);
-    this.sendResult(context.channel(), session, request, result);
+    this.sendResult(context.channel(), session, request, result, startedAtNanos);
   }
 
   private void onHandshakeComplete(ChannelHandlerContext context) {
@@ -173,10 +183,12 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
           .writeAndFlush(
               new CloseWebSocketFrame(WebSocketCloseStatus.TRY_AGAIN_LATER, "Too many sessions."))
           .addListener(future -> channel.close());
+      this.metrics.sessionRejected();
       return;
     }
 
     channel.attr(ChannelSessionAttributes.SESSION).set(session);
+    this.metrics.sessionOpened();
 
     if (Boolean.TRUE.equals(channel.attr(ChannelSessionAttributes.HEADER_AUTHENTICATED).get())) {
       session.markAuthenticated();
@@ -203,16 +215,19 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     channel.close();
   }
 
-  private void handleAuthentication(Session session, AuthenticationMessage authenticationMessage) {
+  private void handleAuthentication(
+      Session session, AuthenticationMessage authenticationMessage, long startedAtNanos) {
     if (this.authenticationHandler.matchesSecret(authenticationMessage.secret())) {
       session.markAuthenticated();
       session.send(
           MessageCodec.encode(new AuthenticationOkMessage(session.id(), ApiVersion.CURRENT)));
+      this.metrics.recordRequest(startedAtNanos, null);
       return;
     }
 
     int failures = session.recordAuthenticationFailure();
     session.send(MessageCodec.encode(new ErrorMessage(null, null, ApiError.unauthorized())));
+    this.metrics.recordRequest(startedAtNanos, ApiErrorCode.UNAUTHORIZED);
     if (this.authenticationHandler.failureLimitReached(failures)) {
       log.warn(
           "Closing session {} after {} failed authentication attempts.", session.id(), failures);
@@ -221,10 +236,15 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
   }
 
   private void sendResult(
-      Channel channel, Session session, RequestMessage request, CommandResult result) {
+      Channel channel,
+      Session session,
+      RequestMessage request,
+      CommandResult result,
+      long startedAtNanos) {
     if (result instanceof CommandResult.Ok ok) {
       session.send(
           MessageCodec.encode(new ResponseMessage(request.id(), request.command(), ok.result())));
+      this.metrics.recordRequest(startedAtNanos, null);
       return;
     }
 
@@ -233,12 +253,14 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
           MessageCodec.encode(
               new ResponseMessage(request.id(), request.command(), okWithBinaryFrame.result())));
       session.sendBinary(okWithBinaryFrame.binaryFrame());
+      this.metrics.recordRequest(startedAtNanos, null);
       return;
     }
 
     if (result instanceof CommandResult.Failed failed) {
       session.send(
           MessageCodec.encode(new ErrorMessage(request.id(), request.command(), failed.error())));
+      this.metrics.recordRequest(startedAtNanos, failed.error().code());
       return;
     }
 
@@ -248,7 +270,9 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
             channel
                 .eventLoop()
                 .execute(
-                    () -> this.completeDeferred(channel, session, request, completed, throwable)));
+                    () ->
+                        this.completeDeferred(
+                            channel, session, request, completed, throwable, startedAtNanos)));
   }
 
   private void completeDeferred(
@@ -256,15 +280,17 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
       Session session,
       RequestMessage request,
       CommandResult completed,
-      Throwable throwable) {
+      Throwable throwable,
+      long startedAtNanos) {
     if (throwable != null) {
       log.error("Deferred command {} failed.", request.command(), throwable);
       session.send(
           MessageCodec.encode(
               new ErrorMessage(request.id(), request.command(), ApiError.internal())));
+      this.metrics.recordRequest(startedAtNanos, ApiErrorCode.INTERNAL);
       return;
     }
 
-    this.sendResult(channel, session, request, completed);
+    this.sendResult(channel, session, request, completed, startedAtNanos);
   }
 }

@@ -131,6 +131,9 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  because each of them runs another command, which no list of
       #                                  command names can look into. Removing an entry is announced
       #                                  while the client starts and is yours to answer for.
+      # diagnostics_enabled              Offers diagnostics.get, which reports uptime, queue depths,
+      #                                  latency percentiles and drop counters. The answer carries no
+      #                                  addresses, player names or file paths.
       """;
 
   private ToolkitConfigLoader() {
@@ -395,6 +398,8 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         properties, ToolkitConfig.KEY_COMMAND_ALLOWLIST, defaults.commandAllowlist());
     normalizeStringList(
         properties, ToolkitConfig.KEY_COMMAND_BLOCKLIST, defaults.commandBlocklist());
+    normalizeBoolean(
+        properties, ToolkitConfig.KEY_DIAGNOSTICS_ENABLED, defaults.diagnosticsEnabled());
     return new ToolkitConfig(properties);
   }
 

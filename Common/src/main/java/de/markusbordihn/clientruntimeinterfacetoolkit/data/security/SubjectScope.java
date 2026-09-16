@@ -19,13 +19,15 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.security;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Locale;
 
-public enum SubjectScope {
+public enum SubjectScope implements WireNamed {
   SELF;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
 
+  @Override
   public String wireName() {
     return this.wireName;
   }

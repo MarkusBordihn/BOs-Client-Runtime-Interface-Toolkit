@@ -1,0 +1,151 @@
+def stoppingMarker = "Stopping ${project.mod_name} ..."
+def pauseSuppressedMarker =
+    'Disabled pauseOnLostFocus while a runtime interface session is connected.'
+def pauseRestoredPattern = /Restored pauseOnLostFocus to (\w+)\./
+def captureCostPattern =
+    /Captured the local player state over \d+ ticks after \d+ warm up ticks, / +
+        /(\d+) ns on average and (\d+) ns at worst\./
+def captureCostBudgetNanos =
+    (project.findProperty('clientruntime.captureCostBudgetNanos') ?: 150_000) as long
+
+def leftOverPauseFailure = {
+  if (!project.clientOptionsFile.isFile()) {
+    return null
+  }
+
+  def leftOverPreference = project.clientOptionsFile.readLines().findResult { line ->
+    line.startsWith('pauseOnLostFocus:') ? line.substring(line.indexOf(':') + 1) : null
+  }
+  if (leftOverPreference == null || leftOverPreference == project.vanillaPauseOnLostFocus) {
+    return null
+  }
+
+  return ("The run directory kept pauseOnLostFocus:${leftOverPreference} instead of"
+      + " ${project.vanillaPauseOnLostFocus}, so the suppressed value was persisted.").toString()
+}
+
+// Only a window close runs the game's own shutdown sequence, and only that sequence fires the loader
+// stopping event. A SIGTERM runs the JVM shutdown hooks and nothing else, so off Windows the
+// stopping event cannot be reached and is reported as unchecked instead.
+def stoppingEventFailure = { List<String> logLines ->
+  if (logLines.any { line -> line.contains(stoppingMarker) }) {
+    return null
+  }
+
+  if (!project.runsOnWindows) {
+    logger.warn("The ${project.name} client was stopped with a signal instead of a window close, so"
+        + " the loader stopping event was not checked.")
+    return null
+  }
+
+  return ("The client log has no \"${stoppingMarker}\" line, so the loader stopping event did not"
+      + " fire and only the JVM shutdown hook ran.").toString()
+}
+
+// Minecraft's log4j pattern prints the thread, not the logger, so the mod name only appears when a
+// message happens to name it. Everything the toolkit logs off the render thread runs on a netty
+// thread named after the mod id, which is the only reliable anchor.
+def errorLineFailure = { List<String> logLines ->
+  def errors = logLines.findAll { line ->
+    (line.contains(project.mod_name) || line.contains(project.mod_id)) &&
+        (line =~ /\bERROR\b|\bFATAL\b/)
+  }
+  if (errors.isEmpty()) {
+    return null
+  }
+
+  return ("The client log carries ${errors.size()} error line(s) for ${project.mod_name}:"
+      + System.lineSeparator() + errors.join(System.lineSeparator())).toString()
+}
+
+def leakedSecretFailure = { List<String> logLines ->
+  def secret = project.findProperty('clientSmokeTestSecret')
+  if (secret == null || !logLines.any { line -> line.contains(secret) }) {
+    return null
+  }
+
+  return "The session secret appears in ${project.clientGameLogFile}.".toString()
+}
+
+// A second writer of pauseOnLostFocus makes the guard record the already suppressed value and
+// restore that instead of the player preference, which the run directory then keeps.
+def focusGuardFailure = { List<String> logLines ->
+  if (!logLines.any { line -> line.contains(pauseSuppressedMarker) }) {
+    logger.warn("The ${project.name} client never suppressed pauseOnLostFocus, so the focus guard"
+        + " was not checked.")
+    return null
+  }
+
+  def restoredPreferences = logLines.findResults { line ->
+    def matcher = line =~ pauseRestoredPattern
+    return matcher.find() ? matcher.group(1) : null
+  }
+  if (restoredPreferences.isEmpty()) {
+    // A scenario run holds the guard until the client stops, so only the stopping event can release
+    // it and a signal stop never reaches that point.
+    if (!project.runsOnWindows) {
+      logger.warn("The ${project.name} client still held the focus guard when the signal arrived,"
+          + " so the restore was not checked.")
+      return null
+    }
+
+    return 'The client suppressed pauseOnLostFocus and never restored it.'
+  }
+
+  if (restoredPreferences.every { preference -> preference == project.vanillaPauseOnLostFocus }) {
+    return null
+  }
+
+  return ("The client restored pauseOnLostFocus to ${restoredPreferences.join(', ')} instead of"
+      + " ${project.vanillaPauseOnLostFocus}.").toString()
+}
+
+def captureCostFailure = { List<String> logLines ->
+  def captureCost = logLines.findResult { line ->
+    def matcher = line =~ captureCostPattern
+    return matcher.find() ? matcher : null
+  }
+  if (captureCost == null) {
+    logger.warn("The ${project.name} client captured the local player state too few times to"
+        + " summarize its cost, so the performance target was not checked.")
+    return null
+  }
+
+  def averageNanos = captureCost.group(1) as long
+  logger.lifecycle("The ${project.name} client captured the local player state in ${averageNanos} ns"
+      + " on average and ${captureCost.group(2)} ns at worst.")
+  if (averageNanos <= captureCostBudgetNanos) {
+    return null
+  }
+
+  return ("The average capture cost of ${averageNanos} ns exceeds the budget of"
+      + " ${captureCostBudgetNanos} ns.").toString()
+}
+
+ext.clientShutdownFailures = { boolean stoppedCleanly, int shutdownTimeoutSeconds ->
+  def failures = []
+
+  if (!stoppedCleanly) {
+    failures << ("The client did not exit within ${shutdownTimeoutSeconds} s after the close request"
+        + " and had to be killed.").toString()
+  }
+  if (project.clientSessionFile.isFile()) {
+    failures << "${project.clientSessionFile} still exists, the client did not remove it on stop."
+        .toString()
+  }
+  failures << leftOverPauseFailure()
+
+  if (!project.clientGameLogFile.isFile()) {
+    failures << "${project.clientGameLogFile} was never written.".toString()
+    return failures.findAll { failure -> failure != null }
+  }
+
+  def logLines = project.clientGameLogFile.readLines()
+  failures << stoppingEventFailure(logLines)
+  failures << errorLineFailure(logLines)
+  failures << leakedSecretFailure(logLines)
+  failures << focusGuardFailure(logLines)
+  failures << captureCostFailure(logLines)
+
+  return failures.findAll { failure -> failure != null }
+}

@@ -21,13 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -72,7 +72,8 @@ class ScreenshotCommandHandlerTest {
   @DisplayName("The handler requires the screenshot capture capability")
   void handlerRequiresCaptureCapability() {
     Assertions.assertEquals("capture.screenshot", ScreenshotCommandHandler.COMMAND);
-    Assertions.assertEquals(ToolkitCapabilities.CAPTURE_SCREENSHOT, this.handler.capability());
+    Assertions.assertEquals(
+        ToolkitCapability.CAPTURE_SCREENSHOT.capability(), this.handler.capability());
   }
 
   @Test

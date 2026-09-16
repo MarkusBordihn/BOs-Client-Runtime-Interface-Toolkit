@@ -23,6 +23,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiBoundsField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiSlotField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiTargetField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiWidgetField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PointField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.SlotDescriptor;
@@ -53,11 +58,11 @@ public final class GuiResponses {
     }
 
     JsonObject described = new JsonObject();
-    described.addProperty("id", target.id());
-    described.addProperty("role", target.role().wireName());
-    described.addProperty("slot", target.slotIndex());
-    described.addProperty("enabled", target.enabled());
-    described.add("bounds", describeBounds(target.bounds()));
+    described.addProperty(GuiTargetField.ID.wireName(), target.id());
+    described.addProperty(GuiTargetField.ROLE.wireName(), target.role().wireName());
+    described.addProperty(GuiTargetField.SLOT.wireName(), target.slotIndex());
+    described.addProperty(GuiTargetField.ENABLED.wireName(), target.enabled());
+    described.add(GuiTargetField.BOUNDS.wireName(), describeBounds(target.bounds()));
     return described;
   }
 
@@ -72,19 +77,20 @@ public final class GuiResponses {
 
   private static JsonObject describeWidget(WidgetDescriptor widget) {
     JsonObject described = new JsonObject();
-    described.addProperty("id", widget.id());
-    described.addProperty("role", widget.role().wireName());
-    described.addProperty("className", widget.className());
-    described.addProperty("text", widget.text());
-    described.addProperty("translationKey", widget.translationKey());
-    described.addProperty("tooltip", widget.tooltip());
-    described.addProperty("tooltipTranslationKey", widget.tooltipTranslationKey());
-    described.add("bounds", describeBounds(widget.bounds()));
-    described.addProperty("enabled", widget.enabled());
-    described.addProperty("visible", widget.visible());
-    described.addProperty("focused", widget.focused());
-    described.addProperty("hovered", widget.hovered());
-    described.addProperty("value", widget.value());
+    described.addProperty(GuiWidgetField.ID.wireName(), widget.id());
+    described.addProperty(GuiWidgetField.ROLE.wireName(), widget.role().wireName());
+    described.addProperty(GuiWidgetField.CLASS_NAME.wireName(), widget.className());
+    described.addProperty(GuiWidgetField.TEXT.wireName(), widget.text());
+    described.addProperty(GuiWidgetField.TRANSLATION_KEY.wireName(), widget.translationKey());
+    described.addProperty(GuiWidgetField.TOOLTIP.wireName(), widget.tooltip());
+    described.addProperty(
+        GuiWidgetField.TOOLTIP_TRANSLATION_KEY.wireName(), widget.tooltipTranslationKey());
+    described.add(GuiWidgetField.BOUNDS.wireName(), describeBounds(widget.bounds()));
+    described.addProperty(GuiWidgetField.ENABLED.wireName(), widget.enabled());
+    described.addProperty(GuiWidgetField.VISIBLE.wireName(), widget.visible());
+    described.addProperty(GuiWidgetField.FOCUSED.wireName(), widget.focused());
+    described.addProperty(GuiWidgetField.HOVERED.wireName(), widget.hovered());
+    described.addProperty(GuiWidgetField.VALUE.wireName(), widget.value());
     return described;
   }
 
@@ -99,23 +105,23 @@ public final class GuiResponses {
 
   private static JsonObject describeSlot(SlotDescriptor slot) {
     JsonObject described = new JsonObject();
-    described.addProperty("index", slot.index());
-    described.addProperty("active", slot.active());
-    described.add("item", StateResponses.describeItemStack(slot.item()));
+    described.addProperty(GuiSlotField.INDEX.wireName(), slot.index());
+    described.addProperty(GuiSlotField.ACTIVE.wireName(), slot.active());
+    described.add(GuiSlotField.ITEM.wireName(), StateResponses.describeItemStack(slot.item()));
     return described;
   }
 
   private static JsonObject describeBounds(WidgetBounds bounds) {
     JsonObject center = new JsonObject();
-    center.addProperty("x", bounds.centerX());
-    center.addProperty("y", bounds.centerY());
+    center.addProperty(PointField.X.wireName(), bounds.centerX());
+    center.addProperty(PointField.Y.wireName(), bounds.centerY());
 
     JsonObject described = new JsonObject();
-    described.addProperty("x", bounds.x());
-    described.addProperty("y", bounds.y());
-    described.addProperty("width", bounds.width());
-    described.addProperty("height", bounds.height());
-    described.add("center", center);
+    described.addProperty(GuiBoundsField.X.wireName(), bounds.x());
+    described.addProperty(GuiBoundsField.Y.wireName(), bounds.y());
+    described.addProperty(GuiBoundsField.WIDTH.wireName(), bounds.width());
+    described.addProperty(GuiBoundsField.HEIGHT.wireName(), bounds.height());
+    described.add(GuiBoundsField.CENTER.wireName(), center);
     return described;
   }
 }

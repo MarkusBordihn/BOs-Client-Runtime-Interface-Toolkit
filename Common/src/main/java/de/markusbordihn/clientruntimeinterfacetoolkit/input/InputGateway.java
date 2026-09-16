@@ -21,12 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 
 public interface InputGateway {
 
   InputEnvironment environment();
 
-  int resolveKeyBinding(String bindingName);
+  KeyBindingResolution resolveKeyBinding(String bindingName);
 
   void deliver(InputDelivery delivery);
 }

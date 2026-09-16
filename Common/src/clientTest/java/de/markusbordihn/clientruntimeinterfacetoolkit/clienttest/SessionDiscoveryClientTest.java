@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -47,6 +48,7 @@ class SessionDiscoveryClientTest {
   @DisplayName("TC-001 The session file describes a live client process")
   void sessionFileDescribesLiveProcess() {
     Assertions.assertTrue(Files.isRegularFile(RunningClient.sessionFile().orElseThrow()));
+    Assertions.assertEquals(SessionDiscoveryFile.SCHEMA_VERSION, this.client.schemaVersion());
     Assertions.assertTrue(ProcessHandle.of(this.client.processId()).orElseThrow().isAlive());
     Assertions.assertTrue(this.client.port() > 0);
     Assertions.assertFalse(this.client.secret().isBlank());

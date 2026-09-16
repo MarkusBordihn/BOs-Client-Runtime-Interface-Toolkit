@@ -1,0 +1,85 @@
+// A dev run opens the vanilla 854x480 window, and that is the window the tests use: a player on an
+// old monitor has to reach every widget the toolkit clicks, and a run that only asks whether a
+// button is there gains nothing from more pixels. 854x480 is 427x240 in GUI space at this scale,
+// which is the smallest GUI Minecraft renders.
+ext.developmentWindow = [width: 854, height: 480, guiScale: 2]
+
+// A 1920x1080 window is 640x360 in GUI space at this scale, the size the encoder evidence uses.
+ext.desktopWindow = [width: 1920, height: 1080, guiScale: 3]
+
+ext.vanillaPauseOnLostFocus = 'true'
+
+ext.requestedWindow = { Map window ->
+  return [
+      width: (project.findProperty('clientruntime.windowWidth') ?: window.width) as int,
+      height: (project.findProperty('clientruntime.windowHeight') ?: window.height) as int,
+      guiScale: (project.findProperty('clientruntime.guiScale') ?: window.guiScale) as int]
+}
+
+// A run directory without onboardAccessibility opens the accessibility onboarding screen instead of
+// the main menu, so the tests would never see the menu connection mode. A run that is killed before
+// the focus guard restores pauseOnLostFocus leaves the suppressed value behind, so it is pinned back.
+def writeClientOptions = { Map window ->
+  def optionsFile = project.clientOptionsFile
+  def options = optionsFile.isFile()
+      ? optionsFile.readLines().findAll { line -> line.contains(':') }.collectEntries { line ->
+          [(line.substring(0, line.indexOf(':'))): line.substring(line.indexOf(':') + 1)]
+        }
+      : [:]
+
+  options.putAll(
+      onboardAccessibility: 'false',
+      pauseOnLostFocus: project.vanillaPauseOnLostFocus,
+      overrideWidth: Integer.toString(window.width),
+      overrideHeight: Integer.toString(window.height),
+      guiScale: Integer.toString(window.guiScale))
+  optionsFile.text = options.collect { key, value -> "${key}:${value}" }
+      .join(System.lineSeparator()) + System.lineSeparator()
+}
+
+// A test run must never take the desktop mouse from whoever started it, and a later milestone must
+// not change what a run does by changing a default. The test profile pins both, and the loader
+// rewrites the rest of the file itself. `time`, `summon` and `kill` are the game commands a run
+// releases, because the world and target state tests need a day time and a test animal they set up
+// themselves; everything else stays denied.
+def pinRuntimeProfile = {
+  def toolkitPropertiesFile = project.clientToolkitPropertiesFile
+  def properties = new Properties()
+  if (toolkitPropertiesFile.isFile()) {
+    toolkitPropertiesFile.withInputStream { stream -> properties.load(stream) }
+  }
+
+  properties.setProperty('runtime_profile', 'test')
+  properties.setProperty('command_allowlist', 'time,summon,kill')
+  toolkitPropertiesFile.parentFile.mkdirs()
+  toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
+}
+
+// Forge opens the game window itself for its early loading screen and hands the finished window to
+// Minecraft, so options.txt never reaches it and the FML keys have to carry the same size. Forge
+// writes the file on its first start, so it is created here for a run directory that has none yet.
+def pinEarlyWindowSize = { Map window ->
+  def fmlConfigFile = new File(project.clientSmokeTestRunDirectory, 'config/fml.toml')
+  def pinned = [earlyWindowWidth: window.width, earlyWindowHeight: window.height]
+  def text = fmlConfigFile.isFile() ? fmlConfigFile.text : ''
+
+  pinned.each { key, value ->
+    def declaration = ~("(?m)^\\s*" + key + "\\s*=.*\$")
+    text = declaration.matcher(text).find()
+        ? declaration.matcher(text).replaceAll("${key} = ${value}")
+        : text + "${key} = ${value}" + System.lineSeparator()
+  }
+
+  fmlConfigFile.parentFile.mkdirs()
+  fmlConfigFile.text = text
+}
+
+ext.prepareClientRunDirectory = { Map window ->
+  project.clientSmokeTestRunDirectory.mkdirs()
+  writeClientOptions(window)
+  pinRuntimeProfile()
+
+  if (project.name.equalsIgnoreCase('Forge')) {
+    pinEarlyWindowSize(window)
+  }
+}

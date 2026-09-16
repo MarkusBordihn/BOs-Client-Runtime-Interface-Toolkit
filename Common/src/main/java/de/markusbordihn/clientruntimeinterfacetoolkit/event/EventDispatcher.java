@@ -31,6 +31,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.LongSupplier;
 
 public final class EventDispatcher {
@@ -39,6 +40,8 @@ public final class EventDispatcher {
 
   private final Map<String, Subscription> subscriptions = new ConcurrentHashMap<>();
   private final BlockingQueue<Subscription> ready = new LinkedBlockingQueue<>();
+  private final LongAdder delivered = new LongAdder();
+  private final LongAdder dropped = new LongAdder();
   private final LongSupplier nanoTimeSource;
   private final int queueCapacity;
   private final Thread worker;
@@ -65,6 +68,18 @@ public final class EventDispatcher {
     return !this.subscriptions.isEmpty();
   }
 
+  public int subscriberCount() {
+    return this.subscriptions.size();
+  }
+
+  public long deliveredCount() {
+    return this.delivered.sum();
+  }
+
+  public long droppedCount() {
+    return this.dropped.sum();
+  }
+
   public Set<EventName> selectedEvents() {
     Set<EventName> selected = EnumSet.noneOf(EventName.class);
     for (Subscription subscription : this.subscriptions.values()) {
@@ -78,7 +93,8 @@ public final class EventDispatcher {
     Subscription subscription =
         this.subscriptions.computeIfAbsent(
             session.id(),
-            sessionId -> new Subscription(session, events, coalesce, this.queueCapacity));
+            sessionId ->
+                new Subscription(session, events, coalesce, this.queueCapacity, this.dropped));
     subscription.resubscribe(events, coalesce);
     return subscription.events();
   }
@@ -156,6 +172,7 @@ public final class EventDispatcher {
     for (ToolkitEvent event = subscription.poll(); event != null; event = subscription.poll()) {
       if (writable) {
         session.send(EventResponses.frame(event));
+        this.delivered.increment();
         continue;
       }
       subscription.recordDrop(event);

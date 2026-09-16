@@ -34,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
@@ -121,11 +122,21 @@ public final class ActionRuntime {
           executed.actionId(),
           executed.executedAtTick(),
           published.sequence(),
-          executed.resolvedKeyName());
+          executed.resolvedKeyName(),
+          executed.keySharedWith());
     }
 
     return ActionResponses.accepted(
         executed.actionId(), executed.executedAtTick(), published.sequence());
+  }
+
+  private static ClientAction withResolvedKeyCode(
+      ClientAction action, KeyBindingResolution keyBinding) {
+    if (keyBinding == null) {
+      return action;
+    }
+
+    return ((KeyInputAction) action).withKeyCode(keyBinding.keyCode());
   }
 
   public CommandResult submit(CommandContext context, ClientAction action) {
@@ -178,6 +189,14 @@ public final class ActionRuntime {
     return !this.awaitingPublication.isEmpty();
   }
 
+  public int queueDepth() {
+    return this.queue.size();
+  }
+
+  public long rejectedCount() {
+    return this.queue.rejectedCount();
+  }
+
   public RuntimeSnapshot applyVirtualCursor(RuntimeSnapshot snapshot) {
     CursorSnapshot cursor = this.virtualCursor.position();
     if (cursor == null) {
@@ -221,7 +240,8 @@ public final class ActionRuntime {
       pending.fail(refusal.get());
       return;
     }
-    ClientAction action = this.withResolvedKeyBinding(pending.action());
+    KeyBindingResolution keyBinding = this.resolveKeyBinding(pending.action());
+    ClientAction action = withResolvedKeyCode(pending.action(), keyBinding);
     InputPlan plan =
         InputRouter.route(
             action,
@@ -251,15 +271,16 @@ public final class ActionRuntime {
             action instanceof GuiAction,
             plan.target(),
             resolvedKeyName(action),
+            keyBinding == null ? List.of() : keyBinding.sharedWith(),
             pending.future()));
   }
 
-  private ClientAction withResolvedKeyBinding(ClientAction action) {
+  private KeyBindingResolution resolveKeyBinding(ClientAction action) {
     if (!(action instanceof KeyInputAction keyInput) || keyInput.keySource() != KeySource.BINDING) {
-      return action;
+      return null;
     }
 
-    return keyInput.withKeyCode(this.gateway.resolveKeyBinding(keyInput.keyName()));
+    return this.gateway.resolveKeyBinding(keyInput.keyName());
   }
 
   private GuiSnapshot inspectedGui(ClientAction action) {
@@ -307,5 +328,6 @@ public final class ActionRuntime {
       boolean guiAction,
       GuiTarget target,
       String resolvedKeyName,
+      List<String> keySharedWith,
       CompletableFuture<CommandResult> future) {}
 }

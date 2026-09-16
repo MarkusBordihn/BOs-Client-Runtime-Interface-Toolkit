@@ -51,6 +51,15 @@ public final class StateSectionParser {
     return sections;
   }
 
+  public static Set<StateSection> parseOptional(JsonObject params) {
+    JsonElement value = params.get(PARAM_INCLUDE);
+    if (value == null || value.isJsonNull()) {
+      return Set.of();
+    }
+
+    return parse(params);
+  }
+
   private static StateSection section(JsonElement entry) {
     if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
       StateSection section = WireNamed.fromWireName(StateSection.class, entry.getAsString());

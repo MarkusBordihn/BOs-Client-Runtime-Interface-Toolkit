@@ -20,7 +20,25 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.HotbarField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.InventoryField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemStackField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.MovementField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PlayerField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RotationField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ScreenField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.SkinTextureField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.TargetField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.VitalsField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WindowField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WorldField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
@@ -34,6 +52,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateResultKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
@@ -47,39 +66,39 @@ public final class StateResponses {
 
   public static JsonObject player(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.playerAvailable());
-    result.add("player", describePlayer(snapshot.player()));
+    add(result, StateResultKey.PLAYER, describePlayer(snapshot.player()));
     return result;
   }
 
   public static JsonObject hotbar(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.hotbar() != null);
-    result.add("hotbar", describeHotbar(snapshot.hotbar()));
+    add(result, StateResultKey.HOTBAR, describeHotbar(snapshot.hotbar()));
     return result;
   }
 
   public static JsonObject inventory(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.inventory() != null);
-    result.add("inventory", describeInventory(snapshot.inventory()));
+    add(result, StateResultKey.INVENTORY, describeInventory(snapshot.inventory()));
     return result;
   }
 
   public static JsonObject target(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.target() != null);
-    result.add("target", describeTarget(snapshot.target()));
+    add(result, StateResultKey.TARGET, describeTarget(snapshot.target()));
     return result;
   }
 
   public static JsonObject world(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.world() != null);
-    result.add("world", describeWorld(snapshot.world()));
+    add(result, StateResultKey.WORLD, describeWorld(snapshot.world()));
     return result;
   }
 
   public static JsonObject screen(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.sequence() > 0);
-    result.add("screen", describeScreen(snapshot.screen()));
-    result.add("window", describeWindow(snapshot.window()));
-    result.add("cursor", describeCursor(snapshot.cursor()));
+    add(result, StateResultKey.SCREEN, describeScreen(snapshot.screen()));
+    add(result, StateResultKey.WINDOW, describeWindow(snapshot.window()));
+    add(result, StateResultKey.CURSOR, describeCursor(snapshot.cursor()));
     return result;
   }
 
@@ -90,45 +109,61 @@ public final class StateResponses {
     if (profile != null && profile.texturesPending()) {
       result.addProperty("pending", true);
     }
-    result.add("profile", describeProfile(profile));
+    add(result, StateResultKey.PROFILE, describeProfile(profile));
     return result;
   }
 
   public static JsonObject bundle(
       Set<StateSection> sections, RuntimeSnapshot snapshot, ProfileSnapshot profile) {
+    JsonArray unavailable = unavailableSections(sections, snapshot, profile);
+    JsonObject result = envelope(snapshot, unavailable.isEmpty());
+    result.add("state", sections(sections, snapshot, profile));
+    result.add("unavailable", unavailable);
+    return result;
+  }
+
+  public static JsonObject sections(
+      Set<StateSection> sections, RuntimeSnapshot snapshot, ProfileSnapshot profile) {
     JsonObject state = new JsonObject();
-    JsonArray unavailable = new JsonArray();
     for (StateSection section : sections) {
       addSection(state, section, snapshot, profile);
+    }
+
+    return state;
+  }
+
+  public static JsonArray unavailableSections(
+      Set<StateSection> sections, RuntimeSnapshot snapshot, ProfileSnapshot profile) {
+    JsonArray unavailable = new JsonArray();
+    for (StateSection section : sections) {
       if (!available(section, snapshot, profile)) {
         unavailable.add(section.wireName());
       }
     }
 
-    JsonObject result = envelope(snapshot, unavailable.isEmpty());
-    result.add("state", state);
-    if (!unavailable.isEmpty()) {
-      result.add("unavailable", unavailable);
-    }
-
-    return result;
+    return unavailable;
   }
 
   private static void addSection(
       JsonObject state, StateSection section, RuntimeSnapshot snapshot, ProfileSnapshot profile) {
     switch (section) {
-      case PLAYER -> state.add("player", describePlayer(snapshot.player()));
-      case HOTBAR -> state.add("hotbar", describeHotbar(snapshot.hotbar()));
-      case INVENTORY -> state.add("inventory", describeInventory(snapshot.inventory()));
-      case TARGET -> state.add("target", describeTarget(snapshot.target()));
-      case WORLD -> state.add("world", describeWorld(snapshot.world()));
+      case PLAYER -> add(state, StateResultKey.PLAYER, describePlayer(snapshot.player()));
+      case HOTBAR -> add(state, StateResultKey.HOTBAR, describeHotbar(snapshot.hotbar()));
+      case INVENTORY ->
+          add(state, StateResultKey.INVENTORY, describeInventory(snapshot.inventory()));
+      case TARGET -> add(state, StateResultKey.TARGET, describeTarget(snapshot.target()));
+      case WORLD -> add(state, StateResultKey.WORLD, describeWorld(snapshot.world()));
       case SCREEN -> {
-        state.add("screen", describeScreen(snapshot.screen()));
-        state.add("window", describeWindow(snapshot.window()));
-        state.add("cursor", describeCursor(snapshot.cursor()));
+        add(state, StateResultKey.SCREEN, describeScreen(snapshot.screen()));
+        add(state, StateResultKey.WINDOW, describeWindow(snapshot.window()));
+        add(state, StateResultKey.CURSOR, describeCursor(snapshot.cursor()));
       }
-      case PROFILE -> state.add("profile", describeProfile(profile));
+      case PROFILE -> add(state, StateResultKey.PROFILE, describeProfile(profile));
     }
+  }
+
+  private static void add(JsonObject state, StateResultKey key, JsonElement value) {
+    state.add(key.wireName(), value);
   }
 
   private static boolean available(
@@ -160,48 +195,49 @@ public final class StateResponses {
     }
 
     JsonObject described = new JsonObject();
-    described.add("position", describePosition(player.position()));
-    described.add("rotation", describeRotation(player.rotation()));
-    described.add("vitals", describeVitals(player.vitals()));
-    described.add("movement", describeMovement(player.movement()));
-    described.addProperty("dimension", player.dimension());
+    described.add(PlayerField.POSITION.wireName(), describePosition(player.position()));
+    described.add(PlayerField.ROTATION.wireName(), describeRotation(player.rotation()));
+    described.add(PlayerField.VITALS.wireName(), describeVitals(player.vitals()));
+    described.add(PlayerField.MOVEMENT.wireName(), describeMovement(player.movement()));
+    described.addProperty(PlayerField.DIMENSION.wireName(), player.dimension());
     described.addProperty(
-        "gameMode", player.gameMode() == null ? null : player.gameMode().wireName());
+        PlayerField.GAME_MODE.wireName(),
+        player.gameMode() == null ? null : player.gameMode().wireName());
     return described;
   }
 
   public static JsonObject describePosition(PositionSnapshot position) {
     JsonObject described = new JsonObject();
-    described.addProperty("x", position.x());
-    described.addProperty("y", position.y());
-    described.addProperty("z", position.z());
+    described.addProperty(PositionField.X.wireName(), position.x());
+    described.addProperty(PositionField.Y.wireName(), position.y());
+    described.addProperty(PositionField.Z.wireName(), position.z());
     return described;
   }
 
   private static JsonObject describeRotation(RotationSnapshot rotation) {
     JsonObject described = new JsonObject();
-    described.addProperty("yaw", rotation.yaw());
-    described.addProperty("pitch", rotation.pitch());
+    described.addProperty(RotationField.YAW.wireName(), rotation.yaw());
+    described.addProperty(RotationField.PITCH.wireName(), rotation.pitch());
     return described;
   }
 
   public static JsonObject describeVitals(VitalsSnapshot vitals) {
     JsonObject described = new JsonObject();
-    described.addProperty("health", vitals.health());
-    described.addProperty("maxHealth", vitals.maxHealth());
-    described.addProperty("absorption", vitals.absorption());
-    described.addProperty("food", vitals.food());
-    described.addProperty("armor", vitals.armor());
+    described.addProperty(VitalsField.HEALTH.wireName(), vitals.health());
+    described.addProperty(VitalsField.MAX_HEALTH.wireName(), vitals.maxHealth());
+    described.addProperty(VitalsField.ABSORPTION.wireName(), vitals.absorption());
+    described.addProperty(VitalsField.FOOD.wireName(), vitals.food());
+    described.addProperty(VitalsField.ARMOR.wireName(), vitals.armor());
     return described;
   }
 
   public static JsonObject describeMovement(MovementSnapshot movement) {
     JsonObject described = new JsonObject();
-    described.addProperty("moving", movement.moving());
-    described.addProperty("sprinting", movement.sprinting());
-    described.addProperty("sneaking", movement.sneaking());
-    described.addProperty("swimming", movement.swimming());
-    described.addProperty("onGround", movement.onGround());
+    described.addProperty(MovementField.MOVING.wireName(), movement.moving());
+    described.addProperty(MovementField.SPRINTING.wireName(), movement.sprinting());
+    described.addProperty(MovementField.SNEAKING.wireName(), movement.sneaking());
+    described.addProperty(MovementField.SWIMMING.wireName(), movement.swimming());
+    described.addProperty(MovementField.ON_GROUND.wireName(), movement.onGround());
     return described;
   }
 
@@ -216,8 +252,8 @@ public final class StateResponses {
     }
 
     JsonObject described = new JsonObject();
-    described.addProperty("selectedSlot", hotbar.selectedSlot());
-    described.add("slots", slots);
+    described.addProperty(HotbarField.SELECTED_SLOT.wireName(), hotbar.selectedSlot());
+    described.add(HotbarField.SLOTS.wireName(), slots);
     return described;
   }
 
@@ -232,9 +268,9 @@ public final class StateResponses {
     }
 
     JsonObject described = new JsonObject();
-    described.addProperty("selectedSlot", inventory.selectedSlot());
-    described.add("slots", slots);
-    described.add("cursor", describeItemStack(inventory.cursor()));
+    described.addProperty(InventoryField.SELECTED_SLOT.wireName(), inventory.selectedSlot());
+    described.add(InventoryField.SLOTS.wireName(), slots);
+    described.add(InventoryField.CURSOR.wireName(), describeItemStack(inventory.cursor()));
     return described;
   }
 
@@ -244,16 +280,16 @@ public final class StateResponses {
     }
 
     JsonObject described = new JsonObject();
-    described.addProperty("type", target.kind().wireName());
+    described.addProperty(TargetField.TYPE.wireName(), target.kind().wireName());
     if (target instanceof TargetSnapshot.Block block) {
-      described.addProperty("id", block.id());
-      described.add("position", describeBlockPosition(block.position()));
-      described.addProperty("side", block.side().wireName());
-      described.addProperty("distance", block.distance());
+      described.addProperty(TargetField.ID.wireName(), block.id());
+      described.add(TargetField.POSITION.wireName(), describeBlockPosition(block.position()));
+      described.addProperty(TargetField.SIDE.wireName(), block.side().wireName());
+      described.addProperty(TargetField.DISTANCE.wireName(), block.distance());
     } else if (target instanceof TargetSnapshot.Entity entity) {
-      described.addProperty("id", entity.id());
-      described.add("position", describePosition(entity.position()));
-      described.addProperty("distance", entity.distance());
+      described.addProperty(TargetField.ID.wireName(), entity.id());
+      described.add(TargetField.POSITION.wireName(), describePosition(entity.position()));
+      described.addProperty(TargetField.DISTANCE.wireName(), entity.distance());
     }
 
     return described;
@@ -265,14 +301,15 @@ public final class StateResponses {
     }
 
     JsonObject described = new JsonObject();
-    described.addProperty("dimension", world.dimension());
-    described.addProperty("dayTime", world.dayTime());
-    described.addProperty("gameTime", world.gameTime());
-    described.addProperty("raining", world.raining());
-    described.addProperty("thundering", world.thundering());
-    described.addProperty("difficulty", world.difficulty().wireName());
-    described.addProperty("hardcore", world.hardcore());
-    described.add("spawnPosition", describeBlockPosition(world.spawnPosition()));
+    described.addProperty(WorldField.DIMENSION.wireName(), world.dimension());
+    described.addProperty(WorldField.DAY_TIME.wireName(), world.dayTime());
+    described.addProperty(WorldField.GAME_TIME.wireName(), world.gameTime());
+    described.addProperty(WorldField.RAINING.wireName(), world.raining());
+    described.addProperty(WorldField.THUNDERING.wireName(), world.thundering());
+    described.addProperty(WorldField.DIFFICULTY.wireName(), world.difficulty().wireName());
+    described.addProperty(WorldField.HARDCORE.wireName(), world.hardcore());
+    described.add(
+        WorldField.SPAWN_POSITION.wireName(), describeBlockPosition(world.spawnPosition()));
     return described;
   }
 
@@ -282,57 +319,57 @@ public final class StateResponses {
     }
 
     JsonObject described = new JsonObject();
-    described.addProperty("x", position.x());
-    described.addProperty("y", position.y());
-    described.addProperty("z", position.z());
+    described.addProperty(BlockPositionField.X.wireName(), position.x());
+    described.addProperty(BlockPositionField.Y.wireName(), position.y());
+    described.addProperty(BlockPositionField.Z.wireName(), position.z());
     return described;
   }
 
   public static JsonObject describeItemStack(ItemStackSnapshot slot) {
     JsonObject described = new JsonObject();
-    described.addProperty("slot", slot.slot());
-    described.addProperty("item", slot.item());
-    described.addProperty("count", slot.count());
-    described.addProperty("displayName", slot.displayName());
-    described.addProperty("damage", slot.damage());
-    described.addProperty("maxDamage", slot.maxDamage());
+    described.addProperty(ItemStackField.SLOT.wireName(), slot.slot());
+    described.addProperty(ItemStackField.ITEM.wireName(), slot.item());
+    described.addProperty(ItemStackField.COUNT.wireName(), slot.count());
+    described.addProperty(ItemStackField.DISPLAY_NAME.wireName(), slot.displayName());
+    described.addProperty(ItemStackField.DAMAGE.wireName(), slot.damage());
+    described.addProperty(ItemStackField.MAX_DAMAGE.wireName(), slot.maxDamage());
     return described;
   }
 
   public static JsonObject describeScreen(ScreenSnapshot screen) {
     JsonObject described = new JsonObject();
-    described.addProperty("open", screen.open());
+    described.addProperty(ScreenField.OPEN.wireName(), screen.open());
     if (!screen.open()) {
       return described;
     }
 
-    described.addProperty("className", screen.className());
-    described.addProperty("id", screen.id());
-    described.addProperty("title", screen.title());
-    described.addProperty("titleKey", screen.titleKey());
-    described.addProperty("isPauseScreen", screen.pauseScreen());
-    described.addProperty("isContainerScreen", screen.containerScreen());
+    described.addProperty(ScreenField.CLASS_NAME.wireName(), screen.className());
+    described.addProperty(ScreenField.ID.wireName(), screen.id());
+    described.addProperty(ScreenField.TITLE.wireName(), screen.title());
+    described.addProperty(ScreenField.TITLE_KEY.wireName(), screen.titleKey());
+    described.addProperty(ScreenField.IS_PAUSE_SCREEN.wireName(), screen.pauseScreen());
+    described.addProperty(ScreenField.IS_CONTAINER_SCREEN.wireName(), screen.containerScreen());
     return described;
   }
 
   private static JsonObject describeWindow(WindowSnapshot window) {
     JsonObject described = new JsonObject();
-    described.addProperty("width", window.width());
-    described.addProperty("height", window.height());
-    described.addProperty("guiScale", window.guiScale());
-    described.addProperty("guiWidth", window.guiWidth());
-    described.addProperty("guiHeight", window.guiHeight());
-    described.addProperty("focused", window.focused());
-    described.addProperty("minimized", window.minimized());
-    described.addProperty("mouseGrabbed", window.mouseGrabbed());
+    described.addProperty(WindowField.WIDTH.wireName(), window.width());
+    described.addProperty(WindowField.HEIGHT.wireName(), window.height());
+    described.addProperty(WindowField.GUI_SCALE.wireName(), window.guiScale());
+    described.addProperty(WindowField.GUI_WIDTH.wireName(), window.guiWidth());
+    described.addProperty(WindowField.GUI_HEIGHT.wireName(), window.guiHeight());
+    described.addProperty(WindowField.FOCUSED.wireName(), window.focused());
+    described.addProperty(WindowField.MINIMIZED.wireName(), window.minimized());
+    described.addProperty(WindowField.MOUSE_GRABBED.wireName(), window.mouseGrabbed());
     return described;
   }
 
   private static JsonObject describeCursor(CursorSnapshot cursor) {
     JsonObject described = new JsonObject();
-    described.addProperty("x", cursor.x());
-    described.addProperty("y", cursor.y());
-    described.addProperty("space", cursor.space().wireName());
+    described.addProperty(CursorField.X.wireName(), cursor.x());
+    described.addProperty(CursorField.Y.wireName(), cursor.y());
+    described.addProperty(CursorField.SPACE.wireName(), cursor.space().wireName());
     return described;
   }
 
@@ -342,17 +379,18 @@ public final class StateResponses {
     }
 
     JsonObject skin = new JsonObject();
-    skin.addProperty("url", profile.skin().url());
-    skin.addProperty("model", profile.skin().model().wireName());
+    skin.addProperty(SkinTextureField.URL.wireName(), profile.skin().url());
+    skin.addProperty(SkinTextureField.MODEL.wireName(), profile.skin().model().wireName());
 
     JsonObject cape = new JsonObject();
-    cape.addProperty("url", profile.cape().url());
+    cape.addProperty(CapeTextureField.URL.wireName(), profile.cape().url());
 
     JsonObject described = new JsonObject();
-    described.addProperty("name", profile.name());
-    described.addProperty("uuid", profile.uuid() == null ? null : profile.uuid().toString());
-    described.add("skin", skin);
-    described.add("cape", cape);
+    described.addProperty(ProfileField.NAME.wireName(), profile.name());
+    described.addProperty(
+        ProfileField.UUID.wireName(), profile.uuid() == null ? null : profile.uuid().toString());
+    described.add(ProfileField.SKIN.wireName(), skin);
+    described.add(ProfileField.CAPE.wireName(), cape);
     return described;
   }
 }

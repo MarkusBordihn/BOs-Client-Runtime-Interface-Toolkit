@@ -20,10 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,8 @@ class HotbarStateCommandHandlerTest {
   @DisplayName("The handler requires the self hotbar capability")
   void handlerRequiresHotbarCapability() {
     Assertions.assertEquals("state.hotbar.get", HotbarStateCommandHandler.COMMAND);
-    Assertions.assertEquals(ToolkitCapabilities.STATE_HOTBAR_SELF, this.handler.capability());
+    Assertions.assertEquals(
+        ToolkitCapability.STATE_HOTBAR_SELF.capability(), this.handler.capability());
   }
 
   @Test

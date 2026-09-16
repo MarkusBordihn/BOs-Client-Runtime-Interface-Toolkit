@@ -23,18 +23,32 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 import java.util.Locale;
+import java.util.Set;
 
 public final class WaitResponses {
 
   private WaitResponses() {}
 
-  public static JsonObject satisfied(long sequence, long elapsedMillis) {
+  public static JsonObject satisfied(
+      RuntimeSnapshot snapshot,
+      long elapsedMillis,
+      Set<StateSection> include,
+      ProfileSnapshot profile) {
     JsonObject result = new JsonObject();
     result.addProperty("satisfied", true);
-    result.addProperty("sequence", sequence);
+    result.addProperty("sequence", snapshot.sequence());
     result.addProperty("elapsedMillis", elapsedMillis);
+    if (!include.isEmpty()) {
+      result.addProperty("capturedAt", snapshot.capturedAt().toString());
+      result.add("state", StateResponses.sections(include, snapshot, profile));
+      result.add("unavailable", StateResponses.unavailableSections(include, snapshot, profile));
+    }
+
     return result;
   }
 

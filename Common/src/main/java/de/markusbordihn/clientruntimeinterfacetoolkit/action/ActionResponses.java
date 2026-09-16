@@ -19,11 +19,13 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
+import java.util.List;
 
 public final class ActionResponses {
 
@@ -39,9 +41,16 @@ public final class ActionResponses {
   }
 
   public static JsonObject keyAccepted(
-      String actionId, Long executedAtTick, long sequenceAfter, String keyName) {
+      String actionId,
+      Long executedAtTick,
+      long sequenceAfter,
+      String keyName,
+      List<String> keySharedWith) {
     JsonObject result = accepted(actionId, executedAtTick, sequenceAfter);
     result.addProperty("key", keyName);
+    JsonArray sharedWith = new JsonArray();
+    keySharedWith.forEach(sharedWith::add);
+    result.add("keySharedWith", sharedWith);
     return result;
   }
 

@@ -65,6 +65,7 @@ public final class ToolkitConfig {
   public static final String KEY_COMMAND_RUN_ENABLED = "command_run_enabled";
   public static final String KEY_COMMAND_ALLOWLIST = "command_allowlist";
   public static final String KEY_COMMAND_BLOCKLIST = "command_blocklist";
+  public static final String KEY_DIAGNOSTICS_ENABLED = "diagnostics_enabled";
 
   public static final List<String> DEFAULT_COMMAND_BLOCKLIST =
       List.of(
@@ -122,6 +123,7 @@ public final class ToolkitConfig {
     values.put(KEY_COMMAND_RUN_ENABLED, "true");
     values.put(KEY_COMMAND_ALLOWLIST, "");
     values.put(KEY_COMMAND_BLOCKLIST, String.join(",", DEFAULT_COMMAND_BLOCKLIST));
+    values.put(KEY_DIAGNOSTICS_ENABLED, "true");
     return Collections.unmodifiableMap(values);
   }
 
@@ -232,6 +234,10 @@ public final class ToolkitConfig {
 
   public List<String> commandBlocklist() {
     return this.commandRoots(KEY_COMMAND_BLOCKLIST);
+  }
+
+  public boolean diagnosticsEnabled() {
+    return Boolean.parseBoolean(this.value(KEY_DIAGNOSTICS_ENABLED));
   }
 
   public boolean isLoopbackBindAddress() {

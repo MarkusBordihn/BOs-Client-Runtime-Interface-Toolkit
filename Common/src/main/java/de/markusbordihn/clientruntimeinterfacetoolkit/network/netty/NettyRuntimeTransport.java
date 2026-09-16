@@ -21,8 +21,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusHandler;
@@ -64,6 +66,8 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
   private final AuthenticationHandler authenticationHandler;
   private final CommandDispatcher commandDispatcher;
   private final StatusHandler statusHandler;
+  private final ContractCatalog contractCatalog;
+  private final Metrics metrics;
   private final Supplier<ConnectionMode> connectionMode;
   private final Consumer<String> sessionClosed;
   private final SessionRegistry sessionRegistry = new SessionRegistry();
@@ -77,6 +81,8 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
       AuthenticationHandler authenticationHandler,
       CommandDispatcher commandDispatcher,
       StatusHandler statusHandler,
+      ContractCatalog contractCatalog,
+      Metrics metrics,
       Supplier<ConnectionMode> connectionMode,
       Consumer<String> sessionClosed) {
     this.config = Objects.requireNonNull(config, "config");
@@ -84,6 +90,8 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
         Objects.requireNonNull(authenticationHandler, "authenticationHandler");
     this.commandDispatcher = Objects.requireNonNull(commandDispatcher, "commandDispatcher");
     this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
+    this.contractCatalog = Objects.requireNonNull(contractCatalog, "contractCatalog");
+    this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.connectionMode = Objects.requireNonNull(connectionMode, "connectionMode");
     this.sessionClosed = Objects.requireNonNull(sessionClosed, "sessionClosed");
     this.httpRateLimiter =
@@ -119,11 +127,12 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
     }
 
     log.info(
-        "Runtime interface listening on {}:{} (WebSocket {}, status {}).",
+        "Runtime interface listening on {}:{} (WebSocket {}, status {}, contract {}).",
         this.config.bindAddress(),
         this.boundPort(),
-        HttpStatusHandler.WEBSOCKET_PATH,
-        HttpStatusHandler.STATUS_PATH);
+        HttpEndpointHandler.WEBSOCKET_PATH,
+        HttpEndpointHandler.STATUS_PATH,
+        HttpEndpointHandler.CONTRACT_PATH);
   }
 
   @Override
@@ -177,16 +186,18 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   new LoopbackHostPolicy(channel.localAddress().getPort()),
                   NettyRuntimeTransport.this.config))
           .addLast(
-              new HttpStatusHandler(
+              new HttpEndpointHandler(
                   NettyRuntimeTransport.this.statusHandler,
+                  NettyRuntimeTransport.this.contractCatalog,
                   NettyRuntimeTransport.this.authenticationHandler,
                   NettyRuntimeTransport.this.connectionMode,
-                  NettyRuntimeTransport.this.httpRateLimiter))
+                  NettyRuntimeTransport.this.httpRateLimiter,
+                  NettyRuntimeTransport.this.metrics))
           .addLast(
               new UpgradeAuthenticationHandler(NettyRuntimeTransport.this.authenticationHandler))
           .addLast(
               new WebSocketServerProtocolHandler(
-                  HttpStatusHandler.WEBSOCKET_PATH, null, false, MAX_WEBSOCKET_FRAME_SIZE))
+                  HttpEndpointHandler.WEBSOCKET_PATH, null, false, MAX_WEBSOCKET_FRAME_SIZE))
           .addLast(
               new WebSocketFrameHandler(
                   NettyRuntimeTransport.this.authenticationHandler,
@@ -194,7 +205,8 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   NettyRuntimeTransport.this.sessionRegistry,
                   NettyRuntimeTransport.this.connectionMode,
                   NettyRuntimeTransport.this.config,
-                  NettyRuntimeTransport.this.sessionClosed));
+                  NettyRuntimeTransport.this.sessionClosed,
+                  NettyRuntimeTransport.this.metrics));
     }
   }
 }

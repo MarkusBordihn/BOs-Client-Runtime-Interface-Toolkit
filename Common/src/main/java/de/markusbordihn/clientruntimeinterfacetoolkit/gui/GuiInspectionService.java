@@ -31,7 +31,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -41,12 +44,15 @@ public final class GuiInspectionService {
   public static final String TASK_NAME = "state.gui.get";
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  private static final long WORKER_SHUTDOWN_TIMEOUT_MILLIS = 2000L;
 
   private final ClientTaskExecutor clientTaskExecutor;
   private final RuntimeStateService runtimeStateService;
   private final ScreenInspector screenInspector;
   private final int maxDepth;
   private final int maxWidgets;
+  private final ExecutorService responseWorker =
+      Executors.newSingleThreadExecutor(GuiInspectionService::responseWorkerThread);
 
   public GuiInspectionService(
       ToolkitConfig config,
@@ -58,6 +64,12 @@ public final class GuiInspectionService {
     this.screenInspector = screenInspector;
     this.maxDepth = config.guiMaxDepth();
     this.maxWidgets = config.guiMaxWidgets();
+  }
+
+  private static Thread responseWorkerThread(Runnable body) {
+    Thread worker = new Thread(body, Constants.MOD_ID + "-gui-worker");
+    worker.setDaemon(true);
+    return worker;
   }
 
   private static ApiError failureOf(Throwable throwable) {
@@ -97,10 +109,19 @@ public final class GuiInspectionService {
         this.clientTaskExecutor
             .submit(
                 ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.screenInspector.inspect(query))
-            .thenApply(this::describe)
+            .thenApplyAsync(this::describe, this.responseWorker)
             .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
 
     return CommandResult.deferred(result);
+  }
+
+  public void stop() {
+    this.responseWorker.shutdownNow();
+    try {
+      this.responseWorker.awaitTermination(WORKER_SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private CommandResult describe(GuiSnapshot gui) {

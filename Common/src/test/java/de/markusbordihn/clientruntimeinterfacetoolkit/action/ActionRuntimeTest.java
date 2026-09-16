@@ -39,6 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
@@ -185,7 +186,25 @@ class ActionRuntimeTest {
 
     JsonObject result = CommandFixtures.resultOf(answer.join());
     Assertions.assertEquals(CHAT_KEY_NAME, result.get("key").getAsString());
+    Assertions.assertTrue(result.getAsJsonArray("keySharedWith").isEmpty(), result.toString());
     Assertions.assertNotEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("Names the other bindings that sit on the same key")
+  void namesTheBindingsSharingTheKey() {
+    this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.glfwCodeOf(CHAT_KEY_NAME));
+    this.gateway.bindKey("command", KeyNames.glfwCodeOf(CHAT_KEY_NAME));
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, PRESS_CHAT_BINDING));
+
+    runtime.drain();
+    runtime.completePublished(published(3L));
+
+    JsonObject result = CommandFixtures.resultOf(answer.join());
+    Assertions.assertEquals(
+        "command", result.getAsJsonArray("keySharedWith").get(0).getAsString(), result.toString());
   }
 
   @Test
@@ -446,8 +465,20 @@ class ActionRuntimeTest {
     }
 
     @Override
-    public int resolveKeyBinding(String bindingName) {
-      return this.boundKeyCodes.getOrDefault(bindingName, KeyNames.UNKNOWN_GLFW_KEY_CODE);
+    public KeyBindingResolution resolveKeyBinding(String bindingName) {
+      int keyCode = this.boundKeyCodes.getOrDefault(bindingName, KeyNames.UNKNOWN_GLFW_KEY_CODE);
+      return new KeyBindingResolution(keyCode, this.sharedBindings(bindingName, keyCode));
+    }
+
+    private List<String> sharedBindings(String bindingName, int keyCode) {
+      if (keyCode == KeyNames.UNKNOWN_GLFW_KEY_CODE) {
+        return List.of();
+      }
+
+      return this.boundKeyCodes.entrySet().stream()
+          .filter(bound -> !bound.getKey().equals(bindingName) && bound.getValue() == keyCode)
+          .map(Map.Entry::getKey)
+          .toList();
     }
 
     @Override

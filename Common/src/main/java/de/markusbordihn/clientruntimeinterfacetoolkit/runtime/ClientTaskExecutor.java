@@ -33,14 +33,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.LongSupplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-/**
- * Queue capacity, drain budget and deadline are fixed rather than configurable: they bound work on
- * the client and render threads, where a user-supplied value could stall the game.
- */
 public final class ClientTaskExecutor {
 
   public static final int QUEUE_CAPACITY = 64;
@@ -51,6 +48,8 @@ public final class ClientTaskExecutor {
 
   private final Map<ThreadAffinity, BlockingQueue<PendingTask<?>>> queues =
       new EnumMap<>(ThreadAffinity.class);
+  private final LongAdder rejected = new LongAdder();
+  private final LongAdder timeouts = new LongAdder();
   private final LongSupplier nanoTimeSource;
 
   public ClientTaskExecutor() {
@@ -75,6 +74,7 @@ public final class ClientTaskExecutor {
         new PendingTask<>(name, this.nanoTimeSource.getAsLong() + deadlineNanos, body, future);
 
     if (!this.queues.get(affinity).offer(task)) {
+      this.rejected.increment();
       future.completeExceptionally(
           new RejectedExecutionException(
               "Task queue " + affinity + " is full at " + QUEUE_CAPACITY + " tasks."));
@@ -92,7 +92,9 @@ public final class ClientTaskExecutor {
     long drainUntilNanos = this.nanoTimeSource.getAsLong() + DRAIN_BUDGET_NANOS;
     PendingTask<?> task;
     while ((task = queue.poll()) != null) {
-      task.run(this.nanoTimeSource.getAsLong());
+      if (!this.expire(task, this.nanoTimeSource.getAsLong())) {
+        task.run();
+      }
       if (this.nanoTimeSource.getAsLong() >= drainUntilNanos) {
         return;
       }
@@ -101,7 +103,28 @@ public final class ClientTaskExecutor {
 
   public void expireOverdue() {
     long nowNanos = this.nanoTimeSource.getAsLong();
-    this.queues.values().forEach(queue -> queue.removeIf(task -> task.expire(nowNanos)));
+    this.queues.values().forEach(queue -> queue.removeIf(task -> this.expire(task, nowNanos)));
+  }
+
+  public int queueDepth(ThreadAffinity affinity) {
+    return this.queues.get(affinity).size();
+  }
+
+  public long rejectedCount() {
+    return this.rejected.sum();
+  }
+
+  public long timeoutCount() {
+    return this.timeouts.sum();
+  }
+
+  private boolean expire(PendingTask<?> task, long nowNanos) {
+    if (!task.expire(nowNanos)) {
+      return false;
+    }
+
+    this.timeouts.increment();
+    return true;
   }
 
   public void cancelAll() {
@@ -124,11 +147,7 @@ public final class ClientTaskExecutor {
       return true;
     }
 
-    private void run(long nowNanos) {
-      if (this.expire(nowNanos)) {
-        return;
-      }
-
+    private void run() {
       try {
         this.future.complete(this.body.call());
       } catch (Throwable throwable) {

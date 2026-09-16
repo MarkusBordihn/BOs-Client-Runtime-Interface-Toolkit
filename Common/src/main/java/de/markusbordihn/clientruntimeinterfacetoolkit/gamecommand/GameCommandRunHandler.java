@@ -24,10 +24,10 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitCapabilities;
 import java.util.Objects;
 
 public final class GameCommandRunHandler implements CommandHandler {
@@ -53,7 +53,7 @@ public final class GameCommandRunHandler implements CommandHandler {
 
   @Override
   public Capability capability() {
-    return ToolkitCapabilities.COMMAND_RUN;
+    return ToolkitCapability.COMMAND_RUN.capability();
   }
 
   @Override
