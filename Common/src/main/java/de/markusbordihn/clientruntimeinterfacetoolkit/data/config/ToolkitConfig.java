@@ -66,6 +66,9 @@ public final class ToolkitConfig {
   public static final String KEY_COMMAND_ALLOWLIST = "command_allowlist";
   public static final String KEY_COMMAND_BLOCKLIST = "command_blocklist";
   public static final String KEY_DIAGNOSTICS_ENABLED = "diagnostics_enabled";
+  public static final String KEY_EVIDENCE_ENABLED = "evidence_enabled";
+  public static final String KEY_EVIDENCE_KEEP_RUNS = "evidence_keep_runs";
+  public static final String KEY_EVIDENCE_SNAPSHOT_RING_SIZE = "evidence_snapshot_ring_size";
 
   public static final List<String> DEFAULT_COMMAND_BLOCKLIST =
       List.of(
@@ -124,6 +127,9 @@ public final class ToolkitConfig {
     values.put(KEY_COMMAND_ALLOWLIST, "");
     values.put(KEY_COMMAND_BLOCKLIST, String.join(",", DEFAULT_COMMAND_BLOCKLIST));
     values.put(KEY_DIAGNOSTICS_ENABLED, "true");
+    values.put(KEY_EVIDENCE_ENABLED, "true");
+    values.put(KEY_EVIDENCE_KEEP_RUNS, "20");
+    values.put(KEY_EVIDENCE_SNAPSHOT_RING_SIZE, "200");
     return Collections.unmodifiableMap(values);
   }
 
@@ -238,6 +244,18 @@ public final class ToolkitConfig {
 
   public boolean diagnosticsEnabled() {
     return Boolean.parseBoolean(this.value(KEY_DIAGNOSTICS_ENABLED));
+  }
+
+  public boolean evidenceEnabled() {
+    return Boolean.parseBoolean(this.value(KEY_EVIDENCE_ENABLED));
+  }
+
+  public int evidenceKeepRuns() {
+    return this.intValue(KEY_EVIDENCE_KEEP_RUNS);
+  }
+
+  public int evidenceSnapshotRingSize() {
+    return this.intValue(KEY_EVIDENCE_SNAPSHOT_RING_SIZE);
   }
 
   public boolean isLoopbackBindAddress() {

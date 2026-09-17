@@ -219,6 +219,10 @@ public final class InputRouter {
         .forEach(
             codePoint ->
                 deliveries.add(new InputDelivery.ScreenCharacter(codePoint, NO_MODIFIERS)));
+    if (action.submit()) {
+      deliveries.add(screenKey(ENTER_KEY_CODE, true));
+      deliveries.add(screenKey(ENTER_KEY_CODE, false));
+    }
 
     return InputPlan.of(deliveries);
   }
@@ -466,7 +470,7 @@ public final class InputRouter {
     for (KeyModifier modifier : action.modifiers()) {
       deliveries.add(
           new InputDelivery.ScreenKey(
-              KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, NO_MODIFIERS, false));
+              KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, modifiers, false));
     }
 
     return InputPlan.of(deliveries)

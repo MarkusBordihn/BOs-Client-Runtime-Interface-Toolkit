@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionEvaluat
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
@@ -30,12 +31,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
@@ -57,6 +61,7 @@ public final class WaitService {
   private final LocalProfileService localProfileService;
   private final CaptureSchedule captureSchedule;
   private final ScreenInspector screenInspector;
+  private final ClientTaskExecutor clientTaskExecutor;
   private final GuiQuery screenQuery;
   private final LongSupplier nanoTimeSource;
   private final int maxTimeoutMillis;
@@ -69,13 +74,15 @@ public final class WaitService {
       RuntimeStateService runtimeStateService,
       LocalProfileService localProfileService,
       CaptureSchedule captureSchedule,
-      ScreenInspector screenInspector) {
+      ScreenInspector screenInspector,
+      ClientTaskExecutor clientTaskExecutor) {
     this(
         config,
         runtimeStateService,
         localProfileService,
         captureSchedule,
         screenInspector,
+        clientTaskExecutor,
         System::nanoTime);
   }
 
@@ -85,14 +92,32 @@ public final class WaitService {
       LocalProfileService localProfileService,
       CaptureSchedule captureSchedule,
       ScreenInspector screenInspector,
+      ClientTaskExecutor clientTaskExecutor,
       LongSupplier nanoTimeSource) {
     this.runtimeStateService = runtimeStateService;
     this.localProfileService = localProfileService;
     this.captureSchedule = captureSchedule;
     this.screenInspector = screenInspector;
+    this.clientTaskExecutor = clientTaskExecutor;
     this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
     this.maxTimeoutMillis = config.waitMaxTimeoutMillis();
     this.nanoTimeSource = nanoTimeSource;
+  }
+
+  private static ConditionSet withResolvedTicks(ConditionSet conditions, long sequence) {
+    if (conditions.conditions().stream().noneMatch(StateCondition.TicksElapsed.class::isInstance)) {
+      return conditions;
+    }
+    List<StateCondition> resolved = new ArrayList<>(conditions.conditions().size());
+    for (StateCondition condition : conditions.conditions()) {
+      if (condition instanceof StateCondition.TicksElapsed ticksElapsed) {
+        resolved.add(new StateCondition.SequenceAbove(sequence + ticksElapsed.ticks() - 1));
+      } else {
+        resolved.add(condition);
+      }
+    }
+
+    return new ConditionSet(resolved, conditions.requireAll());
   }
 
   public int maxTimeoutMillis() {
@@ -125,12 +150,13 @@ public final class WaitService {
       return CommandResult.failed(
           ApiError.capabilityUnavailable("wait, no screen inspector is installed"));
     }
-    if (include.contains(StateSection.INVENTORY)) {
+    if (include.contains(StateSection.INVENTORY) || conditions.requiresInventory()) {
       this.captureSchedule.markInventoryRead();
     }
     RuntimeSnapshot snapshot = this.runtimeStateService.published();
-    if (!conditions.requiresScreenInspection()
-        && ConditionEvaluator.satisfied(conditions, snapshot, null, Set.of())) {
+    ConditionSet resolved = withResolvedTicks(conditions, snapshot.sequence());
+    if (!resolved.requiresScreenInspection()
+        && ConditionEvaluator.satisfied(resolved, snapshot, null, Set.of(), this.context())) {
       return CommandResult.ok(
           WaitResponses.satisfied(snapshot, 0L, include, this.localProfileService.latest()));
     }
@@ -144,7 +170,7 @@ public final class WaitService {
     this.pending.add(
         new PendingWait(
             context.session().id(),
-            conditions,
+            resolved,
             include,
             snapshot.sequence(),
             now,
@@ -164,11 +190,12 @@ public final class WaitService {
     while (waits.hasNext()) {
       PendingWait wait = waits.next();
       events.forEach(wait::recordEvent);
-      if (wait.include().contains(StateSection.INVENTORY)) {
+      if (wait.include().contains(StateSection.INVENTORY)
+          || wait.conditions().requiresInventory()) {
         this.captureSchedule.markInventoryRead();
       }
       if (ConditionEvaluator.satisfied(
-          wait.conditions(), published, screen, wait.receivedEvents())) {
+          wait.conditions(), published, screen, wait.receivedEvents(), this.context())) {
         wait.complete(published, this.localProfileService.latest(), now);
         waits.remove();
       }
@@ -207,6 +234,12 @@ public final class WaitService {
       wait.fail(ApiError.capabilityUnavailable("wait, the toolkit is stopping"));
     }
     this.pending.clear();
+  }
+
+  private ConditionContext context() {
+    return new ConditionContext(
+        this.runtimeStateService.screenStableSince(),
+        this.clientTaskExecutor.queueDepth(ThreadAffinity.CLIENT_TICK));
   }
 
   private int pendingFor(String sessionId) {

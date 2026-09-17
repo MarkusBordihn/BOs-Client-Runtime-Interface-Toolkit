@@ -41,7 +41,13 @@ public enum WaitConditionField implements ShapeField {
   HEALTH_AT_LEAST(of(NUMBER).optional()),
   WIDGET_PRESENT(object(ShapeName.WAIT_WIDGET).optional()),
   EVENT_RECEIVED(eventReceived()),
-  DIMENSION(of(STRING).optional());
+  DIMENSION(of(STRING).optional()),
+  HOTBAR_SLOT(of(INTEGER).optional()),
+  TARGET_BLOCK(object(ShapeName.WAIT_TARGET_BLOCK).optional()),
+  DAY_TIME_WITHIN(object(ShapeName.WAIT_DAY_TIME).optional()),
+  ITEM_IN_SLOT(object(ShapeName.WAIT_ITEM_SLOT).optional()),
+  TICKS_ELAPSED(of(INTEGER).optional()),
+  SETTLED(object(ShapeName.WAIT_SETTLE).optional());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WAIT_CONDITION, values());
 

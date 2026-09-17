@@ -52,10 +52,7 @@ class WorldStateClientTest {
   private static final double DOWNWARD_PITCH_DEGREES = 90.0d;
   private static final double UPWARD_PITCH_DEGREES = -90.0d;
   private static final double MAXIMUM_REACH_BLOCKS = 6.0d;
-  // The animal stands two blocks ahead and is 1.4 blocks tall, the eyes are 1.62 blocks up. A ray
-  // this steep meets its body after 1.6 blocks and the flat ground only after 4.4, so the animal is
-  // always the nearer hit.
-  private static final double ANIMAL_PITCH_DEGREES = 20.0d;
+  private static final double ANIMAL_BEFORE_GROUND_PITCH_DEGREES = 20.0d;
   private static final String ANIMAL_ENTITY_ID = "minecraft:cow";
   private static final String ANIMAL_TAG = "clientruntimetargetanimal";
   private static final String SUMMON_ANIMAL_COMMAND =
@@ -163,7 +160,7 @@ class WorldStateClientTest {
       this.closeOpenScreen(webSocket);
       this.runGameCommand(webSocket, SUMMON_ANIMAL_COMMAND);
       try {
-        this.look(webSocket, ANIMAL_PITCH_DEGREES);
+        this.look(webSocket, ANIMAL_BEFORE_GROUND_PITCH_DEGREES);
 
         JsonObject target =
             this.awaitTarget(

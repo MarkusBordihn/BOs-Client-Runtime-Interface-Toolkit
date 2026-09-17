@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.network;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,15 +30,22 @@ public final class Session {
 
   private final String id;
   private final Channel channel;
+  private final String origin;
   private final RequestRateLimiter requestLimiter;
   private final RequestRateLimiter handshakeLimiter;
   private final AtomicInteger authenticationFailures = new AtomicInteger();
 
   private volatile boolean authenticated;
+  private volatile SessionAccessScope accessScope = SessionAccessScope.FULL;
 
   public Session(String id, Channel channel, RequestRateLimiter requestLimiter) {
+    this(id, channel, null, requestLimiter);
+  }
+
+  public Session(String id, Channel channel, String origin, RequestRateLimiter requestLimiter) {
     this.id = Objects.requireNonNull(id, "id");
     this.channel = Objects.requireNonNull(channel, "channel");
+    this.origin = origin;
     this.requestLimiter = Objects.requireNonNull(requestLimiter, "requestLimiter");
     this.handshakeLimiter =
         new RequestRateLimiter(
@@ -48,11 +56,24 @@ public final class Session {
     return this.id;
   }
 
+  public String origin() {
+    return this.origin;
+  }
+
+  public SessionAccessScope accessScope() {
+    return this.accessScope;
+  }
+
   public boolean isAuthenticated() {
     return this.authenticated;
   }
 
   public void markAuthenticated() {
+    this.markAuthenticated(SessionAccessScope.FULL);
+  }
+
+  public void markAuthenticated(SessionAccessScope scope) {
+    this.accessScope = Objects.requireNonNull(scope, "scope");
     this.authenticated = true;
     this.authenticationFailures.set(0);
   }
@@ -87,7 +108,15 @@ public final class Session {
 
   @Override
   public String toString() {
-    return "Session[" + this.id + ", authenticated=" + this.authenticated + "]";
+    return "Session["
+        + this.id
+        + ", authenticated="
+        + this.authenticated
+        + ", accessScope="
+        + this.accessScope
+        + ", origin="
+        + this.origin
+        + "]";
   }
 
   /** Keeps the network implementation out of the command and security packages. */

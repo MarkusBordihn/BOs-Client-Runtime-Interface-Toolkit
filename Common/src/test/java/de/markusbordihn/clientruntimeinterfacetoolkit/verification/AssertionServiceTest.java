@@ -1,0 +1,170 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
+
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class AssertionServiceTest {
+
+  private static final String SESSION_ID = "s1";
+  private final CommandContext context =
+      CommandFixtures.context(SESSION_ID, ConnectionMode.SINGLEPLAYER);
+  private final RuntimeStateService runtimeStateService = new RuntimeStateService();
+  private final CaptureSchedule captureSchedule = new CaptureSchedule();
+  private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
+  @TempDir private Path gameDirectory;
+  private RunService runService;
+  private AssertionService assertionService;
+
+  @BeforeEach
+  void createService() throws IOException {
+    Path evidenceDirectory =
+        Files.createDirectories(
+            this.gameDirectory
+                .resolve("config")
+                .resolve("client_runtime_interface_toolkit")
+                .resolve(EvidenceWriter.DIRECTORY_NAME));
+    this.runService =
+        new RunService(
+            ToolkitConfig.DEFAULT,
+            this.runtimeStateService,
+            new EvidenceWriter(evidenceDirectory, this.gameDirectory, null, 20),
+            () -> CompletableFuture.completedFuture(new byte[0]));
+    this.assertionService =
+        new AssertionService(
+            ToolkitConfig.DEFAULT,
+            this.runtimeStateService,
+            this.clientTaskExecutor,
+            this.captureSchedule,
+            null,
+            this.runService);
+  }
+
+  @AfterEach
+  void stopService() {
+    this.runService.stop();
+  }
+
+  @Test
+  @DisplayName("A condition that watches a span of time is refused")
+  void conditionWatchingASpanOfTimeIsRefused() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+
+    for (StateCondition condition :
+        List.<StateCondition>of(
+            new StateCondition.Settled(5L),
+            new StateCondition.TicksElapsed(5L),
+            new StateCondition.EventReceived(Set.of(EventName.SCREEN_CHANGED)))) {
+      CommandResult result = this.assertionService.evaluate(this.context, this.all(condition));
+
+      Assertions.assertInstanceOf(CommandResult.Failed.class, result);
+      Assertions.assertEquals(
+          ApiErrorCode.INVALID_PARAMS, ((CommandResult.Failed) result).error().code());
+      Assertions.assertEquals(
+          "assert.state reads the current state only, eventReceived, ticksElapsed and settled need"
+              + " wait.until.",
+          ((CommandResult.Failed) result).error().message());
+    }
+  }
+
+  @Test
+  @DisplayName("A condition on an inventory slot waits for the next capture with an inventory")
+  void inventoryConditionWaitsForTheNextCapture() {
+    this.runtimeStateService.publish(
+        SnapshotFixtures.snapshot(
+            SnapshotFixtures.SEQUENCE,
+            ConnectionMode.SINGLEPLAYER,
+            SnapshotFixtures.player(),
+            SnapshotFixtures.hotbar(),
+            SnapshotFixtures.containerScreen()));
+
+    CommandResult result =
+        this.assertionService.evaluate(
+            this.context, this.all(new StateCondition.ItemInSlot(13, "minecraft:cobblestone", 42)));
+
+    Assertions.assertTrue(this.captureSchedule.inventoryDemanded(Set.of(), Set.of()));
+
+    CompletableFuture<CommandResult> deferred =
+        Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
+    Assertions.assertFalse(deferred.isDone());
+
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+
+    JsonObject answer =
+        Assertions.assertInstanceOf(CommandResult.Ok.class, deferred.join())
+            .result()
+            .getAsJsonObject();
+    Assertions.assertTrue(answer.get("passed").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A condition on a hotbar slot is answered without an inventory")
+  void hotbarConditionIsAnsweredWithoutAnInventory() {
+    this.runtimeStateService.publish(
+        SnapshotFixtures.snapshot(
+            SnapshotFixtures.SEQUENCE,
+            ConnectionMode.SINGLEPLAYER,
+            SnapshotFixtures.player(),
+            SnapshotFixtures.hotbar(),
+            SnapshotFixtures.containerScreen()));
+
+    CommandResult result =
+        this.assertionService.evaluate(
+            this.context, this.all(new StateCondition.ItemInSlot(0, "minecraft:stone_sword", 1)));
+
+    Assertions.assertFalse(this.captureSchedule.inventoryDemanded(Set.of(), Set.of()));
+    Assertions.assertTrue(
+        Assertions.assertInstanceOf(CommandResult.Ok.class, result)
+            .result()
+            .getAsJsonObject()
+            .get("passed")
+            .getAsBoolean());
+  }
+
+  private ConditionSet all(StateCondition condition) {
+    return new ConditionSet(List.of(condition), true);
+  }
+}

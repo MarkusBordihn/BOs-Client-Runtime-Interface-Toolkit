@@ -30,4 +30,12 @@ public record ConditionSet(List<StateCondition> conditions, boolean requireAll) 
   public boolean requiresScreenInspection() {
     return this.conditions.stream().anyMatch(StateCondition::requiresScreenInspection);
   }
+
+  public boolean requiresInventory() {
+    return this.conditions.stream().anyMatch(StateCondition::requiresInventory);
+  }
+
+  public boolean requiresObservation() {
+    return this.conditions.stream().anyMatch(StateCondition::requiresObservation);
+  }
 }

@@ -19,16 +19,28 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOutcome;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class ConditionEvaluator {
 
@@ -38,9 +50,10 @@ public final class ConditionEvaluator {
       ConditionSet conditions,
       RuntimeSnapshot snapshot,
       GuiSnapshot gui,
-      Set<EventName> receivedEvents) {
+      Set<EventName> receivedEvents,
+      ConditionContext context) {
     for (StateCondition condition : conditions.conditions()) {
-      boolean matched = matches(condition, snapshot, gui, receivedEvents);
+      boolean matched = matches(condition, snapshot, gui, receivedEvents, context);
       if (matched != conditions.requireAll()) {
         return matched;
       }
@@ -49,11 +62,198 @@ public final class ConditionEvaluator {
     return conditions.requireAll();
   }
 
+  public static List<ConditionOutcome> inspect(
+      ConditionSet conditions,
+      RuntimeSnapshot snapshot,
+      GuiSnapshot gui,
+      Set<EventName> receivedEvents,
+      ConditionContext context) {
+    List<ConditionOutcome> outcomes = new ArrayList<>(conditions.conditions().size());
+    for (StateCondition condition : conditions.conditions()) {
+      outcomes.add(outcome(condition, snapshot, gui, receivedEvents, context));
+    }
+
+    return List.copyOf(outcomes);
+  }
+
+  private static ConditionOutcome outcome(
+      StateCondition condition,
+      RuntimeSnapshot snapshot,
+      GuiSnapshot gui,
+      Set<EventName> receivedEvents,
+      ConditionContext context) {
+    boolean matched = matches(condition, snapshot, gui, receivedEvents, context);
+    if (condition instanceof StateCondition.SequenceAbove sequenceAbove) {
+      return new ConditionOutcome(
+          WaitConditionField.SEQUENCE_ABOVE.wireName(),
+          "above " + sequenceAbove.sequence(),
+          Long.toString(snapshot.sequence()),
+          matched);
+    }
+    if (condition instanceof StateCondition.ScreenIs screenIs) {
+      return new ConditionOutcome(
+          WaitConditionField.SCREEN.wireName(),
+          screenIs.id(),
+          describeScreen(snapshot.screen()),
+          matched);
+    }
+    if (condition instanceof StateCondition.WorldLoaded worldLoaded) {
+      return new ConditionOutcome(
+          WaitConditionField.WORLD_LOADED.wireName(),
+          Boolean.toString(worldLoaded.loaded()),
+          Boolean.toString(snapshot.connectionMode().hasWorld()),
+          matched);
+    }
+    if (condition instanceof StateCondition.PlayerAvailable playerAvailable) {
+      return new ConditionOutcome(
+          WaitConditionField.PLAYER_AVAILABLE.wireName(),
+          Boolean.toString(playerAvailable.available()),
+          Boolean.toString(snapshot.playerAvailable()),
+          matched);
+    }
+    if (condition instanceof StateCondition.PositionWithin positionWithin) {
+      return new ConditionOutcome(
+          WaitConditionField.POSITION_WITHIN.wireName(),
+          describePosition(positionWithin.center()) + " within " + positionWithin.radius(),
+          snapshot.playerAvailable()
+              ? describePosition(snapshot.player().position())
+              : ConditionOutcome.UNKNOWN,
+          matched);
+    }
+    if (condition instanceof StateCondition.HealthAtLeast healthAtLeast) {
+      return new ConditionOutcome(
+          WaitConditionField.HEALTH_AT_LEAST.wireName(),
+          "at least " + describeHealth(healthAtLeast.health()),
+          snapshot.playerAvailable()
+              ? describeHealth(snapshot.player().vitals().health())
+              : ConditionOutcome.UNKNOWN,
+          matched);
+    }
+    if (condition instanceof StateCondition.WidgetPresent widgetPresent) {
+      return new ConditionOutcome(
+          WaitConditionField.WIDGET_PRESENT.wireName(),
+          describeWidget(widgetPresent),
+          describeWidgets(gui, matched),
+          matched);
+    }
+    if (condition instanceof StateCondition.EventReceived eventReceived) {
+      return new ConditionOutcome(
+          WaitConditionField.EVENT_RECEIVED.wireName(),
+          describeEvents(eventReceived.events()),
+          describeEvents(receivedEvents),
+          matched);
+    }
+    if (condition instanceof StateCondition.DimensionIs dimensionIs) {
+      return new ConditionOutcome(
+          WaitConditionField.DIMENSION.wireName(),
+          dimensionIs.id(),
+          snapshot.world() == null ? ConditionOutcome.UNKNOWN : snapshot.world().dimension(),
+          matched);
+    }
+    if (condition instanceof StateCondition.HotbarSlotIs hotbarSlotIs) {
+      return new ConditionOutcome(
+          WaitConditionField.HOTBAR_SLOT.wireName(),
+          Integer.toString(hotbarSlotIs.slot()),
+          snapshot.hotbar() == null
+              ? ConditionOutcome.UNKNOWN
+              : Integer.toString(snapshot.hotbar().selectedSlot()),
+          matched);
+    }
+    if (condition instanceof StateCondition.TargetBlockIs targetBlockIs) {
+      return new ConditionOutcome(
+          WaitConditionField.TARGET_BLOCK.wireName(),
+          describeTargetBlock(targetBlockIs.id(), targetBlockIs.position()),
+          describeTarget(snapshot.target()),
+          matched);
+    }
+    if (condition instanceof StateCondition.DayTimeWithin dayTimeWithin) {
+      return new ConditionOutcome(
+          WaitConditionField.DAY_TIME_WITHIN.wireName(),
+          dayTimeWithin.fromTick() + " to " + dayTimeWithin.toTick(),
+          snapshot.world() == null
+              ? ConditionOutcome.UNKNOWN
+              : Long.toString(dayTimeOf(snapshot.world())),
+          matched);
+    }
+    if (condition instanceof StateCondition.ItemInSlot itemInSlot) {
+      return new ConditionOutcome(
+          WaitConditionField.ITEM_IN_SLOT.wireName(),
+          describeExpectedItem(itemInSlot),
+          describeItem(stackOf(itemInSlot.slot(), snapshot)),
+          matched);
+    }
+    if (condition instanceof StateCondition.Settled settled) {
+      return new ConditionOutcome(
+          WaitConditionField.SETTLED.wireName(),
+          settled.ticks() + " ticks",
+          (snapshot.sequence() - context.screenStableSince())
+              + " ticks with "
+              + context.clientQueueDepth()
+              + " queued tasks",
+          matched);
+    }
+
+    throw new IllegalStateException("Unknown condition: " + condition);
+  }
+
+  private static String describeScreen(ScreenSnapshot screen) {
+    return screen.open() ? screen.id() : StateCondition.NO_SCREEN;
+  }
+
+  private static String describePosition(PositionSnapshot position) {
+    return String.format(Locale.ROOT, "%.2f %.2f %.2f", position.x(), position.y(), position.z());
+  }
+
+  private static String describeHealth(float health) {
+    return String.format(Locale.ROOT, "%.2f", health);
+  }
+
+  private static String describeWidget(StateCondition.WidgetPresent widgetPresent) {
+    StringBuilder description = new StringBuilder(48);
+    if (widgetPresent.text() != null) {
+      description.append("text ").append(widgetPresent.text());
+    }
+    if (widgetPresent.translationKey() != null) {
+      if (!description.isEmpty()) {
+        description.append(" and ");
+      }
+      description.append("translationKey ").append(widgetPresent.translationKey());
+    }
+
+    return description.toString();
+  }
+
+  private static String describeWidgets(GuiSnapshot gui, boolean matched) {
+    if (gui == null) {
+      return ConditionOutcome.UNKNOWN;
+    }
+    if (matched) {
+      return "present";
+    }
+    int visible = 0;
+    for (WidgetDescriptor widget : gui.widgets()) {
+      if (widget.visible()) {
+        visible++;
+      }
+    }
+
+    return "absent among " + visible + " visible widgets";
+  }
+
+  private static String describeEvents(Set<EventName> events) {
+    if (events.isEmpty()) {
+      return ConditionOutcome.NONE;
+    }
+
+    return events.stream().map(EventName::wireName).sorted().collect(Collectors.joining(", "));
+  }
+
   private static boolean matches(
       StateCondition condition,
       RuntimeSnapshot snapshot,
       GuiSnapshot gui,
-      Set<EventName> receivedEvents) {
+      Set<EventName> receivedEvents,
+      ConditionContext context) {
     if (condition instanceof StateCondition.SequenceAbove sequenceAbove) {
       return snapshot.sequence() > sequenceAbove.sequence();
     }
@@ -82,8 +282,106 @@ public final class ConditionEvaluator {
     if (condition instanceof StateCondition.DimensionIs dimensionIs) {
       return snapshot.world() != null && dimensionIs.id().equals(snapshot.world().dimension());
     }
+    if (condition instanceof StateCondition.HotbarSlotIs hotbarSlotIs) {
+      return snapshot.hotbar() != null && snapshot.hotbar().selectedSlot() == hotbarSlotIs.slot();
+    }
+    if (condition instanceof StateCondition.TargetBlockIs targetBlockIs) {
+      return targetMatches(targetBlockIs, snapshot.target());
+    }
+    if (condition instanceof StateCondition.DayTimeWithin dayTimeWithin) {
+      return snapshot.world() != null && withinDay(dayTimeWithin, dayTimeOf(snapshot.world()));
+    }
+    if (condition instanceof StateCondition.ItemInSlot itemInSlot) {
+      return itemMatches(itemInSlot, stackOf(itemInSlot.slot(), snapshot));
+    }
+    if (condition instanceof StateCondition.Settled settled) {
+      return context.clientQueueDepth() == 0
+          && snapshot.sequence() - context.screenStableSince() >= settled.ticks();
+    }
+    if (condition instanceof StateCondition.TicksElapsed) {
+      throw new IllegalStateException(
+          "A ticksElapsed condition is rewritten into a sequence when the wait is submitted.");
+    }
 
-    return false;
+    throw new IllegalStateException("Unknown condition: " + condition);
+  }
+
+  private static boolean targetMatches(
+      StateCondition.TargetBlockIs targetBlockIs, TargetSnapshot target) {
+    if (!(target instanceof TargetSnapshot.Block block)) {
+      return false;
+    }
+    if (targetBlockIs.id() != null && !targetBlockIs.id().equals(block.id())) {
+      return false;
+    }
+
+    return targetBlockIs.position() == null || targetBlockIs.position().equals(block.position());
+  }
+
+  private static boolean withinDay(StateCondition.DayTimeWithin dayTimeWithin, long dayTime) {
+    if (dayTimeWithin.wrapsAroundMidnight()) {
+      return dayTime >= dayTimeWithin.fromTick() || dayTime <= dayTimeWithin.toTick();
+    }
+
+    return dayTime >= dayTimeWithin.fromTick() && dayTime <= dayTimeWithin.toTick();
+  }
+
+  private static boolean itemMatches(
+      StateCondition.ItemInSlot itemInSlot, ItemStackSnapshot stack) {
+    if (stack == null || !itemInSlot.item().equals(stack.item())) {
+      return false;
+    }
+
+    return itemInSlot.count() == null || itemInSlot.count() == stack.count();
+  }
+
+  private static ItemStackSnapshot stackOf(int slot, RuntimeSnapshot snapshot) {
+    if (slot == InventorySnapshot.CURSOR_SLOT) {
+      return snapshot.inventory() == null ? null : snapshot.inventory().cursor();
+    }
+    if (snapshot.hotbar() != null && slot < snapshot.hotbar().slots().size()) {
+      return snapshot.hotbar().slots().get(slot);
+    }
+    if (snapshot.inventory() == null) {
+      return null;
+    }
+
+    return snapshot.inventory().slots().get(slot);
+  }
+
+  private static long dayTimeOf(WorldSnapshot world) {
+    return Math.floorMod(world.dayTime(), WorldSnapshot.TICKS_PER_DAY);
+  }
+
+  private static String describeTargetBlock(String id, BlockPositionSnapshot position) {
+    if (position == null) {
+      return id;
+    }
+    String describedPosition = position.x() + " " + position.y() + " " + position.z();
+
+    return id == null ? describedPosition : id + " at " + describedPosition;
+  }
+
+  private static String describeTarget(TargetSnapshot target) {
+    if (target instanceof TargetSnapshot.Block block) {
+      return describeTargetBlock(block.id(), block.position());
+    }
+
+    return target == null ? ConditionOutcome.UNKNOWN : target.kind().wireName();
+  }
+
+  private static String describeExpectedItem(StateCondition.ItemInSlot itemInSlot) {
+    String described = itemInSlot.item() + " in slot " + itemInSlot.slot();
+
+    return itemInSlot.count() == null ? described : described + " with count " + itemInSlot.count();
+  }
+
+  private static String describeItem(ItemStackSnapshot stack) {
+    if (stack == null) {
+      return ConditionOutcome.UNKNOWN;
+    }
+
+    return stack.item() + " with count " + stack.count();
   }
 
   private static boolean screenMatches(StateCondition.ScreenIs screenIs, ScreenSnapshot screen) {

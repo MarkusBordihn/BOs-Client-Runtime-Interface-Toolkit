@@ -22,6 +22,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime;
 public enum ControlOverlayBanner {
   NONE,
   CONTROL_ACCESS,
+  BROWSER_PAIRING,
+  BROWSER_GRANT,
   PROFILE,
   TAKE_CONTROL
 }

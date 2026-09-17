@@ -36,6 +36,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.io.IOException;
 import java.util.Base64;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -52,8 +53,10 @@ import org.apache.logging.log4j.Logger;
 public final class ScreenshotService {
 
   public static final String TASK_NAME = "capture.screenshot";
+  public static final String EVIDENCE_TASK_NAME = "capture.evidence";
   public static final int BASE64_IMAGE_BUDGET_BYTES = ToolkitConfig.MAX_TEXT_FRAME_BYTES / 4 * 3;
   public static final int AUTO_MINIMUM_WIDTH = 320;
+  public static final int EVIDENCE_MAXIMUM_WIDTH = 1280;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final long WORKER_SHUTDOWN_TIMEOUT_MILLIS = 2000L;
@@ -133,6 +136,26 @@ public final class ScreenshotService {
             : FrameScaler.heightForWidth(unscaledWidth, unscaledHeight, targetWidth));
   }
 
+  private static byte[] encodeEvidenceImage(CapturedFrame frame) {
+    int unscaledWidth = frame.window().guiWidth() < 1 ? frame.width() : frame.window().guiWidth();
+    int unscaledHeight =
+        frame.window().guiHeight() < 1 ? frame.height() : frame.window().guiHeight();
+    int targetWidth = Math.min(EVIDENCE_MAXIMUM_WIDTH, unscaledWidth);
+    CapturedFrame scaled =
+        FrameScaler.scale(
+            frame,
+            targetWidth,
+            targetWidth == unscaledWidth
+                ? unscaledHeight
+                : FrameScaler.heightForWidth(unscaledWidth, unscaledHeight, targetWidth));
+
+    try {
+      return ImageEncoder.encode(scaled, ImageFormat.PNG, 0).imageBytes();
+    } catch (IOException e) {
+      throw new CompletionException(e);
+    }
+  }
+
   private static CapturedFrame halved(CapturedFrame frame) {
     return FrameScaler.scale(
         frame,
@@ -183,6 +206,21 @@ public final class ScreenshotService {
             .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
 
     return CommandResult.deferred(result);
+  }
+
+  public boolean hasFrameSource() {
+    return this.frameSource != null;
+  }
+
+  public CompletableFuture<byte[]> captureEvidenceImage() {
+    if (this.frameSource == null) {
+      return CompletableFuture.failedFuture(
+          new IllegalStateException("No frame source is installed."));
+    }
+
+    return this.clientTaskExecutor
+        .submit(ThreadAffinity.RENDER_FRAME, EVIDENCE_TASK_NAME, this.frameSource::captureFrame)
+        .thenApplyAsync(ScreenshotService::encodeEvidenceImage, this.imageWorker);
   }
 
   public void stop() {

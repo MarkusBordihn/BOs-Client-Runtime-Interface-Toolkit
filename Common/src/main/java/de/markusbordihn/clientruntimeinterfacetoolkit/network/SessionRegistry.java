@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.network;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,20 @@ public final class SessionRegistry {
 
   public Collection<Session> sessions() {
     return List.copyOf(this.sessions.values());
+  }
+
+  public int closeGranted(String origin) {
+    int closed = 0;
+    for (Session session : this.sessions()) {
+      if (session.accessScope() == SessionAccessScope.OBSERVING
+          && origin.equals(session.origin())) {
+        this.sessions.remove(session.id());
+        session.close();
+        closed++;
+      }
+    }
+
+    return closed;
   }
 
   public void closeAll() {

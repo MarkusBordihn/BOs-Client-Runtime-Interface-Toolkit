@@ -58,6 +58,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
+import java.util.EnumSet;
 import java.util.Set;
 
 public final class StateResponses {
@@ -142,6 +143,18 @@ public final class StateResponses {
     }
 
     return unavailable;
+  }
+
+  public static Set<StateSection> availableSections(
+      Set<StateSection> sections, RuntimeSnapshot snapshot, ProfileSnapshot profile) {
+    Set<StateSection> present = EnumSet.noneOf(StateSection.class);
+    for (StateSection section : sections) {
+      if (available(section, snapshot, profile)) {
+        present.add(section);
+      }
+    }
+
+    return present;
   }
 
   private static void addSection(

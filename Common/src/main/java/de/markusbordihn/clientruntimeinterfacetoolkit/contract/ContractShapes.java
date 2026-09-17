@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.AssertOutcomeField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.AssertionFailureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
@@ -33,6 +35,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsR
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsSessionsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsSnapshotField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EventField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GrantedOriginField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiBoundsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiSlotField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiTargetField;
@@ -55,6 +58,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.TargetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.VitalsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitTargetBlockField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WindowField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WorldField;
@@ -89,13 +96,20 @@ public final class ContractShapes {
           GuiTargetField.SHAPE,
           CapabilityField.SHAPE,
           LimitsField.SHAPE,
+          GrantedOriginField.SHAPE,
           CaptureImageField.SHAPE,
           CaptureWindowField.SHAPE,
           CaptureScreenField.SHAPE,
           EventField.SHAPE,
           WaitAreaField.SHAPE,
           WaitWidgetField.SHAPE,
+          WaitTargetBlockField.SHAPE,
+          WaitDayTimeField.SHAPE,
+          WaitItemSlotField.SHAPE,
+          WaitSettleField.SHAPE,
           WaitConditionField.SHAPE,
+          AssertOutcomeField.SHAPE,
+          AssertionFailureField.SHAPE,
           DiagnosticsSnapshotField.SHAPE,
           DiagnosticsRequestsField.SHAPE,
           DiagnosticsExecutorField.SHAPE,

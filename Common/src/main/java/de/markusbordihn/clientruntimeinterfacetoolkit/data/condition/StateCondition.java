@@ -20,6 +20,9 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Objects;
 import java.util.Set;
@@ -29,6 +32,14 @@ public sealed interface StateCondition {
   String NO_SCREEN = "none";
 
   default boolean requiresScreenInspection() {
+    return false;
+  }
+
+  default boolean requiresInventory() {
+    return false;
+  }
+
+  default boolean requiresObservation() {
     return false;
   }
 
@@ -71,12 +82,64 @@ public sealed interface StateCondition {
     public EventReceived {
       events = Set.copyOf(Objects.requireNonNull(events, "events"));
     }
+
+    @Override
+    public boolean requiresObservation() {
+      return true;
+    }
   }
 
   record DimensionIs(String id) implements StateCondition {
 
     public DimensionIs {
       Objects.requireNonNull(id, "id");
+    }
+  }
+
+  record HotbarSlotIs(int slot) implements StateCondition {}
+
+  record TargetBlockIs(String id, BlockPositionSnapshot position) implements StateCondition {
+
+    public TargetBlockIs {
+      if (id == null && position == null) {
+        throw new IllegalArgumentException("A target block needs an id or a position.");
+      }
+    }
+  }
+
+  record DayTimeWithin(long fromTick, long toTick) implements StateCondition {
+
+    public boolean wrapsAroundMidnight() {
+      return this.fromTick > this.toTick;
+    }
+  }
+
+  record ItemInSlot(int slot, String item, Integer count) implements StateCondition {
+
+    public ItemInSlot {
+      Objects.requireNonNull(item, "item");
+    }
+
+    @Override
+    public boolean requiresInventory() {
+      return this.slot < InventorySnapshot.FIRST_HOTBAR_SLOT
+          || this.slot >= HotbarSnapshot.SLOT_COUNT;
+    }
+  }
+
+  record TicksElapsed(long ticks) implements StateCondition {
+
+    @Override
+    public boolean requiresObservation() {
+      return true;
+    }
+  }
+
+  record Settled(long ticks) implements StateCondition {
+
+    @Override
+    public boolean requiresObservation() {
+      return true;
     }
   }
 }

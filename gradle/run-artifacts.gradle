@@ -3,11 +3,8 @@ import groovy.json.JsonSlurper
 import groovy.xml.XmlSlurper
 import java.time.Instant
 
-// Everything a run produces lands under build/ or run/, which are generated directories nobody reads
-// by hand and which a tool assisting on this repository is not allowed to read at all. This collects
-// the few files that are actually worth reading into one directory outside both, one directory per
-// task, so the last result of every run is reachable by a fixed path.
-
+// A run writes into build/ and run/, which nobody reads by hand. This collects the few files worth
+// reading into one directory per task, reachable by a fixed path.
 def artifactsRoot = new File(rootProject.projectDir, '.client_runtime_interface_toolkit')
 
 // A scenario that loops writes a log until the disk is full, and the copy has to stay small enough
@@ -75,6 +72,40 @@ def copyText = { File source, File target, String secret ->
           System.lineSeparator()
       : '') + tail.text
   return [copied: true, truncated: tail.truncated]
+}
+
+def copyBinary = { File source, File target ->
+  if (source == null || !source.isFile() || source.length() > maximumCopyBytes) {
+    return false
+  }
+
+  target.parentFile.mkdirs()
+  target.bytes = source.bytes
+  return true
+}
+
+// An evidence bundle is written by the client itself and its log excerpt can name the session
+// secret, so every text file of a bundle goes through the same redaction the logs do.
+def copyEvidence = { File source, File target, String secret ->
+  if (source == null || !source.isDirectory()) {
+    return 0
+  }
+
+  target.deleteDir()
+  def bundles = (source.listFiles({ File candidate -> candidate.isDirectory() } as FileFilter) ?: [])
+      .sort { File bundle -> bundle.name }
+  bundles.each { File bundle ->
+    (bundle.listFiles({ File candidate -> candidate.isFile() } as FileFilter) ?: []).each {
+      File file ->
+        def copy = new File(new File(target, bundle.name), file.name)
+        if (file.name.endsWith('.png')) {
+          copyBinary(file, copy)
+        } else {
+          copyText(file, copy, secret)
+        }
+    }
+  }
+  return bundles.size()
 }
 
 def writeErrorExtract = { File source, File target ->
@@ -148,6 +179,9 @@ def writeSummary = { File runDirectory, Map facts, Map results ->
   if (results.tests > 0) {
     lines << ("- Tests: ${results.tests} run, ${results.passed} passed, ${results.skipped} skipped," +
         " ${results.failed} failed")
+  }
+  if (facts.evidenceBundles != null) {
+    lines << "- Evidence: ${facts.evidenceBundles} bundles in evidence/"
   }
   (facts.notes ?: []).each { note -> lines << "- ${note}" }
   if (facts.report != null) {
@@ -261,6 +295,9 @@ ext.finishRunArtifacts = { String runName, Map options ->
           new File(runDirectory, 'game-errors.log'))
     }
 
+    def evidenceBundles =
+        copyEvidence(options.evidenceFrom as File, new File(runDirectory, 'evidence'), secret)
+
     results = junitResults(options.resultsDirectory as File)
     if (!results.files.isEmpty()) {
       def resultsDirectory = new File(runDirectory, 'results')
@@ -287,6 +324,11 @@ ext.finishRunArtifacts = { String runName, Map options ->
     }
     if (!truncated.isEmpty()) {
       facts.truncated = truncated
+    }
+    if (evidenceBundles > 0) {
+      facts.evidenceBundles = evidenceBundles.toString()
+    } else {
+      facts.remove('evidenceBundles')
     }
     if (options.report != null) {
       facts.report =
@@ -330,6 +372,7 @@ tasks.register('collectRunArtifacts') {
             'toolkit.properties':
                 new File(runDirectory, "config/${project.mod_id}/toolkit.properties")],
         errorExtractFrom: 'game.log',
+        evidenceFrom: new File(runDirectory, "config/${project.mod_id}/evidence"),
         notes: ['Collected by hand from a client this build did not start or stop.']])
   }
 }

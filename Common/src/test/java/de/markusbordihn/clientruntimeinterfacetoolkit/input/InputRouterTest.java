@@ -257,14 +257,14 @@ class InputRouterTest {
   @Test
   @DisplayName("Refuses text input without an open screen")
   void refusesTextInputWithoutAScreen() {
-    InputPlan plan = route(new TextInputAction("hi"), InputFixtures.world());
+    InputPlan plan = route(new TextInputAction("hi", false), InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
   }
 
   @Test
   @DisplayName("Types text as one character event per code point")
   void typesTextAsCharacterEvents() {
-    InputPlan plan = route(new TextInputAction("hi"), InputFixtures.screen());
+    InputPlan plan = route(new TextInputAction("hi", false), InputFixtures.screen());
     Assertions.assertEquals(
         List.of(
             new InputDelivery.ScreenCharacter('h', 0), new InputDelivery.ScreenCharacter('i', 0)),
@@ -272,9 +272,21 @@ class InputRouterTest {
   }
 
   @Test
+  @DisplayName("Presses enter after the text when the text input asks to submit")
+  void submitsTypedTextWithEnter() {
+    InputPlan plan = route(new TextInputAction("a", true), InputFixtures.screen());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenCharacter('a', 0),
+            new InputDelivery.ScreenKey(ENTER, 0, 0, true),
+            new InputDelivery.ScreenKey(ENTER, 0, 0, false)),
+        plan.deliveries());
+  }
+
+  @Test
   @DisplayName("Keeps a surrogate pair as a single character event")
   void keepsASurrogatePairTogether() {
-    InputPlan plan = route(new TextInputAction("😀"), InputFixtures.screen());
+    InputPlan plan = route(new TextInputAction("😀", false), InputFixtures.screen());
     Assertions.assertEquals(
         List.of(new InputDelivery.ScreenCharacter(0x1F600, 0)), plan.deliveries());
   }
@@ -589,7 +601,8 @@ class InputRouterTest {
         new InputDelivery.ScreenKey(LEFT_SHIFT, 0, KeyModifier.SHIFT.glfwModifierBit(), true),
         plan.deliveries().get(1));
     Assertions.assertEquals(
-        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, 0, false), plan.deliveries().get(4));
+        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, KeyModifier.SHIFT.glfwModifierBit(), false),
+        plan.deliveries().get(4));
   }
 
   @Test

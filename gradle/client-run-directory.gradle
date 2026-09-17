@@ -1,10 +1,7 @@
-// A dev run opens the vanilla 854x480 window, and that is the window the tests use: a player on an
-// old monitor has to reach every widget the toolkit clicks, and a run that only asks whether a
-// button is there gains nothing from more pixels. 854x480 is 427x240 in GUI space at this scale,
-// which is the smallest GUI Minecraft renders.
+// The vanilla dev window is the smallest GUI Minecraft renders, so what the toolkit clicks stays
+// reachable for a player on an old monitor.
 ext.developmentWindow = [width: 854, height: 480, guiScale: 2]
 
-// A 1920x1080 window is 640x360 in GUI space at this scale, the size the encoder evidence uses.
 ext.desktopWindow = [width: 1920, height: 1080, guiScale: 3]
 
 ext.vanillaPauseOnLostFocus = 'true'
@@ -16,9 +13,8 @@ ext.requestedWindow = { Map window ->
       guiScale: (project.findProperty('clientruntime.guiScale') ?: window.guiScale) as int]
 }
 
-// A run directory without onboardAccessibility opens the accessibility onboarding screen instead of
-// the main menu, so the tests would never see the menu connection mode. A run that is killed before
-// the focus guard restores pauseOnLostFocus leaves the suppressed value behind, so it is pinned back.
+// Without onboardAccessibility the run opens the accessibility onboarding, not the main menu.
+// A run killed before the focus guard restores pauseOnLostFocus leaves that value behind.
 def writeClientOptions = { Map window ->
   def optionsFile = project.clientOptionsFile
   def options = optionsFile.isFile()
@@ -37,11 +33,9 @@ def writeClientOptions = { Map window ->
       .join(System.lineSeparator()) + System.lineSeparator()
 }
 
-// A test run must never take the desktop mouse from whoever started it, and a later milestone must
-// not change what a run does by changing a default. The test profile pins both, and the loader
-// rewrites the rest of the file itself. `time`, `summon` and `kill` are the game commands a run
-// releases, because the world and target state tests need a day time and a test animal they set up
-// themselves; everything else stays denied.
+// The test profile pins the mouse and focus behaviour, so a later default cannot change what a run
+// does. `time`, `summon` and `kill` are released because the world and target state tests set up
+// their own day time and animal; everything else stays denied.
 def pinRuntimeProfile = {
   def toolkitPropertiesFile = project.clientToolkitPropertiesFile
   def properties = new Properties()
@@ -76,6 +70,9 @@ def pinEarlyWindowSize = { Map window ->
 
 ext.prepareClientRunDirectory = { Map window ->
   project.clientSmokeTestRunDirectory.mkdirs()
+  // Every test family drives the same run directory, so the evidence of the family that ran before
+  // would be collected as a result of this one.
+  project.clientEvidenceDirectory.deleteDir()
   writeClientOptions(window)
   pinRuntimeProfile()
 

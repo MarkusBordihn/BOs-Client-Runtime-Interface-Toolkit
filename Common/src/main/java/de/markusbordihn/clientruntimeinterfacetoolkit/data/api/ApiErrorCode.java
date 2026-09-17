@@ -29,6 +29,7 @@ public enum ApiErrorCode {
   PAYLOAD_TOO_LARGE(413),
   TIMEOUT(504),
   QUEUE_FULL(503),
+  ASSERTION_FAILED(422),
   INTERNAL(500);
 
   private final int httpStatus;

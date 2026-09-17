@@ -35,13 +35,22 @@ public final class RuntimeStateService {
       new ConcurrentLinkedQueue<>();
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong lastReadAt = new AtomicLong(System.nanoTime());
+  private final AtomicLong screenStableSince = new AtomicLong();
 
   public RuntimeSnapshot publish(RuntimeSnapshot snapshot) {
+    RuntimeSnapshot previous = this.latest.get();
     RuntimeSnapshot published =
         snapshot.withPublication(this.sequence.incrementAndGet(), Instant.now());
+    if (!previous.screen().equals(published.screen())) {
+      this.screenStableSince.set(published.sequence());
+    }
     this.latest.set(published);
     this.releaseAwaiting(published);
     return published;
+  }
+
+  public long screenStableSince() {
+    return this.screenStableSince.get();
   }
 
   public RuntimeSnapshot latest() {

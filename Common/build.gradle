@@ -69,6 +69,17 @@ tasks.register('benchmark', Test) {
   outputs.upToDateWhen { false }
 }
 
+// The shipped contract resource is generated from the catalog; ContractCatalogTest only compares the
+// two, so a milestone that adds a command regenerates the resource with this task.
+tasks.register('regenerateContract', JavaExec) {
+  group = 'build'
+  description = 'Writes the current contract catalog into the shipped contract resource.'
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractResourceGenerator'
+  args file('src/main/resources').absolutePath
+  outputs.upToDateWhen { false }
+}
+
 tasks.register('clientTest', Test) {
   group = 'verification'
   description = 'Runs the tests that require a manually started Minecraft client.'

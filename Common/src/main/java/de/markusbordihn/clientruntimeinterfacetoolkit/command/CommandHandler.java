@@ -29,4 +29,8 @@ public interface CommandHandler {
   Capability capability();
 
   CommandResult handle(CommandContext context, JsonObject params);
+
+  default boolean allowsUnauthenticatedSession() {
+    return false;
+  }
 }

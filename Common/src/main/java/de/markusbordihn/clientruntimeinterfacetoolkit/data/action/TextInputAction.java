@@ -21,7 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 import java.util.Objects;
 
-public record TextInputAction(String text) implements ClientAction {
+public record TextInputAction(String text, boolean submit) implements ClientAction {
 
   public static final String COMMAND = "input.text";
   public static final int MAX_CODE_POINTS = 256;

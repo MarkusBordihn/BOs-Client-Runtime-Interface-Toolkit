@@ -19,13 +19,18 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.api;
 
+import com.google.gson.JsonObject;
 import java.util.Objects;
 
-public record ApiError(ApiErrorCode code, String message) {
+public record ApiError(ApiErrorCode code, String message, JsonObject data) {
 
   public ApiError {
     Objects.requireNonNull(code, "code");
     Objects.requireNonNull(message, "message");
+  }
+
+  public ApiError(ApiErrorCode code, String message) {
+    this(code, message, null);
   }
 
   public static ApiError unauthorized() {
@@ -68,6 +73,10 @@ public record ApiError(ApiErrorCode code, String message) {
 
   public static ApiError policyDenied(String detail) {
     return new ApiError(ApiErrorCode.POLICY_DENIED, detail);
+  }
+
+  public static ApiError assertionFailed(String detail, JsonObject data) {
+    return new ApiError(ApiErrorCode.ASSERTION_FAILED, detail, data);
   }
 
   public static ApiError internal() {

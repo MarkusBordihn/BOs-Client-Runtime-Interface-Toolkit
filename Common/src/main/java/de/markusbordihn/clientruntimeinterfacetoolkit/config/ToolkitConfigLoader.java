@@ -51,6 +51,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   private static final int MAXIMUM_GUI_MAX_DEPTH = 32;
   private static final int MINIMUM_EVENT_QUEUE_CAPACITY = 16;
   private static final int MAXIMUM_EVENT_QUEUE_CAPACITY = 4096;
+  private static final int MINIMUM_EVIDENCE_KEEP_RUNS = 1;
+  private static final int MAXIMUM_EVIDENCE_KEEP_RUNS = 500;
+  private static final int MINIMUM_EVIDENCE_SNAPSHOT_RING_SIZE = 10;
+  private static final int MAXIMUM_EVIDENCE_SNAPSHOT_RING_SIZE = 5000;
   private static final int MINIMUM_WAIT_MAX_TIMEOUT_MILLIS = 100;
   private static final int MAXIMUM_WAIT_MAX_TIMEOUT_MILLIS = 600000;
 
@@ -104,7 +108,9 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  never appears in a capture of this interface. hint shows an
       #                                  introduction and asks for a click while the mouse is kept
       #                                  free, intro only shows the introduction, off draws nothing.
-      #                                  F1 hides it like any other overlay.
+      #                                  F1 hides it like any other overlay. A pairing code and a
+      #                                  granted browser origin are drawn whatever this key says,
+      #                                  the same way the control_access notice is.
       # action_queue_capacity            Pending input actions across all sessions, 1 to 256.
       # action_deadline_millis           Drops a queued action that did not run in time, 50 to
       #                                  10000.
@@ -400,6 +406,19 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         properties, ToolkitConfig.KEY_COMMAND_BLOCKLIST, defaults.commandBlocklist());
     normalizeBoolean(
         properties, ToolkitConfig.KEY_DIAGNOSTICS_ENABLED, defaults.diagnosticsEnabled());
+    normalizeBoolean(properties, ToolkitConfig.KEY_EVIDENCE_ENABLED, defaults.evidenceEnabled());
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_EVIDENCE_KEEP_RUNS,
+        defaults.evidenceKeepRuns(),
+        MINIMUM_EVIDENCE_KEEP_RUNS,
+        MAXIMUM_EVIDENCE_KEEP_RUNS);
+    normalizeInt(
+        properties,
+        ToolkitConfig.KEY_EVIDENCE_SNAPSHOT_RING_SIZE,
+        defaults.evidenceSnapshotRingSize(),
+        MINIMUM_EVIDENCE_SNAPSHOT_RING_SIZE,
+        MAXIMUM_EVIDENCE_SNAPSHOT_RING_SIZE);
     return new ToolkitConfig(properties);
   }
 

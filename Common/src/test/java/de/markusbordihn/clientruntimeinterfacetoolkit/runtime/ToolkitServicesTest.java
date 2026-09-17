@@ -21,6 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
@@ -54,6 +56,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeComm
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
@@ -63,6 +68,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandH
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpointCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -181,7 +190,16 @@ class ToolkitServicesTest {
             GameCommandRunHandler.COMMAND,
             ContractCommandHandler.COMMAND,
             DiagnosticsCommandHandler.COMMAND,
-            SessionRotateCommandHandler.COMMAND),
+            SessionRotateCommandHandler.COMMAND,
+            BrowserPairCommandHandler.COMMAND,
+            BrowserRevokeCommandHandler.COMMAND,
+            AssertStateCommandHandler.COMMAND,
+            RunBeginCommandHandler.COMMAND,
+            RunCheckpointCommandHandler.COMMAND,
+            RunEndCommandHandler.COMMAND,
+            RecordingStartCommandHandler.COMMAND,
+            RecordingMarkerCommandHandler.COMMAND,
+            RecordingStopCommandHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 

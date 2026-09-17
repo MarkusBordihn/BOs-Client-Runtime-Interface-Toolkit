@@ -46,9 +46,15 @@ public final class CommandDispatcher {
 
   private final Map<String, Registration> registrations = new ConcurrentHashMap<>();
   private final AccessPolicy accessPolicy;
+  private final ActionRecorder actionRecorder;
 
   public CommandDispatcher(AccessPolicy accessPolicy) {
+    this(accessPolicy, ActionRecorder.NONE);
+  }
+
+  public CommandDispatcher(AccessPolicy accessPolicy, ActionRecorder actionRecorder) {
     this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy");
+    this.actionRecorder = Objects.requireNonNull(actionRecorder, "actionRecorder");
   }
 
   public void register(CommandContract contract, CommandHandler handler) {
@@ -59,6 +65,11 @@ public final class CommandDispatcher {
     if (previous != null) {
       throw new IllegalStateException("Command is already registered: " + contract.command());
     }
+  }
+
+  public boolean allowsUnauthenticated(String command) {
+    Registration registration = this.registrations.get(command);
+    return registration != null && registration.handler().allowsUnauthenticatedSession();
   }
 
   public Set<String> commands() {
@@ -76,6 +87,13 @@ public final class CommandDispatcher {
   }
 
   public CommandResult dispatch(CommandContext context, RequestMessage request) {
+    CommandResult result = this.handle(context, request);
+    this.actionRecorder.record(context, request, result);
+
+    return result;
+  }
+
+  private CommandResult handle(CommandContext context, RequestMessage request) {
     if (!context.session().tryAcquireRequestBudget()) {
       return CommandResult.failed(ApiError.rateLimited());
     }
@@ -87,7 +105,9 @@ public final class CommandDispatcher {
 
     CommandHandler handler = registration.handler();
     Capability capability = handler.capability();
-    Optional<ApiError> refusal = this.accessPolicy.refusalFor(capability, context.connectionMode());
+    Optional<ApiError> refusal =
+        this.accessPolicy.refusalFor(
+            capability, context.connectionMode(), context.session().accessScope());
     if (refusal.isPresent()) {
       return CommandResult.failed(refusal.get());
     }

@@ -49,7 +49,6 @@ def artifactRunName = { String loader, String task ->
   return "${loader.toLowerCase(Locale.ROOT)}-${task}".toString()
 }
 
-// Every run whose output is otherwise only reachable inside build/ or run/.
 def artifactCollectors = [
     [run: 'common-unitTest', project: ':Common', task: 'test'],
     [run: 'fabric-gameTest', project: ':Fabric', task: 'runGameTest', runDirectory: 'run'],

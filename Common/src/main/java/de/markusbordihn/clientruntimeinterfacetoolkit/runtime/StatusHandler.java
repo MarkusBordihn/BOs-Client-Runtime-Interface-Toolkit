@@ -23,11 +23,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.GrantedOrigins;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
 
@@ -36,14 +38,17 @@ public final class StatusHandler {
   private final CapabilityRegistry capabilityRegistry;
   private final RuntimeStateService runtimeStateService;
   private final ToolkitConfig config;
+  private final OriginGrantService grantService;
 
   public StatusHandler(
       CapabilityRegistry capabilityRegistry,
       RuntimeStateService runtimeStateService,
-      ToolkitConfig config) {
+      ToolkitConfig config,
+      OriginGrantService grantService) {
     this.capabilityRegistry = Objects.requireNonNull(capabilityRegistry, "capabilityRegistry");
     this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
     this.config = Objects.requireNonNull(config, "config");
+    this.grantService = Objects.requireNonNull(grantService, "grantService");
   }
 
   private static JsonObject describe(Capability capability) {
@@ -83,6 +88,7 @@ public final class StatusHandler {
     }
     status.add("capabilities", capabilities);
     status.add("limits", this.describeLimits());
+    status.add("grantedOrigins", GrantedOrigins.describe(this.grantService));
     return status;
   }
 }

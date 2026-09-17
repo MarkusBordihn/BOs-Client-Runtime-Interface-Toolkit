@@ -30,6 +30,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.LoopbackHostPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -67,6 +69,8 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
   private final CommandDispatcher commandDispatcher;
   private final StatusHandler statusHandler;
   private final ContractCatalog contractCatalog;
+  private final OriginGrantService grantService;
+  private final OriginPolicy originPolicy;
   private final Metrics metrics;
   private final Supplier<ConnectionMode> connectionMode;
   private final Consumer<String> sessionClosed;
@@ -82,6 +86,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
       CommandDispatcher commandDispatcher,
       StatusHandler statusHandler,
       ContractCatalog contractCatalog,
+      OriginGrantService grantService,
       Metrics metrics,
       Supplier<ConnectionMode> connectionMode,
       Consumer<String> sessionClosed) {
@@ -91,6 +96,8 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
     this.commandDispatcher = Objects.requireNonNull(commandDispatcher, "commandDispatcher");
     this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
     this.contractCatalog = Objects.requireNonNull(contractCatalog, "contractCatalog");
+    this.grantService = Objects.requireNonNull(grantService, "grantService");
+    this.originPolicy = new OriginPolicy(config, grantService);
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.connectionMode = Objects.requireNonNull(connectionMode, "connectionMode");
     this.sessionClosed = Objects.requireNonNull(sessionClosed, "sessionClosed");
@@ -184,7 +191,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
           .addLast(
               new HttpRequestGuardHandler(
                   new LoopbackHostPolicy(channel.localAddress().getPort()),
-                  NettyRuntimeTransport.this.config))
+                  NettyRuntimeTransport.this.originPolicy))
           .addLast(
               new HttpEndpointHandler(
                   NettyRuntimeTransport.this.statusHandler,
@@ -203,6 +210,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   NettyRuntimeTransport.this.authenticationHandler,
                   NettyRuntimeTransport.this.commandDispatcher,
                   NettyRuntimeTransport.this.sessionRegistry,
+                  NettyRuntimeTransport.this.grantService,
                   NettyRuntimeTransport.this.connectionMode,
                   NettyRuntimeTransport.this.config,
                   NettyRuntimeTransport.this.sessionClosed,

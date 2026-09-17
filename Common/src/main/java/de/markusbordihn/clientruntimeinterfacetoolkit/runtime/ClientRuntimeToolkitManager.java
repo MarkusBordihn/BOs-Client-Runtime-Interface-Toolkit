@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.BrowserAccessNotice;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
@@ -101,6 +102,7 @@ public final class ClientRuntimeToolkitManager {
             startedServices.commandDispatcher(),
             startedServices.statusHandler(),
             startedServices.contractCatalog(),
+            startedServices.originGrantService(),
             startedServices.metrics(),
             ClientRuntimeToolkitManager::connectionMode,
             ClientRuntimeToolkitManager::sessionClosed);
@@ -120,6 +122,9 @@ public final class ClientRuntimeToolkitManager {
     startedDiscoveryFile.write(startedTransport.boundPort(), sessionSecretService.current());
     sessionSecretService.onRotated(
         rotated -> startedDiscoveryFile.write(startedTransport.boundPort(), rotated));
+    startedServices
+        .originGrantService()
+        .onGrantEnded(grant -> startedTransport.sessions().closeGranted(grant.origin()));
     discoveryFile = startedDiscoveryFile;
 
     shutdownHook = new Thread(ClientRuntimeToolkitManager::stop, Constants.MOD_ID + "-shutdown");
@@ -152,8 +157,14 @@ public final class ClientRuntimeToolkitManager {
 
   public static ControlOverlayFrame controlOverlayFrame(
       boolean toolkitDrivesClient, boolean toolkitHoldsMouse) {
+    ToolkitServices runningServices = services;
     return controlOverlayState.frame(
-        toolkitDrivesClient, toolkitHoldsMouse, System.currentTimeMillis());
+        toolkitDrivesClient,
+        toolkitHoldsMouse,
+        runningServices == null
+            ? BrowserAccessNotice.NONE
+            : runningServices.originGrantService().notice(),
+        System.currentTimeMillis());
   }
 
   public static void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {

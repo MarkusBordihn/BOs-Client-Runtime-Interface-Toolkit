@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1" name="viewport"/>
+  <meta content="no-referrer" name="referrer"/>
+  <title>Client Runtime Interface Toolkit</title>
+  <link href="assets/toolkit.css" rel="stylesheet"/>
+  <script defer src="assets/toolkit.js"></script>
+</head>
+<body>
+<main>
+  <h1>Client Runtime Interface Toolkit</h1>
+  <p class="status" id="connection">Connecting to the client.</p>
+
+  <section hidden id="pairing">
+    <h2>Pairing</h2>
+    <p>Minecraft is showing a six digit code on its own screen. Type it here.</p>
+    <form id="pairing-form">
+      <input
+          aria-label="Pairing code"
+          autocomplete="off"
+          id="pairing-code"
+          inputmode="numeric"
+          maxlength="6"
+          name="code"
+          type="text"
+      />
+      <button type="submit">Allow this page to read the client</button>
+    </form>
+    <p class="status" id="pairing-status"></p>
+  </section>
+
+  <section hidden id="readout">
+    <h2>Client</h2>
+    <dl>
+      <dt>Toolkit</dt>
+      <dd id="field-toolkit"></dd>
+      <dt>Minecraft</dt>
+      <dd id="field-minecraft"></dd>
+      <dt>Profile</dt>
+      <dd id="field-profile"></dd>
+      <dt>Connection</dt>
+      <dd id="field-connection"></dd>
+      <dt>Screen</dt>
+      <dd id="field-screen"></dd>
+      <dt>Dimension</dt>
+      <dd id="field-dimension"></dd>
+      <dt>Position</dt>
+      <dd id="field-position"></dd>
+      <dt>Health</dt>
+      <dd id="field-health"></dd>
+    </dl>
+    <p class="status">This page only reads the client. It can never control it.</p>
+  </section>
+</main>
+</body>
+</html>

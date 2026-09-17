@@ -131,8 +131,12 @@ public final class ContractResponses {
     if (field.shape() != null) {
       described.addProperty("shape", field.shape().wireName());
     }
-    described.addProperty("required", field.required());
-    described.addProperty("nullable", field.nullable());
+    if (field.required()) {
+      described.addProperty("required", true);
+    }
+    if (field.nullable()) {
+      described.addProperty("nullable", true);
+    }
     if (!field.allowedValues().isEmpty()) {
       JsonArray allowed = new JsonArray();
       for (String value : field.allowedValues()) {
@@ -162,6 +166,10 @@ public final class ContractResponses {
       JsonObject entry = new JsonObject();
       entry.addProperty("code", code.name());
       entry.addProperty("httpStatus", code.httpStatus());
+      ObjectShape dataShape = ErrorContracts.dataShape(code);
+      if (dataShape != null) {
+        entry.addProperty("dataShape", dataShape.name().wireName());
+      }
       described.add(entry);
     }
 

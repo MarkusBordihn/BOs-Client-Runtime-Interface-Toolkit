@@ -24,19 +24,25 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOutcome;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitServices;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertionResponses;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -87,6 +93,58 @@ class ContractCatalogTest {
     }
   }
 
+  private static JsonObject errorEntry(JsonObject contract, ApiErrorCode code) {
+    for (JsonElement error : contract.getAsJsonArray("errors")) {
+      JsonObject described = error.getAsJsonObject();
+      if (code.name().equals(described.get("code").getAsString())) {
+        return described;
+      }
+    }
+
+    return Assertions.fail(code.name() + " is missing from the catalog");
+  }
+
+  private static void assertMatchesShape(JsonObject shapes, String shape, JsonObject value) {
+    JsonArray fields = shapes.getAsJsonArray(shape);
+
+    Set<String> names = new TreeSet<>();
+    for (JsonElement field : fields) {
+      names.add(field.getAsJsonObject().get("name").getAsString());
+    }
+    Assertions.assertEquals(names, new TreeSet<>(value.keySet()), shape);
+
+    for (JsonElement field : fields) {
+      JsonObject described = field.getAsJsonObject();
+      assertMatchesField(shapes, described, value.get(described.get("name").getAsString()));
+    }
+  }
+
+  private static void assertMatchesField(JsonObject shapes, JsonObject field, JsonElement value) {
+    if ("array".equals(field.get("type").getAsString())) {
+      for (JsonElement item : value.getAsJsonArray()) {
+        assertMatchesType(shapes, field, field.get("itemType").getAsString(), item);
+      }
+
+      return;
+    }
+
+    assertMatchesType(shapes, field, field.get("type").getAsString(), value);
+  }
+
+  private static void assertMatchesType(
+      JsonObject shapes, JsonObject field, String type, JsonElement value) {
+    String name = field.get("name").getAsString();
+    switch (type) {
+      case "boolean" -> Assertions.assertTrue(value.getAsJsonPrimitive().isBoolean(), name);
+      case "integer", "number" ->
+          Assertions.assertTrue(value.getAsJsonPrimitive().isNumber(), name);
+      case "string" -> Assertions.assertTrue(value.getAsJsonPrimitive().isString(), name);
+      case "object" ->
+          assertMatchesShape(shapes, field.get("shape").getAsString(), value.getAsJsonObject());
+      default -> Assertions.fail(name + " is described as " + type);
+    }
+  }
+
   private static ToolkitServices servicesWith(String key, String value) {
     return ToolkitServices.create(ToolkitConfig.DEFAULT.with(key, value), CaptureFixtures::frame);
   }
@@ -133,11 +191,63 @@ class ContractCatalogTest {
     for (String shape : shapes.keySet()) {
       collectShapeReferences(shapes.getAsJsonArray(shape), references);
     }
+    for (JsonElement error : contract.getAsJsonArray("errors")) {
+      JsonObject described = error.getAsJsonObject();
+      if (described.has("dataShape")) {
+        references.add(described.get("dataShape").getAsString());
+      }
+    }
 
     Set<String> undeclared =
         references.stream().filter(reference -> !shapes.has(reference)).collect(Collectors.toSet());
 
     Assertions.assertEquals(Set.of(), undeclared);
+  }
+
+  @Test
+  @DisplayName("Every declared shape reaches the catalog")
+  void everyDeclaredShapeReachesTheCatalog() {
+    Set<String> declared = new TreeSet<>();
+    for (ShapeName shape : ShapeName.values()) {
+      declared.add(shape.wireName());
+    }
+
+    Assertions.assertEquals(
+        declared, this.services.contractCatalog().document().getAsJsonObject("shapes").keySet());
+  }
+
+  @Test
+  @DisplayName("The described error payload matches what a failed assertion sends")
+  void describedErrorPayloadMatchesTheFailedAssertion() {
+    JsonObject contract = this.services.contractCatalog().document();
+    String dataShape =
+        errorEntry(contract, ApiErrorCode.ASSERTION_FAILED).get("dataShape").getAsString();
+
+    ApiError error =
+        AssertionResponses.failed(
+            7L,
+            true,
+            List.of(
+                new ConditionOutcome("screen", "minecraft:title", "none", false),
+                new ConditionOutcome("playerAvailable", "true", "true", true)));
+
+    assertMatchesShape(contract.getAsJsonObject("shapes"), dataShape, error.data());
+  }
+
+  @Test
+  @DisplayName("Only the errors with a structured payload name a data shape")
+  void onlyErrorsWithAPayloadNameADataShape() {
+    JsonObject contract = this.services.contractCatalog().document();
+
+    Set<String> carryingData = new TreeSet<>();
+    for (JsonElement error : contract.getAsJsonArray("errors")) {
+      JsonObject described = error.getAsJsonObject();
+      if (described.has("dataShape")) {
+        carryingData.add(described.get("code").getAsString());
+      }
+    }
+
+    Assertions.assertEquals(Set.of(ApiErrorCode.ASSERTION_FAILED.name()), carryingData);
   }
 
   @Test

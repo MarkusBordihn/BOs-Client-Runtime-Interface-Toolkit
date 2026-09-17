@@ -272,7 +272,8 @@ class ActionRuntimeTest {
     CompletableFuture<CommandResult> answer =
         this.deferred(
             runtime.submit(
-                CommandFixtures.context(ConnectionMode.MULTIPLAYER), new TextInputAction("hi")));
+                CommandFixtures.context(ConnectionMode.MULTIPLAYER),
+                new TextInputAction("hi", false)));
 
     runtime.drain();
 

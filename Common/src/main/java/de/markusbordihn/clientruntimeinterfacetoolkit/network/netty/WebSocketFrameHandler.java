@@ -34,12 +34,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.InboundMessag
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.ResponseMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginAdmission;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.InvalidMessageException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -60,12 +63,15 @@ import org.apache.logging.log4j.Logger;
 public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
 
   public static final int AUTHENTICATION_DEADLINE_SECONDS = 5;
+  public static final long PAIRING_DEADLINE_SECONDS =
+      OriginGrantService.PAIRING_CODE_LIFETIME.toSeconds();
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final AuthenticationHandler authenticationHandler;
   private final CommandDispatcher commandDispatcher;
   private final SessionRegistry sessionRegistry;
+  private final OriginGrantService grantService;
   private final Supplier<ConnectionMode> connectionMode;
   private final ToolkitConfig config;
   private final Consumer<String> sessionClosed;
@@ -75,6 +81,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
       AuthenticationHandler authenticationHandler,
       CommandDispatcher commandDispatcher,
       SessionRegistry sessionRegistry,
+      OriginGrantService grantService,
       Supplier<ConnectionMode> connectionMode,
       ToolkitConfig config,
       Consumer<String> sessionClosed,
@@ -82,10 +89,16 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     this.authenticationHandler = authenticationHandler;
     this.commandDispatcher = commandDispatcher;
     this.sessionRegistry = sessionRegistry;
+    this.grantService = grantService;
     this.connectionMode = connectionMode;
     this.config = config;
     this.sessionClosed = sessionClosed;
     this.metrics = metrics;
+  }
+
+  private static boolean pairingOnly(Channel channel) {
+    return channel.attr(ChannelSessionAttributes.ORIGIN_ADMISSION).get()
+        == OriginAdmission.PAIRING_ONLY;
   }
 
   @Override
@@ -145,12 +158,14 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     }
 
     if (message instanceof AuthenticationMessage authenticationMessage) {
-      this.handleAuthentication(session, authenticationMessage, startedAtNanos);
+      this.handleAuthentication(
+          session, authenticationMessage, pairingOnly(context.channel()), startedAtNanos);
       return;
     }
 
     RequestMessage request = (RequestMessage) message;
-    if (!session.isAuthenticated()) {
+    if (!session.isAuthenticated()
+        && !this.commandDispatcher.allowsUnauthenticated(request.command())) {
       session.send(
           MessageCodec.encode(
               new ErrorMessage(request.id(), request.command(), ApiError.unauthorized())));
@@ -174,6 +189,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
         new Session(
             this.sessionRegistry.nextSessionId(),
             new NettyChannelAdapter(channel),
+            channel.attr(ChannelSessionAttributes.ORIGIN).get(),
             new RequestRateLimiter(this.config.rateLimitPerSecond(), this.config.rateLimitBurst()));
 
     if (!this.sessionRegistry.register(session)) {
@@ -190,7 +206,8 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     channel.attr(ChannelSessionAttributes.SESSION).set(session);
     this.metrics.sessionOpened();
 
-    if (Boolean.TRUE.equals(channel.attr(ChannelSessionAttributes.HEADER_AUTHENTICATED).get())) {
+    if (!pairingOnly(channel)
+        && Boolean.TRUE.equals(channel.attr(ChannelSessionAttributes.HEADER_AUTHENTICATED).get())) {
       session.markAuthenticated();
       session.send(
           MessageCodec.encode(new AuthenticationOkMessage(session.id(), ApiVersion.CURRENT)));
@@ -210,18 +227,33 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
       return;
     }
 
+    if (this.grantService.awaitsPairing(session.origin())) {
+      channel
+          .eventLoop()
+          .schedule(
+              () -> this.closeUnauthenticated(channel, session),
+              PAIRING_DEADLINE_SECONDS,
+              TimeUnit.SECONDS);
+      return;
+    }
+
     log.warn("Closing session {}, no authentication within the deadline.", session.id());
     session.send(MessageCodec.encode(new ErrorMessage(null, null, ApiError.unauthorized())));
     channel.close();
   }
 
   private void handleAuthentication(
-      Session session, AuthenticationMessage authenticationMessage, long startedAtNanos) {
-    if (this.authenticationHandler.matchesSecret(authenticationMessage.secret())) {
-      session.markAuthenticated();
-      session.send(
-          MessageCodec.encode(new AuthenticationOkMessage(session.id(), ApiVersion.CURRENT)));
-      this.metrics.recordRequest(startedAtNanos, null);
+      Session session,
+      AuthenticationMessage authenticationMessage,
+      boolean pairingOnly,
+      long startedAtNanos) {
+    if (!pairingOnly && this.authenticationHandler.matchesSecret(authenticationMessage.secret())) {
+      this.acceptAuthentication(session, SessionAccessScope.FULL, startedAtNanos);
+      return;
+    }
+
+    if (this.grantService.find(authenticationMessage.secret(), session.origin()).isPresent()) {
+      this.acceptAuthentication(session, SessionAccessScope.OBSERVING, startedAtNanos);
       return;
     }
 
@@ -233,6 +265,14 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
           "Closing session {} after {} failed authentication attempts.", session.id(), failures);
       session.close();
     }
+  }
+
+  private void acceptAuthentication(
+      Session session, SessionAccessScope accessScope, long startedAtNanos) {
+    session.markAuthenticated(accessScope);
+    session.send(
+        MessageCodec.encode(new AuthenticationOkMessage(session.id(), ApiVersion.CURRENT)));
+    this.metrics.recordRequest(startedAtNanos, null);
   }
 
   private void sendResult(

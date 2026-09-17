@@ -19,9 +19,12 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode.ASSERTION_FAILED;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode.INVALID_PARAMS;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode.PAYLOAD_TOO_LARGE;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode.POLICY_DENIED;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode.QUEUE_FULL;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode.RATE_LIMITED;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode.TIMEOUT;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.array;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.arrayOf;
@@ -33,6 +36,8 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.OBJECT;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -57,13 +62,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
@@ -74,6 +86,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandH
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpointCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import java.util.ArrayList;
 import java.util.List;
@@ -95,12 +111,17 @@ public final class CommandContracts {
               of("worldLoaded", BOOLEAN),
               of("playerAvailable", BOOLEAN),
               arrayOf("capabilities", ShapeName.CAPABILITY),
-              object("limits", ShapeName.LIMITS));
+              object("limits", ShapeName.LIMITS),
+              arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN));
 
   public static final CommandContract CONTRACT =
       CommandContract.of(
               ContractCommandHandler.COMMAND,
-              "Describes every command, event, error code and capability this client exposes.")
+              "Describes every command, event, error code and capability this client exposes. The"
+                  + " same description ships as contract/api-v1.json inside the mod jar, so a"
+                  + " consumer can generate against it without a running client. A described field"
+                  + " carries required and nullable only where they are true; an absent flag is"
+                  + " false.")
           .withResult(
               of("apiVersion", STRING),
               of("toolkitVersion", STRING),
@@ -129,6 +150,38 @@ public final class CommandContracts {
               SessionRotateCommandHandler.COMMAND,
               "Replaces the session secret and rewrites the discovery file.")
           .withResult(of("secret", STRING), of("rotatedAt", STRING));
+
+  public static final CommandContract BROWSER_PAIR =
+      CommandContract.of(
+              BrowserPairCommandHandler.COMMAND,
+              "Pairs the browser origin of this session with the client. A request shows a short"
+                  + " code on the client's own screen and answers only the pairing id; a confirm"
+                  + " exchanges that code for an observing grant bound to the same origin. A"
+                  + " session holding the session secret can allow a waiting pairing without the"
+                  + " code and receives the same grant.")
+          .withParams(
+              of("action", STRING).allowing(PairingAction.class),
+              of("pairingId", STRING).optional(),
+              of("code", STRING).optional())
+          .withResult(
+              of("action", STRING).allowing(PairingAction.class),
+              of("origin", STRING),
+              of("pairingId", STRING),
+              of("expiresAt", STRING),
+              of("token", STRING).orNull(),
+              of("accessScope", STRING).orNull().allowing(SessionAccessScope.class))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, RATE_LIMITED);
+
+  public static final CommandContract BROWSER_REVOKE =
+      CommandContract.of(
+              BrowserRevokeCommandHandler.COMMAND,
+              "Ends the grant of a browser origin and closes every session opened under it.")
+          .withParams(of("origin", STRING))
+          .withResult(
+              of("revoked", BOOLEAN),
+              of("origin", STRING),
+              arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED);
 
   public static final CommandContract STATE_PLAYER =
       CommandContract.of(
@@ -190,7 +243,9 @@ public final class CommandContracts {
   public static final CommandContract STATE_GUI =
       CommandContract.of(
               GuiStateCommandHandler.COMMAND,
-              "Lists the widgets and container slots of the open screen.")
+              "Lists the widgets and container slots of the open screen. The id of a widget is its"
+                  + " path in the screen and addresses it unambiguously, the className is fully"
+                  + " qualified and therefore names the mod a widget comes from.")
           .withParams(
               of("includeInvisible", BOOLEAN).optional(),
               of("maxDepth", INTEGER).optional(),
@@ -248,7 +303,12 @@ public final class CommandContracts {
               WaitCommandHandler.COMMAND,
               "Waits until the given conditions hold or time runs out. Exactly one of all and any"
                   + " is required, and every entry names exactly one condition. With include the"
-                  + " answer carries the state the wait matched on.")
+                  + " answer carries the state the wait matched on. ticksElapsed counts from the"
+                  + " request, settled holds once the screen stopped changing for that many ticks"
+                  + " and no injected action is still queued, dayTimeWithin takes day time ticks"
+                  + " from 0 to 23999 and may wrap around midnight, and itemInSlot reads slot -1 as"
+                  + " the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the"
+                  + " inventory.")
           .withParams(
               arrayOf("all", ShapeName.WAIT_CONDITION).optional(),
               arrayOf("any", ShapeName.WAIT_CONDITION).optional(),
@@ -262,6 +322,89 @@ public final class CommandContracts {
               object("state", ShapeName.STATE_BUNDLE).optional(),
               array("unavailable", STRING).optional().allowing(StateSection.class))
           .withErrors(INVALID_PARAMS, TIMEOUT);
+
+  public static final CommandContract ASSERT_STATE =
+      CommandContract.of(
+              AssertStateCommandHandler.COMMAND,
+              "Checks the conditions of wait.until once, without waiting. A failed check answers"
+                  + " ASSERTION_FAILED and carries the expected and the actual value of every"
+                  + " condition. eventReceived, ticksElapsed and settled watch a span of time and"
+                  + " are rejected here; they belong to wait.until.")
+          .withParams(
+              arrayOf("all", ShapeName.WAIT_CONDITION).optional(),
+              arrayOf("any", ShapeName.WAIT_CONDITION).optional())
+          .withResult(
+              of("passed", BOOLEAN),
+              of("sequence", INTEGER),
+              arrayOf("conditions", ShapeName.ASSERT_OUTCOME))
+          .withErrors(INVALID_PARAMS, ASSERTION_FAILED, TIMEOUT);
+
+  public static final CommandContract RUN_BEGIN =
+      CommandContract.of(
+              RunBeginCommandHandler.COMMAND,
+              "Starts a test run on this session and records actions, events and snapshots until"
+                  + " run.end.")
+          .withParams(of("name", STRING), array("tags", STRING).optional())
+          .withResult(
+              of("runId", STRING),
+              of("name", STRING),
+              array("tags", STRING),
+              of("startedAt", STRING))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED);
+
+  public static final CommandContract RUN_CHECKPOINT =
+      CommandContract.of(
+              RunCheckpointCommandHandler.COMMAND,
+              "Marks a named point of the running test. With screenshot the client stores an image"
+                  + " in the evidence folder of the run.")
+          .withParams(of("name", STRING), of("screenshot", BOOLEAN).optional())
+          .withResult(
+              of("runId", STRING),
+              of("name", STRING),
+              of("sequence", INTEGER),
+              of("gameTick", INTEGER).orNull(),
+              of("screenshot", STRING).optional())
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, TIMEOUT);
+
+  public static final CommandContract RUN_END =
+      CommandContract.of(
+              RunEndCommandHandler.COMMAND,
+              "Ends the test run. Every status except PASS writes an evidence bundle, and"
+                  + " keepEvidence writes one for a passing run as well. The answer names the"
+                  + " bundle relative to the game directory.")
+          .withParams(
+              of("status", STRING).optional().allowing(RunStatus.names()),
+              of("reason", STRING).optional(),
+              of("keepEvidence", BOOLEAN).optional())
+          .withResult(
+              of("runId", STRING),
+              of("status", STRING).allowing(RunStatus.names()),
+              of("durationMillis", INTEGER),
+              of("evidencePath", STRING).optional())
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, TIMEOUT);
+
+  public static final CommandContract RECORDING_START =
+      CommandContract.of(
+              RecordingStartCommandHandler.COMMAND,
+              "Starts the recording provider for the running test. Without provider the built-in"
+                  + " screenshot provider records.")
+          .withParams(of("provider", STRING).optional())
+          .withResult(recordingResult(of("runId", STRING), array("providers", STRING)))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED);
+
+  public static final CommandContract RECORDING_MARKER =
+      CommandContract.of(
+              RecordingMarkerCommandHandler.COMMAND,
+              "Sends a labelled marker to the running recording provider. The answer reports what"
+                  + " the provider knew at the time of the call, never that the marker is stored.")
+          .withParams(of("label", STRING))
+          .withResult(recordingResult(of("label", STRING)))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED);
+
+  public static final CommandContract RECORDING_STOP =
+      CommandContract.of(
+              RecordingStopCommandHandler.COMMAND, "Stops the running recording provider.")
+          .withResult(recordingResult());
 
   public static final CommandContract COMMAND_RUN =
       CommandContract.of(
@@ -291,12 +434,11 @@ public final class CommandContracts {
           .withResult(actionResult(of("key", STRING), array("keySharedWith", STRING)));
 
   public static final CommandContract INPUT_TEXT =
-      action(TextInputAction.COMMAND, "Types text into the focused edit box.")
-          .withParams(
-              of("text", STRING),
-              of("target", OBJECT).optional(),
-              of("clear", BOOLEAN).optional(),
-              of("submit", BOOLEAN).optional())
+      action(
+              TextInputAction.COMMAND,
+              "Types text into the focused edit box and, with submit, confirms it with an enter"
+                  + " key press. Use gui.type to pick the edit box or to clear it first.")
+          .withParams(of("text", STRING), of("submit", BOOLEAN).optional())
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_MOVE =
@@ -310,7 +452,11 @@ public final class CommandContracts {
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_BUTTON =
-      action(MouseButtonAction.COMMAND, "Presses, releases or clicks a mouse button.")
+      action(
+              MouseButtonAction.COMMAND,
+              "Presses, releases or clicks a mouse button. Without x and y in the world the button"
+                  + " acts on whatever the crosshair points at, left attacking and right using the"
+                  + " held item; x and y need an open screen.")
           .withParams(
               of("button", STRING).optional().allowing(MouseButton.class),
               of("action", STRING).optional().allowing(MouseAction.class),
@@ -324,12 +470,14 @@ public final class CommandContracts {
           .withResult(actionResult());
 
   public static final CommandContract CAMERA_LOOK =
-      action(CameraLookAction.COMMAND, "Turns the camera to or by the given angles.")
+      action(
+              CameraLookAction.COMMAND,
+              "Turns the camera to or by the given angles. The turn happens in one tick and cannot"
+                  + " be spread over several.")
           .withParams(
               of("mode", STRING).optional().allowing(MoveMode.class),
               of("yaw", NUMBER).optional(),
-              of("pitch", NUMBER).optional(),
-              of("ticks", INTEGER).optional())
+              of("pitch", NUMBER).optional())
           .withResult(actionResult());
 
   public static final CommandContract CONTROL_PLAYER_MOVE =
@@ -353,7 +501,11 @@ public final class CommandContracts {
           .withResult(actionResult());
 
   public static final CommandContract GUI_CLICK =
-      action(GuiClickAction.COMMAND, "Clicks a widget or container slot of the open screen.")
+      action(
+              GuiClickAction.COMMAND,
+              "Clicks a widget or container slot of the open screen. The id from state.gui.get is"
+                  + " the only target that stays unique when several widgets carry the same text;"
+                  + " an ambiguous match answers with the ids it found.")
           .withParams(
               of("target", OBJECT).optional(),
               of("id", STRING).optional(),
@@ -422,6 +574,16 @@ public final class CommandContracts {
     fields.add(of("available", BOOLEAN));
     fields.add(of("scope", STRING));
     fields.addAll(List.of(sections));
+    return fields.toArray(FieldContract[]::new);
+  }
+
+  private static FieldContract[] recordingResult(FieldContract... extra) {
+    List<FieldContract> fields = new ArrayList<>();
+    fields.add(of("provider", STRING));
+    fields.add(of("state", STRING).allowing(RecordingState.class));
+    fields.add(of("markers", INTEGER));
+    fields.add(of("detail", STRING).orNull());
+    fields.addAll(List.of(extra));
     return fields.toArray(FieldContract[]::new);
   }
 

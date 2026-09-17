@@ -30,10 +30,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEn
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginGrant;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -53,6 +56,7 @@ class StatusHandlerTest {
 
   private final CapabilityRegistry registry = new CapabilityRegistry();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
+  private final OriginGrantService grantService = new OriginGrantService();
 
   private StatusHandler statusHandler;
   private String modVersion;
@@ -71,7 +75,8 @@ class StatusHandlerTest {
     this.registry.register(ToolkitCapability.STATE_CLIENT.capability());
     this.registry.register(NEEDS_WORLD);
     this.statusHandler =
-        new StatusHandler(this.registry, this.runtimeStateService, ToolkitConfig.DEFAULT);
+        new StatusHandler(
+            this.registry, this.runtimeStateService, ToolkitConfig.DEFAULT, this.grantService);
   }
 
   @AfterEach
@@ -171,6 +176,39 @@ class StatusHandlerTest {
   @DisplayName("Status never carries the session secret")
   void statusNeverCarriesSecret() {
     Assertions.assertFalse(this.statusHandler.status(ConnectionMode.MENU).has("secret"));
+  }
+
+  @Test
+  @DisplayName("Status names every page that may read the client and until when")
+  void statusNamesGrantedOrigins() {
+    PairingRequest pairing = this.grantService.request("https://overlay.example").orElseThrow();
+    OriginGrant grant =
+        this.grantService
+            .confirm(pairing.pairingId(), pairing.code(), "https://overlay.example")
+            .orElseThrow();
+
+    JsonObject granted =
+        this.statusHandler
+            .status(ConnectionMode.MENU)
+            .getAsJsonArray("grantedOrigins")
+            .get(0)
+            .getAsJsonObject();
+
+    Assertions.assertEquals("https://overlay.example", granted.get("origin").getAsString());
+    Assertions.assertEquals(grant.expiresAt().toString(), granted.get("expiresAt").getAsString());
+  }
+
+  @Test
+  @DisplayName("Status never carries a grant token")
+  void statusNeverCarriesGrantToken() {
+    PairingRequest pairing = this.grantService.request("https://overlay.example").orElseThrow();
+    OriginGrant grant =
+        this.grantService
+            .confirm(pairing.pairingId(), pairing.code(), "https://overlay.example")
+            .orElseThrow();
+
+    Assertions.assertFalse(
+        this.statusHandler.status(ConnectionMode.MENU).toString().contains(grant.token()));
   }
 
   private JsonArray capabilities(JsonObject status) {

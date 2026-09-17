@@ -93,6 +93,10 @@ public final class MessageCodec {
     JsonObject body = new JsonObject();
     body.addProperty("code", error.code().name());
     body.addProperty("message", error.message());
+    if (error.data() != null) {
+      body.add("data", error.data());
+    }
+
     return body;
   }
 

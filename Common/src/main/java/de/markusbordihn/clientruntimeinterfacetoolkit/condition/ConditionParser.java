@@ -25,12 +25,21 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitTargetBlockField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +53,12 @@ public final class ConditionParser {
   private static final String FIELD_TEXT = WaitWidgetField.TEXT.wireName();
   private static final String FIELD_TRANSLATION_KEY = WaitWidgetField.TRANSLATION_KEY.wireName();
   private static final String FIELD_RADIUS = WaitAreaField.RADIUS.wireName();
+  private static final String FIELD_BLOCK_ID = WaitTargetBlockField.ID.wireName();
+  private static final String FIELD_BLOCK_POSITION = WaitTargetBlockField.POSITION.wireName();
+  private static final String FIELD_SLOT = WaitItemSlotField.SLOT.wireName();
+  private static final String FIELD_ITEM = WaitItemSlotField.ITEM.wireName();
+  private static final String FIELD_COUNT = WaitItemSlotField.COUNT.wireName();
+  private static final String FIELD_TICKS = WaitSettleField.TICKS.wireName();
 
   private static final String CONDITION_NAMES = WireNamed.wireNames(WaitConditionField.class);
 
@@ -98,6 +113,13 @@ public final class ConditionParser {
       case WIDGET_PRESENT -> widgetPresent(name, value);
       case EVENT_RECEIVED -> eventReceived(name, value);
       case DIMENSION -> new StateCondition.DimensionIs(string(name, value));
+      case HOTBAR_SLOT -> hotbarSlot(name, value);
+      case TARGET_BLOCK -> targetBlock(name, value);
+      case DAY_TIME_WITHIN -> dayTimeWithin(name, value);
+      case ITEM_IN_SLOT -> itemInSlot(name, value);
+      case TICKS_ELAPSED ->
+          new StateCondition.TicksElapsed(positiveTicks(name, number(name, value).longValue()));
+      case SETTLED -> settled(name, value);
     };
   }
 
@@ -160,6 +182,117 @@ public final class ConditionParser {
     return new StateCondition.EventReceived(Set.of(event));
   }
 
+  private static StateCondition hotbarSlot(String name, JsonElement value) {
+    long slot = number(name, value).longValue();
+    if (slot < 0 || slot >= HotbarSnapshot.SLOT_COUNT) {
+      throw new IllegalArgumentException(
+          "Condition "
+              + name
+              + " must name a slot between 0 and "
+              + (HotbarSnapshot.SLOT_COUNT - 1)
+              + ".");
+    }
+
+    return new StateCondition.HotbarSlotIs((int) slot);
+  }
+
+  private static StateCondition targetBlock(String name, JsonElement value) {
+    JsonObject target = object(name, value);
+    String id = optionalString(name, target, FIELD_BLOCK_ID);
+    JsonElement position = target.get(FIELD_BLOCK_POSITION);
+    if (id == null && (position == null || position.isJsonNull())) {
+      throw new IllegalArgumentException(
+          "Condition " + name + " needs " + FIELD_BLOCK_ID + " or " + FIELD_BLOCK_POSITION + ".");
+    }
+
+    return new StateCondition.TargetBlockIs(
+        id, blockPosition(name + "." + FIELD_BLOCK_POSITION, position));
+  }
+
+  private static BlockPositionSnapshot blockPosition(String name, JsonElement value) {
+    if (value == null || value.isJsonNull()) {
+      return null;
+    }
+    JsonObject position = object(name, value);
+
+    return new BlockPositionSnapshot(
+        (int) integer(name, position, BlockPositionField.X.wireName()),
+        (int) integer(name, position, BlockPositionField.Y.wireName()),
+        (int) integer(name, position, BlockPositionField.Z.wireName()));
+  }
+
+  private static StateCondition dayTimeWithin(String name, JsonElement value) {
+    JsonObject range = object(name, value);
+
+    return new StateCondition.DayTimeWithin(
+        dayTime(name, range, WaitDayTimeField.FROM.wireName()),
+        dayTime(name, range, WaitDayTimeField.TO.wireName()));
+  }
+
+  private static long dayTime(String name, JsonObject range, String field) {
+    long tick = integer(name, range, field);
+    if (tick < 0 || tick >= WorldSnapshot.TICKS_PER_DAY) {
+      throw new IllegalArgumentException(
+          "Condition "
+              + name
+              + " needs "
+              + field
+              + " between 0 and "
+              + (WorldSnapshot.TICKS_PER_DAY - 1)
+              + ".");
+    }
+
+    return tick;
+  }
+
+  private static StateCondition itemInSlot(String name, JsonElement value) {
+    JsonObject target = object(name, value);
+    long slot = integer(name, target, FIELD_SLOT);
+    if (slot < InventorySnapshot.CURSOR_SLOT || slot >= InventorySnapshot.SLOT_COUNT) {
+      throw new IllegalArgumentException(
+          "Condition "
+              + name
+              + " needs a "
+              + FIELD_SLOT
+              + " between "
+              + InventorySnapshot.CURSOR_SLOT
+              + " and "
+              + (InventorySnapshot.SLOT_COUNT - 1)
+              + ".");
+    }
+    String item = optionalString(name, target, FIELD_ITEM);
+    if (item == null) {
+      throw new IllegalArgumentException(
+          "Condition " + name + " needs the field " + FIELD_ITEM + ".");
+    }
+    JsonElement count = target.get(FIELD_COUNT);
+    if (count == null || count.isJsonNull()) {
+      return new StateCondition.ItemInSlot((int) slot, item, null);
+    }
+    long expectedCount = number(name + "." + FIELD_COUNT, count).longValue();
+    if (expectedCount < 0) {
+      throw new IllegalArgumentException(
+          "Condition " + name + " needs a " + FIELD_COUNT + " of zero or more.");
+    }
+
+    return new StateCondition.ItemInSlot((int) slot, item, (int) expectedCount);
+  }
+
+  private static StateCondition settled(String name, JsonElement value) {
+    JsonObject settle = object(name, value);
+
+    return new StateCondition.Settled(positiveTicks(name, integer(name, settle, FIELD_TICKS)));
+  }
+
+  private static long positiveTicks(String name, long ticks) {
+    if (ticks <= 0) {
+      throw new IllegalArgumentException(
+          "Condition " + name + " needs a tick count greater than zero.");
+    }
+
+    return ticks;
+  }
+
   private static JsonObject object(String name, JsonElement value) {
     if (!value.isJsonObject()) {
       throw new IllegalArgumentException("Condition " + name + " must be an object.");
@@ -199,6 +332,15 @@ public final class ConditionParser {
     }
 
     return number(name + "." + field, value).doubleValue();
+  }
+
+  private static long integer(String name, JsonObject target, String field) {
+    JsonElement value = target.get(field);
+    if (value == null) {
+      throw new IllegalArgumentException("Condition " + name + " needs the field " + field + ".");
+    }
+
+    return number(name + "." + field, value).longValue();
   }
 
   private static String optionalString(String name, JsonObject target, String field) {

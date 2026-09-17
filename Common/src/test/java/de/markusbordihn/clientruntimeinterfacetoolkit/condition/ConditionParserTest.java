@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSe
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -65,6 +66,73 @@ class ConditionParserTest {
         conditions.conditions().get(7));
     Assertions.assertEquals(
         new StateCondition.DimensionIs("minecraft:the_end"), conditions.conditions().get(8));
+  }
+
+  @Test
+  @DisplayName("Hotbar, target, day time, slot, tick and settle conditions are parsed")
+  void stateConditionsAreParsed() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":["
+                + "{\"hotbarSlot\":3},"
+                + "{\"targetBlock\":{\"id\":\"minecraft:stone\","
+                + "\"position\":{\"x\":1,\"y\":2,\"z\":3}}},"
+                + "{\"dayTimeWithin\":{\"from\":23000,\"to\":1000}},"
+                + "{\"itemInSlot\":{\"slot\":13,\"item\":\"minecraft:cobblestone\",\"count\":42}},"
+                + "{\"ticksElapsed\":20},"
+                + "{\"settled\":{\"ticks\":5}}]}");
+
+    Assertions.assertEquals(new StateCondition.HotbarSlotIs(3), conditions.conditions().get(0));
+    Assertions.assertEquals(
+        new StateCondition.TargetBlockIs("minecraft:stone", new BlockPositionSnapshot(1, 2, 3)),
+        conditions.conditions().get(1));
+    Assertions.assertEquals(
+        new StateCondition.DayTimeWithin(23000L, 1000L), conditions.conditions().get(2));
+    Assertions.assertEquals(
+        new StateCondition.ItemInSlot(13, "minecraft:cobblestone", 42),
+        conditions.conditions().get(3));
+    Assertions.assertEquals(new StateCondition.TicksElapsed(20L), conditions.conditions().get(4));
+    Assertions.assertEquals(new StateCondition.Settled(5L), conditions.conditions().get(5));
+  }
+
+  @Test
+  @DisplayName("A value outside the range of the new conditions is refused")
+  void valueOutsideTheRangeOfTheNewConditionsIsRefused() {
+    this.assertRefused("{\"all\":[{\"hotbarSlot\":9}]}");
+    this.assertRefused("{\"all\":[{\"hotbarSlot\":-1}]}");
+    this.assertRefused("{\"all\":[{\"targetBlock\":{}}]}");
+    this.assertRefused("{\"all\":[{\"targetBlock\":{\"position\":{\"x\":1,\"y\":2}}}]}");
+    this.assertRefused("{\"all\":[{\"dayTimeWithin\":{\"from\":0,\"to\":24000}}]}");
+    this.assertRefused("{\"all\":[{\"dayTimeWithin\":{\"from\":0}}]}");
+    this.assertRefused("{\"all\":[{\"itemInSlot\":{\"slot\":41,\"item\":\"minecraft:stone\"}}]}");
+    this.assertRefused("{\"all\":[{\"itemInSlot\":{\"slot\":0}}]}");
+    this.assertRefused("{\"all\":[{\"ticksElapsed\":0}]}");
+    this.assertRefused("{\"all\":[{\"settled\":{\"ticks\":-1}}]}");
+  }
+
+  @Test
+  @DisplayName("Only a slot outside the hotbar asks for an inventory capture")
+  void onlyASlotOutsideTheHotbarAsksForInventory() {
+    Assertions.assertFalse(
+        this.parse("{\"all\":[{\"itemInSlot\":{\"slot\":8,\"item\":\"minecraft:stone\"}}]}")
+            .requiresInventory());
+    Assertions.assertTrue(
+        this.parse("{\"all\":[{\"itemInSlot\":{\"slot\":9,\"item\":\"minecraft:stone\"}}]}")
+            .requiresInventory());
+    Assertions.assertTrue(
+        this.parse("{\"all\":[{\"itemInSlot\":{\"slot\":-1,\"item\":\"minecraft:stone\"}}]}")
+            .requiresInventory());
+  }
+
+  @Test
+  @DisplayName("Only a condition watching a span of time asks for observation")
+  void onlyAConditionWatchingASpanOfTimeAsksForObservation() {
+    Assertions.assertFalse(this.parse("{\"all\":[{\"hotbarSlot\":0}]}").requiresObservation());
+    Assertions.assertTrue(this.parse("{\"all\":[{\"ticksElapsed\":5}]}").requiresObservation());
+    Assertions.assertTrue(
+        this.parse("{\"all\":[{\"settled\":{\"ticks\":5}}]}").requiresObservation());
+    Assertions.assertTrue(
+        this.parse("{\"all\":[{\"eventReceived\":\"world.changed\"}]}").requiresObservation());
   }
 
   @Test

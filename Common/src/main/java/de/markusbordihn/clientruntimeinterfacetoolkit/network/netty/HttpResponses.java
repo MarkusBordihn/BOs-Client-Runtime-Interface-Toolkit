@@ -36,14 +36,20 @@ final class HttpResponses {
 
   private HttpResponses() {}
 
-  static void sendJson(ChannelHandlerContext context, HttpResponseStatus status, String json) {
-    byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+  private static FullHttpResponse response(
+      HttpResponseStatus status, byte[] payload, String contentType) {
     FullHttpResponse response =
         new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status, Unpooled.wrappedBuffer(payload));
-    response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=utf-8");
+    response.headers().set(HttpHeaderNames.CONTENT_TYPE, contentType);
     response.headers().setInt(HttpHeaderNames.CONTENT_LENGTH, payload.length);
     response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
     response.headers().set(HttpHeaderNames.CACHE_CONTROL, HttpHeaderValues.NO_STORE);
+    return response;
+  }
+
+  static void sendJson(ChannelHandlerContext context, HttpResponseStatus status, String json) {
+    FullHttpResponse response =
+        response(status, json.getBytes(StandardCharsets.UTF_8), "application/json; charset=utf-8");
     context.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
   }
 

@@ -38,6 +38,10 @@ different minor version would load a second Netty core on Forge and break the ga
 - `contract.get` lists every command, parameter, result field, error code, event and capability the
   running client offers. It answers the same document on every loader, so a tool can be written
   against the contract instead of against a loader.
+- The same document ships inside the mod jar as `contract/api-v1.json`. A build that generates
+  client code reads it from the jar and needs no running client.
+- A described field carries `required` and `nullable` only where they are true; a flag that is
+  absent is `false`.
 - A capability the client does not offer is missing from `status.get` and from the contract alike.
   Asking for it anyway answers `CAPABILITY_UNAVAILABLE`, never a wrong result.
 - `contract.get` also answers `stateSections`, which maps every `include` value of `state.get` to

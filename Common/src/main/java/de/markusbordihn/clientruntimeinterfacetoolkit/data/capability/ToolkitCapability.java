@@ -51,6 +51,8 @@ public enum ToolkitCapability {
   CONTRACT(OBSERVE),
   DIAGNOSTICS(OBSERVE),
   SESSION(OBSERVE),
+  BROWSER(OBSERVE),
+  ASSERT(OBSERVE),
   INPUT_KEY(CONTROL),
   INPUT_TEXT(CONTROL),
   INPUT_MOUSE(CONTROL),
@@ -59,7 +61,9 @@ public enum ToolkitCapability {
   CONTROL_HOTBAR(CONTROL),
   GUI_INTERACT(CONTROL),
   CONTROL_RELEASE(CONTROL),
-  COMMAND_RUN(CONTROL, WORLD, EXPERIMENTAL);
+  COMMAND_RUN(CONTROL, WORLD, EXPERIMENTAL),
+  RUN(CONTROL),
+  RECORDING(CONTROL);
 
   public static final List<Capability> OBSERVING = offeredFor(OBSERVE);
   public static final List<Capability> CONTROLLING = offeredFor(CONTROL);
@@ -90,13 +94,17 @@ public enum ToolkitCapability {
   }
 
   public static List<Capability> forConfig(
-      ControlAccess controlAccess, boolean diagnosticsEnabled) {
+      ControlAccess controlAccess, boolean diagnosticsEnabled, boolean evidenceEnabled) {
     List<Capability> offered = controlAccess == ControlAccess.NONE ? OBSERVING : ALL;
-    if (diagnosticsEnabled) {
-      return offered;
-    }
 
-    return offered.stream().filter(capability -> capability != DIAGNOSTICS.capability).toList();
+    return offered.stream()
+        .filter(capability -> diagnosticsEnabled || capability != DIAGNOSTICS.capability)
+        .filter(capability -> evidenceEnabled || !recordsEvidence(capability))
+        .toList();
+  }
+
+  private static boolean recordsEvidence(Capability capability) {
+    return capability == RUN.capability || capability == RECORDING.capability;
   }
 
   private static List<Capability> offeredFor(CapabilityAccess access) {

@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 
 class ActionPolicyTest {
 
-  private static final ClientAction ACTION = new TextInputAction("hi");
+  private static final ClientAction ACTION = new TextInputAction("hi", false);
   private static final ActionPolicy DENYING = new ActionPolicy(false);
   private static final ActionPolicy ALLOWING = new ActionPolicy(true);
 

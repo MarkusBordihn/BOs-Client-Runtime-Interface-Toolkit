@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginAdmission;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import io.netty.util.AttributeKey;
 
@@ -29,6 +30,10 @@ public final class ChannelSessionAttributes {
       AttributeKey.valueOf(Constants.MOD_PREFIX + "session");
   public static final AttributeKey<Boolean> HEADER_AUTHENTICATED =
       AttributeKey.valueOf(Constants.MOD_PREFIX + "headerAuthenticated");
+  public static final AttributeKey<String> ORIGIN =
+      AttributeKey.valueOf(Constants.MOD_PREFIX + "origin");
+  public static final AttributeKey<OriginAdmission> ORIGIN_ADMISSION =
+      AttributeKey.valueOf(Constants.MOD_PREFIX + "originAdmission");
 
   private ChannelSessionAttributes() {}
 }

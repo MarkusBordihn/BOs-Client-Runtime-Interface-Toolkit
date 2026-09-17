@@ -6,6 +6,8 @@ ext.clientSessionFile =
     new File(clientSmokeTestRunDirectory, "config/${project.mod_id}/session.json")
 ext.clientToolkitPropertiesFile =
     new File(clientSmokeTestRunDirectory, "config/${project.mod_id}/toolkit.properties")
+ext.clientEvidenceDirectory =
+    new File(clientSmokeTestRunDirectory, "config/${project.mod_id}/evidence")
 ext.clientOptionsFile = new File(clientSmokeTestRunDirectory, 'options.txt')
 ext.clientGameLogFile = new File(clientSmokeTestRunDirectory, 'logs/latest.log')
 
@@ -181,6 +183,7 @@ def registerClientRun = {
               'options.txt': clientOptionsFile,
               'toolkit.properties': clientToolkitPropertiesFile],
           errorExtractFrom: 'game.log',
+          evidenceFrom: clientEvidenceDirectory,
           resultsDirectory: testTask.reports.junitXml.outputLocation.get().asFile,
           report: new File(testTask.reports.html.outputLocation.get().asFile, 'index.html')])
     }

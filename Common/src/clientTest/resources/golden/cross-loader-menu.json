@@ -11,6 +11,20 @@
     "playerAvailable": false,
     "capabilities": [
       {
+        "id": "assert",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "browser",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
         "id": "camera.look",
         "version": "1.0",
         "stability": "stable",
@@ -95,6 +109,20 @@
         "scope": "SELF"
       },
       {
+        "id": "recording",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "run",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
         "id": "session",
         "version": "1.0",
         "stability": "stable",
@@ -168,7 +196,8 @@
     "limits": {
       "maxTextFrameBytes": 0,
       "maxBinaryFrameBytes": 0
-    }
+    },
+    "grantedOrigins": []
   },
   "state.player.get": {
     "id": "state.player.get",

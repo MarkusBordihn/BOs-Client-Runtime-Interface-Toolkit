@@ -56,6 +56,9 @@ class WaitClientTest {
   private static final double TELEPORT_OFFSET_BLOCKS = 1.0d;
   private static final double TELEPORT_RADIUS_BLOCKS = 0.6d;
 
+  private static final long ELAPSED_TICKS = 5L;
+  private static final long UNREACHABLE_TICKS = 1_000L;
+
   private static final long WAIT_TIMEOUT_MILLIS = 30_000L;
   private static final long UNREACHABLE_TIMEOUT_MILLIS = 2_000L;
   private static final long SCENARIO_TIMEOUT_MILLIS = 180_000L;
@@ -154,6 +157,12 @@ class WaitClientTest {
     return condition;
   }
 
+  private static JsonObject elapsedTicksCondition(long ticks) {
+    JsonObject condition = new JsonObject();
+    condition.addProperty("ticksElapsed", ticks);
+    return condition;
+  }
+
   private static JsonObject keyParams(String keyName) {
     JsonObject params = new JsonObject();
     params.addProperty("key", keyName);
@@ -192,6 +201,32 @@ class WaitClientTest {
                   conditionParams("{\"worldLoaded\":" + worldLoaded + "}", WAIT_TIMEOUT_MILLIS)));
 
       Assertions.assertTrue(result.get("sequence").getAsLong() > 0L, result.toString());
+    }
+  }
+
+  @Test
+  @DisplayName("A wait for elapsed ticks resolves once they passed")
+  void waitForElapsedTicksResolvesOnceTheyPassed() throws InterruptedException {
+    try (ClientWebSocket webSocket = this.openSession()) {
+      long start = this.screenState(webSocket).get("sequence").getAsLong();
+      JsonObject result =
+          satisfiedResult(
+              this.exchange(
+                  webSocket,
+                  WaitCommandHandler.COMMAND,
+                  conditionParams(elapsedTicksCondition(ELAPSED_TICKS), WAIT_TIMEOUT_MILLIS)));
+
+      Assertions.assertTrue(
+          result.get("sequence").getAsLong() - start >= ELAPSED_TICKS - 1, result.toString());
+
+      JsonObject message =
+          this.exchange(
+              webSocket,
+              WaitCommandHandler.COMMAND,
+              conditionParams(
+                  elapsedTicksCondition(UNREACHABLE_TICKS), UNREACHABLE_TIMEOUT_MILLIS));
+
+      Assertions.assertEquals(ApiErrorCode.TIMEOUT.name(), errorCode(message));
     }
   }
 

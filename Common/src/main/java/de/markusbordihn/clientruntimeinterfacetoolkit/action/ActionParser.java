@@ -124,7 +124,7 @@ public final class ActionParser {
               + " characters but was longer.");
     }
 
-    return new TextInputAction(text);
+    return new TextInputAction(text, optionalBoolean(params, PARAM_SUBMIT));
   }
 
   public static ClientAction mouseMove(JsonObject params) {
@@ -349,7 +349,7 @@ public final class ActionParser {
       if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
         throw new IllegalArgumentException("Parameter modifiers must be an array of strings.");
       }
-      KeyModifier modifier = WireNamed.fromWireName(KeyModifier.class, element.getAsString());
+      KeyModifier modifier = KeyModifier.fromWireName(element.getAsString());
       if (modifier == null) {
         throw new IllegalArgumentException(
             "Parameter modifiers must only contain "

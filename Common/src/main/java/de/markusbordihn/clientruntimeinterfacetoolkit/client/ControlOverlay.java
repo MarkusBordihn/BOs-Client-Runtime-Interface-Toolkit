@@ -90,6 +90,19 @@ public final class ControlOverlay {
           Component.translatable(TRANSLATION_PREFIX + "control_access.hint"));
     }
 
+    if (frame.banner() == ControlOverlayBanner.BROWSER_PAIRING) {
+      return List.of(
+          Component.translatable(
+              TRANSLATION_PREFIX + "browser_pairing.title", frame.arguments().get(0)),
+          Component.translatable(
+              TRANSLATION_PREFIX + "browser_pairing.code", frame.arguments().get(1)));
+    }
+
+    if (frame.banner() == ControlOverlayBanner.BROWSER_GRANT) {
+      return List.of(
+          Component.translatable(TRANSLATION_PREFIX + "browser_grant", frame.arguments().get(0)));
+    }
+
     if (frame.banner() == ControlOverlayBanner.TAKE_CONTROL) {
       return List.of(Component.translatable(TRANSLATION_PREFIX + "take_control"));
     }

@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -30,11 +31,8 @@ import java.net.Socket;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.net.http.WebSocket;
-import java.net.http.WebSocketHandshakeException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,10 +41,18 @@ import org.junit.jupiter.api.Test;
 class AuthenticationClientTest {
 
   private static final String WRONG_SECRET = "not-the-session-secret";
+  private static final String FOREIGN_ORIGIN = "http://evil.example";
 
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
   private RunningClient client;
+
+  private static void assertUnauthorized(JsonObject message) {
+    Assertions.assertEquals("error", message.get("type").getAsString(), message.toString());
+    Assertions.assertEquals(
+        ApiErrorCode.UNAUTHORIZED.name(),
+        message.getAsJsonObject("error").get("code").getAsString());
+  }
 
   @BeforeEach
   void requireRunningClient() {
@@ -98,32 +104,23 @@ class AuthenticationClientTest {
         ClientWebSocket.unauthenticated(this.client, this.httpClient)) {
       webSocket.sendAuthentication(WRONG_SECRET);
 
-      JsonObject message = webSocket.receive();
-      Assertions.assertEquals("error", message.get("type").getAsString());
-      Assertions.assertEquals(
-          ApiErrorCode.UNAUTHORIZED.name(),
-          message.getAsJsonObject("error").get("code").getAsString());
+      assertUnauthorized(webSocket.receive());
     }
   }
 
   @Test
-  @DisplayName("An upgrade from a foreign origin is refused with 403")
-  void upgradeFromForeignOriginIsRefused() {
-    CompletionException failure =
-        Assertions.assertThrows(
-            CompletionException.class,
-            () ->
-                this.httpClient
-                    .newWebSocketBuilder()
-                    .header("Origin", "http://evil.example")
-                    .header("Authorization", this.client.bearerHeader())
-                    .buildAsync(this.client.webSocketUri(), new WebSocket.Listener() {})
-                    .join());
+  @DisplayName(
+      "An upgrade from a foreign origin opens a session that the session secret cannot use")
+  void upgradeFromForeignOriginOnlyOpensAPairingSession() throws InterruptedException {
+    try (ClientWebSocket webSocket =
+        ClientWebSocket.authenticatedByHeaderFromOrigin(
+            this.client, this.httpClient, FOREIGN_ORIGIN)) {
+      webSocket.sendRequest("status", StatusCommandHandler.COMMAND);
+      assertUnauthorized(webSocket.receive());
 
-    WebSocketHandshakeException handshakeFailure =
-        Assertions.assertInstanceOf(WebSocketHandshakeException.class, failure.getCause());
-    Assertions.assertEquals(
-        ApiErrorCode.POLICY_DENIED.httpStatus(), handshakeFailure.getResponse().statusCode());
+      webSocket.sendAuthentication(this.client.secret());
+      assertUnauthorized(webSocket.receive());
+    }
   }
 
   @Test
@@ -133,7 +130,7 @@ class AuthenticationClientTest {
         this.httpClient.send(
             HttpRequest.newBuilder(this.client.statusUri())
                 .GET()
-                .header("Origin", "http://evil.example")
+                .header("Origin", FOREIGN_ORIGIN)
                 .header("Authorization", this.client.bearerHeader())
                 .build(),
             HttpResponse.BodyHandlers.ofString());

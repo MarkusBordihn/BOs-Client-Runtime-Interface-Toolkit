@@ -21,12 +21,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginAdmission;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.LoopbackHostPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginPolicy;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpHeaderNames;
+import io.netty.handler.codec.http.QueryStringDecoder;
 import io.netty.handler.timeout.ReadTimeoutException;
 import java.util.List;
 import org.apache.logging.log4j.LogManager;
@@ -37,11 +39,11 @@ public class HttpRequestGuardHandler extends SimpleChannelInboundHandler<FullHtt
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final LoopbackHostPolicy hostPolicy;
-  private final ToolkitConfig config;
+  private final OriginPolicy originPolicy;
 
-  public HttpRequestGuardHandler(LoopbackHostPolicy hostPolicy, ToolkitConfig config) {
+  public HttpRequestGuardHandler(LoopbackHostPolicy hostPolicy, OriginPolicy originPolicy) {
     this.hostPolicy = hostPolicy;
-    this.config = config;
+    this.originPolicy = originPolicy;
   }
 
   @Override
@@ -55,12 +57,17 @@ public class HttpRequestGuardHandler extends SimpleChannelInboundHandler<FullHtt
     }
 
     String origin = request.headers().get(HttpHeaderNames.ORIGIN);
-    if (origin != null && !this.config.originAllowed(origin)) {
+    boolean pairingRoute =
+        HttpEndpointHandler.WEBSOCKET_PATH.equals(new QueryStringDecoder(request.uri()).path());
+    OriginAdmission admission = this.originPolicy.admit(origin, pairingRoute);
+    if (admission == OriginAdmission.REFUSED) {
       log.warn("Refused request from origin {}.", origin);
       HttpResponses.sendError(context, ApiError.policyDenied("Origin is not allowed."));
       return;
     }
 
+    context.channel().attr(ChannelSessionAttributes.ORIGIN).set(origin);
+    context.channel().attr(ChannelSessionAttributes.ORIGIN_ADMISSION).set(admission);
     context.fireChannelRead(request.retain());
   }
 

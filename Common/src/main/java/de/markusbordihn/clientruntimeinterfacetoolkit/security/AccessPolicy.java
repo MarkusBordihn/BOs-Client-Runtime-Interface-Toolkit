@@ -22,7 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import java.util.Objects;
 import java.util.Optional;
@@ -36,6 +38,18 @@ public final class AccessPolicy {
   }
 
   public Optional<ApiError> refusalFor(Capability capability, ConnectionMode connectionMode) {
+    return this.refusalFor(capability, connectionMode, SessionAccessScope.FULL);
+  }
+
+  public Optional<ApiError> refusalFor(
+      Capability capability, ConnectionMode connectionMode, SessionAccessScope accessScope) {
+    if (accessScope == SessionAccessScope.OBSERVING
+        && !ToolkitCapability.OBSERVING.contains(capability)) {
+      return Optional.of(
+          ApiError.policyDenied(
+              "This session may only read the client, so it cannot use " + capability.id() + "."));
+    }
+
     if (this.registry.find(capability.id()).filter(capability::equals).isEmpty()) {
       return Optional.of(ApiError.capabilityUnavailable(capability.id()));
     }

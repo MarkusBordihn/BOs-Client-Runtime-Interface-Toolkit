@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayBanner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.BrowserAccessNotice;
+import java.util.List;
 
 public final class ControlOverlayState {
 
@@ -49,10 +51,29 @@ public final class ControlOverlayState {
   }
 
   public ControlOverlayFrame frame(
-      boolean toolkitDrivesClient, boolean toolkitHoldsMouse, long nowMillis) {
+      boolean toolkitDrivesClient,
+      boolean toolkitHoldsMouse,
+      BrowserAccessNotice browserAccess,
+      long nowMillis) {
     ControlOverlayFrame controlAccessNotice = this.controlAccessFrame(nowMillis);
     if (controlAccessNotice.isVisible()) {
       return controlAccessNotice;
+    }
+
+    if (browserAccess.hasPairingCode()) {
+      return new ControlOverlayFrame(
+          ControlOverlayBanner.BROWSER_PAIRING,
+          this.profile,
+          1.0f,
+          List.of(browserAccess.pairingOrigin(), browserAccess.pairingCode()));
+    }
+
+    if (browserAccess.hasGrantedOrigins()) {
+      return new ControlOverlayFrame(
+          ControlOverlayBanner.BROWSER_GRANT,
+          this.profile,
+          1.0f,
+          List.of(String.join(", ", browserAccess.grantedOrigins())));
     }
 
     if (this.mode == ControlOverlayMode.OFF) {

@@ -49,6 +49,7 @@ record RunningClient(
   private static final String STATUS_PATH = "/api/v1/status";
   private static final String CONTRACT_PATH = "/api/v1/contract";
   private static final String WEBSOCKET_PATH = "/api/v1/ws";
+  private static final String ROOT_PATH = "/";
 
   static RunningClient required() {
     Optional<RunningClient> discovered = discover();
@@ -118,12 +119,20 @@ record RunningClient(
     }
   }
 
+  String localOrigin() {
+    return "http://127.0.0.1:" + this.port;
+  }
+
+  URI rootUri() {
+    return URI.create(this.localOrigin() + ROOT_PATH);
+  }
+
   URI statusUri() {
-    return URI.create("http://127.0.0.1:" + this.port + STATUS_PATH);
+    return URI.create(this.localOrigin() + STATUS_PATH);
   }
 
   URI contractUri() {
-    return URI.create("http://127.0.0.1:" + this.port + CONTRACT_PATH);
+    return URI.create(this.localOrigin() + CONTRACT_PATH);
   }
 
   URI webSocketUri() {

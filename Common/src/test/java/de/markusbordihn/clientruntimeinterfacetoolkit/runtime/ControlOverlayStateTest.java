@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayBanner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.BrowserAccessNotice;
+import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,7 +47,7 @@ class ControlOverlayStateTest {
   void disabledOverlayNeverDrawsAnything() {
     this.state.start(RuntimeProfile.OBSERVER, ControlOverlayMode.OFF, ControlAccess.NONE);
 
-    Assertions.assertFalse(this.state.frame(true, true, START_MILLIS).isVisible());
+    Assertions.assertFalse(this.frame(true, true, START_MILLIS).isVisible());
   }
 
   @Test
@@ -53,12 +55,12 @@ class ControlOverlayStateTest {
   void aDrivableClientAnnouncesItselfAtStart() {
     this.state.start(RuntimeProfile.ATTENDED, ControlOverlayMode.HINT, ControlAccess.FULL);
 
-    ControlOverlayFrame notice = this.state.frame(false, false, START_MILLIS);
+    ControlOverlayFrame notice = this.frame(false, false, START_MILLIS);
 
     Assertions.assertEquals(ControlOverlayBanner.CONTROL_ACCESS, notice.banner());
     Assertions.assertEquals(1.0f, notice.opacity());
-    Assertions.assertTrue(this.state.frame(false, false, START_MILLIS + 9_750L).opacity() < 1.0f);
-    Assertions.assertFalse(this.state.frame(false, false, START_MILLIS + 10_000L).isVisible());
+    Assertions.assertTrue(this.frame(false, false, START_MILLIS + 9_750L).opacity() < 1.0f);
+    Assertions.assertFalse(this.frame(false, false, START_MILLIS + 10_000L).isVisible());
   }
 
   @Test
@@ -66,7 +68,7 @@ class ControlOverlayStateTest {
   void aReadOnlyClientShowsNoControlAccessNotice() {
     this.state.start(RuntimeProfile.ATTENDED, ControlOverlayMode.HINT, ControlAccess.NONE);
 
-    Assertions.assertFalse(this.state.frame(false, false, START_MILLIS).isVisible());
+    Assertions.assertFalse(this.frame(false, false, START_MILLIS).isVisible());
   }
 
   @Test
@@ -75,8 +77,8 @@ class ControlOverlayStateTest {
     this.state.start(RuntimeProfile.OBSERVER, ControlOverlayMode.OFF, ControlAccess.FULL);
 
     Assertions.assertEquals(
-        ControlOverlayBanner.CONTROL_ACCESS, this.state.frame(false, false, START_MILLIS).banner());
-    Assertions.assertFalse(this.state.frame(true, true, START_MILLIS + 10_000L).isVisible());
+        ControlOverlayBanner.CONTROL_ACCESS, this.frame(false, false, START_MILLIS).banner());
+    Assertions.assertFalse(this.frame(true, true, START_MILLIS + 10_000L).isVisible());
   }
 
   @Test
@@ -84,10 +86,9 @@ class ControlOverlayStateTest {
   void introductionWaitsForTheToolkitToDriveTheClient() {
     this.state.start(RuntimeProfile.MOVIE, ControlOverlayMode.INTRO, ControlAccess.NONE);
 
-    Assertions.assertFalse(this.state.frame(false, false, START_MILLIS).isVisible());
+    Assertions.assertFalse(this.frame(false, false, START_MILLIS).isVisible());
     Assertions.assertEquals(
-        ControlOverlayBanner.PROFILE,
-        this.state.frame(true, false, START_MILLIS + 60_000L).banner());
+        ControlOverlayBanner.PROFILE, this.frame(true, false, START_MILLIS + 60_000L).banner());
   }
 
   @Test
@@ -95,38 +96,37 @@ class ControlOverlayStateTest {
   void introductionNamesTheProfileFadesOutAndIsShownOnce() {
     this.state.start(RuntimeProfile.MOVIE, ControlOverlayMode.INTRO, ControlAccess.NONE);
 
-    ControlOverlayFrame opening = this.state.frame(true, false, START_MILLIS);
+    ControlOverlayFrame opening = this.frame(true, false, START_MILLIS);
     Assertions.assertEquals(ControlOverlayBanner.PROFILE, opening.banner());
     Assertions.assertEquals(RuntimeProfile.MOVIE, opening.profile());
     Assertions.assertEquals(1.0f, opening.opacity());
 
-    ControlOverlayFrame fading = this.state.frame(true, false, START_MILLIS + 4_750L);
+    ControlOverlayFrame fading = this.frame(true, false, START_MILLIS + 4_750L);
     Assertions.assertEquals(ControlOverlayBanner.PROFILE, fading.banner());
     Assertions.assertTrue(fading.opacity() > 0.0f && fading.opacity() < 1.0f);
 
-    Assertions.assertFalse(this.state.frame(true, false, START_MILLIS + 5_000L).isVisible());
-    Assertions.assertFalse(this.state.frame(true, false, START_MILLIS + 5_100L).isVisible());
+    Assertions.assertFalse(this.frame(true, false, START_MILLIS + 5_000L).isVisible());
+    Assertions.assertFalse(this.frame(true, false, START_MILLIS + 5_100L).isVisible());
   }
 
   @Test
   @DisplayName("The hint asks for a click while the toolkit keeps the mouse free")
   void hintAsksForAClickWhileTheToolkitKeepsTheMouseFree() {
     this.state.start(RuntimeProfile.ATTENDED, ControlOverlayMode.HINT, ControlAccess.NONE);
-    this.state.frame(true, true, START_MILLIS);
+    this.frame(true, true, START_MILLIS);
 
     Assertions.assertEquals(
-        ControlOverlayBanner.TAKE_CONTROL,
-        this.state.frame(true, true, START_MILLIS + 5_000L).banner());
-    Assertions.assertFalse(this.state.frame(true, false, START_MILLIS + 5_100L).isVisible());
+        ControlOverlayBanner.TAKE_CONTROL, this.frame(true, true, START_MILLIS + 5_000L).banner());
+    Assertions.assertFalse(this.frame(true, false, START_MILLIS + 5_100L).isVisible());
   }
 
   @Test
   @DisplayName("The introduction mode never asks for a click")
   void introductionModeNeverAsksForAClick() {
     this.state.start(RuntimeProfile.TEST, ControlOverlayMode.INTRO, ControlAccess.NONE);
-    this.state.frame(true, true, START_MILLIS);
+    this.frame(true, true, START_MILLIS);
 
-    Assertions.assertFalse(this.state.frame(true, true, START_MILLIS + 5_000L).isVisible());
+    Assertions.assertFalse(this.frame(true, true, START_MILLIS + 5_000L).isVisible());
   }
 
   @Test
@@ -135,6 +135,46 @@ class ControlOverlayStateTest {
     this.state.start(RuntimeProfile.ATTENDED, ControlOverlayMode.HINT, ControlAccess.FULL);
     this.state.stop();
 
-    Assertions.assertFalse(this.state.frame(true, true, START_MILLIS).isVisible());
+    Assertions.assertFalse(this.frame(true, true, START_MILLIS).isVisible());
+  }
+
+  @Test
+  @DisplayName("A page asking for access shows its origin and the code a player has to type")
+  void aPairingPageShowsItsOriginAndCode() {
+    this.state.start(RuntimeProfile.OBSERVER, ControlOverlayMode.OFF, ControlAccess.NONE);
+
+    ControlOverlayFrame notice =
+        this.state.frame(
+            false,
+            false,
+            new BrowserAccessNotice("https://overlay.example", "123456", List.of()),
+            START_MILLIS);
+
+    Assertions.assertEquals(ControlOverlayBanner.BROWSER_PAIRING, notice.banner());
+    Assertions.assertEquals(List.of("https://overlay.example", "123456"), notice.arguments());
+    Assertions.assertTrue(notice.isVisible());
+  }
+
+  @Test
+  @DisplayName("A page that may read the client stays named on screen")
+  void aGrantedPageStaysNamedOnScreen() {
+    this.state.start(RuntimeProfile.OBSERVER, ControlOverlayMode.OFF, ControlAccess.NONE);
+
+    ControlOverlayFrame notice =
+        this.state.frame(
+            false,
+            false,
+            new BrowserAccessNotice(null, null, List.of("https://overlay.example")),
+            START_MILLIS + 600_000L);
+
+    Assertions.assertEquals(ControlOverlayBanner.BROWSER_GRANT, notice.banner());
+    Assertions.assertEquals(List.of("https://overlay.example"), notice.arguments());
+    Assertions.assertTrue(notice.isVisible());
+  }
+
+  private ControlOverlayFrame frame(
+      boolean toolkitDrivesClient, boolean toolkitHoldsMouse, long nowMillis) {
+    return this.state.frame(
+        toolkitDrivesClient, toolkitHoldsMouse, BrowserAccessNotice.NONE, nowMillis);
   }
 }

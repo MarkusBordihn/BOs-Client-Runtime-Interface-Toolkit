@@ -20,12 +20,17 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
+import java.util.List;
 
 public record ControlOverlayFrame(
-    ControlOverlayBanner banner, RuntimeProfile profile, float opacity) {
+    ControlOverlayBanner banner, RuntimeProfile profile, float opacity, List<String> arguments) {
 
   public static final ControlOverlayFrame NONE =
       new ControlOverlayFrame(ControlOverlayBanner.NONE, RuntimeProfile.ATTENDED, 0.0f);
+
+  public ControlOverlayFrame(ControlOverlayBanner banner, RuntimeProfile profile, float opacity) {
+    this(banner, profile, opacity, List.of());
+  }
 
   public boolean isVisible() {
     return this.banner != ControlOverlayBanner.NONE && this.opacity > 0.0f;

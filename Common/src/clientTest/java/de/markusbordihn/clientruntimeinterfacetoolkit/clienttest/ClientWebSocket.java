@@ -40,20 +40,32 @@ final class ClientWebSocket implements AutoCloseable {
   private final WebSocket webSocket;
 
   private ClientWebSocket(
-      RunningClient client, HttpClient httpClient, boolean sendAuthorizationHeader) {
+      RunningClient client, HttpClient httpClient, boolean sendAuthorizationHeader, String origin) {
     WebSocket.Builder builder = httpClient.newWebSocketBuilder();
     if (sendAuthorizationHeader) {
       builder.header("Authorization", client.bearerHeader());
+    }
+    if (origin != null) {
+      builder.header("Origin", origin);
     }
     this.webSocket = builder.buildAsync(client.webSocketUri(), new MessageCollector()).join();
   }
 
   static ClientWebSocket authenticatedByHeader(RunningClient client, HttpClient httpClient) {
-    return new ClientWebSocket(client, httpClient, true);
+    return new ClientWebSocket(client, httpClient, true, null);
+  }
+
+  static ClientWebSocket authenticatedByHeaderFromOrigin(
+      RunningClient client, HttpClient httpClient, String origin) {
+    return new ClientWebSocket(client, httpClient, true, origin);
   }
 
   static ClientWebSocket unauthenticated(RunningClient client, HttpClient httpClient) {
-    return new ClientWebSocket(client, httpClient, false);
+    return new ClientWebSocket(client, httpClient, false, null);
+  }
+
+  static ClientWebSocket fromOrigin(RunningClient client, HttpClient httpClient, String origin) {
+    return new ClientWebSocket(client, httpClient, false, origin);
   }
 
   void sendAuthentication(String secret) {

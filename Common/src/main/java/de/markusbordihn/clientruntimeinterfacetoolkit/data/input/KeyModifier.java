@@ -20,19 +20,41 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public enum KeyModifier implements WireNamed {
   SHIFT("shift", 0x0001),
-  CONTROL("ctrl", 0x0002),
+  CONTROL("ctrl", 0x0002, "control"),
   ALT("alt", 0x0004),
   SUPER("super", 0x0008);
 
   private final String wireName;
   private final int glfwModifierBit;
+  private final Set<String> acceptedWireNames;
 
-  KeyModifier(String wireName, int glfwModifierBit) {
+  KeyModifier(String wireName, int glfwModifierBit, String... alternateWireNames) {
     this.wireName = wireName;
     this.glfwModifierBit = glfwModifierBit;
+    Set<String> acceptedNames = new HashSet<>(List.of(alternateWireNames));
+    acceptedNames.add(wireName);
+    this.acceptedWireNames = Set.copyOf(acceptedNames);
+  }
+
+  public static KeyModifier fromWireName(String wireName) {
+    if (wireName == null) {
+      return null;
+    }
+    String normalized = wireName.trim().toLowerCase(Locale.ROOT);
+    for (KeyModifier candidate : values()) {
+      if (candidate.acceptedWireNames.contains(normalized)) {
+        return candidate;
+      }
+    }
+
+    return null;
   }
 
   @Override
