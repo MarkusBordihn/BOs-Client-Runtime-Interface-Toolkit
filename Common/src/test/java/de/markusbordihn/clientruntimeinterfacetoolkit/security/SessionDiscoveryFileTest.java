@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionPaths;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,6 +48,7 @@ class SessionDiscoveryFileTest {
   private static final int PORT = 25576;
   private static final long ENDED_PROCESS_ID = Integer.MAX_VALUE;
 
+  @TempDir private Path gameDirectory;
   @TempDir private Path toolkitDirectory;
 
   private String modVersion;
@@ -96,6 +98,23 @@ class SessionDiscoveryFileTest {
   }
 
   @Test
+  @DisplayName("Discovery file names the directories a runner reads a bundle from")
+  void discoveryFileNamesDirectories() throws IOException {
+    JsonObject paths =
+        this.writeAndRead(SessionSecret.of("session-secret")).getAsJsonObject("paths");
+
+    Assertions.assertEquals(
+        this.gameDirectory.toAbsolutePath().toString(),
+        paths.get(SessionPaths.KEY_GAME).getAsString());
+    Assertions.assertEquals(
+        this.toolkitDirectory.toAbsolutePath().toString(),
+        paths.get(SessionPaths.KEY_CONFIG).getAsString());
+    Assertions.assertEquals(
+        this.toolkitDirectory.resolve("evidence").toAbsolutePath().toString(),
+        paths.get(SessionPaths.KEY_EVIDENCE).getAsString());
+  }
+
+  @Test
   @DisplayName("Discovery file carries the secret so only its owner can connect")
   void discoveryFileCarriesSecret() throws IOException {
     JsonObject discovery = this.writeAndRead(SessionSecret.of("session-secret"));
@@ -106,7 +125,7 @@ class SessionDiscoveryFileTest {
   @Test
   @DisplayName("Discovery file is restricted to its owner before the secret reaches the disk")
   void discoveryFileIsRestrictedToOwner() throws IOException {
-    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    SessionDiscoveryFile discoveryFile = this.discoveryFile();
     discoveryFile.write(PORT, SessionSecret.of("session-secret"));
 
     Set<String> attributeViews =
@@ -131,7 +150,7 @@ class SessionDiscoveryFileTest {
   @Test
   @DisplayName("Deleting removes the discovery file and stays quiet when it is already gone")
   void deletingRemovesDiscoveryFile() {
-    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    SessionDiscoveryFile discoveryFile = this.discoveryFile();
     discoveryFile.write(PORT, SessionSecret.of("session-secret"));
 
     discoveryFile.delete();
@@ -143,7 +162,7 @@ class SessionDiscoveryFileTest {
   @Test
   @DisplayName("A discovery file of the running client survives the stale check")
   void liveDiscoveryFileSurvivesStaleCheck() {
-    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    SessionDiscoveryFile discoveryFile = this.discoveryFile();
     discoveryFile.write(PORT, SessionSecret.of("session-secret"));
 
     Assertions.assertFalse(discoveryFile.removeIfStale());
@@ -155,7 +174,7 @@ class SessionDiscoveryFileTest {
   void endedClientDiscoveryFileIsRemoved() throws IOException {
     Assumptions.assumeTrue(
         ProcessHandle.of(ENDED_PROCESS_ID).isEmpty(), "Process " + ENDED_PROCESS_ID + " is alive");
-    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    SessionDiscoveryFile discoveryFile = this.discoveryFile();
     discoveryFile.write(PORT, SessionSecret.of("session-secret"));
     this.replaceProcessId(discoveryFile.path());
 
@@ -166,7 +185,7 @@ class SessionDiscoveryFileTest {
   @Test
   @DisplayName("An unreadable discovery file is removed instead of blocking the start")
   void unreadableDiscoveryFileIsRemoved() throws IOException {
-    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    SessionDiscoveryFile discoveryFile = this.discoveryFile();
     Files.writeString(discoveryFile.path(), "not json", StandardCharsets.UTF_8);
 
     Assertions.assertTrue(discoveryFile.removeIfStale());
@@ -176,7 +195,14 @@ class SessionDiscoveryFileTest {
   @Test
   @DisplayName("A missing discovery file is nothing to clean up")
   void missingDiscoveryFileIsNothingToCleanUp() {
-    Assertions.assertFalse(new SessionDiscoveryFile(this.toolkitDirectory).removeIfStale());
+    Assertions.assertFalse(this.discoveryFile().removeIfStale());
+  }
+
+  private SessionDiscoveryFile discoveryFile() {
+    return new SessionDiscoveryFile(
+        this.toolkitDirectory,
+        new SessionPaths(
+            this.gameDirectory, this.toolkitDirectory, this.toolkitDirectory.resolve("evidence")));
   }
 
   private void replaceProcessId(Path file) throws IOException {
@@ -187,7 +213,7 @@ class SessionDiscoveryFileTest {
   }
 
   private JsonObject writeAndRead(SessionSecret sessionSecret) throws IOException {
-    SessionDiscoveryFile discoveryFile = new SessionDiscoveryFile(this.toolkitDirectory);
+    SessionDiscoveryFile discoveryFile = this.discoveryFile();
     discoveryFile.write(PORT, sessionSecret);
 
     Assertions.assertEquals(

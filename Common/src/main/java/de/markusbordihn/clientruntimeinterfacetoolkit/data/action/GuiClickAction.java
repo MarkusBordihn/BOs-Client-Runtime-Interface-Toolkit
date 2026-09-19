@@ -26,15 +26,25 @@ import java.util.List;
 import java.util.Objects;
 
 public record GuiClickAction(
-    WidgetTarget target, MouseButton button, List<KeyModifier> modifiers, int waitTicks)
+    WidgetTarget target,
+    MouseButton button,
+    List<KeyModifier> modifiers,
+    int waitTicks,
+    String expectedScreen)
     implements GuiAction {
 
   public static final String COMMAND = "gui.click";
+  public static final String NO_EXPECTED_SCREEN = "";
 
   public GuiClickAction {
     Objects.requireNonNull(target, "target");
     Objects.requireNonNull(button, "button");
+    Objects.requireNonNull(expectedScreen, "expectedScreen");
     modifiers = List.copyOf(modifiers);
+  }
+
+  public boolean expectsScreen() {
+    return !this.expectedScreen.isEmpty();
   }
 
   @Override

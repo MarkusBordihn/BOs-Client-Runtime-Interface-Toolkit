@@ -23,6 +23,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiBoundsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiSlotField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiTargetField;
@@ -42,10 +43,10 @@ public final class GuiResponses {
 
   public static JsonObject gui(long sequence, GuiSnapshot gui) {
     JsonObject result = new JsonObject();
-    result.addProperty("sequence", sequence);
-    result.addProperty("available", gui.open());
-    result.addProperty("scope", SubjectScope.SELF.name());
-    result.addProperty("truncated", gui.truncated());
+    result.addProperty(ResponseField.SEQUENCE.wireName(), sequence);
+    result.addProperty(ResponseField.AVAILABLE.wireName(), gui.open());
+    result.addProperty(ResponseField.SCOPE.wireName(), SubjectScope.SELF.name());
+    result.addProperty(ResponseField.TRUNCATED.wireName(), gui.truncated());
     result.add("screen", StateResponses.describeScreen(gui.screen()));
     result.add("widgets", describeWidgets(gui));
     result.add("slots", describeSlots(gui));
@@ -90,6 +91,7 @@ public final class GuiResponses {
     described.addProperty(GuiWidgetField.VISIBLE.wireName(), widget.visible());
     described.addProperty(GuiWidgetField.FOCUSED.wireName(), widget.focused());
     described.addProperty(GuiWidgetField.HOVERED.wireName(), widget.hovered());
+    described.addProperty(GuiWidgetField.CLIPPED.wireName(), widget.clipped());
     described.addProperty(GuiWidgetField.VALUE.wireName(), widget.value());
     return described;
   }

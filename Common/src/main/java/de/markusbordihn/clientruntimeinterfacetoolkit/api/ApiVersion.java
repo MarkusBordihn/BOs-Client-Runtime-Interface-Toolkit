@@ -19,9 +19,13 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.api;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
+
 public final class ApiVersion {
 
   public static final String CURRENT = "1";
+
+  public static final CapabilityStability DOCUMENT_STABILITY = CapabilityStability.STABLE;
 
   private ApiVersion() {}
 }

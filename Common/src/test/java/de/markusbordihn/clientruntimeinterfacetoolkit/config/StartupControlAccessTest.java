@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.config;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
@@ -33,7 +34,7 @@ class StartupControlAccessTest {
 
   private static ToolkitConfig configuredWith(ControlAccess controlAccess) {
     return ToolkitConfigLoader.INSTANCE.sanitize(
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_CONTROL_ACCESS, controlAccess.wireName()));
+        ToolkitConfig.DEFAULT.with(ConfigKey.CONTROL_ACCESS, controlAccess.wireName()));
   }
 
   @BeforeEach

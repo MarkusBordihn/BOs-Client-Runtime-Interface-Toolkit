@@ -46,6 +46,10 @@ public record FieldContract(
     return of(type).named(name);
   }
 
+  public static FieldContract of(WireNamed name, ValueType type) {
+    return of(type).named(name.wireName());
+  }
+
   public static FieldContract object(ShapeName shape) {
     return new FieldContract(
         null,
@@ -61,6 +65,10 @@ public record FieldContract(
     return object(shape).named(name);
   }
 
+  public static FieldContract object(WireNamed name, ShapeName shape) {
+    return object(shape).named(name.wireName());
+  }
+
   public static FieldContract array(ValueType itemType) {
     return new FieldContract(
         null,
@@ -74,6 +82,10 @@ public record FieldContract(
 
   public static FieldContract array(String name, ValueType itemType) {
     return array(itemType).named(name);
+  }
+
+  public static FieldContract array(WireNamed name, ValueType itemType) {
+    return array(itemType).named(name.wireName());
   }
 
   public static FieldContract arrayOf(ShapeName shape) {

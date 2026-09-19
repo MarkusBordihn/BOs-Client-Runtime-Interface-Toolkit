@@ -20,15 +20,21 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.util.Objects;
 
-public record CameraLookAction(MoveMode mode, double yawDegrees, double pitchDegrees)
+public record CameraLookAction(
+    MoveMode mode, double yawDegrees, double pitchDegrees, BlockPositionSnapshot lookAt)
     implements ClientAction {
 
   public static final String COMMAND = "camera.look";
 
   public CameraLookAction {
     Objects.requireNonNull(mode, "mode");
+  }
+
+  public boolean looksAtBlock() {
+    return this.lookAt != null;
   }
 
   @Override

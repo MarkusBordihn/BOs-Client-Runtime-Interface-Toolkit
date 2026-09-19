@@ -30,12 +30,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.RuntimeProbe;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,8 +46,12 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class CrossLoaderClientTest {
+
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private static final String GOLDEN_RESOURCE = "/golden/cross-loader-menu.json";
   private static final String GOLDEN_DIRECTORY_PROPERTY = "clientruntime.goldenDirectory";
@@ -59,10 +63,7 @@ class CrossLoaderClientTest {
   private static final List<String> LOADER_BOUND_FIELDS =
       List.of("loader", "toolkitVersion", "minecraftVersion", "capturedAt", "startedAt");
 
-  private final HttpClient httpClient = HttpClient.newHttpClient();
   private final Gson gson = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
-
-  private RunningClient client;
 
   private static JsonElement normalize(JsonElement element, String name) {
     if (element.isJsonObject()) {
@@ -91,6 +92,10 @@ class CrossLoaderClientTest {
     return element;
   }
 
+  private static JsonElement normalize(JsonValue value) {
+    return normalize(JsonParser.parseString(value.toJson()), "");
+  }
+
   private static JsonObject golden() throws IOException {
     try (InputStream resource = CrossLoaderClientTest.class.getResourceAsStream(GOLDEN_RESOURCE)) {
       Assertions.assertNotNull(
@@ -108,16 +113,15 @@ class CrossLoaderClientTest {
   }
 
   @BeforeEach
-  void requireRunningClientAtTheMainMenu() throws IOException, InterruptedException {
-    this.client = RunningClient.required();
+  void requireAClientAtTheMainMenu() {
     Assumptions.assumeTrue(
-        ConnectionMode.MENU.name().equals(this.status().get("connectionMode").getAsString()),
+        ConnectionMode.MENU.name().equals(CLIENT.status().string("connectionMode")),
         "The golden fixture describes a client that sits at the main menu.");
   }
 
   @Test
   @DisplayName("TC-013 Every loader answers the same normalized responses at the main menu")
-  void everyLoaderAnswersTheSameNormalizedResponses() throws IOException, InterruptedException {
+  void everyLoaderAnswersTheSameNormalizedResponses() throws IOException {
     JsonObject recorded = this.record();
     Files.createDirectories(RECORDED_FILE.getParent());
     Files.writeString(RECORDED_FILE, this.gson.toJson(recorded), StandardCharsets.UTF_8);
@@ -128,37 +132,23 @@ class CrossLoaderClientTest {
         "The recorded responses are in " + RECORDED_FILE.toAbsolutePath() + ".");
   }
 
-  private JsonObject record() throws IOException, InterruptedException {
+  private JsonObject record() {
     JsonObject recorded = new JsonObject();
-    recorded.add(StatusCommandHandler.COMMAND, normalize(this.status(), ""));
+    recorded.add(StatusCommandHandler.COMMAND, normalize(CLIENT.status()));
 
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.authenticatedByHeader(this.client, this.httpClient)) {
-      Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
+    try (RuntimeProbe probe = RuntimeProbe.authenticated(CLIENT.session())) {
+      Assertions.assertEquals("auth.ok", probe.receive().string("type"));
 
       for (String command :
           List.of(
               PlayerStateCommandHandler.COMMAND,
               TargetStateCommandHandler.COMMAND,
               UNKNOWN_COMMAND)) {
-        webSocket.sendRequest(command, command);
-        recorded.add(command, normalize(webSocket.receive(), ""));
+        probe.sendRequest(command, command);
+        recorded.add(command, normalize(probe.receive()));
       }
     }
 
     return recorded;
-  }
-
-  private JsonObject status() throws IOException, InterruptedException {
-    HttpResponse<String> response =
-        this.httpClient.send(
-            HttpRequest.newBuilder(this.client.statusUri())
-                .header("Authorization", this.client.bearerHeader())
-                .GET()
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
-    Assertions.assertEquals(200, response.statusCode());
-
-    return JsonParser.parseString(response.body()).getAsJsonObject();
   }
 }

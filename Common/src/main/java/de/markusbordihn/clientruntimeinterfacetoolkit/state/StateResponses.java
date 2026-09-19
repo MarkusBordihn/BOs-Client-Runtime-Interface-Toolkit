@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
@@ -105,10 +106,10 @@ public final class StateResponses {
 
   public static JsonObject profile(ProfileSnapshot profile) {
     JsonObject result = new JsonObject();
-    result.addProperty("available", profile != null);
-    result.addProperty("scope", SubjectScope.SELF.name());
+    result.addProperty(ResponseField.AVAILABLE.wireName(), profile != null);
+    result.addProperty(ResponseField.SCOPE.wireName(), SubjectScope.SELF.name());
     if (profile != null && profile.texturesPending()) {
-      result.addProperty("pending", true);
+      result.addProperty(ResponseField.PENDING.wireName(), true);
     }
     add(result, StateResultKey.PROFILE, describeProfile(profile));
     return result;
@@ -118,8 +119,8 @@ public final class StateResponses {
       Set<StateSection> sections, RuntimeSnapshot snapshot, ProfileSnapshot profile) {
     JsonArray unavailable = unavailableSections(sections, snapshot, profile);
     JsonObject result = envelope(snapshot, unavailable.isEmpty());
-    result.add("state", sections(sections, snapshot, profile));
-    result.add("unavailable", unavailable);
+    result.add(ResponseField.STATE.wireName(), sections(sections, snapshot, profile));
+    result.add(ResponseField.UNAVAILABLE.wireName(), unavailable);
     return result;
   }
 
@@ -194,11 +195,11 @@ public final class StateResponses {
 
   private static JsonObject envelope(RuntimeSnapshot snapshot, boolean available) {
     JsonObject result = new JsonObject();
-    result.addProperty("sequence", snapshot.sequence());
-    result.addProperty("capturedAt", snapshot.capturedAt().toString());
-    result.addProperty("gameTick", snapshot.gameTick());
-    result.addProperty("available", available);
-    result.addProperty("scope", SubjectScope.SELF.name());
+    result.addProperty(ResponseField.SEQUENCE.wireName(), snapshot.sequence());
+    result.addProperty(ResponseField.CAPTURED_AT.wireName(), snapshot.capturedAt().toString());
+    result.addProperty(ResponseField.GAME_TICK.wireName(), snapshot.gameTick());
+    result.addProperty(ResponseField.AVAILABLE.wireName(), available);
+    result.addProperty(ResponseField.SCOPE.wireName(), SubjectScope.SELF.name());
     return result;
   }
 

@@ -16,12 +16,22 @@ minecraft {
   }
 }
 
-// The client tests drive a running Minecraft client, so they get their own source set instead of
-// sharing the unit test one, where a missing tag would silently let them run under check.
+// The test runner ships inside the mod jar and talks to a client over the API, so it gets a source
+// set whose classpath carries neither Minecraft nor the main output: a net.minecraft import is a
+// compile error here instead of a review item.
 sourceSets {
+  testRunner
+
+  // The client tests drive a running Minecraft client, so they get their own source set instead of
+  // sharing the unit test one, where a missing tag would silently let them run under check.
   clientTest {
-    compileClasspath += sourceSets.main.output
-    runtimeClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.main.output + sourceSets.testRunner.output
+    runtimeClasspath += sourceSets.main.output + sourceSets.testRunner.output
+  }
+
+  test {
+    compileClasspath += sourceSets.testRunner.output
+    runtimeClasspath += sourceSets.testRunner.output
   }
 }
 
@@ -37,9 +47,14 @@ dependencies {
   // only compiles against it.
   compileOnly "io.netty:netty-codec-http:${netty_version}"
 
+  // Gson and JUnit are provided by whoever runs the test runner: Minecraft ships Gson, a test brings
+  // JUnit. Keeping both off the runtime classpath is what keeps the shipped jar free of them.
+  testRunnerCompileOnly "com.google.code.gson:gson:${gson_version}"
+  testRunnerCompileOnly 'org.junit.jupiter:junit-jupiter-api:5.10.2'
+
   testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
   testImplementation 'org.mockito:mockito-core:5.11.0'
-  testImplementation 'com.google.code.gson:gson:2.10'
+  testImplementation "com.google.code.gson:gson:${gson_version}"
   testImplementation 'org.apache.logging.log4j:log4j-api:2.19.0'
   testRuntimeOnly 'org.apache.logging.log4j:log4j-core:2.19.0'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -77,6 +92,17 @@ tasks.register('regenerateContract', JavaExec) {
   classpath = sourceSets.test.runtimeClasspath
   mainClass = 'de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractResourceGenerator'
   args file('src/main/resources').absolutePath
+  outputs.upToDateWhen { false }
+}
+
+// The runner facades and response records are generated from the same catalog, so a milestone that
+// adds a command gets its library surface from this task; ApiSourcesTest only compares the two.
+tasks.register('regenerateRunnerApi', JavaExec) {
+  group = 'build'
+  description = 'Writes the current contract catalog into the generated test runner API sources.'
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.ApiSourceGenerator'
+  args projectDir.absolutePath
   outputs.upToDateWhen { false }
 }
 

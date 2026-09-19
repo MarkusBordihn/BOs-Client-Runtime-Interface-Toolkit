@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
@@ -29,6 +28,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -37,28 +38,21 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class ContractClientTest {
 
-  private static final String REQUEST_ID = "contract";
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
-  private RunningClient client;
-
-  private static List<String> commandNames(JsonObject contract) {
-    List<String> names = new ArrayList<>();
-    for (JsonElement command : contract.getAsJsonArray("commands")) {
-      names.add(command.getAsJsonObject().get("command").getAsString());
-    }
-
-    return names;
+  private static List<String> commandNames(JsonValue contract) {
+    return contract.list("commands").stream().map(command -> command.string("command")).toList();
   }
 
   private static JsonObject shippedContract() throws IOException {
@@ -70,17 +64,16 @@ class ContractClientTest {
     }
   }
 
-  @BeforeEach
-  void requireRunningClient() {
-    this.client = RunningClient.required();
+  private static JsonObject asTree(JsonValue value) {
+    return JsonParser.parseString(value.toJson()).getAsJsonObject();
   }
 
   @Test
   @DisplayName("TC-013 The contract endpoint answers the catalog over plain HTTP")
-  void contractEndpointAnswersTheCatalog() throws IOException, InterruptedException {
-    JsonObject contract = this.requestContract();
+  void contractEndpointAnswersTheCatalog() {
+    JsonValue contract = CLIENT.contract();
 
-    Assertions.assertEquals(ApiVersion.CURRENT, contract.get("apiVersion").getAsString());
+    Assertions.assertEquals(ApiVersion.CURRENT, contract.string("apiVersion"));
     Assertions.assertTrue(
         commandNames(contract)
             .containsAll(
@@ -96,11 +89,11 @@ class ContractClientTest {
   void contractEndpointRefusesAnUnauthenticatedRequest() throws IOException, InterruptedException {
     HttpResponse<String> response =
         this.httpClient.send(
-            HttpRequest.newBuilder(this.client.contractUri()).GET().build(),
+            HttpRequest.newBuilder(CLIENT.session().contractUri()).GET().build(),
             HttpResponse.BodyHandlers.ofString());
 
     Assertions.assertEquals(ApiErrorCode.UNAUTHORIZED.httpStatus(), response.statusCode());
-    Assertions.assertFalse(response.body().contains(this.client.secret()));
+    Assertions.assertFalse(response.body().contains(CLIENT.session().secret()));
   }
 
   @Test
@@ -108,8 +101,8 @@ class ContractClientTest {
   void contractEndpointRefusesAnotherMethod() throws IOException, InterruptedException {
     HttpResponse<String> response =
         this.httpClient.send(
-            HttpRequest.newBuilder(this.client.contractUri())
-                .header("Authorization", this.client.bearerHeader())
+            HttpRequest.newBuilder(CLIENT.session().contractUri())
+                .header("Authorization", CLIENT.session().authorizationHeader())
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build(),
             HttpResponse.BodyHandlers.ofString());
@@ -119,36 +112,15 @@ class ContractClientTest {
 
   @Test
   @DisplayName("TC-013 The contract is the same over the WebSocket as over HTTP")
-  void contractIsTheSameOverTheWebSocket() throws IOException, InterruptedException {
-    JsonObject overHttp = this.requestContract();
+  void contractIsTheSameOverTheWebSocket() {
+    JsonObject overHttp = asTree(CLIENT.contract());
 
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.authenticatedByHeader(this.client, this.httpClient)) {
-      Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
-      webSocket.sendRequest(REQUEST_ID, ContractCommandHandler.COMMAND);
-      JsonObject message = webSocket.receive();
-
-      Assertions.assertEquals("response", message.get("type").getAsString());
-      Assertions.assertEquals(overHttp, message.getAsJsonObject("result"));
-    }
+    Assertions.assertEquals(overHttp, asTree(CLIENT.run(ContractCommandHandler.COMMAND)));
   }
 
   @Test
   @DisplayName("TC-013 The running client answers the contract that ships in its jar")
-  void runningClientAnswersTheShippedContract() throws IOException, InterruptedException {
-    Assertions.assertEquals(shippedContract(), this.requestContract());
-  }
-
-  private JsonObject requestContract() throws IOException, InterruptedException {
-    HttpResponse<String> response =
-        this.httpClient.send(
-            HttpRequest.newBuilder(this.client.contractUri())
-                .header("Authorization", this.client.bearerHeader())
-                .GET()
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
-    Assertions.assertEquals(200, response.statusCode());
-
-    return JsonParser.parseString(response.body()).getAsJsonObject();
+  void runningClientAnswersTheShippedContract() throws IOException {
+    Assertions.assertEquals(shippedContract(), asTree(CLIENT.contract()));
   }
 }

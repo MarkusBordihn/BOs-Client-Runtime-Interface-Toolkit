@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import org.apache.logging.log4j.LogManager;
@@ -38,7 +39,7 @@ public final class StartupControlAccess {
       startupValue = config.controlAccess();
       log.info(
           "{}={} was read at client start and stays in effect until this client is restarted.",
-          ToolkitConfig.KEY_CONTROL_ACCESS,
+          ConfigKey.CONTROL_ACCESS,
           startupValue.wireName());
       return config;
     }
@@ -49,11 +50,11 @@ public final class StartupControlAccess {
 
     log.warn(
         "{}={} is ignored, this client started with {} and only a restart changes it.",
-        ToolkitConfig.KEY_CONTROL_ACCESS,
+        ConfigKey.CONTROL_ACCESS,
         config.controlAccess().wireName(),
         startupValue.wireName());
     return ToolkitConfigLoader.INSTANCE.sanitize(
-        config.with(ToolkitConfig.KEY_CONTROL_ACCESS, startupValue.wireName()));
+        config.with(ConfigKey.CONTROL_ACCESS, startupValue.wireName()));
   }
 
   static synchronized void forget() {

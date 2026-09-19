@@ -23,115 +23,178 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public final class ContractDocumentWriter {
 
   private static final String INDENT = "  ";
+  private static final int MAXIMUM_WIDTH = 100;
 
   private ContractDocumentWriter() {}
 
   public static String write(JsonObject document) {
     StringBuilder text = new StringBuilder();
-    appendElement(text, document, "");
+    appendElement(text, document, "", 0);
     text.append('\n');
 
     return text.toString();
   }
 
-  private static void appendElement(StringBuilder text, JsonElement element, String indent) {
+  private static void appendElement(
+      StringBuilder text, JsonElement element, String indent, int following) {
     if (element.isJsonObject()) {
-      appendObject(text, element.getAsJsonObject(), indent);
+      appendObject(text, element.getAsJsonObject(), indent, following);
       return;
     }
 
     if (element.isJsonArray()) {
-      appendArray(text, element.getAsJsonArray(), indent);
+      appendArray(text, element.getAsJsonArray(), indent, following);
       return;
     }
 
     text.append(element);
   }
 
-  private static void appendObject(StringBuilder text, JsonObject object, String indent) {
+  private static void appendObject(
+      StringBuilder text, JsonObject object, String indent, int following) {
     if (object.size() == 0) {
       text.append("{}");
       return;
     }
 
     if (holdsOnlyValues(object)) {
-      appendObjectOnOneLine(text, object);
+      appendFilledObject(text, object, indent, following);
       return;
     }
 
     String inner = indent + INDENT;
     text.append("{\n");
-    boolean first = true;
+    int index = 0;
     for (Map.Entry<String, JsonElement> member : object.entrySet()) {
-      if (!first) {
-        text.append(",\n");
-      }
-      first = false;
+      boolean last = ++index == object.size();
       text.append(inner).append(new JsonPrimitive(member.getKey())).append(": ");
-      appendElement(text, member.getValue(), inner);
+      appendElement(text, member.getValue(), inner, last ? 0 : 1);
+      text.append(last ? "\n" : ",\n");
     }
-    text.append('\n').append(indent).append('}');
+    text.append(indent).append('}');
   }
 
-  private static void appendArray(StringBuilder text, JsonArray array, String indent) {
+  private static void appendArray(
+      StringBuilder text, JsonArray array, String indent, int following) {
     if (array.size() == 0) {
       text.append("[]");
       return;
     }
 
     if (holdsOnlyValues(array)) {
-      appendArrayOnOneLine(text, array);
+      appendFilledValues(text, elements(array), '[', ']', indent, following);
       return;
     }
 
     String inner = indent + INDENT;
     text.append("[\n");
-    boolean first = true;
-    for (JsonElement element : array) {
-      if (!first) {
-        text.append(",\n");
-      }
-      first = false;
+    for (int index = 0; index < array.size(); index++) {
+      boolean last = index + 1 == array.size();
       text.append(inner);
-      appendElement(text, element, inner);
+      appendElement(text, array.get(index), inner, last ? 0 : 1);
+      text.append(last ? "\n" : ",\n");
     }
-    text.append('\n').append(indent).append(']');
+    text.append(indent).append(']');
   }
 
-  private static void appendObjectOnOneLine(StringBuilder text, JsonObject object) {
-    text.append('{');
-    boolean first = true;
+  private static void appendFilledObject(
+      StringBuilder text, JsonObject object, String indent, int following) {
+    List<String> parts = members(object);
+    String singleLine = "{" + String.join(", ", parts) + "}";
+    if (column(text) + singleLine.length() + following <= MAXIMUM_WIDTH) {
+      text.append(singleLine);
+      return;
+    }
+
+    String inner = indent + INDENT;
+    text.append("{\n").append(inner);
+    int index = 0;
     for (Map.Entry<String, JsonElement> member : object.entrySet()) {
-      if (!first) {
-        text.append(", ");
+      String part = parts.get(index);
+      int separator = ++index < parts.size() ? 1 : 0;
+      if (column(text) > inner.length()) {
+        if (column(text) + 1 + part.length() + separator > MAXIMUM_WIDTH
+            && inner.length() + part.length() + separator <= MAXIMUM_WIDTH) {
+          text.append('\n').append(inner);
+        } else {
+          text.append(' ');
+        }
       }
-      first = false;
-      text.append(new JsonPrimitive(member.getKey())).append(": ");
-      if (member.getValue().isJsonArray()) {
-        appendArrayOnOneLine(text, member.getValue().getAsJsonArray());
+      if (column(text) + part.length() + separator <= MAXIMUM_WIDTH) {
+        text.append(part);
       } else {
-        text.append(member.getValue());
+        text.append(new JsonPrimitive(member.getKey())).append(": ");
+        appendElement(text, member.getValue(), indent, separator);
+      }
+      if (separator == 1) {
+        text.append(',');
       }
     }
-    text.append('}');
+    text.append('\n').append(indent).append('}');
   }
 
-  private static void appendArrayOnOneLine(StringBuilder text, JsonArray array) {
-    text.append('[');
-    boolean first = true;
-    for (JsonElement element : array) {
-      if (!first) {
-        text.append(", ");
-      }
-      first = false;
-      text.append(element);
+  private static void appendFilledValues(
+      StringBuilder text, List<String> parts, char open, char close, String indent, int following) {
+    String singleLine = open + String.join(", ", parts) + close;
+    if (column(text) + singleLine.length() + following <= MAXIMUM_WIDTH) {
+      text.append(singleLine);
+      return;
     }
-    text.append(']');
+
+    String inner = indent + INDENT;
+    text.append(open).append('\n').append(inner);
+    for (int index = 0; index < parts.size(); index++) {
+      String part = index + 1 < parts.size() ? parts.get(index) + "," : parts.get(index);
+      if (column(text) > inner.length()) {
+        if (column(text) + 1 + part.length() > MAXIMUM_WIDTH) {
+          text.append('\n').append(inner);
+        } else {
+          text.append(' ');
+        }
+      }
+      text.append(part);
+    }
+    text.append('\n').append(indent).append(close);
+  }
+
+  private static List<String> members(JsonObject object) {
+    List<String> parts = new ArrayList<>();
+    for (Map.Entry<String, JsonElement> member : object.entrySet()) {
+      parts.add(new JsonPrimitive(member.getKey()) + ": " + onOneLine(member.getValue()));
+    }
+
+    return parts;
+  }
+
+  private static List<String> elements(JsonArray array) {
+    List<String> parts = new ArrayList<>();
+    for (JsonElement element : array) {
+      parts.add(onOneLine(element));
+    }
+
+    return parts;
+  }
+
+  private static String onOneLine(JsonElement element) {
+    if (element.isJsonObject()) {
+      return "{" + String.join(", ", members(element.getAsJsonObject())) + "}";
+    }
+    if (element.isJsonArray()) {
+      return "[" + String.join(", ", elements(element.getAsJsonArray())) + "]";
+    }
+
+    return element.toString();
+  }
+
+  private static int column(StringBuilder text) {
+    return text.length() - (text.lastIndexOf("\n") + 1);
   }
 
   private static boolean holdsOnlyValues(JsonObject object) {

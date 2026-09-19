@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheckpoint;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
@@ -43,8 +44,8 @@ public final class RunResponses {
     JsonObject result = new JsonObject();
     result.addProperty("runId", descriptor.runId());
     result.addProperty("name", checkpoint.name());
-    result.addProperty("sequence", checkpoint.sequence());
-    result.addProperty("gameTick", checkpoint.gameTick());
+    result.addProperty(ResponseField.SEQUENCE.wireName(), checkpoint.sequence());
+    result.addProperty(ResponseField.GAME_TICK.wireName(), checkpoint.gameTick());
     if (checkpoint.screenshotFile() != null) {
       result.addProperty("screenshot", checkpoint.screenshotFile());
     }

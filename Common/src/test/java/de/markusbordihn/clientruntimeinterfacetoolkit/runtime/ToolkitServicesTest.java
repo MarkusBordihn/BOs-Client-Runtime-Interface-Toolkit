@@ -45,6 +45,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
@@ -55,6 +56,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
@@ -119,7 +121,8 @@ class ToolkitServicesTest {
           GuiTypeAction.COMMAND,
           GuiCloseAction.COMMAND,
           ReleaseAllAction.COMMAND,
-          GameCommandRunHandler.COMMAND);
+          GameCommandRunHandler.COMMAND,
+          ClientQuitCommandHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
   private static final int INVENTORY_PAYLOAD_LIMIT_BYTES = 12 * 1024;
 
@@ -127,8 +130,7 @@ class ToolkitServicesTest {
       ToolkitServices.create(ToolkitConfig.DEFAULT, CaptureFixtures::frame);
   private final ToolkitServices readOnlyServices =
       ToolkitServices.create(
-          ToolkitConfig.DEFAULT.with(
-              ToolkitConfig.KEY_CONTROL_ACCESS, ControlAccess.NONE.wireName()),
+          ToolkitConfig.DEFAULT.with(ConfigKey.CONTROL_ACCESS, ControlAccess.NONE.wireName()),
           CaptureFixtures::frame);
 
   private static List<Capability> worldBoundCapabilities() {
@@ -188,6 +190,7 @@ class ToolkitServicesTest {
             GuiCloseAction.COMMAND,
             ReleaseAllAction.COMMAND,
             GameCommandRunHandler.COMMAND,
+            ClientQuitCommandHandler.COMMAND,
             ContractCommandHandler.COMMAND,
             DiagnosticsCommandHandler.COMMAND,
             SessionRotateCommandHandler.COMMAND,

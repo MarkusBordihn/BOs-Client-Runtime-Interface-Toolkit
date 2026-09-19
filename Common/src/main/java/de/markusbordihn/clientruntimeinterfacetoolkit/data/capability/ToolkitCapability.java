@@ -63,7 +63,8 @@ public enum ToolkitCapability {
   CONTROL_RELEASE(CONTROL),
   COMMAND_RUN(CONTROL, WORLD, EXPERIMENTAL),
   RUN(CONTROL),
-  RECORDING(CONTROL);
+  RECORDING(CONTROL),
+  CLIENT_LIFECYCLE(CONTROL);
 
   public static final List<Capability> OBSERVING = offeredFor(OBSERVE);
   public static final List<Capability> CONTROLLING = offeredFor(CONTROL);

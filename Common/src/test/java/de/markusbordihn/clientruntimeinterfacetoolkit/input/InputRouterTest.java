@@ -52,6 +52,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import java.util.ArrayList;
@@ -84,7 +85,12 @@ class InputRouterTest {
   }
 
   private static GuiClickAction click(WidgetTarget target, List<KeyModifier> modifiers) {
-    return new GuiClickAction(target, MouseButton.LEFT, modifiers, 0);
+    return new GuiClickAction(
+        target, MouseButton.LEFT, modifiers, 0, GuiClickAction.NO_EXPECTED_SCREEN);
+  }
+
+  private static CameraLookAction look(MoveMode mode, double yawDegrees, double pitchDegrees) {
+    return new CameraLookAction(mode, yawDegrees, pitchDegrees, null);
   }
 
   private static InputPlan route(ClientAction action, InputEnvironment environment) {
@@ -444,8 +450,7 @@ class InputRouterTest {
   @Test
   @DisplayName("Turns by the given degrees for a relative look")
   void turnsByTheGivenDegrees() {
-    InputPlan plan =
-        route(new CameraLookAction(MoveMode.RELATIVE, 30.0d, -15.0d), InputFixtures.world());
+    InputPlan plan = route(look(MoveMode.RELATIVE, 30.0d, -15.0d), InputFixtures.world());
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
     Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(30.0d), turn.yawTurnUnits(), TOLERANCE);
@@ -457,7 +462,7 @@ class InputRouterTest {
   @DisplayName("Converts an absolute look into the turn that reaches it")
   void convertsAnAbsoluteLookIntoATurn() {
     InputEnvironment environment = InputFixtures.world(ConnectionMode.SINGLEPLAYER, 30.0d, 10.0d);
-    InputPlan plan = route(new CameraLookAction(MoveMode.ABSOLUTE, 90.0d, 45.0d), environment);
+    InputPlan plan = route(look(MoveMode.ABSOLUTE, 90.0d, 45.0d), environment);
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
     Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(60.0d), turn.yawTurnUnits(), TOLERANCE);
@@ -469,7 +474,7 @@ class InputRouterTest {
   @DisplayName("Takes the shorter way around for an absolute yaw")
   void takesTheShorterWayAroundForAnAbsoluteYaw() {
     InputEnvironment environment = InputFixtures.world(ConnectionMode.SINGLEPLAYER, 170.0d, 0.0d);
-    InputPlan plan = route(new CameraLookAction(MoveMode.ABSOLUTE, -170.0d, 0.0d), environment);
+    InputPlan plan = route(look(MoveMode.ABSOLUTE, -170.0d, 0.0d), environment);
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
     Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(20.0d), turn.yawTurnUnits(), TOLERANCE);
@@ -478,8 +483,7 @@ class InputRouterTest {
   @Test
   @DisplayName("Clamps an absolute pitch before turning")
   void clampsAnAbsolutePitchBeforeTurning() {
-    InputPlan plan =
-        route(new CameraLookAction(MoveMode.ABSOLUTE, 0.0d, 200.0d), InputFixtures.world());
+    InputPlan plan = route(look(MoveMode.ABSOLUTE, 0.0d, 200.0d), InputFixtures.world());
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
     Assertions.assertEquals(
@@ -492,10 +496,37 @@ class InputRouterTest {
   @DisplayName("Refuses a camera look without a player")
   void refusesACameraLookWithoutAPlayer() {
     InputPlan plan =
-        route(
-            new CameraLookAction(MoveMode.RELATIVE, 30.0d, 0.0d),
-            InputFixtures.worldWithoutPlayer());
+        route(look(MoveMode.RELATIVE, 30.0d, 0.0d), InputFixtures.worldWithoutPlayer());
     Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Turns towards the center of a block position")
+  void turnsTowardsTheCenterOfABlockPosition() {
+    InputPlan plan =
+        route(
+            new CameraLookAction(
+                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(3, 64, 0)),
+            InputFixtures.world());
+    InputDelivery.TurnPlayer turn =
+        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(-90.0d), turn.yawTurnUnits(), TOLERANCE);
+    Assertions.assertEquals(0.0d, turn.pitchTurnUnits(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Turns down towards a block below the player")
+  void turnsDownTowardsABlockBelowThePlayer() {
+    InputPlan plan =
+        route(
+            new CameraLookAction(
+                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(0, 63, 1)),
+            InputFixtures.world());
+    InputDelivery.TurnPlayer turn =
+        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    Assertions.assertEquals(0.0d, turn.yawTurnUnits(), TOLERANCE);
+    Assertions.assertEquals(
+        CameraTurn.turnUnitsForDegrees(45.0d), turn.pitchTurnUnits(), TOLERANCE);
   }
 
   @Test

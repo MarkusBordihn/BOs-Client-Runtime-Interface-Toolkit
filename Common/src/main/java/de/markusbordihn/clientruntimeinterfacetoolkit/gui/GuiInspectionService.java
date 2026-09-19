@@ -41,7 +41,7 @@ import org.apache.logging.log4j.Logger;
 
 public final class GuiInspectionService {
 
-  public static final String TASK_NAME = "state.gui.get";
+  public static final String TASK_NAME = GuiStateCommandHandler.COMMAND;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final long WORKER_SHUTDOWN_TIMEOUT_MILLIS = 2000L;

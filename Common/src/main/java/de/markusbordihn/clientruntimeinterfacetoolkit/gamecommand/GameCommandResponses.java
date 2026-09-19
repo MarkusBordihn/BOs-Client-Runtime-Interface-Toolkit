@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 
 public final class GameCommandResponses {
@@ -32,7 +33,7 @@ public final class GameCommandResponses {
     result.addProperty("command", request.command());
     result.addProperty("root", request.root());
     result.addProperty("releasedBy", releasedBy);
-    result.addProperty("sequence", sequence);
+    result.addProperty(ResponseField.SEQUENCE.wireName(), sequence);
     return result;
   }
 }

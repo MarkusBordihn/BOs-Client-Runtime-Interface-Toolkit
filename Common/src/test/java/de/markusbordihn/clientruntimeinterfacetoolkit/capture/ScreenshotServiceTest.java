@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -250,7 +251,7 @@ class ScreenshotServiceTest {
   @DisplayName("An auto capture that outgrows the transport is downscaled until it fits")
   void autoCaptureIsDownscaledUntilItFits() throws Exception {
     this.useCapture(
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_MAX_BINARY_FRAME_BYTES, "20000"), WIDE_WINDOW);
+        ToolkitConfig.DEFAULT.with(ConfigKey.MAX_BINARY_FRAME_BYTES, "20000"), WIDE_WINDOW);
 
     CommandResult result = this.awaitResult(ScreenshotRequest.DEFAULT.withFormat(ImageFormat.AUTO));
     JsonObject image =
@@ -274,7 +275,7 @@ class ScreenshotServiceTest {
   @DisplayName("An explicit format is never downscaled behind the caller's back")
   void explicitFormatIsNeverDownscaled() throws Exception {
     this.useCapture(
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_MAX_BINARY_FRAME_BYTES, "20000"), WIDE_WINDOW);
+        ToolkitConfig.DEFAULT.with(ConfigKey.MAX_BINARY_FRAME_BYTES, "20000"), WIDE_WINDOW);
 
     Assertions.assertEquals(
         ApiErrorCode.PAYLOAD_TOO_LARGE,
@@ -284,8 +285,7 @@ class ScreenshotServiceTest {
   @Test
   @DisplayName("A window capture beyond the pixel limit is refused with a hint")
   void oversizedWindowCaptureIsRefused() {
-    this.useConfig(
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_SCREENSHOT_MAX_WINDOW_PIXELS, "100"));
+    this.useConfig(ToolkitConfig.DEFAULT.with(ConfigKey.SCREENSHOT_MAX_WINDOW_PIXELS, "100"));
     this.publishWindow();
 
     Assertions.assertEquals(
@@ -299,8 +299,7 @@ class ScreenshotServiceTest {
   @Test
   @DisplayName("A GUI capture stays allowed while a window capture is too large")
   void guiCaptureStaysAllowedWhileWindowCaptureIsTooLarge() {
-    this.useConfig(
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_SCREENSHOT_MAX_WINDOW_PIXELS, "100"));
+    this.useConfig(ToolkitConfig.DEFAULT.with(ConfigKey.SCREENSHOT_MAX_WINDOW_PIXELS, "100"));
     this.publishWindow();
 
     Assertions.assertInstanceOf(
@@ -311,7 +310,7 @@ class ScreenshotServiceTest {
   @Test
   @DisplayName("An image beyond the binary frame limit is refused instead of being sent")
   void imageBeyondTheBinaryFrameLimitIsRefused() throws Exception {
-    this.useConfig(ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_MAX_BINARY_FRAME_BYTES, "16"));
+    this.useConfig(ToolkitConfig.DEFAULT.with(ConfigKey.MAX_BINARY_FRAME_BYTES, "16"));
 
     Assertions.assertEquals(
         ApiErrorCode.PAYLOAD_TOO_LARGE, errorCodeOf(this.awaitResult(ScreenshotRequest.DEFAULT)));
@@ -320,8 +319,7 @@ class ScreenshotServiceTest {
   @Test
   @DisplayName("Requests beyond the screenshot rate limit are refused")
   void requestsBeyondTheRateLimitAreRefused() {
-    this.useConfig(
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND, "2"));
+    this.useConfig(ToolkitConfig.DEFAULT.with(ConfigKey.SCREENSHOT_RATE_LIMIT_PER_SECOND, "2"));
 
     List<CommandResult> results =
         List.of(

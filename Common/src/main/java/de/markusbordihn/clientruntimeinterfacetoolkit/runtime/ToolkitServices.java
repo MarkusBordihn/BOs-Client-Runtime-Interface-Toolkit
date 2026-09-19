@@ -62,6 +62,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
@@ -174,7 +176,7 @@ public record ToolkitServices(
               ActionParser::releaseAll));
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
-    return create(config, frameSource, null, toolkitConfig -> null, null);
+    return create(config, frameSource, null, toolkitConfig -> null, null, null);
   }
 
   public static ToolkitServices create(
@@ -182,7 +184,8 @@ public record ToolkitServices(
       FrameSource frameSource,
       ScreenInspector screenInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
-      GameCommandSender gameCommandSender) {
+      GameCommandSender gameCommandSender,
+      ClientShutdown clientShutdown) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapability.forConfig(
             config.controlAccess(), config.diagnosticsEnabled(), config.evidenceEnabled())
@@ -296,6 +299,9 @@ public record ToolkitServices(
         createActionRuntime(config, screenInspector, inputGatewayFactory);
     actionRuntime.ifPresent(runtime -> registerControlCommands(commandDispatcher, runtime));
     if (config.controlAccess() != ControlAccess.NONE) {
+      commandDispatcher.register(
+          CommandContracts.CLIENT_QUIT,
+          new ClientQuitCommandHandler(config, clientTaskExecutor, clientShutdown));
       commandDispatcher.register(
           CommandContracts.COMMAND_RUN,
           new GameCommandRunHandler(

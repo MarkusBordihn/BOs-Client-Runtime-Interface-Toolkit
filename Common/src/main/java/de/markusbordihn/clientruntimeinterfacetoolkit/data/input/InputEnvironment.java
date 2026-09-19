@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Objects;
 
 public record InputEnvironment(
@@ -33,6 +34,7 @@ public record InputEnvironment(
     double mouseSensitivity,
     double playerYawDegrees,
     double playerPitchDegrees,
+    PositionSnapshot playerEyePosition,
     CursorSnapshot mouseCursor,
     Long gameTick) {
 
@@ -47,11 +49,13 @@ public record InputEnvironment(
           0.5d,
           0.0d,
           0.0d,
+          PositionSnapshot.ZERO,
           CursorSnapshot.ORIGIN,
           null);
 
   public InputEnvironment {
     Objects.requireNonNull(connectionMode, "connectionMode");
+    Objects.requireNonNull(playerEyePosition, "playerEyePosition");
     Objects.requireNonNull(mouseCursor, "mouseCursor");
   }
 }

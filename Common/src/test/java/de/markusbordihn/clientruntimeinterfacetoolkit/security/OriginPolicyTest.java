@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginAdmission;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingRequest;
@@ -62,8 +63,7 @@ class OriginPolicyTest {
   @Test
   @DisplayName("An origin listed in allowed_origins is admitted")
   void listedOriginIsAllowed() {
-    ToolkitConfig config =
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_ALLOWED_ORIGINS, FOREIGN_ORIGIN);
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.ALLOWED_ORIGINS, FOREIGN_ORIGIN);
 
     Assertions.assertEquals(
         OriginAdmission.ALLOWED, this.policyWith(config).admit(FOREIGN_ORIGIN, false));

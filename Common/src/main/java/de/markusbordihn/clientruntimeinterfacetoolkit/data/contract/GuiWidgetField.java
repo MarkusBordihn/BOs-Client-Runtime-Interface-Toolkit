@@ -40,6 +40,7 @@ public enum GuiWidgetField implements ShapeField {
   VISIBLE(of(BOOLEAN)),
   FOCUSED(of(BOOLEAN)),
   HOVERED(of(BOOLEAN)),
+  CLIPPED(of(BOOLEAN)),
   VALUE(of(STRING).orNull());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.GUI_WIDGET, values());

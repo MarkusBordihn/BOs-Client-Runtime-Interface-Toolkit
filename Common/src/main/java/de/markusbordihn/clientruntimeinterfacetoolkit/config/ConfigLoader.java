@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -48,23 +49,27 @@ public abstract class ConfigLoader<T> {
     return Constants.CONFIG_DIR.resolve(Constants.MOD_ID);
   }
 
-  protected static void normalizeBoolean(Properties properties, String key, boolean fallback) {
-    properties.setProperty(key, Boolean.toString(booleanValue(properties, key, fallback)));
+  protected static void normalizeBoolean(Properties properties, WireNamed key, boolean fallback) {
+    String name = key.wireName();
+    properties.setProperty(name, Boolean.toString(booleanValue(properties, name, fallback)));
   }
 
   protected static void normalizeInt(
-      Properties properties, String key, int fallback, int minimum, int maximum) {
+      Properties properties, WireNamed key, int fallback, int minimum, int maximum) {
+    String name = key.wireName();
     properties.setProperty(
-        key, Integer.toString(intValue(properties, key, fallback, minimum, maximum)));
+        name, Integer.toString(intValue(properties, name, fallback, minimum, maximum)));
   }
 
-  protected static void normalizeString(Properties properties, String key, String fallback) {
-    properties.setProperty(key, stringValue(properties, key, fallback));
+  protected static void normalizeString(Properties properties, WireNamed key, String fallback) {
+    String name = key.wireName();
+    properties.setProperty(name, stringValue(properties, name, fallback));
   }
 
   protected static void normalizeStringList(
-      Properties properties, String key, List<String> fallback) {
-    properties.setProperty(key, String.join(",", stringList(properties, key, fallback)));
+      Properties properties, WireNamed key, List<String> fallback) {
+    String name = key.wireName();
+    properties.setProperty(name, String.join(",", stringList(properties, name, fallback)));
   }
 
   private static boolean booleanValue(Properties properties, String key, boolean fallback) {

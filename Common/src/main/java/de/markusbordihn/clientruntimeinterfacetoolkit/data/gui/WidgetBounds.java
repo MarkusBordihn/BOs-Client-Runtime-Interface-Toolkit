@@ -34,4 +34,11 @@ public record WidgetBounds(int x, int y, int width, int height) {
   public double centerY() {
     return this.y + this.height / 2.0d;
   }
+
+  public boolean contains(WidgetBounds other) {
+    return other.x >= this.x
+        && other.y >= this.y
+        && other.x + other.width <= this.x + this.width
+        && other.y + other.height <= this.y + this.height;
+  }
 }

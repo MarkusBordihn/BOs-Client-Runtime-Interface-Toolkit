@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotReq
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImageField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
@@ -52,7 +53,7 @@ import org.apache.logging.log4j.Logger;
 
 public final class ScreenshotService {
 
-  public static final String TASK_NAME = "capture.screenshot";
+  public static final String TASK_NAME = ScreenshotCommandHandler.COMMAND;
   public static final String EVIDENCE_TASK_NAME = "capture.evidence";
   public static final int BASE64_IMAGE_BUDGET_BYTES = ToolkitConfig.MAX_TEXT_FRAME_BYTES / 4 * 3;
   public static final int AUTO_MINIMUM_WIDTH = 320;
@@ -175,7 +176,9 @@ public final class ScreenshotService {
                   + " bytes, retry with transfer=binary or a smaller maxWidth."));
     }
 
-    result.getAsJsonObject("image").addProperty("base64", encoded);
+    result
+        .getAsJsonObject(CaptureResponses.IMAGE)
+        .addProperty(CaptureImageField.BASE64.wireName(), encoded);
     return CommandResult.ok(result);
   }
 
@@ -321,7 +324,9 @@ public final class ScreenshotService {
     }
 
     String frameId = Long.toString(this.frameSequence.incrementAndGet());
-    result.getAsJsonObject("image").addProperty("frameId", frameId);
+    result
+        .getAsJsonObject(CaptureResponses.IMAGE)
+        .addProperty(CaptureImageField.FRAME_ID.wireName(), frameId);
     return CommandResult.okWithBinaryFrame(
         result,
         BinaryFrameWriter.frame(

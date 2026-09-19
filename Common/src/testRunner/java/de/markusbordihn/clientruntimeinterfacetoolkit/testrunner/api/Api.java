@@ -1,0 +1,137 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
+
+public final class Api {
+
+  private final AssertApi assertions;
+  private final BrowserApi browser;
+  private final CameraApi camera;
+  private final CaptureApi capture;
+  private final ClientApi client;
+  private final CommandApi command;
+  private final ContractApi contract;
+  private final ControlApi control;
+  private final DiagnosticsApi diagnostics;
+  private final EventsApi events;
+  private final GuiApi gui;
+  private final InputApi input;
+  private final RecordingApi recording;
+  private final RunApi run;
+  private final SessionApi session;
+  private final StateApi state;
+  private final StatusApi status;
+  private final WaitApi waits;
+
+  public Api(GameClient gameClient) {
+    this.assertions = new AssertApi(gameClient);
+    this.browser = new BrowserApi(gameClient);
+    this.camera = new CameraApi(gameClient);
+    this.capture = new CaptureApi(gameClient);
+    this.client = new ClientApi(gameClient);
+    this.command = new CommandApi(gameClient);
+    this.contract = new ContractApi(gameClient);
+    this.control = new ControlApi(gameClient);
+    this.diagnostics = new DiagnosticsApi(gameClient);
+    this.events = new EventsApi(gameClient);
+    this.gui = new GuiApi(gameClient);
+    this.input = new InputApi(gameClient);
+    this.recording = new RecordingApi(gameClient);
+    this.run = new RunApi(gameClient);
+    this.session = new SessionApi(gameClient);
+    this.state = new StateApi(gameClient);
+    this.status = new StatusApi(gameClient);
+    this.waits = new WaitApi(gameClient);
+  }
+
+  public AssertApi assertions() {
+    return this.assertions;
+  }
+
+  public BrowserApi browser() {
+    return this.browser;
+  }
+
+  public CameraApi camera() {
+    return this.camera;
+  }
+
+  public CaptureApi capture() {
+    return this.capture;
+  }
+
+  public ClientApi client() {
+    return this.client;
+  }
+
+  public CommandApi command() {
+    return this.command;
+  }
+
+  public ContractApi contract() {
+    return this.contract;
+  }
+
+  public ControlApi control() {
+    return this.control;
+  }
+
+  public DiagnosticsApi diagnostics() {
+    return this.diagnostics;
+  }
+
+  public EventsApi events() {
+    return this.events;
+  }
+
+  public GuiApi gui() {
+    return this.gui;
+  }
+
+  public InputApi input() {
+    return this.input;
+  }
+
+  public RecordingApi recording() {
+    return this.recording;
+  }
+
+  public RunApi run() {
+    return this.run;
+  }
+
+  public SessionApi session() {
+    return this.session;
+  }
+
+  public StateApi state() {
+    return this.state;
+  }
+
+  public StatusApi status() {
+    return this.status;
+  }
+
+  public WaitApi waits() {
+    return this.waits;
+  }
+}

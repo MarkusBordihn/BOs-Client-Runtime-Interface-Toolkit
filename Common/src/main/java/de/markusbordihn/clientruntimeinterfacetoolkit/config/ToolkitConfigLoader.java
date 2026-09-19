@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
@@ -37,8 +38,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
 
   public static final ToolkitConfigLoader INSTANCE = new ToolkitConfigLoader();
 
-  private static final int MINIMUM_PORT = 1;
+  private static final int MINIMUM_PORT = 0;
   private static final int MAXIMUM_PORT = 65535;
+  private static final int MAXIMUM_WINDOW_EDGE = 16384;
+  private static final int MAXIMUM_GUI_SCALE = 8;
   private static final int MINIMUM_RATE_LIMIT = 1;
   private static final int MINIMUM_WINDOW_PIXELS = 1280 * 720;
   private static final int MINIMUM_ACTION_QUEUE_CAPACITY = 1;
@@ -74,7 +77,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  control_access or allow_multiplayer_control.
       # enabled                          Starts the local runtime interface on client start.
       # bind_address                     Listen address. Only loopback addresses are accepted.
-      # port                             Listen port of the WebSocket and HTTP status endpoint.
+      # port                             Listen port of the WebSocket and HTTP status endpoint. A
+      #                                  value of 0 takes a free port from the operating system and
+      #                                  writes it to session.json, so several prepared clients run
+      #                                  side by side without agreeing on a number beforehand.
       # remote_connections               Reserved. A value of true is refused and logged.
       # authentication                   Reserved. A value of false is refused and logged.
       # rate_limit_per_second            Sustained request budget per authenticated session.
@@ -111,6 +117,23 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  F1 hides it like any other overlay. A pairing code and a
       #                                  granted browser origin are drawn whatever this key says,
       #                                  the same way the control_access notice is.
+      # window_width                     Width the game window is resized to while the client
+      # window_height                    starts, so an unattended run sets up its own window
+      #                                  instead of inheriting the one the last player session
+      #                                  saved. 0 leaves the window as the client opened it. No
+      #                                  profile pins these three keys: a window size is not a
+      #                                  reach into the running client, and pinning it would force
+      #                                  runtime_profile=custom on everyone who wants a window of
+      #                                  their own and thereby give up the mouse and focus
+      #                                  guarantees of a profile.
+      # gui_scale                        GUI scale the client starts with. -1 leaves the player's
+      #                                  own scale alone, 0 is the automatic scale of the game, a
+      #                                  larger value pins that factor.
+      # reset_profile_on_start           Writes the gui scale above and the focus behaviour of the
+      #                                  profile into the client's own options while it starts, so
+      #                                  a prepared instance begins from a known window whatever a
+      #                                  session changed before. A value of false changes the live
+      #                                  window only and leaves options.txt to the player.
       # action_queue_capacity            Pending input actions across all sessions, 1 to 256.
       # action_deadline_millis           Drops a queued action that did not run in time, 50 to
       #                                  10000.
@@ -148,10 +171,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
 
   private static ToolkitConfig applyRuntimeProfile(ToolkitConfig config) {
     RuntimeProfile profile = config.runtimeProfile();
-    Map<String, String> configuredValues = config.values();
     ToolkitConfig pinned = config;
-    for (Map.Entry<String, String> pinnedValue : profile.pinnedValues().entrySet()) {
-      if (pinnedValue.getValue().equals(configuredValues.get(pinnedValue.getKey()))) {
+    for (Map.Entry<ConfigKey, String> pinnedValue : profile.pinnedValues().entrySet()) {
+      String configuredValue = config.value(pinnedValue.getKey());
+      if (pinnedValue.getValue().equals(configuredValue)) {
         continue;
       }
 
@@ -159,7 +182,7 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
           "Profile {} replaces {}={} with {}.",
           profile.wireName(),
           pinnedValue.getKey(),
-          configuredValues.get(pinnedValue.getKey()),
+          configuredValue,
           pinnedValue.getValue());
       pinned = pinned.with(pinnedValue.getKey(), pinnedValue.getValue());
     }
@@ -176,28 +199,42 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     if (config.mouseGrabPolicy() != MouseGrabPolicy.VANILLA) {
       log.warn(
           "{}=none leaves the mouse to the player, {} stays at {}.",
-          ToolkitConfig.KEY_CONTROL_ACCESS,
-          ToolkitConfig.KEY_MOUSE_GRAB_POLICY,
+          ConfigKey.CONTROL_ACCESS,
+          ConfigKey.MOUSE_GRAB_POLICY,
           MouseGrabPolicy.VANILLA.wireName());
-      readOnly =
-          readOnly.with(ToolkitConfig.KEY_MOUSE_GRAB_POLICY, MouseGrabPolicy.VANILLA.wireName());
+      readOnly = readOnly.with(ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.VANILLA.wireName());
     }
     if (config.controlOverlay() != ControlOverlayMode.OFF) {
       log.warn(
           "{}=none drives nothing, so {} stays at {}.",
-          ToolkitConfig.KEY_CONTROL_ACCESS,
-          ToolkitConfig.KEY_CONTROL_OVERLAY,
+          ConfigKey.CONTROL_ACCESS,
+          ConfigKey.CONTROL_OVERLAY,
           ControlOverlayMode.OFF.wireName());
-      readOnly =
-          readOnly.with(ToolkitConfig.KEY_CONTROL_OVERLAY, ControlOverlayMode.OFF.wireName());
+      readOnly = readOnly.with(ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.OFF.wireName());
     }
 
     return readOnly;
   }
 
-  private static void warnAboutIgnoredCommandEntries(ToolkitConfig config, String key) {
+  private static ToolkitConfig applyWindowSize(ToolkitConfig config) {
+    if (config.hasWindowSize()
+        || (config.windowWidth() == ToolkitConfig.WINDOW_SIZE_UNCHANGED
+            && config.windowHeight() == ToolkitConfig.WINDOW_SIZE_UNCHANGED)) {
+      return config;
+    }
+
+    log.warn(
+        "{} and {} only resize the window together, the window stays as the client opened it.",
+        ConfigKey.WINDOW_WIDTH,
+        ConfigKey.WINDOW_HEIGHT);
+    return config
+        .with(ConfigKey.WINDOW_WIDTH, ToolkitConfig.WINDOW_SIZE_UNCHANGED)
+        .with(ConfigKey.WINDOW_HEIGHT, ToolkitConfig.WINDOW_SIZE_UNCHANGED);
+  }
+
+  private static void warnAboutIgnoredCommandEntries(ToolkitConfig config, ConfigKey key) {
     List<String> ignored = new ArrayList<>();
-    for (String entry : config.values().getOrDefault(key, "").split(",")) {
+    for (String entry : config.value(key).split(",")) {
       String root = GameCommandRequest.normalizeRoot(entry);
       if (!root.isEmpty() && !GameCommandRequest.isRoot(root)) {
         ignored.add(entry.trim());
@@ -213,15 +250,15 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   }
 
   private static void warnAboutCommandLists(ToolkitConfig config) {
-    warnAboutIgnoredCommandEntries(config, ToolkitConfig.KEY_COMMAND_ALLOWLIST);
-    warnAboutIgnoredCommandEntries(config, ToolkitConfig.KEY_COMMAND_BLOCKLIST);
+    warnAboutIgnoredCommandEntries(config, ConfigKey.COMMAND_ALLOWLIST);
+    warnAboutIgnoredCommandEntries(config, ConfigKey.COMMAND_BLOCKLIST);
 
     List<String> allowlist = config.commandAllowlist();
     if (!allowlist.isEmpty()) {
       log.warn(
           "{}={} releases commands that no mod handed to the toolkit. You changed this list and you"
               + " answer for what these commands do.",
-          ToolkitConfig.KEY_COMMAND_ALLOWLIST,
+          ConfigKey.COMMAND_ALLOWLIST,
           String.join(", ", allowlist));
     }
 
@@ -232,21 +269,20 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       log.warn(
           "{} no longer refuses {}. You changed this list and you answer for what a session does"
               + " with these commands.",
-          ToolkitConfig.KEY_COMMAND_BLOCKLIST,
+          ConfigKey.COMMAND_BLOCKLIST,
           String.join(", ", removed));
     }
 
     List<String> added = new ArrayList<>(blocklist);
     added.removeAll(ToolkitConfig.DEFAULT_COMMAND_BLOCKLIST);
     if (!added.isEmpty()) {
-      log.info(
-          "{} also refuses {}.", ToolkitConfig.KEY_COMMAND_BLOCKLIST, String.join(", ", added));
+      log.info("{} also refuses {}.", ConfigKey.COMMAND_BLOCKLIST, String.join(", ", added));
     }
   }
 
   private static <E extends Enum<E> & WireNamed> void normalizeEnum(
-      Properties properties, String key, Class<E> type, E fallback) {
-    String value = properties.getProperty(key);
+      Properties properties, ConfigKey key, Class<E> type, E fallback) {
+    String value = properties.getProperty(key.wireName());
     E normalized = fallback;
     if (value != null) {
       normalized = WireNamed.fromWireName(type, value);
@@ -256,7 +292,7 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       }
     }
 
-    properties.setProperty(key, normalized.wireName());
+    properties.setProperty(key.wireName(), normalized.wireName());
   }
 
   @Override
@@ -266,25 +302,26 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       log.warn(
           "remote_connections=true is refused, the runtime interface stays on {}.",
           ToolkitConfig.LOOPBACK_ADDRESS);
-      sanitized = sanitized.with(ToolkitConfig.KEY_REMOTE_CONNECTIONS, false);
+      sanitized = sanitized.with(ConfigKey.REMOTE_CONNECTIONS, false);
     }
     if (!sanitized.isLoopbackBindAddress()) {
       log.warn(
           "bind_address={} is not a loopback address and is refused, falling back to {}.",
           sanitized.bindAddress(),
           ToolkitConfig.LOOPBACK_ADDRESS);
-      sanitized = sanitized.with(ToolkitConfig.KEY_BIND_ADDRESS, ToolkitConfig.LOOPBACK_ADDRESS);
+      sanitized = sanitized.with(ConfigKey.BIND_ADDRESS, ToolkitConfig.LOOPBACK_ADDRESS);
     }
     if (!sanitized.authentication()) {
       log.warn("authentication=false is refused, authentication stays enabled.");
-      sanitized = sanitized.with(ToolkitConfig.KEY_AUTHENTICATION, true);
+      sanitized = sanitized.with(ConfigKey.AUTHENTICATION, true);
     }
     if (sanitized.allowMultiplayerControl()) {
       log.warn(
           "{}=true, a session may control this client on a multiplayer server. Chat input stays"
               + " denied there.",
-          ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL);
+          ConfigKey.ALLOW_MULTIPLAYER_CONTROL);
     }
+    sanitized = applyWindowSize(sanitized);
     warnAboutCommandLists(sanitized);
     return sanitized;
   }
@@ -298,124 +335,122 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   protected ToolkitConfig fromProperties(Properties properties) {
     ToolkitConfig defaults = ToolkitConfig.DEFAULT;
     normalizeEnum(
-        properties,
-        ToolkitConfig.KEY_RUNTIME_PROFILE,
-        RuntimeProfile.class,
-        defaults.runtimeProfile());
-    normalizeBoolean(properties, ToolkitConfig.KEY_ENABLED, defaults.enabled());
-    normalizeString(properties, ToolkitConfig.KEY_BIND_ADDRESS, defaults.bindAddress());
-    normalizeInt(properties, ToolkitConfig.KEY_PORT, defaults.port(), MINIMUM_PORT, MAXIMUM_PORT);
-    normalizeBoolean(
-        properties, ToolkitConfig.KEY_REMOTE_CONNECTIONS, defaults.remoteConnections());
-    normalizeBoolean(properties, ToolkitConfig.KEY_AUTHENTICATION, defaults.authentication());
+        properties, ConfigKey.RUNTIME_PROFILE, RuntimeProfile.class, defaults.runtimeProfile());
+    normalizeBoolean(properties, ConfigKey.ENABLED, defaults.enabled());
+    normalizeString(properties, ConfigKey.BIND_ADDRESS, defaults.bindAddress());
+    normalizeInt(properties, ConfigKey.PORT, defaults.port(), MINIMUM_PORT, MAXIMUM_PORT);
+    normalizeBoolean(properties, ConfigKey.REMOTE_CONNECTIONS, defaults.remoteConnections());
+    normalizeBoolean(properties, ConfigKey.AUTHENTICATION, defaults.authentication());
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_RATE_LIMIT_PER_SECOND,
+        ConfigKey.RATE_LIMIT_PER_SECOND,
         defaults.rateLimitPerSecond(),
         MINIMUM_RATE_LIMIT,
         Integer.MAX_VALUE);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_RATE_LIMIT_BURST,
+        ConfigKey.RATE_LIMIT_BURST,
         defaults.rateLimitBurst(),
         MINIMUM_RATE_LIMIT,
         Integer.MAX_VALUE);
-    normalizeStringList(properties, ToolkitConfig.KEY_ALLOWED_ORIGINS, defaults.allowedOrigins());
+    normalizeStringList(properties, ConfigKey.ALLOWED_ORIGINS, defaults.allowedOrigins());
     normalizeBoolean(
-        properties,
-        ToolkitConfig.KEY_DISABLE_PAUSE_ON_LOST_FOCUS,
-        defaults.disablePauseOnLostFocus());
+        properties, ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS, defaults.disablePauseOnLostFocus());
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND,
+        ConfigKey.SCREENSHOT_RATE_LIMIT_PER_SECOND,
         defaults.screenshotRateLimitPerSecond(),
         MINIMUM_RATE_LIMIT,
         ToolkitConfig.MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_SCREENSHOT_MAX_WINDOW_PIXELS,
+        ConfigKey.SCREENSHOT_MAX_WINDOW_PIXELS,
         defaults.screenshotMaxWindowPixels(),
         MINIMUM_WINDOW_PIXELS,
         Integer.MAX_VALUE);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_MAX_BINARY_FRAME_BYTES,
+        ConfigKey.MAX_BINARY_FRAME_BYTES,
         defaults.maxBinaryFrameBytes(),
         ToolkitConfig.MAX_TEXT_FRAME_BYTES,
         ToolkitConfig.MAX_BINARY_FRAME_BYTES_CEILING);
     normalizeEnum(
-        properties,
-        ToolkitConfig.KEY_CONTROL_ACCESS,
-        ControlAccess.class,
-        defaults.controlAccess());
+        properties, ConfigKey.CONTROL_ACCESS, ControlAccess.class, defaults.controlAccess());
     normalizeBoolean(
-        properties,
-        ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL,
-        defaults.allowMultiplayerControl());
+        properties, ConfigKey.ALLOW_MULTIPLAYER_CONTROL, defaults.allowMultiplayerControl());
     normalizeEnum(
-        properties,
-        ToolkitConfig.KEY_MOUSE_GRAB_POLICY,
-        MouseGrabPolicy.class,
-        defaults.mouseGrabPolicy());
+        properties, ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.class, defaults.mouseGrabPolicy());
     normalizeEnum(
-        properties,
-        ToolkitConfig.KEY_CONTROL_OVERLAY,
-        ControlOverlayMode.class,
-        defaults.controlOverlay());
+        properties, ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.class, defaults.controlOverlay());
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_ACTION_QUEUE_CAPACITY,
+        ConfigKey.WINDOW_WIDTH,
+        defaults.windowWidth(),
+        ToolkitConfig.WINDOW_SIZE_UNCHANGED,
+        MAXIMUM_WINDOW_EDGE);
+    normalizeInt(
+        properties,
+        ConfigKey.WINDOW_HEIGHT,
+        defaults.windowHeight(),
+        ToolkitConfig.WINDOW_SIZE_UNCHANGED,
+        MAXIMUM_WINDOW_EDGE);
+    normalizeInt(
+        properties,
+        ConfigKey.GUI_SCALE,
+        defaults.guiScale(),
+        ToolkitConfig.GUI_SCALE_UNCHANGED,
+        MAXIMUM_GUI_SCALE);
+    normalizeBoolean(properties, ConfigKey.RESET_PROFILE_ON_START, defaults.resetProfileOnStart());
+    normalizeInt(
+        properties,
+        ConfigKey.ACTION_QUEUE_CAPACITY,
         defaults.actionQueueCapacity(),
         MINIMUM_ACTION_QUEUE_CAPACITY,
         MAXIMUM_ACTION_QUEUE_CAPACITY);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_ACTION_DEADLINE_MILLIS,
+        ConfigKey.ACTION_DEADLINE_MILLIS,
         defaults.actionDeadlineMillis(),
         MINIMUM_ACTION_DEADLINE_MILLIS,
         MAXIMUM_ACTION_DEADLINE_MILLIS);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_GUI_MAX_WIDGETS,
+        ConfigKey.GUI_MAX_WIDGETS,
         defaults.guiMaxWidgets(),
         MINIMUM_GUI_MAX_WIDGETS,
         MAXIMUM_GUI_MAX_WIDGETS);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_GUI_MAX_DEPTH,
+        ConfigKey.GUI_MAX_DEPTH,
         defaults.guiMaxDepth(),
         MINIMUM_GUI_MAX_DEPTH,
         MAXIMUM_GUI_MAX_DEPTH);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_EVENT_QUEUE_CAPACITY,
+        ConfigKey.EVENT_QUEUE_CAPACITY,
         defaults.eventQueueCapacity(),
         MINIMUM_EVENT_QUEUE_CAPACITY,
         MAXIMUM_EVENT_QUEUE_CAPACITY);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_WAIT_MAX_TIMEOUT_MILLIS,
+        ConfigKey.WAIT_MAX_TIMEOUT_MILLIS,
         defaults.waitMaxTimeoutMillis(),
         MINIMUM_WAIT_MAX_TIMEOUT_MILLIS,
         MAXIMUM_WAIT_MAX_TIMEOUT_MILLIS);
-    normalizeBoolean(
-        properties, ToolkitConfig.KEY_COMMAND_RUN_ENABLED, defaults.commandRunEnabled());
-    normalizeStringList(
-        properties, ToolkitConfig.KEY_COMMAND_ALLOWLIST, defaults.commandAllowlist());
-    normalizeStringList(
-        properties, ToolkitConfig.KEY_COMMAND_BLOCKLIST, defaults.commandBlocklist());
-    normalizeBoolean(
-        properties, ToolkitConfig.KEY_DIAGNOSTICS_ENABLED, defaults.diagnosticsEnabled());
-    normalizeBoolean(properties, ToolkitConfig.KEY_EVIDENCE_ENABLED, defaults.evidenceEnabled());
+    normalizeBoolean(properties, ConfigKey.COMMAND_RUN_ENABLED, defaults.commandRunEnabled());
+    normalizeStringList(properties, ConfigKey.COMMAND_ALLOWLIST, defaults.commandAllowlist());
+    normalizeStringList(properties, ConfigKey.COMMAND_BLOCKLIST, defaults.commandBlocklist());
+    normalizeBoolean(properties, ConfigKey.DIAGNOSTICS_ENABLED, defaults.diagnosticsEnabled());
+    normalizeBoolean(properties, ConfigKey.EVIDENCE_ENABLED, defaults.evidenceEnabled());
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_EVIDENCE_KEEP_RUNS,
+        ConfigKey.EVIDENCE_KEEP_RUNS,
         defaults.evidenceKeepRuns(),
         MINIMUM_EVIDENCE_KEEP_RUNS,
         MAXIMUM_EVIDENCE_KEEP_RUNS);
     normalizeInt(
         properties,
-        ToolkitConfig.KEY_EVIDENCE_SNAPSHOT_RING_SIZE,
+        ConfigKey.EVIDENCE_SNAPSHOT_RING_SIZE,
         defaults.evidenceSnapshotRingSize(),
         MINIMUM_EVIDENCE_SNAPSHOT_RING_SIZE,
         MAXIMUM_EVIDENCE_SNAPSHOT_RING_SIZE);

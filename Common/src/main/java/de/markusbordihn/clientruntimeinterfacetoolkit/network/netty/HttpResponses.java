@@ -53,6 +53,15 @@ final class HttpResponses {
     context.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
   }
 
+  static void sendBytes(
+      ChannelHandlerContext context,
+      HttpResponseStatus status,
+      byte[] payload,
+      String contentType) {
+    FullHttpResponse response = response(status, payload, contentType);
+    context.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
+  }
+
   static void sendError(ChannelHandlerContext context, ApiError error) {
     sendError(context, HttpResponseStatus.valueOf(error.code().httpStatus()), error);
   }

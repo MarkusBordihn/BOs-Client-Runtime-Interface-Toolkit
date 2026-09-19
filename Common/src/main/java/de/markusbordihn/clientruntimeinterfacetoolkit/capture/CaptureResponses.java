@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
@@ -33,6 +34,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import java.time.Instant;
 
 public final class CaptureResponses {
+
+  public static final String IMAGE = "image";
 
   private CaptureResponses() {}
 
@@ -55,10 +58,10 @@ public final class CaptureResponses {
     image.addProperty(CaptureImageField.BYTE_COUNT.wireName(), byteCount);
 
     JsonObject result = new JsonObject();
-    result.addProperty("sequence", snapshot.sequence());
-    result.addProperty("gameTick", snapshot.gameTick());
-    result.addProperty("capturedAt", Instant.now().toString());
-    result.add("image", image);
+    result.addProperty(ResponseField.SEQUENCE.wireName(), snapshot.sequence());
+    result.addProperty(ResponseField.GAME_TICK.wireName(), snapshot.gameTick());
+    result.addProperty(ResponseField.CAPTURED_AT.wireName(), Instant.now().toString());
+    result.add(IMAGE, image);
     result.add("window", describeWindow(scaledFrame.window()));
     result.add("screen", describeCapturedScreen(scaledFrame.screen()));
     return result;

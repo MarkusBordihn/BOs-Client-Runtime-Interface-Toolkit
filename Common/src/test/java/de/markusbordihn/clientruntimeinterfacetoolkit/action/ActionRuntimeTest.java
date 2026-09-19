@@ -28,9 +28,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
@@ -72,7 +75,8 @@ class ActionRuntimeTest {
       new InputDelivery.PlayerControlState(PlayerControl.FORWARD, false);
   private static final WidgetTarget DONE_BUTTON = new WidgetTarget.ById(GuiFixtures.BUTTON_ID);
   private static final ClientAction CLICK_DONE =
-      new GuiClickAction(DONE_BUTTON, MouseButton.LEFT, List.of(), 0);
+      new GuiClickAction(
+          DONE_BUTTON, MouseButton.LEFT, List.of(), 0, GuiClickAction.NO_EXPECTED_SCREEN);
   private static final String CHAT_BINDING_NAME = "key.chat";
   private static final String CHAT_KEY_NAME = "t";
   private static final ClientAction PRESS_CHAT_BINDING =
@@ -174,6 +178,58 @@ class ActionRuntimeTest {
   }
 
   @Test
+  @DisplayName("Answers a click that reached the expected screen")
+  void answersAClickThatReachedTheExpectedScreen() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, this.clickExpecting("minecraft:title")));
+
+    runtime.drain();
+    runtime.completePublished(published(5L));
+
+    JsonObject result = CommandFixtures.resultOf(answer.join());
+    Assertions.assertTrue(result.get("accepted").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Fails a click that led to another screen than the expected one")
+  void failsAClickThatMissedTheExpectedScreen() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, this.clickExpecting("minecraft:inventory")));
+
+    runtime.drain();
+    runtime.completePublished(published(5L));
+
+    ApiError error = Assertions.assertInstanceOf(CommandResult.Failed.class, answer.join()).error();
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, error.code());
+    JsonObject condition = error.data().getAsJsonArray("conditions").get(0).getAsJsonObject();
+    Assertions.assertEquals("screen", condition.get("condition").getAsString());
+    Assertions.assertEquals("minecraft:inventory", condition.get("expected").getAsString());
+    Assertions.assertEquals("minecraft:title", condition.get("actual").getAsString());
+    Assertions.assertFalse(runtime.awaitsPublication());
+  }
+
+  @Test
+  @DisplayName("Fails a click that expected the closed screen while a screen stayed open")
+  void failsAClickThatExpectedTheClosedScreen() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, this.clickExpecting(StateCondition.NO_SCREEN)));
+
+    runtime.drain();
+    runtime.completePublished(published(5L));
+
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, this.failure(answer.join()));
+  }
+
+  @Test
   @DisplayName("Answers a key binding with the key the client has bound to it")
   void answersAKeyBindingWithTheBoundKey() {
     this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.glfwCodeOf(CHAT_KEY_NAME));
@@ -228,7 +284,14 @@ class ActionRuntimeTest {
     ActionRuntime runtime = this.runtime();
     CompletableFuture<CommandResult> answer =
         this.deferred(
-            this.submit(runtime, new GuiClickAction(DONE_BUTTON, MouseButton.LEFT, List.of(), 1)));
+            this.submit(
+                runtime,
+                new GuiClickAction(
+                    DONE_BUTTON,
+                    MouseButton.LEFT,
+                    List.of(),
+                    1,
+                    GuiClickAction.NO_EXPECTED_SCREEN)));
 
     runtime.drain();
     runtime.completePublished(published(1L));
@@ -256,7 +319,7 @@ class ActionRuntimeTest {
   @DisplayName("Accepts an action on a multiplayer server once control is opted in")
   void acceptsOnAMultiplayerServerWhenOptedIn() {
     ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL, true));
+        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true));
 
     Assertions.assertInstanceOf(
         CommandResult.Deferred.class,
@@ -268,7 +331,7 @@ class ActionRuntimeTest {
   void deniesTheChatScreenWhenTheActionRuns() {
     this.gateway.environment(InputFixtures.chatScreen(ConnectionMode.MULTIPLAYER));
     ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL, true));
+        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true));
     CompletableFuture<CommandResult> answer =
         this.deferred(
             runtime.submit(
@@ -285,7 +348,7 @@ class ActionRuntimeTest {
   @DisplayName("Refuses an action once the queue is full")
   void refusesAFullQueue() {
     ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_ACTION_QUEUE_CAPACITY, "1"));
+        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ACTION_QUEUE_CAPACITY, "1"));
     this.submit(runtime, SELECT_SLOT);
 
     Assertions.assertEquals(
@@ -296,7 +359,7 @@ class ActionRuntimeTest {
   @DisplayName("Fails an action that waited past its deadline")
   void failsAnOverdueAction() {
     ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_ACTION_DEADLINE_MILLIS, "1"));
+        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ACTION_DEADLINE_MILLIS, "1"));
     CompletableFuture<CommandResult> answer = this.deferred(this.submit(runtime, SELECT_SLOT));
     this.nanoTime = 2_000_000L;
 
@@ -440,6 +503,10 @@ class ActionRuntimeTest {
 
   private ActionRuntime runtime(ToolkitConfig config) {
     return new ActionRuntime(config, this.gateway, this.inspector, () -> this.nanoTime);
+  }
+
+  private ClientAction clickExpecting(String screen) {
+    return new GuiClickAction(DONE_BUTTON, MouseButton.LEFT, List.of(), 0, screen);
   }
 
   private CommandResult submit(ActionRuntime runtime, ClientAction action) {

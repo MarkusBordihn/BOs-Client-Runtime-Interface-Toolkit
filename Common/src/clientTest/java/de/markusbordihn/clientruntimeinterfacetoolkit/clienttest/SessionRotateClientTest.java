@@ -19,130 +19,129 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.RuntimeProbe;
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class SessionRotateClientTest {
 
-  private static final long REFUSAL_TIMEOUT_MILLIS = 1_000L;
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+
+  private static final Duration REFUSAL_TIMEOUT = Duration.ofSeconds(1);
 
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
-  private RunningClient client;
+  private static SessionFile announcedSession() {
+    return SessionDiscovery.fromSystemProperty().orElseThrow().find().orElseThrow();
+  }
 
-  @BeforeEach
-  void requireRunningClient() {
-    this.client = RunningClient.required();
+  private static RuntimeProbe authenticated() {
+    RuntimeProbe probe = RuntimeProbe.authenticated(announcedSession());
+    Assertions.assertEquals("auth.ok", probe.receive().string("type"));
+
+    return probe;
+  }
+
+  private static String rotate(RuntimeProbe probe) {
+    probe.sendRequest("rotate", SessionRotateCommandHandler.COMMAND);
+    JsonValue message = probe.receive();
+    Assertions.assertEquals("response", message.string("type"), message.toString());
+
+    return message.get("result").string("secret");
   }
 
   @Test
   @DisplayName("TC-014 A rotated secret replaces the old one everywhere at once")
   void rotatedSecretReplacesTheOldOneEverywhere() throws IOException, InterruptedException {
-    String previousSecret = this.client.secret();
+    SessionFile announced = announcedSession();
 
-    try (ClientWebSocket webSocket = this.authenticated()) {
-      webSocket.sendRequest("rotate", SessionRotateCommandHandler.COMMAND);
-      JsonObject message = webSocket.receive();
+    try (RuntimeProbe probe = authenticated()) {
+      probe.sendRequest("rotate", SessionRotateCommandHandler.COMMAND);
+      JsonValue result = probe.receive().get("result");
+      String rotatedSecret = result.string("secret");
 
-      Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
-      JsonObject result = message.getAsJsonObject("result");
-      String rotatedSecret = result.get("secret").getAsString();
+      Assertions.assertNotEquals(announced.secret(), rotatedSecret);
+      Assertions.assertFalse(result.string("rotatedAt").isBlank());
 
-      Assertions.assertNotEquals(previousSecret, rotatedSecret);
-      Assertions.assertFalse(result.get("rotatedAt").getAsString().isBlank());
-
-      RunningClient rewritten = RunningClient.required();
+      SessionFile rewritten = announcedSession();
       Assertions.assertEquals(rotatedSecret, rewritten.secret());
-      Assertions.assertEquals(this.client.port(), rewritten.port());
+      Assertions.assertEquals(announced.port(), rewritten.port());
 
-      Assertions.assertEquals(401, this.statusStatusCode("Bearer " + previousSecret));
-      Assertions.assertEquals(200, this.statusStatusCode(rewritten.bearerHeader()));
+      Assertions.assertEquals(
+          ApiErrorCode.UNAUTHORIZED.httpStatus(),
+          this.statusStatusCode(announced, "Bearer " + announced.secret()));
+      Assertions.assertEquals(
+          HttpURLConnection.HTTP_OK,
+          this.statusStatusCode(rewritten, rewritten.authorizationHeader()));
 
-      webSocket.sendRequest("after-rotate", StatusCommandHandler.COMMAND);
-      Assertions.assertEquals("response", webSocket.receive().get("type").getAsString());
+      probe.sendRequest("after-rotate", StatusCommandHandler.COMMAND);
+      Assertions.assertEquals("response", probe.receive().string("type"));
     }
   }
 
   @Test
   @DisplayName("TC-014 A new session cannot authenticate with a secret that was rotated away")
-  void newSessionCannotAuthenticateWithARotatedSecret() throws InterruptedException {
-    String previousSecret = this.client.secret();
+  void newSessionCannotAuthenticateWithARotatedSecret() {
+    String previousSecret = announcedSession().secret();
 
-    try (ClientWebSocket webSocket = this.authenticated()) {
-      webSocket.sendRequest("rotate", SessionRotateCommandHandler.COMMAND);
-      Assertions.assertEquals("response", webSocket.receive().get("type").getAsString());
+    try (RuntimeProbe probe = authenticated()) {
+      rotate(probe);
     }
 
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.authenticatedByHeader(this.rotatedTo(previousSecret), this.httpClient)) {
-      Assertions.assertNull(
-          webSocket.receiveWithin(REFUSAL_TIMEOUT_MILLIS),
+    try (RuntimeProbe probe =
+        RuntimeProbe.to(announcedSession()).withSecret(previousSecret).open()) {
+      Assertions.assertTrue(
+          probe.receiveWithin(REFUSAL_TIMEOUT).isEmpty(),
           "The rotated secret still authenticated a new session.");
 
-      webSocket.sendAuthentication(previousSecret);
-      JsonObject refusal = webSocket.receive();
+      probe.sendAuthentication(previousSecret);
+      JsonValue refusal = probe.receive();
 
-      Assertions.assertEquals("error", refusal.get("type").getAsString(), refusal.toString());
+      Assertions.assertEquals("error", refusal.string("type"), refusal.toString());
       Assertions.assertEquals(
-          ApiErrorCode.UNAUTHORIZED.name(),
-          refusal.getAsJsonObject("error").get("code").getAsString());
+          ApiErrorCode.UNAUTHORIZED.name(), refusal.get("error").string("code"));
     }
   }
 
   @Test
   @DisplayName("The rotated secret never leaves the session it was asked for")
   void rotatedSecretNeverLeavesTheAskingSession() throws IOException, InterruptedException {
-    try (ClientWebSocket webSocket = this.authenticated()) {
-      webSocket.sendRequest("rotate", SessionRotateCommandHandler.COMMAND);
-      String rotatedSecret =
-          webSocket.receive().getAsJsonObject("result").get("secret").getAsString();
+    try (RuntimeProbe probe = authenticated()) {
+      String rotatedSecret = rotate(probe);
 
-      HttpResponse<String> status = this.sendStatusRequest("Bearer " + rotatedSecret);
+      HttpResponse<String> status =
+          this.requestStatus(announcedSession(), "Bearer " + rotatedSecret);
 
-      Assertions.assertEquals(200, status.statusCode());
+      Assertions.assertEquals(HttpURLConnection.HTTP_OK, status.statusCode());
       Assertions.assertFalse(status.body().contains(rotatedSecret));
     }
   }
 
-  private RunningClient rotatedTo(String secret) {
-    RunningClient current = RunningClient.required();
-    return new RunningClient(
-        current.port(),
-        secret,
-        current.processId(),
-        current.loader(),
-        current.schemaVersion(),
-        current.apiVersion(),
-        current.toolkitVersion(),
-        current.minecraftVersion());
-  }
-
-  private ClientWebSocket authenticated() throws InterruptedException {
-    ClientWebSocket webSocket = ClientWebSocket.authenticatedByHeader(this.client, this.httpClient);
-    Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
-
-    return webSocket;
-  }
-
-  private int statusStatusCode(String authorizationHeader)
+  private int statusStatusCode(SessionFile session, String authorizationHeader)
       throws IOException, InterruptedException {
-    return this.sendStatusRequest(authorizationHeader).statusCode();
+    return this.requestStatus(session, authorizationHeader).statusCode();
   }
 
-  private HttpResponse<String> sendStatusRequest(String authorizationHeader)
+  private HttpResponse<String> requestStatus(SessionFile session, String authorizationHeader)
       throws IOException, InterruptedException {
     return this.httpClient.send(
-        HttpRequest.newBuilder(this.client.statusUri())
+        HttpRequest.newBuilder(session.statusUri())
             .header("Authorization", authorizationHeader)
             .GET()
             .build(),

@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot;
@@ -41,12 +42,15 @@ public final class WaitResponses {
       ProfileSnapshot profile) {
     JsonObject result = new JsonObject();
     result.addProperty("satisfied", true);
-    result.addProperty("sequence", snapshot.sequence());
+    result.addProperty(ResponseField.SEQUENCE.wireName(), snapshot.sequence());
     result.addProperty("elapsedMillis", elapsedMillis);
     if (!include.isEmpty()) {
-      result.addProperty("capturedAt", snapshot.capturedAt().toString());
-      result.add("state", StateResponses.sections(include, snapshot, profile));
-      result.add("unavailable", StateResponses.unavailableSections(include, snapshot, profile));
+      result.addProperty(ResponseField.CAPTURED_AT.wireName(), snapshot.capturedAt().toString());
+      result.add(
+          ResponseField.STATE.wireName(), StateResponses.sections(include, snapshot, profile));
+      result.add(
+          ResponseField.UNAVAILABLE.wireName(),
+          StateResponses.unavailableSections(include, snapshot, profile));
     }
 
     return result;

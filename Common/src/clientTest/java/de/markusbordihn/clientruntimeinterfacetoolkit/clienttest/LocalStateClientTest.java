@@ -19,12 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ClientScenario;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ScenarioSlot;
@@ -34,14 +28,26 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SkinModel;
+import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
-import java.io.IOException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Hotbar;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Inventory;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemStack;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Profile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateHotbarGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateProfileGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -49,9 +55,9 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -64,497 +70,147 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class LocalStateClientTest {
 
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+
+  private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
+
+  private static final String PARAMETER_INCLUDE = "include";
+  private static final String SECTION_INVENTORY = "inventory";
+  private static final String UNKNOWN_PLAYER_LIST_COMMAND = "state.players.list";
+
   private static final Set<String> DOCUMENTED_CAPABILITIES =
-      ToolkitCapability.ALL.stream().map(Capability::id).collect(Collectors.toSet());
+      ToolkitCapability.ALL.stream().map(capability -> capability.id()).collect(Collectors.toSet());
+  private static final List<String> BUNDLED_SECTIONS =
+      List.of("player", "hotbar", SECTION_INVENTORY, "target", "world", "profile");
   private static final Map<String, String> BUNDLED_SECTION_COMMANDS =
       Map.of(
-          "player", PlayerStateCommandHandler.COMMAND,
-          "hotbar", HotbarStateCommandHandler.COMMAND,
-          "inventory", InventoryStateCommandHandler.COMMAND,
-          "profile", ProfileStateCommandHandler.COMMAND,
-          "world", WorldStateCommandHandler.COMMAND);
-  private static final int PARALLEL_READER_COUNT = 8;
-  private static final long PARALLEL_READER_DURATION_MILLIS = 30_000L;
-  private static final long RATE_LIMIT_BACKOFF_MILLIS = 100L;
-  private static final long OBSERVATION_TIMEOUT_MILLIS = 15_000L;
-  private static final long FIRST_CAPTURE_TIMEOUT_MILLIS = 120_000L;
-  private static final long SCENARIO_TIMEOUT_MILLIS = 180_000L;
-  private static final long SCENARIO_POLL_INTERVAL_MILLIS = 500L;
-  private static final long SKIN_TIMEOUT_SECONDS = 15L;
+          "player",
+          StateApi.COMMAND_PLAYER_GET,
+          "hotbar",
+          StateApi.COMMAND_HOTBAR_GET,
+          SECTION_INVENTORY,
+          StateApi.COMMAND_INVENTORY_GET,
+          "profile",
+          StateApi.COMMAND_PROFILE_GET,
+          "world",
+          StateApi.COMMAND_WORLD_GET);
 
-  private final HttpClient httpClient = HttpClient.newHttpClient();
+  private static final int SESSIONS_HELD_BY_THE_EXTENSION = 1;
+  private static final int PARALLEL_READER_COUNT =
+      SessionRegistry.MAX_SESSIONS - SESSIONS_HELD_BY_THE_EXTENSION;
 
-  private RunningClient client;
+  private static final Duration PARALLEL_READER_DURATION = Duration.ofSeconds(30);
+  private static final Duration READER_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
+  private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
+  private static final Duration FIRST_CAPTURE_TIMEOUT = Duration.ofMinutes(2);
+  private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
+  private static final Duration POLL_INTERVAL = Duration.ofMillis(100);
+  private static final Duration SKIN_TIMEOUT = Duration.ofSeconds(15);
 
-  private static void assertUnavailableShape(JsonObject result, String payloadField) {
-    Assertions.assertFalse(result.get("available").getAsBoolean(), result.toString());
-    Assertions.assertTrue(result.get(payloadField).isJsonNull(), result.toString());
-    Assertions.assertEquals(SubjectScope.SELF.name(), result.get("scope").getAsString());
+  private static void assumeMenu() {
+    Assumptions.assumeFalse(
+        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
+    assumeConnectionMode(ConnectionMode.MENU);
   }
 
-  private static float rotation(JsonObject player, String field) {
-    return player.getAsJsonObject("rotation").get(field).getAsFloat();
+  private static void assumeConnectionMode(ConnectionMode expected) {
+    Assumptions.assumeTrue(
+        expected.name().equals(StatusGetResult.from(CLIENT.status()).connectionMode()),
+        "The running client is not in " + expected.name() + " mode.");
   }
 
-  private static float health(JsonObject result) {
-    return result.getAsJsonObject("player").getAsJsonObject("vitals").get("health").getAsFloat();
-  }
-
-  private static void requireObservedChange(JsonObject changed, String missingChange) {
-    if (ClientScenarios.requested().observableChanges()) {
-      Assertions.assertNotNull(changed, missingChange);
+  private static void assumeWorldLoaded() {
+    if (!ClientScenarios.isRequested()) {
+      Assumptions.assumeTrue(
+          StatusGetResult.from(CLIENT.status()).worldLoaded(),
+          "The running client has no world loaded.");
       return;
     }
 
-    Assumptions.assumeTrue(
-        changed != null,
-        missingChange + " Only a scenario that acts on its own moves the client by itself.");
+    CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
-  private static void assertScenarioHotbar(JsonObject result, ClientScenario scenario) {
-    Assertions.assertTrue(
-        result.get("available").getAsBoolean(), "The scenario client has no world loaded yet.");
+  private static void assertUnavailableShape(
+      boolean available, Optional<?> payload, String scope, String section) {
+    Assertions.assertFalse(available, section);
+    Assertions.assertEquals(Optional.empty(), payload, section);
+    Assertions.assertEquals(SubjectScope.SELF.name(), scope, section);
+  }
 
-    JsonObject hotbar = result.getAsJsonObject("hotbar");
-    Assertions.assertEquals(
-        scenario.selectedSlot(), hotbar.get("selectedSlot").getAsInt(), "Selected slot");
+  private static void assertScenarioHotbar(StateHotbarGetResult result, ClientScenario scenario) {
+    Assertions.assertTrue(result.available(), "The scenario client has no world loaded yet.");
 
-    Map<Integer, ScenarioSlot> placed = new HashMap<>();
+    Hotbar hotbar = result.hotbar().orElseThrow();
+    Assertions.assertEquals(scenario.selectedSlot(), hotbar.selectedSlot(), "Selected slot");
+
+    Map<Long, ScenarioSlot> placed = new HashMap<>();
     for (ScenarioSlot slot : scenario.hotbar()) {
-      placed.put(slot.slot(), slot);
+      placed.put((long) slot.slot(), slot);
     }
 
-    JsonArray slots = hotbar.getAsJsonArray("slots");
-    Assertions.assertEquals(HotbarSnapshot.SLOT_COUNT, slots.size());
-    for (int slot = 0; slot < HotbarSnapshot.SLOT_COUNT; slot++) {
-      JsonObject described = slots.get(slot).getAsJsonObject();
-      ScenarioSlot expected = placed.get(slot);
+    Assertions.assertEquals(HotbarSnapshot.SLOT_COUNT, hotbar.slots().size());
+    for (ItemStack described : hotbar.slots()) {
+      ScenarioSlot expected = placed.get(described.slot());
+      String slotName = "Slot " + described.slot();
       if (expected == null) {
-        Assertions.assertEquals(
-            ItemStackSnapshot.AIR_ITEM, described.get("item").getAsString(), "Slot " + slot);
+        Assertions.assertEquals(ItemStackSnapshot.AIR_ITEM, described.item(), slotName);
         continue;
       }
 
-      Assertions.assertEquals(expected.item(), described.get("item").getAsString(), "Slot " + slot);
-      Assertions.assertEquals(expected.count(), described.get("count").getAsInt(), "Slot " + slot);
+      Assertions.assertEquals(expected.item(), described.item(), slotName);
+      Assertions.assertEquals(expected.count(), described.count(), slotName);
     }
   }
 
-  private static boolean isRateLimited(JsonObject message) {
-    return "error".equals(message.get("type").getAsString())
-        && ApiErrorCode.RATE_LIMITED
-            .name()
-            .equals(message.getAsJsonObject("error").get("code").getAsString());
-  }
-
-  private static JsonObject include(String... sections) {
-    JsonArray include = new JsonArray();
-    for (String section : sections) {
-      include.add(section);
-    }
-    JsonObject params = new JsonObject();
-    params.add("include", include);
-
-    return params;
-  }
-
-  @BeforeEach
-  void requireRunningClient() {
-    this.client = RunningClient.required();
-  }
-
-  @Test
-  @DisplayName("TC-005 At the main menu player and hotbar answer with the unavailable shape")
-  void stateIsUnavailableAtTheMenu() throws IOException, InterruptedException {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
-    this.assumeConnectionMode(ConnectionMode.MENU);
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.awaitFirstCapture(webSocket);
-      assertUnavailableShape(this.request(webSocket, PlayerStateCommandHandler.COMMAND), "player");
-      assertUnavailableShape(this.request(webSocket, HotbarStateCommandHandler.COMMAND), "hotbar");
-    }
-  }
-
-  @Test
-  @DisplayName("TC-005 At the main menu the profile carries the session user without a skin URL")
-  void profileIsAvailableAtTheMenu() throws IOException, InterruptedException {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
-    this.assumeConnectionMode(ConnectionMode.MENU);
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.awaitFirstCapture(webSocket);
-
-      JsonObject result = this.request(webSocket, ProfileStateCommandHandler.COMMAND);
-      Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
-      Assertions.assertEquals(SubjectScope.SELF.name(), result.get("scope").getAsString());
-
-      JsonObject profile = result.getAsJsonObject("profile");
-      Assertions.assertFalse(profile.get("name").getAsString().isBlank());
-      Assertions.assertDoesNotThrow(() -> UUID.fromString(profile.get("uuid").getAsString()));
-      Assertions.assertTrue(
-          profile.getAsJsonObject("skin").get("url").isJsonNull(), profile.toString());
-      Assertions.assertEquals(
-          SkinModel.CLASSIC.wireName(), profile.getAsJsonObject("skin").get("model").getAsString());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 In a world the player state carries position, rotation, vitals and movement")
-  void playerStateIsAvailableInAWorld() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject result = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
-      Assertions.assertTrue(result.get("available").getAsBoolean());
-      Assertions.assertTrue(result.get("sequence").getAsLong() > 0L);
-      Assertions.assertTrue(result.get("gameTick").getAsLong() >= 0L);
-
-      JsonObject player = result.getAsJsonObject("player");
-      Assertions.assertTrue(player.getAsJsonObject("position").has("x"));
-      Assertions.assertTrue(Math.abs(rotation(player, "yaw")) <= 180.0f);
-      Assertions.assertTrue(Math.abs(rotation(player, "pitch")) <= 90.0f);
-      Assertions.assertTrue(player.getAsJsonObject("vitals").get("maxHealth").getAsFloat() > 0.0f);
-      Assertions.assertTrue(player.getAsJsonObject("movement").has("onGround"));
-      Assertions.assertTrue(player.get("dimension").getAsString().contains(":"));
-      Assertions.assertFalse(player.get("gameMode").getAsString().isBlank());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 The hotbar always carries nine slots and the selected slot")
-  void hotbarCarriesNineSlots() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject hotbar =
-          this.request(webSocket, HotbarStateCommandHandler.COMMAND).getAsJsonObject("hotbar");
-
-      int selectedSlot = hotbar.get("selectedSlot").getAsInt();
-      Assertions.assertTrue(selectedSlot >= 0 && selectedSlot < HotbarSnapshot.SLOT_COUNT);
-
-      JsonArray slots = hotbar.getAsJsonArray("slots");
-      Assertions.assertEquals(HotbarSnapshot.SLOT_COUNT, slots.size());
-      for (int slot = 0; slot < HotbarSnapshot.SLOT_COUNT; slot++) {
-        JsonObject described = slots.get(slot).getAsJsonObject();
-        Assertions.assertEquals(slot, described.get("slot").getAsInt());
-        Assertions.assertTrue(described.get("item").getAsString().contains(":"));
-      }
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 The hotbar reports exactly the items the client test scenario placed")
-  void hotbarReportsTheScenarioItems() throws InterruptedException {
-    ClientScenario scenario = ClientScenarios.HOTBAR;
-    Assumptions.assumeTrue(
-        scenario.equals(ClientScenarios.requested()),
-        "The hotbar client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.HOTBAR.id());
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      long deadline = System.currentTimeMillis() + SCENARIO_TIMEOUT_MILLIS;
-      AssertionError lastFailure;
-      do {
-        try {
-          assertScenarioHotbar(
-              this.request(webSocket, HotbarStateCommandHandler.COMMAND), scenario);
-          return;
-        } catch (AssertionError e) {
-          lastFailure = e;
-        }
-
-        Thread.sleep(SCENARIO_POLL_INTERVAL_MILLIS);
-      } while (System.currentTimeMillis() < deadline);
-
-      throw lastFailure;
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 The inventory carries forty one slots, the cursor and the selected slot")
-  void inventoryCarriesEverySlot() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject result = this.request(webSocket, InventoryStateCommandHandler.COMMAND);
-      Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
-
-      JsonObject inventory = result.getAsJsonObject("inventory");
-      int selectedSlot = inventory.get("selectedSlot").getAsInt();
-      Assertions.assertTrue(selectedSlot >= 0 && selectedSlot < HotbarSnapshot.SLOT_COUNT);
-
-      JsonArray slots = inventory.getAsJsonArray("slots");
-      Assertions.assertEquals(InventorySnapshot.SLOT_COUNT, slots.size());
-      for (int slot = 0; slot < InventorySnapshot.SLOT_COUNT; slot++) {
-        JsonObject described = slots.get(slot).getAsJsonObject();
-        Assertions.assertEquals(slot, described.get("slot").getAsInt());
-        Assertions.assertTrue(
-            described.get("item").getAsString().contains(":"), described.toString());
+  private static Optional<StatePlayerGetResult> pollPlayerState(
+      Predicate<StatePlayerGetResult> condition) throws InterruptedException {
+    long deadline = System.currentTimeMillis() + OBSERVATION_TIMEOUT.toMillis();
+    while (System.currentTimeMillis() < deadline) {
+      StatePlayerGetResult result = CLIENT.state().playerGet();
+      if (result.available() && condition.test(result)) {
+        return Optional.of(result);
       }
 
-      Assertions.assertEquals(
-          InventorySnapshot.CURSOR_SLOT,
-          inventory.getAsJsonObject("cursor").get("slot").getAsInt(),
-          inventory.toString());
+      Thread.sleep(POLL_INTERVAL.toMillis());
     }
+
+    return Optional.empty();
   }
 
-  @Test
-  @DisplayName("TC-006 Two inventory reads in a row are both answered in full")
-  void twoInventoryReadsAreBothAnswered() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      for (int read = 1; read <= 2; read++) {
-        JsonObject result = this.request(webSocket, InventoryStateCommandHandler.COMMAND);
-
-        Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
-        Assertions.assertEquals(
-            InventorySnapshot.SLOT_COUNT,
-            result.getAsJsonObject("inventory").getAsJsonArray("slots").size(),
-            "Read " + read);
-      }
+  private static StatePlayerGetResult requireObservedChange(
+      Optional<StatePlayerGetResult> changed, String missingChange) {
+    if (ClientScenarios.requested().observableChanges()) {
+      Assertions.assertTrue(changed.isPresent(), missingChange);
+    } else {
+      Assumptions.assumeTrue(
+          changed.isPresent(),
+          missingChange + " Only a scenario that acts on its own moves the client by itself.");
     }
+
+    return changed.orElseThrow();
   }
 
-  @Test
-  @DisplayName("TC-006 A bundled read answers the same sections as the single commands")
-  void bundledReadMatchesTheSingleCommands() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject bundle =
-          this.request(
-              webSocket,
-              BundledStateCommandHandler.COMMAND,
-              include("player", "hotbar", "inventory", "target", "world", "profile"));
-
-      Assertions.assertTrue(bundle.get("available").getAsBoolean(), bundle.toString());
-      JsonObject state = bundle.getAsJsonObject("state");
-      Assertions.assertEquals(
-          Set.of("player", "hotbar", "inventory", "target", "world", "profile"), state.keySet());
-      for (Map.Entry<String, String> section : BUNDLED_SECTION_COMMANDS.entrySet()) {
-        JsonObject single = this.request(webSocket, section.getValue());
-
-        Assertions.assertEquals(
-            single.getAsJsonObject(section.getKey()).keySet(),
-            state.getAsJsonObject(section.getKey()).keySet(),
-            section.getKey());
-      }
-      Assertions.assertEquals(
-          InventorySnapshot.SLOT_COUNT,
-          state.getAsJsonObject("inventory").getAsJsonArray("slots").size());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 A bundled read of an unknown section is refused")
-  void bundledReadOfAnUnknownSectionIsRefused() throws InterruptedException {
-    try (ClientWebSocket webSocket = this.openSession()) {
-      webSocket.sendRequest("bundle", BundledStateCommandHandler.COMMAND, include("weather"));
-
-      JsonObject message = webSocket.receive();
-
-      Assertions.assertEquals("error", message.get("type").getAsString(), message.toString());
-      Assertions.assertEquals(
-          ApiErrorCode.INVALID_PARAMS.name(),
-          message.getAsJsonObject("error").get("code").getAsString());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 The first nine inventory slots repeat the hotbar the scenario placed")
-  void inventoryRepeatsTheHotbar() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonArray hotbarSlots =
-          this.request(webSocket, HotbarStateCommandHandler.COMMAND)
-              .getAsJsonObject("hotbar")
-              .getAsJsonArray("slots");
-      JsonArray inventorySlots =
-          this.request(webSocket, InventoryStateCommandHandler.COMMAND)
-              .getAsJsonObject("inventory")
-              .getAsJsonArray("slots");
-
-      for (int slot = 0; slot < HotbarSnapshot.SLOT_COUNT; slot++) {
-        Assertions.assertEquals(
-            hotbarSlots.get(slot).getAsJsonObject().get("item").getAsString(),
-            inventorySlots.get(slot).getAsJsonObject().get("item").getAsString(),
-            "Slot " + slot);
-      }
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 The profile carries the local name, a parsable UUID and the skin model")
-  void profileCarriesNameAndUuid() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject result = this.request(webSocket, ProfileStateCommandHandler.COMMAND);
-      Assertions.assertTrue(result.get("available").getAsBoolean());
-
-      JsonObject profile = result.getAsJsonObject("profile");
-      Assertions.assertFalse(profile.get("name").getAsString().isBlank());
-      Assertions.assertDoesNotThrow(() -> UUID.fromString(profile.get("uuid").getAsString()));
-      Assertions.assertTrue(
-          Set.of(SkinModel.CLASSIC.wireName(), SkinModel.SLIM.wireName())
-              .contains(profile.getAsJsonObject("skin").get("model").getAsString()));
-    }
-  }
-
-  @Test
-  @DisplayName("TC-006 The reported skin URL resolves with HTTP 200")
-  void skinUrlResolves() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject profile =
-          this.request(webSocket, ProfileStateCommandHandler.COMMAND).getAsJsonObject("profile");
-      JsonElement skinUrl = profile.getAsJsonObject("skin").get("url");
-      Assumptions.assumeFalse(
-          skinUrl.isJsonNull(), "The account of the running client has no custom skin.");
-
-      HttpResponse<Void> response =
-          this.httpClient.send(
-              HttpRequest.newBuilder(URI.create(skinUrl.getAsString()))
-                  .timeout(Duration.ofSeconds(SKIN_TIMEOUT_SECONDS))
-                  .GET()
-                  .build(),
-              HttpResponse.BodyHandlers.discarding());
-
-      Assertions.assertEquals(200, response.statusCode(), skinUrl.getAsString());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-007 A position change becomes visible under a newer sequence")
-  void positionChangeBecomesVisible() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject first = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
-      JsonObject firstPosition = first.getAsJsonObject("player").getAsJsonObject("position");
-
-      JsonObject changed =
-          this.pollPlayerState(
-              webSocket,
-              result ->
-                  !firstPosition.equals(
-                      result.getAsJsonObject("player").getAsJsonObject("position")));
-
-      requireObservedChange(
-          changed, "The local player did not move within the observation window.");
-      Assertions.assertTrue(
-          changed.get("sequence").getAsLong() > first.get("sequence").getAsLong());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-008 A health change becomes visible under a newer sequence")
-  void healthChangeBecomesVisible() throws IOException, InterruptedException {
-    this.assumeWorldLoaded();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject first = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
-      float firstHealth = health(first);
-
-      JsonObject changed = this.pollPlayerState(webSocket, result -> health(result) != firstHealth);
-
-      requireObservedChange(
-          changed, "The local player health did not change within the observation window.");
-      Assertions.assertTrue(
-          changed.get("sequence").getAsLong() > first.get("sequence").getAsLong());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-009 In multiplayer only the documented read-only capabilities are offered")
-  void multiplayerOffersOnlyDocumentedCapabilities() throws IOException, InterruptedException {
-    this.assumeConnectionMode(ConnectionMode.MULTIPLAYER);
-
-    JsonObject status = this.requestStatus();
-    Set<String> offered = new HashSet<>();
-    for (JsonElement capability : status.getAsJsonArray("capabilities")) {
-      offered.add(capability.getAsJsonObject().get("id").getAsString());
-    }
-
-    Assertions.assertEquals(DOCUMENTED_CAPABILITIES, offered);
-    Assertions.assertTrue(status.get("playerAvailable").getAsBoolean());
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      JsonObject player = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
-      Assertions.assertTrue(player.get("available").getAsBoolean());
-      Assertions.assertEquals(SubjectScope.SELF.name(), player.get("scope").getAsString());
-
-      webSocket.sendRequest("player-list", "state.players.list");
-      JsonObject message = webSocket.receive();
-      Assertions.assertEquals("error", message.get("type").getAsString());
-      Assertions.assertEquals(
-          ApiErrorCode.UNKNOWN_COMMAND.name(),
-          message.getAsJsonObject("error").get("code").getAsString());
-    }
-  }
-
-  @Test
-  @DisplayName("TC-011 Eight parallel readers see consistent snapshots for thirty seconds")
-  void parallelReadersSeeConsistentSnapshots() throws Exception {
-    this.assumeWorldLoaded();
-
-    AtomicBoolean stopped = new AtomicBoolean();
-    CountDownLatch startSignal = new CountDownLatch(1);
-    ExecutorService readers = Executors.newFixedThreadPool(PARALLEL_READER_COUNT);
-    List<Future<Long>> results = new ArrayList<>(PARALLEL_READER_COUNT);
-    for (int reader = 0; reader < PARALLEL_READER_COUNT; reader++) {
-      int readerIndex = reader;
-      results.add(readers.submit(() -> this.readUntilStopped(readerIndex, startSignal, stopped)));
-    }
-
-    startSignal.countDown();
-    Thread.sleep(PARALLEL_READER_DURATION_MILLIS);
-    stopped.set(true);
-
-    for (Future<Long> result : results) {
-      Assertions.assertTrue(result.get(30, TimeUnit.SECONDS) > 0L);
-    }
-
-    readers.shutdownNow();
-  }
-
-  private long readUntilStopped(int readerIndex, CountDownLatch startSignal, AtomicBoolean stopped)
-      throws Exception {
+  private static long readUntilStoppedInAnOwnSession(
+      CountDownLatch startSignal, AtomicBoolean stopped) throws Exception {
     startSignal.await();
 
     long readCount = 0L;
-    try (ClientWebSocket webSocket = this.openSession()) {
+    try (GameClient reader = CLIENT.openSession()) {
       while (!stopped.get()) {
-        webSocket.sendRequest(readerIndex + "-" + readCount, PlayerStateCommandHandler.COMMAND);
+        StatePlayerGetResult result = reader.state().playerGet();
+        if (result.available()) {
+          Player player = result.player().orElseThrow();
 
-        JsonObject message = webSocket.receive();
-        if (isRateLimited(message)) {
-          Thread.sleep(RATE_LIMIT_BACKOFF_MILLIS);
-          continue;
-        }
-
-        Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
-        JsonObject result = message.getAsJsonObject("result");
-        if (result.get("available").getAsBoolean()) {
-          JsonObject player = result.getAsJsonObject("player");
-          Assertions.assertTrue(player.getAsJsonObject("position").has("y"));
-          Assertions.assertTrue(player.getAsJsonObject("rotation").has("yaw"));
-          Assertions.assertTrue(player.getAsJsonObject("vitals").has("health"));
+          Assertions.assertTrue(result.sequence() > 0L, result.toString());
+          Assertions.assertTrue(player.vitals().maxHealth() > 0.0d, result.toString());
+          Assertions.assertTrue(Math.abs(player.rotation().yaw()) <= 180.0d, result.toString());
         }
         readCount++;
       }
@@ -563,106 +219,306 @@ class LocalStateClientTest {
     return readCount;
   }
 
-  private JsonObject pollPlayerState(ClientWebSocket webSocket, Predicate<JsonObject> condition)
-      throws InterruptedException {
-    long deadline = System.currentTimeMillis() + OBSERVATION_TIMEOUT_MILLIS;
-    while (System.currentTimeMillis() < deadline) {
-      JsonObject result = this.request(webSocket, PlayerStateCommandHandler.COMMAND);
-      if (result.get("available").getAsBoolean() && condition.test(result)) {
-        return result;
-      }
-      Thread.sleep(100L);
-    }
+  @Test
+  @DisplayName("TC-005 At the main menu player and hotbar answer with the unavailable shape")
+  void stateIsUnavailableAtTheMenu() {
+    assumeMenu();
+    CLIENT.await(FIRST_CAPTURE_TIMEOUT, Until.sequenceAbove(0L));
 
-    return null;
+    StatePlayerGetResult player = CLIENT.state().playerGet();
+    assertUnavailableShape(player.available(), player.player(), player.scope(), "player");
+
+    StateHotbarGetResult hotbar = CLIENT.state().hotbarGet();
+    assertUnavailableShape(hotbar.available(), hotbar.hotbar(), hotbar.scope(), "hotbar");
   }
 
-  private void awaitFirstCapture(ClientWebSocket webSocket) throws InterruptedException {
-    long deadline = System.currentTimeMillis() + FIRST_CAPTURE_TIMEOUT_MILLIS;
-    while (this.request(webSocket, PlayerStateCommandHandler.COMMAND).get("sequence").getAsLong()
-        == 0L) {
-      Assertions.assertTrue(
-          System.currentTimeMillis() < deadline,
-          "The running client published no snapshot, so it never reached its client tick loop.");
-      Thread.sleep(SCENARIO_POLL_INTERVAL_MILLIS);
-    }
+  @Test
+  @DisplayName("TC-005 At the main menu the profile carries the session user without a skin URL")
+  void profileIsAvailableAtTheMenu() {
+    assumeMenu();
+    CLIENT.await(FIRST_CAPTURE_TIMEOUT, Until.sequenceAbove(0L));
+
+    StateProfileGetResult result = CLIENT.state().profileGet();
+    Assertions.assertTrue(result.available(), result.toString());
+    Assertions.assertEquals(SubjectScope.SELF.name(), result.scope());
+
+    Profile profile = result.profile().orElseThrow();
+    Assertions.assertFalse(profile.name().isBlank());
+    Assertions.assertDoesNotThrow(() -> UUID.fromString(profile.uuid()));
+    Assertions.assertEquals(Optional.empty(), profile.skin().url(), profile.toString());
+    Assertions.assertEquals(SkinModel.CLASSIC.wireName(), profile.skin().model());
   }
 
-  private ClientWebSocket openSession() throws InterruptedException {
-    ClientWebSocket webSocket = ClientWebSocket.authenticatedByHeader(this.client, this.httpClient);
-    Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
+  @Test
+  @DisplayName("TC-006 In a world the player state carries position, rotation, vitals and movement")
+  void playerStateIsAvailableInAWorld() {
+    assumeWorldLoaded();
 
-    return webSocket;
+    StatePlayerGetResult result = CLIENT.state().playerGet();
+    Assertions.assertTrue(result.available());
+    Assertions.assertTrue(result.sequence() > 0L);
+    Assertions.assertTrue(result.gameTick().orElseThrow() >= 0L);
+
+    Player player = result.player().orElseThrow();
+    Assertions.assertTrue(Math.abs(player.rotation().yaw()) <= 180.0d, result.toString());
+    Assertions.assertTrue(Math.abs(player.rotation().pitch()) <= 90.0d, result.toString());
+    Assertions.assertTrue(player.vitals().maxHealth() > 0.0d, result.toString());
+    Assertions.assertTrue(player.dimension().contains(":"), result.toString());
+    Assertions.assertFalse(player.gameMode().isBlank(), result.toString());
   }
 
-  private JsonObject request(ClientWebSocket webSocket, String command)
-      throws InterruptedException {
-    return this.request(webSocket, command, command);
-  }
+  @Test
+  @DisplayName("TC-006 The hotbar always carries nine slots and the selected slot")
+  void hotbarCarriesNineSlots() {
+    assumeWorldLoaded();
 
-  private JsonObject request(ClientWebSocket webSocket, String command, JsonObject params)
-      throws InterruptedException {
-    webSocket.sendRequest(command, command, params);
+    Hotbar hotbar = CLIENT.state().hotbarGet().hotbar().orElseThrow();
+    Assertions.assertTrue(
+        hotbar.selectedSlot() >= 0L && hotbar.selectedSlot() < HotbarSnapshot.SLOT_COUNT);
+    Assertions.assertEquals(HotbarSnapshot.SLOT_COUNT, hotbar.slots().size());
 
-    return this.response(webSocket, command);
-  }
+    for (int slot = 0; slot < HotbarSnapshot.SLOT_COUNT; slot++) {
+      ItemStack described = hotbar.slots().get(slot);
 
-  private JsonObject request(ClientWebSocket webSocket, String id, String command)
-      throws InterruptedException {
-    webSocket.sendRequest(id, command);
-
-    return this.response(webSocket, command);
-  }
-
-  private JsonObject response(ClientWebSocket webSocket, String command)
-      throws InterruptedException {
-    JsonObject message = webSocket.receive();
-    Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
-    Assertions.assertEquals(command, message.get("command").getAsString());
-
-    return message.getAsJsonObject("result");
-  }
-
-  private void assumeWorldLoaded() throws IOException, InterruptedException {
-    if (!ClientScenarios.isRequested()) {
-      Assumptions.assumeTrue(
-          this.requestStatus().get("worldLoaded").getAsBoolean(),
-          "The running client has no world loaded.");
-      return;
-    }
-
-    long deadline = System.currentTimeMillis() + SCENARIO_TIMEOUT_MILLIS;
-    while (!this.playerIsInAWorld()) {
-      Assertions.assertTrue(
-          System.currentTimeMillis() < deadline,
-          "The client test scenario did not load its world in time.");
-      Thread.sleep(SCENARIO_POLL_INTERVAL_MILLIS);
+      Assertions.assertEquals(slot, described.slot());
+      Assertions.assertTrue(described.item().contains(":"), described.toString());
     }
   }
 
-  private boolean playerIsInAWorld() throws IOException, InterruptedException {
-    JsonObject status = this.requestStatus();
-
-    return status.get("worldLoaded").getAsBoolean() && status.get("playerAvailable").getAsBoolean();
-  }
-
-  private void assumeConnectionMode(ConnectionMode expected)
-      throws IOException, InterruptedException {
+  @Test
+  @DisplayName("TC-006 The hotbar reports exactly the items the client test scenario placed")
+  void hotbarReportsTheScenarioItems() {
+    ClientScenario scenario = ClientScenarios.HOTBAR;
     Assumptions.assumeTrue(
-        expected.name().equals(this.requestStatus().get("connectionMode").getAsString()),
-        "The running client is not in " + expected.name() + " mode.");
+        scenario.equals(ClientScenarios.requested()),
+        "The hotbar client test scenario is not running, start it with -D"
+            + ClientScenarios.SCENARIO_PROPERTY
+            + "="
+            + ClientScenarios.HOTBAR.id());
+    assumeWorldLoaded();
+
+    List<Until> placed = new ArrayList<>();
+    placed.add(Until.hotbarSlot(scenario.selectedSlot()));
+    for (ScenarioSlot slot : scenario.hotbar()) {
+      placed.add(Until.itemInSlot(slot.slot(), slot.item(), slot.count()));
+    }
+
+    CLIENT.await(SCENARIO_TIMEOUT, placed.toArray(Until[]::new));
+
+    assertScenarioHotbar(CLIENT.state().hotbarGet(), scenario);
   }
 
-  private JsonObject requestStatus() throws IOException, InterruptedException {
-    HttpResponse<String> response =
-        this.httpClient.send(
-            HttpRequest.newBuilder(this.client.statusUri())
-                .header("Authorization", this.client.bearerHeader())
+  @Test
+  @DisplayName("TC-006 The inventory carries forty one slots, the cursor and the selected slot")
+  void inventoryCarriesEverySlot() {
+    assumeWorldLoaded();
+
+    Inventory inventory = CLIENT.state().inventoryGet().inventory().orElseThrow();
+    Assertions.assertTrue(
+        inventory.selectedSlot() >= 0L && inventory.selectedSlot() < HotbarSnapshot.SLOT_COUNT);
+    Assertions.assertEquals(InventorySnapshot.SLOT_COUNT, inventory.slots().size());
+
+    for (int slot = 0; slot < InventorySnapshot.SLOT_COUNT; slot++) {
+      ItemStack described = inventory.slots().get(slot);
+
+      Assertions.assertEquals(slot, described.slot());
+      Assertions.assertTrue(described.item().contains(":"), described.toString());
+    }
+
+    Assertions.assertEquals(
+        InventorySnapshot.CURSOR_SLOT, inventory.cursor().slot(), inventory.toString());
+  }
+
+  @Test
+  @DisplayName("TC-006 Two inventory reads in a row are both answered in full")
+  void twoInventoryReadsAreBothAnswered() {
+    assumeWorldLoaded();
+
+    for (int read = 1; read <= 2; read++) {
+      Inventory inventory = CLIENT.state().inventoryGet().inventory().orElseThrow();
+
+      Assertions.assertEquals(
+          InventorySnapshot.SLOT_COUNT, inventory.slots().size(), "Read " + read);
+    }
+  }
+
+  @Test
+  @DisplayName("TC-006 A bundled read answers the same sections as the single commands")
+  void bundledReadMatchesTheSingleCommands() {
+    assumeWorldLoaded();
+
+    JsonValue bundle =
+        CLIENT.run(
+            StateApi.COMMAND_GET, Parameters.of().withStrings(PARAMETER_INCLUDE, BUNDLED_SECTIONS));
+    Assertions.assertTrue(bundle.flag("available"), bundle.toString());
+
+    JsonValue state = bundle.get("state");
+    Assertions.assertEquals(Set.copyOf(BUNDLED_SECTIONS), Set.copyOf(state.names()));
+
+    for (Map.Entry<String, String> section : BUNDLED_SECTION_COMMANDS.entrySet()) {
+      JsonValue single = CLIENT.run(section.getValue());
+
+      Assertions.assertEquals(
+          Set.copyOf(single.get(section.getKey()).names()),
+          Set.copyOf(state.get(section.getKey()).names()),
+          section.getKey());
+    }
+
+    Assertions.assertEquals(
+        InventorySnapshot.SLOT_COUNT, state.get(SECTION_INVENTORY).list("slots").size());
+  }
+
+  @Test
+  @DisplayName("TC-006 A bundled read of an unknown section is refused")
+  void bundledReadOfAnUnknownSectionIsRefused() {
+    CommandFailedException failure =
+        Assertions.assertThrows(
+            CommandFailedException.class,
+            () ->
+                CLIENT.run(
+                    StateApi.COMMAND_GET,
+                    Parameters.of().withStrings(PARAMETER_INCLUDE, List.of("weather"))));
+
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.INVALID_PARAMS), failure.errorCode(), failure.getMessage());
+  }
+
+  @Test
+  @DisplayName("TC-006 The first nine inventory slots repeat the hotbar the scenario placed")
+  void inventoryRepeatsTheHotbar() {
+    assumeWorldLoaded();
+
+    List<ItemStack> hotbarSlots = CLIENT.state().hotbarGet().hotbar().orElseThrow().slots();
+    List<ItemStack> inventorySlots =
+        CLIENT.state().inventoryGet().inventory().orElseThrow().slots();
+
+    for (int slot = 0; slot < HotbarSnapshot.SLOT_COUNT; slot++) {
+      Assertions.assertEquals(
+          hotbarSlots.get(slot).item(), inventorySlots.get(slot).item(), "Slot " + slot);
+    }
+  }
+
+  @Test
+  @DisplayName("TC-006 The profile carries the local name, a parsable UUID and the skin model")
+  void profileCarriesNameAndUuid() {
+    assumeWorldLoaded();
+
+    StateProfileGetResult result = CLIENT.state().profileGet();
+    Assertions.assertTrue(result.available());
+
+    Profile profile = result.profile().orElseThrow();
+    Assertions.assertFalse(profile.name().isBlank());
+    Assertions.assertDoesNotThrow(() -> UUID.fromString(profile.uuid()));
+    Assertions.assertTrue(
+        Set.of(SkinModel.CLASSIC.wireName(), SkinModel.SLIM.wireName())
+            .contains(profile.skin().model()),
+        profile.toString());
+  }
+
+  @Test
+  @DisplayName("TC-006 The reported skin URL resolves with HTTP 200")
+  void skinUrlResolves() throws Exception {
+    assumeWorldLoaded();
+
+    Optional<String> skinUrl = CLIENT.state().profileGet().profile().orElseThrow().skin().url();
+    Assumptions.assumeTrue(
+        skinUrl.isPresent(), "The account of the running client has no custom skin.");
+
+    HttpResponse<Void> response =
+        HTTP_CLIENT.send(
+            HttpRequest.newBuilder(URI.create(skinUrl.orElseThrow()))
+                .timeout(SKIN_TIMEOUT)
                 .GET()
                 .build(),
-            HttpResponse.BodyHandlers.ofString());
-    Assertions.assertEquals(200, response.statusCode());
+            HttpResponse.BodyHandlers.discarding());
 
-    return JsonParser.parseString(response.body()).getAsJsonObject();
+    Assertions.assertEquals(200, response.statusCode(), skinUrl.orElseThrow());
+  }
+
+  @Test
+  @DisplayName("TC-007 A position change becomes visible under a newer sequence")
+  void positionChangeBecomesVisible() throws InterruptedException {
+    assumeWorldLoaded();
+
+    StatePlayerGetResult first = CLIENT.state().playerGet();
+    Position firstPosition = first.player().orElseThrow().position();
+
+    StatePlayerGetResult changed =
+        requireObservedChange(
+            pollPlayerState(
+                result -> !firstPosition.equals(result.player().orElseThrow().position())),
+            "The local player did not move within the observation window.");
+
+    Assertions.assertTrue(changed.sequence() > first.sequence(), changed.toString());
+  }
+
+  @Test
+  @DisplayName("TC-008 A health change becomes visible under a newer sequence")
+  void healthChangeBecomesVisible() throws InterruptedException {
+    assumeWorldLoaded();
+
+    StatePlayerGetResult first = CLIENT.state().playerGet();
+    double firstHealth = first.player().orElseThrow().vitals().health();
+
+    StatePlayerGetResult changed =
+        requireObservedChange(
+            pollPlayerState(
+                result -> result.player().orElseThrow().vitals().health() != firstHealth),
+            "The local player health did not change within the observation window.");
+
+    Assertions.assertTrue(changed.sequence() > first.sequence(), changed.toString());
+  }
+
+  @Test
+  @DisplayName("TC-009 In multiplayer only the documented read-only capabilities are offered")
+  void multiplayerOffersOnlyDocumentedCapabilities() {
+    assumeConnectionMode(ConnectionMode.MULTIPLAYER);
+
+    StatusGetResult status = StatusGetResult.from(CLIENT.status());
+    Set<String> offered =
+        status.capabilities().stream()
+            .map(capability -> capability.id())
+            .collect(Collectors.toSet());
+
+    Assertions.assertEquals(DOCUMENTED_CAPABILITIES, offered);
+    Assertions.assertTrue(status.playerAvailable(), status.toString());
+
+    StatePlayerGetResult player = CLIENT.state().playerGet();
+    Assertions.assertTrue(player.available());
+    Assertions.assertEquals(SubjectScope.SELF.name(), player.scope());
+
+    CommandFailedException failure =
+        Assertions.assertThrows(
+            CommandFailedException.class, () -> CLIENT.run(UNKNOWN_PLAYER_LIST_COMMAND));
+
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.UNKNOWN_COMMAND), failure.errorCode(), failure.getMessage());
+  }
+
+  @Test
+  @DisplayName("TC-011 Parallel readers up to the session limit see consistent snapshots")
+  void parallelReadersSeeConsistentSnapshots() throws Exception {
+    assumeWorldLoaded();
+
+    AtomicBoolean stopped = new AtomicBoolean();
+    CountDownLatch startSignal = new CountDownLatch(1);
+    ExecutorService readers = Executors.newFixedThreadPool(PARALLEL_READER_COUNT);
+    List<Future<Long>> results = new ArrayList<>(PARALLEL_READER_COUNT);
+    for (int reader = 0; reader < PARALLEL_READER_COUNT; reader++) {
+      results.add(readers.submit(() -> readUntilStoppedInAnOwnSession(startSignal, stopped)));
+    }
+
+    startSignal.countDown();
+    Thread.sleep(PARALLEL_READER_DURATION.toMillis());
+    stopped.set(true);
+
+    try {
+      for (Future<Long> result : results) {
+        Assertions.assertTrue(
+            result.get(READER_SHUTDOWN_TIMEOUT.toSeconds(), TimeUnit.SECONDS) > 0L);
+      }
+    } finally {
+      readers.shutdownNow();
+    }
   }
 }

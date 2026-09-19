@@ -30,6 +30,7 @@ public final class GuiFixtures {
   public static final String FOCUSED_EDIT_BOX_ID = "w:2";
   public static final String EDIT_BOX_ID = "w:3";
   public static final String HIDDEN_BUTTON_ID = "w:6";
+  public static final String CLIPPED_BUTTON_ID = "w:7";
 
   public static final String BUTTON_TEXT = "Done";
   public static final String BUTTON_TRANSLATION_KEY = "gui.done";
@@ -37,6 +38,7 @@ public final class GuiFixtures {
   public static final String BUTTON_TOOLTIP_TRANSLATION_KEY = "gui.done.tooltip";
   public static final String AMBIGUOUS_TEXT = "Reset";
   public static final String HIDDEN_BUTTON_TEXT = "Hidden";
+  public static final String CLIPPED_BUTTON_TEXT = "Scrolled away";
   public static final String FOCUSED_EDIT_BOX_VALUE = "abc";
   public static final String EDIT_BOX_VALUE = "xyz";
 
@@ -87,7 +89,8 @@ public final class GuiFixtures {
             null,
             new WidgetBounds(10, 200, 100, 20),
             true,
-            false));
+            false),
+        clippedButton());
   }
 
   public static List<SlotDescriptor> slots() {
@@ -120,6 +123,25 @@ public final class GuiFixtures {
         visible,
         false,
         false,
+        false,
+        null);
+  }
+
+  private static WidgetDescriptor clippedButton() {
+    return new WidgetDescriptor(
+        CLIPPED_BUTTON_ID,
+        WidgetRole.BUTTON,
+        "net.minecraft.client.gui.components.Button",
+        CLIPPED_BUTTON_TEXT,
+        null,
+        null,
+        null,
+        new WidgetBounds(10, 230, 100, 20),
+        true,
+        true,
+        false,
+        false,
+        true,
         null);
   }
 
@@ -137,6 +159,7 @@ public final class GuiFixtures {
         true,
         true,
         focused,
+        false,
         false,
         value);
   }

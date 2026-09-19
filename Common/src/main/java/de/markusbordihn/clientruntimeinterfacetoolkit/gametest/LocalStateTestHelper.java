@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
@@ -133,7 +134,9 @@ public final class LocalStateTestHelper {
                     CursorSnapshot.ORIGIN)));
 
     GameTestHelpers.assertTrue(
-        helper, "Hotbar response is not available!", response.get("available").getAsBoolean());
+        helper,
+        "Hotbar response is not available!",
+        response.get(ResponseField.AVAILABLE.wireName()).getAsBoolean());
 
     JsonObject hotbar = response.getAsJsonObject("hotbar");
     GameTestHelpers.assertEquals(

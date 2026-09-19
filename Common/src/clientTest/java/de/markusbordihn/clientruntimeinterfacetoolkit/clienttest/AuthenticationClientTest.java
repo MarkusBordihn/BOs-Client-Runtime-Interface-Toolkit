@@ -19,12 +19,16 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.RuntimeProbe;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -34,92 +38,95 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class AuthenticationClientTest {
 
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+
   private static final String WRONG_SECRET = "not-the-session-secret";
   private static final String FOREIGN_ORIGIN = "http://evil.example";
+  private static final String FOREIGN_HOST = "evil.example";
+  private static final int CONNECT_TIMEOUT_MILLIS = 2000;
 
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
-  private RunningClient client;
-
-  private static void assertUnauthorized(JsonObject message) {
-    Assertions.assertEquals("error", message.get("type").getAsString(), message.toString());
-    Assertions.assertEquals(
-        ApiErrorCode.UNAUTHORIZED.name(),
-        message.getAsJsonObject("error").get("code").getAsString());
+  private static void assertUnauthorized(JsonValue message) {
+    Assertions.assertEquals("error", message.string("type"), message.toString());
+    Assertions.assertEquals(ApiErrorCode.UNAUTHORIZED.name(), message.get("error").string("code"));
   }
 
-  @BeforeEach
-  void requireRunningClient() {
-    this.client = RunningClient.required();
+  private static String foreignHostHeader(SessionFile session) {
+    return FOREIGN_HOST + ":" + session.port();
   }
 
   @Test
   @DisplayName("TC-003 Status without an authorization header is refused with 401")
   void statusWithoutAuthorizationHeaderIsRefused() throws IOException, InterruptedException {
-    Assertions.assertEquals(401, this.requestStatus(null).statusCode());
+    Assertions.assertEquals(
+        ApiErrorCode.UNAUTHORIZED.httpStatus(), this.requestStatus(null).statusCode());
   }
 
   @Test
   @DisplayName("TC-003 Status with a wrong secret is refused with 401")
   void statusWithWrongSecretIsRefused() throws IOException, InterruptedException {
-    Assertions.assertEquals(401, this.requestStatus("Bearer " + WRONG_SECRET).statusCode());
+    Assertions.assertEquals(
+        ApiErrorCode.UNAUTHORIZED.httpStatus(),
+        this.requestStatus("Bearer " + WRONG_SECRET).statusCode());
   }
 
   @Test
   @DisplayName("TC-003 Status with the session secret is answered")
   void statusWithSessionSecretIsAnswered() throws IOException, InterruptedException {
-    Assertions.assertEquals(200, this.requestStatus(this.client.bearerHeader()).statusCode());
+    Assertions.assertEquals(
+        HttpURLConnection.HTTP_OK,
+        this.requestStatus(CLIENT.session().authorizationHeader()).statusCode());
   }
 
   @Test
   @DisplayName("TC-003 An authorization header on the upgrade opens the session")
-  void authorizationHeaderOpensSession() throws InterruptedException {
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.authenticatedByHeader(this.client, this.httpClient)) {
-      Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
+  void authorizationHeaderOpensSession() {
+    try (RuntimeProbe probe = RuntimeProbe.authenticated(CLIENT.session())) {
+      Assertions.assertEquals("auth.ok", probe.receive().string("type"));
     }
   }
 
   @Test
   @DisplayName("TC-003 An authentication frame opens the session")
-  void authenticationFrameOpensSession() throws InterruptedException {
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.unauthenticated(this.client, this.httpClient)) {
-      webSocket.sendAuthentication(this.client.secret());
+  void authenticationFrameOpensSession() {
+    try (RuntimeProbe probe = RuntimeProbe.to(CLIENT.session()).open()) {
+      probe.sendAuthentication(CLIENT.session().secret());
 
-      Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
+      Assertions.assertEquals("auth.ok", probe.receive().string("type"));
     }
   }
 
   @Test
   @DisplayName("TC-003 An authentication frame with a wrong secret is refused")
-  void authenticationFrameWithWrongSecretIsRefused() throws InterruptedException {
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.unauthenticated(this.client, this.httpClient)) {
-      webSocket.sendAuthentication(WRONG_SECRET);
+  void authenticationFrameWithWrongSecretIsRefused() {
+    try (RuntimeProbe probe = RuntimeProbe.to(CLIENT.session()).open()) {
+      probe.sendAuthentication(WRONG_SECRET);
 
-      assertUnauthorized(webSocket.receive());
+      assertUnauthorized(probe.receive());
     }
   }
 
   @Test
   @DisplayName(
       "An upgrade from a foreign origin opens a session that the session secret cannot use")
-  void upgradeFromForeignOriginOnlyOpensAPairingSession() throws InterruptedException {
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.authenticatedByHeaderFromOrigin(
-            this.client, this.httpClient, FOREIGN_ORIGIN)) {
-      webSocket.sendRequest("status", StatusCommandHandler.COMMAND);
-      assertUnauthorized(webSocket.receive());
+  void upgradeFromForeignOriginOnlyOpensAPairingSession() {
+    SessionFile session = CLIENT.session();
 
-      webSocket.sendAuthentication(this.client.secret());
-      assertUnauthorized(webSocket.receive());
+    try (RuntimeProbe probe =
+        RuntimeProbe.to(session).withSecret(session.secret()).withOrigin(FOREIGN_ORIGIN).open()) {
+      probe.sendRequest("status", StatusCommandHandler.COMMAND);
+      assertUnauthorized(probe.receive());
+
+      probe.sendAuthentication(session.secret());
+      assertUnauthorized(probe.receive());
     }
   }
 
@@ -128,10 +135,10 @@ class AuthenticationClientTest {
   void statusFromForeignOriginIsRefused() throws IOException, InterruptedException {
     HttpResponse<String> response =
         this.httpClient.send(
-            HttpRequest.newBuilder(this.client.statusUri())
+            HttpRequest.newBuilder(CLIENT.session().statusUri())
                 .GET()
                 .header("Origin", FOREIGN_ORIGIN)
-                .header("Authorization", this.client.bearerHeader())
+                .header("Authorization", CLIENT.session().authorizationHeader())
                 .build(),
             HttpResponse.BodyHandlers.ofString());
 
@@ -141,39 +148,45 @@ class AuthenticationClientTest {
   @Test
   @DisplayName("A status request naming a foreign host is refused before the secret is looked at")
   void statusForForeignHostIsRefused() throws IOException {
+    SessionFile session = CLIENT.session();
+
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED.httpStatus(),
         this.rawStatusCode(
-            this.client.statusUri().getPath(),
-            "evil.example:" + this.client.port(),
-            List.of("Authorization: " + this.client.bearerHeader())));
+            session.statusUri().getPath(),
+            foreignHostHeader(session),
+            List.of("Authorization: " + session.authorizationHeader())));
   }
 
   @Test
   @DisplayName("An upgrade naming a foreign host is refused with 403")
   void upgradeForForeignHostIsRefused() throws IOException {
+    SessionFile session = CLIENT.session();
+
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED.httpStatus(),
         this.rawStatusCode(
-            this.client.webSocketUri().getPath(),
-            "evil.example:" + this.client.port(),
+            session.webSocketUri().getPath(),
+            foreignHostHeader(session),
             List.of(
                 "Upgrade: websocket",
                 "Connection: Upgrade",
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
                 "Sec-WebSocket-Version: 13",
-                "Authorization: " + this.client.bearerHeader())));
+                "Authorization: " + session.authorizationHeader())));
   }
 
   @Test
   @DisplayName("A status request naming the loopback host is answered")
   void statusForLoopbackHostIsAnswered() throws IOException {
+    SessionFile session = CLIENT.session();
+
     Assertions.assertEquals(
-        200,
+        HttpURLConnection.HTTP_OK,
         this.rawStatusCode(
-            this.client.statusUri().getPath(),
-            "127.0.0.1:" + this.client.port(),
-            List.of("Authorization: " + this.client.bearerHeader())));
+            session.statusUri().getPath(),
+            "127.0.0.1:" + session.port(),
+            List.of("Authorization: " + session.authorizationHeader())));
   }
 
   private int rawStatusCode(String requestTarget, String hostHeader, List<String> extraHeaders)
@@ -186,9 +199,9 @@ class AuthenticationClientTest {
 
     try (Socket socket = new Socket()) {
       socket.connect(
-          new InetSocketAddress(InetAddress.getLoopbackAddress(), this.client.port()),
-          RunningClient.CONNECT_TIMEOUT_MILLIS);
-      socket.setSoTimeout(RunningClient.CONNECT_TIMEOUT_MILLIS);
+          new InetSocketAddress(InetAddress.getLoopbackAddress(), CLIENT.session().port()),
+          CONNECT_TIMEOUT_MILLIS);
+      socket.setSoTimeout(CONNECT_TIMEOUT_MILLIS);
       socket.getOutputStream().write(request.toString().getBytes(StandardCharsets.US_ASCII));
       socket.getOutputStream().flush();
 
@@ -197,13 +210,14 @@ class AuthenticationClientTest {
               new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
       String statusLine = reader.readLine();
       Assertions.assertNotNull(statusLine, "The runtime interface answered nothing.");
+
       return Integer.parseInt(statusLine.split(" ")[1]);
     }
   }
 
   private HttpResponse<String> requestStatus(String authorizationHeader)
       throws IOException, InterruptedException {
-    HttpRequest.Builder request = HttpRequest.newBuilder(this.client.statusUri()).GET();
+    HttpRequest.Builder request = HttpRequest.newBuilder(CLIENT.session().statusUri()).GET();
     if (authorizationHeader != null) {
       request.header("Authorization", authorizationHeader);
     }

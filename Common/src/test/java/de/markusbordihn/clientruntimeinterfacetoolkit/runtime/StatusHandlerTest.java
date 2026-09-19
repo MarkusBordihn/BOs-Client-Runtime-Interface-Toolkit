@@ -162,7 +162,7 @@ class StatusHandlerTest {
   }
 
   @Test
-  @DisplayName("Status carries the frame size limits a harness sizes its decoder with")
+  @DisplayName("Status carries the limits a harness sizes its decoder and its waits with")
   void statusCarriesFrameLimits() {
     JsonObject limits = this.statusHandler.status(ConnectionMode.MENU).getAsJsonObject("limits");
 
@@ -170,6 +170,9 @@ class StatusHandlerTest {
         ToolkitConfig.MAX_TEXT_FRAME_BYTES, limits.get("maxTextFrameBytes").getAsInt());
     Assertions.assertEquals(
         ToolkitConfig.DEFAULT.maxBinaryFrameBytes(), limits.get("maxBinaryFrameBytes").getAsInt());
+    Assertions.assertEquals(
+        ToolkitConfig.DEFAULT.waitMaxTimeoutMillis(),
+        limits.get("maxWaitTimeoutMillis").getAsInt());
   }
 
   @Test

@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.ArrayList;
@@ -189,9 +190,11 @@ public final class MinecraftInputGateway implements InputGateway {
     Window window = minecraft.getWindow();
     double yawDegrees = 0.0d;
     double pitchDegrees = 0.0d;
+    PositionSnapshot eyePosition = PositionSnapshot.ZERO;
     if (player != null) {
       yawDegrees = player.getYRot();
       pitchDegrees = player.getXRot();
+      eyePosition = new PositionSnapshot(player.getX(), player.getEyeY(), player.getZ());
     }
     Long gameTick = null;
     if (minecraft.level != null) {
@@ -208,6 +211,7 @@ public final class MinecraftInputGateway implements InputGateway {
         minecraft.options.sensitivity().get(),
         yawDegrees,
         pitchDegrees,
+        eyePosition,
         ScreenStateCapture.captureCursor(minecraft),
         gameTick);
   }

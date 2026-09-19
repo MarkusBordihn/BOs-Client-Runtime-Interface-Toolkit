@@ -39,6 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
@@ -289,6 +290,36 @@ class ActionParserTest {
     Assertions.assertEquals(MoveMode.RELATIVE, action.mode());
     Assertions.assertEquals(30.0d, action.yawDegrees(), TOLERANCE);
     Assertions.assertEquals(0.0d, action.pitchDegrees(), TOLERANCE);
+    Assertions.assertFalse(action.looksAtBlock());
+  }
+
+  @Test
+  @DisplayName("Reads the block position a camera look aims at")
+  void readsTheBlockPositionOfACameraLook() {
+    CameraLookAction action =
+        (CameraLookAction)
+            ActionParser.cameraLook(params("{\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3}}"));
+
+    Assertions.assertTrue(action.looksAtBlock());
+    Assertions.assertEquals(new BlockPositionSnapshot(10, 64, -3), action.lookAt());
+  }
+
+  @Test
+  @DisplayName("Refuses a block position without all three coordinates")
+  void refusesAnIncompleteBlockPosition() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.cameraLook(params("{\"lookAt\":{\"x\":10,\"y\":64}}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a block position combined with an angle")
+  void refusesABlockPositionCombinedWithAnAngle() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.cameraLook(
+                params("{\"yaw\":30,\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3}}")));
   }
 
   @Test
@@ -391,7 +422,61 @@ class ActionParserTest {
     GuiClickAction action =
         (GuiClickAction) ActionParser.guiClick(params("{\"target\":{\"text\":\"Done\"}}"));
 
-    Assertions.assertEquals(new WidgetTarget.ByText("Done"), action.target());
+    Assertions.assertEquals(
+        new WidgetTarget.ByText("Done", WidgetTarget.NO_INDEX), action.target());
+  }
+
+  @Test
+  @DisplayName("Reads the index picking one of several widgets with the same label")
+  void readsTheIndexOfAClickTarget() {
+    GuiClickAction action =
+        (GuiClickAction) ActionParser.guiClick(params("{\"text\":\"Reset\",\"index\":1}"));
+
+    Assertions.assertEquals(new WidgetTarget.ByText("Reset", 1), action.target());
+  }
+
+  @Test
+  @DisplayName("Refuses an index next to an identifier")
+  void refusesAnIndexNextToAnIdentifier() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiClick(params("{\"id\":\"w:1\",\"index\":1}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a negative index")
+  void refusesANegativeIndex() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiClick(params("{\"text\":\"Reset\",\"index\":-1}")));
+  }
+
+  @Test
+  @DisplayName("A click without expectScreen expects no screen at all")
+  void readsAClickWithoutAnExpectedScreen() {
+    GuiClickAction action = (GuiClickAction) ActionParser.guiClick(params("{\"id\":\"w:1\"}"));
+
+    Assertions.assertFalse(action.expectsScreen());
+    Assertions.assertEquals(GuiClickAction.NO_EXPECTED_SCREEN, action.expectedScreen());
+  }
+
+  @Test
+  @DisplayName("Reads the screen a click has to lead to")
+  void readsTheExpectedScreenOfAClick() {
+    GuiClickAction action =
+        (GuiClickAction)
+            ActionParser.guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"minecraft:pause\"}"));
+
+    Assertions.assertTrue(action.expectsScreen());
+    Assertions.assertEquals("minecraft:pause", action.expectedScreen());
+  }
+
+  @Test
+  @DisplayName("Rejects an expectScreen without a screen name")
+  void rejectsABlankExpectedScreen() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"  \"}")));
   }
 
   @Test
@@ -402,7 +487,8 @@ class ActionParserTest {
             ActionParser.guiType(
                 params("{\"target\":{\"text\":\"World Name\"},\"text\":\"my world\"}"));
 
-    Assertions.assertEquals(new WidgetTarget.ByText("World Name"), action.target());
+    Assertions.assertEquals(
+        new WidgetTarget.ByText("World Name", WidgetTarget.NO_INDEX), action.target());
     Assertions.assertEquals("my world", action.text());
   }
 

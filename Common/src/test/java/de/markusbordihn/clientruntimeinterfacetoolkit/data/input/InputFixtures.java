@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 
 public final class InputFixtures {
 
@@ -29,6 +30,7 @@ public final class InputFixtures {
   public static final int GUI_HEIGHT = 300;
   public static final double SENSITIVITY = 0.5d;
   public static final long GAME_TICK = 4711L;
+  public static final PositionSnapshot EYE_POSITION = new PositionSnapshot(0.5d, 64.5d, 0.5d);
 
   private InputFixtures() {}
 
@@ -43,6 +45,7 @@ public final class InputFixtures {
         SENSITIVITY,
         0.0d,
         0.0d,
+        PositionSnapshot.ZERO,
         CursorSnapshot.ORIGIN,
         null);
   }
@@ -63,6 +66,7 @@ public final class InputFixtures {
         SENSITIVITY,
         yawDegrees,
         pitchDegrees,
+        EYE_POSITION,
         CursorSnapshot.ORIGIN,
         GAME_TICK);
   }
@@ -78,6 +82,7 @@ public final class InputFixtures {
         SENSITIVITY,
         0.0d,
         0.0d,
+        PositionSnapshot.ZERO,
         CursorSnapshot.ORIGIN,
         GAME_TICK);
   }
@@ -102,6 +107,7 @@ public final class InputFixtures {
         SENSITIVITY,
         0.0d,
         0.0d,
+        EYE_POSITION,
         new CursorSnapshot(cursorX, cursorY, CoordinateSpace.GUI),
         GAME_TICK);
   }

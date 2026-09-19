@@ -40,10 +40,12 @@ public final class ClientEvents {
         RenderFrameCapture::capture,
         MinecraftScreenInspector::inspect,
         config -> new MinecraftInputGateway(),
-        MinecraftGameCommandSender::send)) {
+        MinecraftGameCommandSender::send,
+        MinecraftClientShutdown::stop)) {
       return;
     }
 
+    StartupWindowGuard.apply(ClientRuntimeToolkitManager.startupWindow());
     ClientScenarioRunner.start();
   }
 

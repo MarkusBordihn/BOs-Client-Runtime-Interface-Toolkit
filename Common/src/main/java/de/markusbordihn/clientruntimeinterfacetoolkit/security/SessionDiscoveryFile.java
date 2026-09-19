@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionPaths;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -41,9 +42,11 @@ public final class SessionDiscoveryFile {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final Path file;
+  private final SessionPaths paths;
 
-  public SessionDiscoveryFile(Path toolkitDirectory) {
+  public SessionDiscoveryFile(Path toolkitDirectory, SessionPaths paths) {
     this.file = Objects.requireNonNull(toolkitDirectory, "toolkitDirectory").resolve(FILE_NAME);
+    this.paths = Objects.requireNonNull(paths, "paths");
   }
 
   public Path path() {
@@ -61,6 +64,10 @@ public final class SessionDiscoveryFile {
     discovery.addProperty("pid", ProcessHandle.current().pid());
     discovery.addProperty("loader", Constants.LOADER_NAME);
     discovery.addProperty("startedAt", Instant.now().toString());
+
+    JsonObject directories = new JsonObject();
+    this.paths.asAbsoluteStrings().forEach(directories::addProperty);
+    discovery.add("paths", directories);
 
     try {
       OwnerOnlyFile.createEmpty(this.file);

@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
@@ -282,6 +283,52 @@ class ToolkitConfigLoaderTest {
   }
 
   @Test
+  @DisplayName("Port zero asks the operating system for a free port")
+  void portZeroIsKept() throws IOException {
+    this.writeConfiguration(
+        """
+        port=0
+        """);
+
+    Assertions.assertEquals(0, ToolkitConfigLoader.INSTANCE.load().port());
+  }
+
+  @Test
+  @DisplayName("A window size without its second edge is dropped")
+  void halfConfiguredWindowSizeIsDropped() throws IOException {
+    this.writeConfiguration(
+        """
+        window_width=1600
+        gui_scale=2
+        reset_profile_on_start=true
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(ToolkitConfig.WINDOW_SIZE_UNCHANGED, config.windowWidth());
+    Assertions.assertEquals(ToolkitConfig.WINDOW_SIZE_UNCHANGED, config.windowHeight());
+    Assertions.assertEquals(2, config.guiScale());
+    Assertions.assertTrue(config.resetProfileOnStart());
+  }
+
+  @Test
+  @DisplayName("A gui scale outside the supported range falls back to the default")
+  void unsupportedGuiScaleFallsBackToDefault() throws IOException {
+    this.writeConfiguration(
+        """
+        window_width=1600
+        window_height=900
+        gui_scale=99
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(1600, config.windowWidth());
+    Assertions.assertEquals(900, config.windowHeight());
+    Assertions.assertEquals(ToolkitConfig.GUI_SCALE_UNCHANGED, config.guiScale());
+  }
+
+  @Test
   @DisplayName("An unknown control access falls back to the default")
   void unknownControlAccessFallsBackToDefault() throws IOException {
     this.writeConfiguration(
@@ -300,7 +347,20 @@ class ToolkitConfigLoaderTest {
   void profilesNeverChangeControlAccess() {
     for (RuntimeProfile profile : RuntimeProfile.values()) {
       Assertions.assertFalse(
-          profile.pinnedValues().containsKey(ToolkitConfig.KEY_CONTROL_ACCESS), profile.wireName());
+          profile.pinnedValues().containsKey(ConfigKey.CONTROL_ACCESS), profile.wireName());
+    }
+  }
+
+  @Test
+  @DisplayName("No profile decides the window of a client")
+  void profilesNeverPinTheWindow() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      Assertions.assertFalse(
+          profile.pinnedValues().containsKey(ConfigKey.WINDOW_WIDTH), profile.wireName());
+      Assertions.assertFalse(
+          profile.pinnedValues().containsKey(ConfigKey.WINDOW_HEIGHT), profile.wireName());
+      Assertions.assertFalse(
+          profile.pinnedValues().containsKey(ConfigKey.GUI_SCALE), profile.wireName());
     }
   }
 
@@ -321,11 +381,11 @@ class ToolkitConfigLoaderTest {
   @Test
   @DisplayName("No profile changes a transport or security option")
   void profilesNeverChangeTransportOrSecurityOptions() {
-    Set<String> profileOwnedKeys =
+    Set<ConfigKey> profileOwnedKeys =
         Set.of(
-            ToolkitConfig.KEY_MOUSE_GRAB_POLICY,
-            ToolkitConfig.KEY_DISABLE_PAUSE_ON_LOST_FOCUS,
-            ToolkitConfig.KEY_CONTROL_OVERLAY);
+            ConfigKey.MOUSE_GRAB_POLICY,
+            ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS,
+            ConfigKey.CONTROL_OVERLAY);
 
     for (RuntimeProfile profile : RuntimeProfile.values()) {
       Assertions.assertTrue(
@@ -341,7 +401,7 @@ class ToolkitConfigLoaderTest {
     Assertions.assertEquals(
         "::1",
         ToolkitConfigLoader.INSTANCE
-            .sanitize(ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_BIND_ADDRESS, "::1"))
+            .sanitize(ToolkitConfig.DEFAULT.with(ConfigKey.BIND_ADDRESS, "::1"))
             .bindAddress());
   }
 

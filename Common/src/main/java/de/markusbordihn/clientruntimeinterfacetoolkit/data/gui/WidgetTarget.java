@@ -21,11 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.gui;
 
 public sealed interface WidgetTarget {
 
+  int NO_INDEX = -1;
+
   record ById(String id) implements WidgetTarget {}
 
-  record ByText(String text) implements WidgetTarget {}
+  record ByText(String text, int index) implements WidgetTarget {}
 
-  record ByTranslationKey(String translationKey) implements WidgetTarget {}
+  record ByTranslationKey(String translationKey, int index) implements WidgetTarget {}
 
   record BySlot(int slot) implements WidgetTarget {}
 

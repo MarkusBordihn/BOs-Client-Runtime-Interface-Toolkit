@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -71,7 +72,7 @@ class GameCommandPolicyTest {
   @Test
   @DisplayName("The blocklist wins over the allowlist of the same command")
   void blocklistWinsOverTheAllowlist() {
-    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_COMMAND_ALLOWLIST, "stop");
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.COMMAND_ALLOWLIST, "stop");
 
     this.assertPolicyDenied(config, "stop");
   }
@@ -80,11 +81,11 @@ class GameCommandPolicyTest {
   @DisplayName("The allowlist releases a command no mod released")
   void allowlistReleasesACommandNoModReleased() {
     ToolkitConfig config =
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_COMMAND_ALLOWLIST, "gamemode, time");
+        ToolkitConfig.DEFAULT.with(ConfigKey.COMMAND_ALLOWLIST, "gamemode, time");
 
     Assertions.assertEquals(Optional.empty(), this.refusalFor(config, "gamemode creative"));
     Assertions.assertEquals(
-        Optional.of(ToolkitConfig.KEY_COMMAND_ALLOWLIST),
+        Optional.of(ConfigKey.COMMAND_ALLOWLIST.wireName()),
         this.policy(config).releasedBy(GameCommandRequest.of("time set day")));
   }
 
@@ -93,8 +94,8 @@ class GameCommandPolicyTest {
   void emptiedBlocklistRunsWhatItUsedToRefuse() {
     ToolkitConfig config =
         ToolkitConfig.DEFAULT
-            .with(ToolkitConfig.KEY_COMMAND_BLOCKLIST, "")
-            .with(ToolkitConfig.KEY_COMMAND_ALLOWLIST, "stop");
+            .with(ConfigKey.COMMAND_BLOCKLIST, "")
+            .with(ConfigKey.COMMAND_ALLOWLIST, "stop");
 
     Assertions.assertEquals(Optional.empty(), this.refusalFor(config, "stop"));
   }
@@ -102,7 +103,7 @@ class GameCommandPolicyTest {
   @Test
   @DisplayName("command_run_enabled=false refuses even a released command")
   void switchedOffRefusesEvenAReleasedCommand() {
-    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_COMMAND_RUN_ENABLED, false);
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.COMMAND_RUN_ENABLED, false);
 
     this.assertPolicyDenied(config, "mstructure list");
   }
@@ -120,8 +121,7 @@ class GameCommandPolicyTest {
   @Test
   @DisplayName("allow_multiplayer_control runs a released command on a server")
   void multiplayerRunsWithTheExplicitOptIn() {
-    ToolkitConfig config =
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL, true);
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true);
 
     Assertions.assertEquals(
         Optional.empty(),
@@ -133,8 +133,7 @@ class GameCommandPolicyTest {
   @DisplayName("The released commands leave out what the blocklist refuses")
   void releasedCommandsLeaveOutWhatTheBlocklistRefuses() {
     this.grants.register("msw", "stop");
-    ToolkitConfig config =
-        ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_COMMAND_ALLOWLIST, "gamemode");
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.COMMAND_ALLOWLIST, "gamemode");
 
     Assertions.assertEquals("gamemode, mstructure", this.policy(config).releasedCommands());
   }

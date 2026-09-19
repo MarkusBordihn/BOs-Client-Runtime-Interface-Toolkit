@@ -19,41 +19,45 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
-import java.io.IOException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.util.function.Function;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CameraApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.ControlApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.GuiApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.InputApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Cursor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateHotbarGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Window;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
+import java.time.Duration;
+import java.util.Optional;
 import java.util.function.Predicate;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class InputClientTest {
+
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private static final String INVENTORY_SCREEN_ID = "minecraft:inventory";
   private static final String INVENTORY_KEY = "e";
@@ -61,6 +65,24 @@ class InputClientTest {
   private static final String CHAT_BINDING = "key.chat";
   private static final String CHAT_BINDING_DEFAULT_KEY = "t";
   private static final String UNBOUND_BINDING = "key.doesnotexist";
+
+  private static final String PARAMETER_KEY = "key";
+  private static final String PARAMETER_BINDING = "binding";
+  private static final String PARAMETER_TEXT = "text";
+  private static final String PARAMETER_SUBMIT = "submit";
+  private static final String PARAMETER_MODE = "mode";
+  private static final String PARAMETER_X = "x";
+  private static final String PARAMETER_Y = "y";
+  private static final String PARAMETER_YAW = "yaw";
+  private static final String PARAMETER_DELTA = "delta";
+  private static final String PARAMETER_SLOT = "slot";
+  private static final String PARAMETER_FORWARD = "forward";
+  private static final String PARAMETER_TICKS = "ticks";
+
+  private static final String FIELD_ACTION_ID = "actionId";
+  private static final String FIELD_ACCEPTED = "accepted";
+  private static final String FIELD_EXECUTED_AT_TICK = "executedAtTick";
+  private static final String FIELD_SEQUENCE_AFTER = "sequenceAfter";
 
   private static final int WALK_TICKS = 20;
   private static final int SELECTED_SLOT = 4;
@@ -82,60 +104,12 @@ class InputClientTest {
   private static final double CLICK_X = 8.0d;
   private static final double CLICK_Y = 8.0d;
   private static final double OUT_OF_SCREEN_OFFSET = 500.0d;
+  private static final double SCROLL_DELTA = 1.0d;
 
-  private static final long SCENARIO_TIMEOUT_MILLIS = 180_000L;
-  private static final long OBSERVATION_TIMEOUT_MILLIS = 15_000L;
-  private static final long SETTLE_TIMEOUT_MILLIS = 5_000L;
-  private static final long POLL_INTERVAL_MILLIS = 250L;
-  private static final long RATE_LIMIT_BACKOFF_MILLIS = 100L;
-  private static final int RATE_LIMIT_RETRY_COUNT = 20;
-
-  private final HttpClient httpClient = HttpClient.newHttpClient();
-
-  private RunningClient client;
-
-  private static boolean isRateLimited(JsonObject message) {
-    return "error".equals(message.get("type").getAsString())
-        && ApiErrorCode.RATE_LIMITED
-            .name()
-            .equals(message.getAsJsonObject("error").get("code").getAsString());
-  }
-
-  private static boolean isTimedOut(JsonObject message) {
-    return "error".equals(message.get("type").getAsString())
-        && ApiErrorCode.TIMEOUT
-            .name()
-            .equals(message.getAsJsonObject("error").get("code").getAsString());
-  }
-
-  private static JsonObject acceptedResult(JsonObject message) {
-    Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
-
-    JsonObject result = message.getAsJsonObject("result");
-    Assertions.assertTrue(result.get("accepted").getAsBoolean(), result.toString());
-    Assertions.assertFalse(result.get("actionId").getAsString().isBlank(), result.toString());
-    Assertions.assertTrue(result.get("sequenceAfter").getAsLong() > 0L, result.toString());
-
-    return result;
-  }
-
-  private static String errorCode(JsonObject message) {
-    Assertions.assertEquals("error", message.get("type").getAsString(), message.toString());
-
-    return message.getAsJsonObject("error").get("code").getAsString();
-  }
-
-  private static String screenId(JsonObject screen) {
-    if (!screen.has("id")) {
-      return "";
-    }
-
-    return screen.get("id").getAsString();
-  }
-
-  private static double yaw(JsonObject player) {
-    return player.getAsJsonObject("rotation").get("yaw").getAsDouble();
-  }
+  private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
+  private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
+  private static final Duration SETTLE_TIMEOUT = Duration.ofSeconds(5);
+  private static final Duration POLL_INTERVAL = Duration.ofMillis(250);
 
   private static double yawOffsetDegrees(double yawDegrees, double otherYawDegrees) {
     double difference = (yawDegrees - otherYawDegrees) % 360.0d;
@@ -149,498 +123,129 @@ class InputClientTest {
     return Math.abs(difference);
   }
 
-  private static double hotbarSlotCenterX(JsonObject window, int slot) {
-    int guiWidth = window.get("guiWidth").getAsInt();
-
-    return (guiWidth - INVENTORY_GUI_WIDTH) / 2 + FIRST_SLOT_CENTER_X + slot * SLOT_PITCH;
+  private static double hotbarSlotCenterX(Window window, int slot) {
+    return (window.guiWidth() - INVENTORY_GUI_WIDTH) / 2 + FIRST_SLOT_CENTER_X + slot * SLOT_PITCH;
   }
 
-  private static double hotbarSlotCenterY(JsonObject window) {
-    int guiHeight = window.get("guiHeight").getAsInt();
-
-    return (guiHeight - INVENTORY_GUI_HEIGHT) / 2 + HOTBAR_SLOT_CENTER_Y;
+  private static double hotbarSlotCenterY(Window window) {
+    return (window.guiHeight() - INVENTORY_GUI_HEIGHT) / 2 + HOTBAR_SLOT_CENTER_Y;
   }
 
-  private static double positionX(JsonObject player) {
-    return player.getAsJsonObject("position").get("x").getAsDouble();
-  }
-
-  private static double horizontalDistance(JsonObject player, JsonObject otherPlayer) {
-    JsonObject position = player.getAsJsonObject("position");
-    JsonObject otherPosition = otherPlayer.getAsJsonObject("position");
-    double deltaX = position.get("x").getAsDouble() - otherPosition.get("x").getAsDouble();
-    double deltaZ = position.get("z").getAsDouble() - otherPosition.get("z").getAsDouble();
+  private static double horizontalDistance(Position position, Position otherPosition) {
+    double deltaX = position.x() - otherPosition.x();
+    double deltaZ = position.z() - otherPosition.z();
 
     return Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
   }
 
-  private static JsonObject keyParams(String keyName) {
-    JsonObject params = new JsonObject();
-    params.addProperty("key", keyName);
-    return params;
+  private static Parameters keyParameters(String keyName) {
+    return Parameters.of(PARAMETER_KEY, keyName);
   }
 
-  private static JsonObject bindingParams(String bindingName) {
-    JsonObject params = new JsonObject();
-    params.addProperty("binding", bindingName);
-    return params;
+  private static Parameters bindingParameters(String bindingName) {
+    return Parameters.of(PARAMETER_BINDING, bindingName);
   }
 
-  private static JsonObject textParams(String text) {
-    JsonObject params = new JsonObject();
-    params.addProperty("text", text);
-    return params;
+  private static Parameters textParameters(String text) {
+    return Parameters.of(PARAMETER_TEXT, text);
   }
 
-  private static JsonObject submittedTextParams(String text) {
-    JsonObject params = textParams(text);
-    params.addProperty("submit", true);
-    return params;
+  private static Parameters submittedTextParameters(String text) {
+    return textParameters(text).with(PARAMETER_SUBMIT, true);
   }
 
-  private static JsonObject mouseMoveParams(MoveMode mode, double x, double y) {
-    JsonObject params = new JsonObject();
-    params.addProperty("mode", mode.wireName());
-    params.addProperty("x", x);
-    params.addProperty("y", y);
-    return params;
+  private static Parameters mouseMoveParameters(MoveMode mode, double x, double y) {
+    return Parameters.of(PARAMETER_MODE, mode.wireName()).with(PARAMETER_X, x).with(PARAMETER_Y, y);
   }
 
-  private static JsonObject mouseButtonParams(double x, double y) {
-    JsonObject params = new JsonObject();
-    params.addProperty("x", x);
-    params.addProperty("y", y);
-    return params;
+  private static Parameters mouseButtonParameters(double x, double y) {
+    return Parameters.of().with(PARAMETER_X, x).with(PARAMETER_Y, y);
   }
 
-  private static JsonObject mouseScrollParams(double delta) {
-    JsonObject params = new JsonObject();
-    params.addProperty("delta", delta);
-    return params;
+  private static Parameters absoluteYawParameters(double yawDegrees) {
+    return Parameters.of(PARAMETER_MODE, MoveMode.ABSOLUTE.wireName())
+        .with(PARAMETER_YAW, yawDegrees);
   }
 
-  private static JsonObject hotbarSelectParams(int slot) {
-    JsonObject params = new JsonObject();
-    params.addProperty("slot", slot);
-    return params;
+  private static Parameters walkForwardParameters(int ticks) {
+    return Parameters.of().with(PARAMETER_FORWARD, 1L).with(PARAMETER_TICKS, ticks);
   }
 
-  private static JsonObject walkForwardParams(int ticks) {
-    JsonObject params = new JsonObject();
-    params.addProperty("forward", 1);
-    params.addProperty("ticks", ticks);
-    return params;
+  private static JsonValue assertAccepted(JsonValue result) {
+    Assertions.assertTrue(result.flag(FIELD_ACCEPTED), result.toString());
+    Assertions.assertFalse(result.string(FIELD_ACTION_ID).isBlank(), result.toString());
+    Assertions.assertTrue(result.integer(FIELD_SEQUENCE_AFTER) > 0L, result.toString());
+
+    return result;
   }
 
-  private static JsonObject absoluteYawParams(double yawDegrees) {
-    JsonObject params = new JsonObject();
-    params.addProperty("mode", MoveMode.ABSOLUTE.wireName());
-    params.addProperty("yaw", yawDegrees);
-    return params;
+  private static JsonValue acceptedResult(String command) {
+    return assertAccepted(CLIENT.run(command));
   }
 
-  @BeforeEach
-  void requireRunningClient() {
-    this.client = RunningClient.required();
+  private static JsonValue acceptedResult(String command, Parameters parameters) {
+    return assertAccepted(CLIENT.run(command, parameters));
   }
 
-  @Test
-  @DisplayName("The inventory key opens the inventory and escape closes it again")
-  void keyInputOpensAndClosesTheInventory() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      JsonObject result =
-          acceptedResult(
-              this.exchange(webSocket, KeyInputAction.COMMAND, keyParams(INVENTORY_KEY)));
-      Assertions.assertFalse(result.get("executedAtTick").isJsonNull(), result.toString());
-
-      JsonObject screen =
-          this.awaitScreen(
-              webSocket,
-              reported -> INVENTORY_SCREEN_ID.equals(screenId(reported)),
-              "the inventory open");
-      Assertions.assertTrue(screen.get("isContainerScreen").getAsBoolean(), screen.toString());
-      Assertions.assertFalse(screen.get("isPauseScreen").getAsBoolean(), screen.toString());
-
-      this.closeOpenScreen(webSocket);
-    }
+  private static CommandFailedException refusedCommand(String command, Parameters parameters) {
+    return Assertions.assertThrows(
+        CommandFailedException.class, () -> CLIENT.run(command, parameters));
   }
 
-  @Test
-  @DisplayName("A key binding opens the chat and the submitted command reaches the server")
-  void keyBindingOpensTheChatAndSubmitsACommand() throws IOException, InterruptedException {
-    this.assumeInputScenario();
+  private static Player player() {
+    StatePlayerGetResult state = CLIENT.state().playerGet();
+    Assertions.assertTrue(state.available(), state.toString());
 
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      JsonObject start = this.playerState(webSocket);
-      JsonObject result =
-          acceptedResult(
-              this.exchange(webSocket, KeyInputAction.COMMAND, bindingParams(CHAT_BINDING)));
-      Assertions.assertEquals(
-          CHAT_BINDING_DEFAULT_KEY, result.get("key").getAsString(), result.toString());
-      this.awaitScreen(
-          webSocket, screen -> CHAT_SCREEN_ID.equals(screenId(screen)), "the chat open");
-
-      acceptedResult(
-          this.exchange(
-              webSocket,
-              GuiTypeAction.COMMAND,
-              submittedTextParams("/" + ClientScenarios.STEP_FORWARD_COMMAND)));
-      this.awaitPlayer(
-          webSocket,
-          player -> positionX(player) - positionX(start) >= TELEPORTED_DISTANCE_BLOCKS,
-          "a player that the command moved along x");
-
-      this.closeOpenScreen(webSocket);
-    }
+    return state.player().orElseThrow();
   }
 
-  @Test
-  @DisplayName("A key binding no client knows is refused")
-  void unboundKeyBindingIsRefused() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      Assertions.assertEquals(
-          ApiErrorCode.INVALID_PARAMS.name(),
-          errorCode(
-              this.exchange(webSocket, KeyInputAction.COMMAND, bindingParams(UNBOUND_BINDING))));
-    }
+  private static Screen screen() {
+    return CLIENT.state().screenGet().screen();
   }
 
-  @Test
-  @DisplayName(
-      "An absolute mouse move and a click carry the virtual cursor without leaving the GUI")
-  void mouseInputMovesTheVirtualCursor() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.openInventory(webSocket);
-
-      JsonObject window = this.screenState(webSocket).getAsJsonObject("window");
-      int guiWidth = window.get("guiWidth").getAsInt();
-      int guiHeight = window.get("guiHeight").getAsInt();
-      double centerX = guiWidth / 2.0d;
-      double centerY = guiHeight / 2.0d;
-
-      acceptedResult(
-          this.exchange(
-              webSocket,
-              MouseMoveAction.COMMAND,
-              mouseMoveParams(MoveMode.ABSOLUTE, centerX, centerY)));
-      this.assertCursorAt(webSocket, centerX, centerY);
-
-      acceptedResult(
-          this.exchange(webSocket, MouseButtonAction.COMMAND, mouseButtonParams(CLICK_X, CLICK_Y)));
-      this.assertCursorAt(webSocket, CLICK_X, CLICK_Y);
-
-      acceptedResult(
-          this.exchange(
-              webSocket,
-              MouseMoveAction.COMMAND,
-              mouseMoveParams(
-                  MoveMode.ABSOLUTE,
-                  guiWidth + OUT_OF_SCREEN_OFFSET,
-                  guiHeight + OUT_OF_SCREEN_OFFSET)));
-      this.assertCursorAt(webSocket, guiWidth - 1.0d, guiHeight - 1.0d);
-
-      this.closeOpenScreen(webSocket);
-    }
+  private static Window window() {
+    return CLIENT.state().screenGet().window();
   }
 
-  @Test
-  @DisplayName("A click in the open inventory carries an item into another hotbar slot")
-  void mouseClickInTheInventoryMovesAnItem() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.openInventory(webSocket);
-
-      JsonObject window = this.screenState(webSocket).getAsJsonObject("window");
-      double sourceX = hotbarSlotCenterX(window, FILLED_SLOT);
-      double targetX = hotbarSlotCenterX(window, FREE_SLOT);
-      double slotY = hotbarSlotCenterY(window);
-      String item = this.hotbarItem(webSocket, FILLED_SLOT);
-      Assertions.assertNotEquals(ItemStackSnapshot.AIR_ITEM, item, "The source slot is empty.");
-      this.awaitHotbarItem(webSocket, FREE_SLOT, ItemStackSnapshot.AIR_ITEM);
-
-      this.clickAt(webSocket, sourceX, slotY);
-      this.clickAt(webSocket, targetX, slotY);
-      this.awaitHotbarItem(webSocket, FREE_SLOT, item);
-      this.awaitHotbarItem(webSocket, FILLED_SLOT, ItemStackSnapshot.AIR_ITEM);
-
-      this.clickAt(webSocket, targetX, slotY);
-      this.clickAt(webSocket, sourceX, slotY);
-      this.awaitHotbarItem(webSocket, FILLED_SLOT, item);
-      this.awaitHotbarItem(webSocket, FREE_SLOT, ItemStackSnapshot.AIR_ITEM);
-
-      this.closeOpenScreen(webSocket);
-    }
+  private static Cursor cursor() {
+    return CLIENT.state().screenGet().cursor();
   }
 
-  @Test
-  @DisplayName(
-      "A relative mouse move in a world turns the camera and leaves the cursor where it is")
-  void relativeMouseMoveTurnsTheCamera() throws IOException, InterruptedException {
-    this.assumeInputScenario();
+  private static String hotbarItem(int slot) {
+    StateHotbarGetResult state = CLIENT.state().hotbarGet();
+    Assertions.assertTrue(state.available(), state.toString());
 
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      JsonObject cursorBefore = this.screenState(webSocket).getAsJsonObject("cursor");
-      double yawBefore = yaw(this.playerState(webSocket));
-
-      acceptedResult(
-          this.exchange(
-              webSocket,
-              MouseMoveAction.COMMAND,
-              mouseMoveParams(MoveMode.RELATIVE, RELATIVE_MOUSE_DELTA, 0.0d)));
-      this.awaitPlayer(
-          webSocket,
-          player -> yawOffsetDegrees(yaw(player), yawBefore) > YAW_TOLERANCE_DEGREES,
-          "a camera that turned away from " + yawBefore + " degrees");
-
-      JsonObject cursorAfter = this.screenState(webSocket).getAsJsonObject("cursor");
-      Assertions.assertEquals(
-          cursorBefore.get("x").getAsDouble(),
-          cursorAfter.get("x").getAsDouble(),
-          CURSOR_TOLERANCE_PIXELS,
-          "Looking around moved the cursor instead of the camera.");
-      Assertions.assertEquals(
-          cursorBefore.get("y").getAsDouble(),
-          cursorAfter.get("y").getAsDouble(),
-          CURSOR_TOLERANCE_PIXELS,
-          "Looking around moved the cursor instead of the camera.");
-    }
+    return state.hotbar().orElseThrow().slots().get(slot).item();
   }
 
-  @Test
-  @DisplayName("An absolute camera look reaches the requested yaw")
-  void cameraLookReachesTheAbsoluteYaw() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      acceptedResult(
-          this.exchange(
-              webSocket, CameraLookAction.COMMAND, absoluteYawParams(ABSOLUTE_YAW_DEGREES)));
-      this.awaitPlayer(
-          webSocket,
-          player -> yawOffsetDegrees(yaw(player), ABSOLUTE_YAW_DEGREES) <= YAW_TOLERANCE_DEGREES,
-          "a camera looking at " + ABSOLUTE_YAW_DEGREES + " degrees");
-    }
+  private static Player awaitPlayer(Predicate<Player> matches, String expectation) {
+    return awaitPlayer(OBSERVATION_TIMEOUT, matches, expectation);
   }
 
-  @Test
-  @DisplayName("A forward move walks the player and releases the control when the hold expires")
-  void playerMoveWalksForwardAndReleasesTheControl() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      JsonObject start = this.playerState(webSocket);
-      acceptedResult(
-          this.exchange(webSocket, PlayerMoveAction.COMMAND, walkForwardParams(WALK_TICKS)));
-      this.awaitPlayer(
-          webSocket,
-          player -> horizontalDistance(start, player) >= WALKED_DISTANCE_BLOCKS,
-          "a player that walked " + WALKED_DISTANCE_BLOCKS + " blocks");
-      this.awaitSettledPosition(webSocket);
-    }
-  }
-
-  @Test
-  @DisplayName("Closing a session releases the controls it still held")
-  void closingASessionReleasesItsHeldControls() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket observer = this.openSession()) {
-      this.closeOpenScreen(observer);
-
-      JsonObject start = this.playerState(observer);
-      ClientWebSocket holder = this.openSession();
-      try {
-        acceptedResult(
-            this.exchange(
-                holder, PlayerMoveAction.COMMAND, walkForwardParams(PlayerMoveAction.MAX_TICKS)));
-        this.awaitPlayer(
-            observer,
-            player -> horizontalDistance(start, player) > STARTED_DISTANCE_BLOCKS,
-            "a walking player");
-      } finally {
-        holder.close();
-      }
-
-      this.awaitSettledPosition(observer);
-    }
-  }
-
-  @Test
-  @DisplayName("A hotbar select and a mouse scroll change the selected slot")
-  void hotbarSelectAndScrollChangeTheSelectedSlot() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      acceptedResult(
-          this.exchange(webSocket, HotbarSelectAction.COMMAND, hotbarSelectParams(SELECTED_SLOT)));
-      this.awaitSelectedSlot(webSocket, SELECTED_SLOT);
-
-      acceptedResult(this.exchange(webSocket, MouseScrollAction.COMMAND, mouseScrollParams(1.0d)));
-      this.awaitSelectedSlot(webSocket, SELECTED_SLOT - 1);
-    }
-  }
-
-  @Test
-  @DisplayName("Text input without an open screen is denied")
-  void textInputNeedsAnOpenScreen() throws IOException, InterruptedException {
-    this.assumeInputScenario();
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.closeOpenScreen(webSocket);
-
-      Assertions.assertEquals(
-          ApiErrorCode.POLICY_DENIED.name(),
-          errorCode(this.exchange(webSocket, TextInputAction.COMMAND, textParams("hello"))));
-    }
-  }
-
-  @Test
-  @DisplayName("Releasing every held input is accepted wherever the client stands")
-  void releaseAllIsAccepted() throws InterruptedException {
-    try (ClientWebSocket webSocket = this.openSession()) {
-      long deadline = System.currentTimeMillis() + SCENARIO_TIMEOUT_MILLIS;
-      JsonObject message = this.exchange(webSocket, ReleaseAllAction.COMMAND);
-      while (isTimedOut(message)) {
-        Assertions.assertTrue(
-            System.currentTimeMillis() < deadline,
-            "The client kept its tick loop blocked, so no queued action ever ran.");
-        Thread.sleep(POLL_INTERVAL_MILLIS);
-        message = this.exchange(webSocket, ReleaseAllAction.COMMAND);
-      }
-
-      acceptedResult(message);
-    }
-  }
-
-  @Test
-  @DisplayName("On a multiplayer server control is denied while releasing inputs stays allowed")
-  void multiplayerDeniesControl() throws IOException, InterruptedException {
-    Assumptions.assumeTrue(
-        ConnectionMode.MULTIPLAYER.name().equals(this.status().get("connectionMode").getAsString()),
-        "The running client is not connected to a multiplayer server.");
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      Assertions.assertEquals(
-          ApiErrorCode.POLICY_DENIED.name(),
-          errorCode(
-              this.exchange(webSocket, PlayerMoveAction.COMMAND, walkForwardParams(WALK_TICKS))));
-      Assertions.assertEquals(
-          ApiErrorCode.POLICY_DENIED.name(),
-          errorCode(this.exchange(webSocket, KeyInputAction.COMMAND, keyParams(INVENTORY_KEY))));
-      acceptedResult(this.exchange(webSocket, ReleaseAllAction.COMMAND));
-    }
-  }
-
-  private void assertCursorAt(ClientWebSocket webSocket, double x, double y)
-      throws InterruptedException {
-    JsonObject cursor = this.screenState(webSocket).getAsJsonObject("cursor");
-    Assertions.assertEquals(x, cursor.get("x").getAsDouble(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(y, cursor.get("y").getAsDouble(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
-    Assertions.assertEquals(CoordinateSpace.GUI.wireName(), cursor.get("space").getAsString());
-  }
-
-  private void clickAt(ClientWebSocket webSocket, double x, double y) throws InterruptedException {
-    acceptedResult(this.exchange(webSocket, MouseButtonAction.COMMAND, mouseButtonParams(x, y)));
-  }
-
-  private void openInventory(ClientWebSocket webSocket) throws InterruptedException {
-    this.closeOpenScreen(webSocket);
-    acceptedResult(this.exchange(webSocket, KeyInputAction.COMMAND, keyParams(INVENTORY_KEY)));
-    this.awaitScreen(
-        webSocket,
-        reported -> INVENTORY_SCREEN_ID.equals(screenId(reported)),
-        "the inventory open");
-  }
-
-  private void closeOpenScreen(ClientWebSocket webSocket) throws InterruptedException {
-    if (!this.screenState(webSocket).getAsJsonObject("screen").get("open").getAsBoolean()) {
-      return;
-    }
-
-    acceptedResult(
-        this.exchange(webSocket, KeyInputAction.COMMAND, keyParams(KeyNames.KEY_ESCAPE)));
-    this.awaitScreen(
-        webSocket, reported -> !reported.get("open").getAsBoolean(), "every screen closed");
-  }
-
-  private <T> T awaitState(
-      ClientWebSocket webSocket,
-      StateSource<T> source,
-      Predicate<T> matches,
-      Function<T, String> failure)
-      throws InterruptedException {
-    long deadline = System.currentTimeMillis() + OBSERVATION_TIMEOUT_MILLIS;
-    T state = source.read(webSocket);
+  private static Player awaitPlayer(
+      Duration timeout, Predicate<Player> matches, String expectation) {
+    long deadline = System.nanoTime() + timeout.toNanos();
+    Player state = player();
     while (!matches.test(state)) {
-      if (System.currentTimeMillis() > deadline) {
-        return Assertions.fail(failure.apply(state));
+      if (System.nanoTime() > deadline) {
+        return Assertions.fail(
+            "The client never reported " + expectation + ", last report " + state);
       }
 
-      Thread.sleep(POLL_INTERVAL_MILLIS);
-      state = source.read(webSocket);
+      sleep(POLL_INTERVAL);
+      state = player();
     }
 
     return state;
   }
 
-  private JsonObject awaitScreen(
-      ClientWebSocket webSocket, Predicate<JsonObject> matches, String expectation)
-      throws InterruptedException {
-    return this.awaitState(
-        webSocket,
-        connection -> this.screenState(connection).getAsJsonObject("screen"),
-        matches,
-        screen -> "The client never reported " + expectation + ", last report " + screen);
-  }
+  private static void awaitSettledPosition() {
+    long deadline = System.nanoTime() + SETTLE_TIMEOUT.toNanos();
+    Position previous = player().position();
+    while (System.nanoTime() < deadline) {
+      sleep(POLL_INTERVAL);
 
-  private JsonObject awaitPlayer(
-      ClientWebSocket webSocket, Predicate<JsonObject> matches, String expectation)
-      throws InterruptedException {
-    return this.awaitState(
-        webSocket,
-        this::playerState,
-        matches,
-        player -> "The client never reported " + expectation + ", last report " + player);
-  }
-
-  private void awaitSelectedSlot(ClientWebSocket webSocket, int expectedSlot)
-      throws InterruptedException {
-    this.awaitState(
-        webSocket,
-        this::selectedSlot,
-        selectedSlot -> selectedSlot == expectedSlot,
-        selectedSlot ->
-            "The client selected slot " + selectedSlot + " instead of slot " + expectedSlot + ".");
-  }
-
-  private void awaitSettledPosition(ClientWebSocket webSocket) throws InterruptedException {
-    long deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MILLIS;
-    JsonObject previous = this.playerState(webSocket);
-    while (System.currentTimeMillis() < deadline) {
-      Thread.sleep(POLL_INTERVAL_MILLIS);
-
-      JsonObject current = this.playerState(webSocket);
+      Position current = player().position();
       if (horizontalDistance(previous, current) < SETTLED_DISTANCE_BLOCKS) {
         return;
       }
@@ -651,89 +256,33 @@ class InputClientTest {
     Assertions.fail("The player kept walking, so the movement control stayed held.");
   }
 
-  private void awaitHotbarItem(ClientWebSocket webSocket, int slot, String expectedItem)
-      throws InterruptedException {
-    this.awaitState(
-        webSocket,
-        connection -> this.hotbarItem(connection, slot),
-        expectedItem::equals,
-        item -> "Slot " + slot + " carries " + item + " instead of " + expectedItem + ".");
+  private static void assertCursorAt(double x, double y) {
+    Cursor cursor = cursor();
+    Assertions.assertEquals(x, cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
+    Assertions.assertEquals(y, cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+    Assertions.assertEquals(CoordinateSpace.GUI.wireName(), cursor.space());
   }
 
-  private String hotbarItem(ClientWebSocket webSocket, int slot) throws InterruptedException {
-    return this.hotbar(webSocket)
-        .getAsJsonArray("slots")
-        .get(slot)
-        .getAsJsonObject()
-        .get("item")
-        .getAsString();
+  private static void clickAt(double x, double y) {
+    acceptedResult(InputApi.COMMAND_MOUSE_BUTTON, mouseButtonParameters(x, y));
   }
 
-  private int selectedSlot(ClientWebSocket webSocket) throws InterruptedException {
-    return this.hotbar(webSocket).get("selectedSlot").getAsInt();
+  private static void openInventory() {
+    closeOpenScreen();
+    acceptedResult(InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(INVENTORY_SCREEN_ID));
   }
 
-  private JsonObject hotbar(ClientWebSocket webSocket) throws InterruptedException {
-    JsonObject result = this.result(webSocket, HotbarStateCommandHandler.COMMAND);
-    Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
-
-    return result.getAsJsonObject("hotbar");
-  }
-
-  private JsonObject playerState(ClientWebSocket webSocket) throws InterruptedException {
-    JsonObject result = this.result(webSocket, PlayerStateCommandHandler.COMMAND);
-    Assertions.assertTrue(result.get("available").getAsBoolean(), result.toString());
-
-    return result.getAsJsonObject("player");
-  }
-
-  private JsonObject screenState(ClientWebSocket webSocket) throws InterruptedException {
-    return this.result(webSocket, ScreenStateCommandHandler.COMMAND);
-  }
-
-  private JsonObject result(ClientWebSocket webSocket, String command) throws InterruptedException {
-    JsonObject message = this.exchange(webSocket, command);
-    Assertions.assertEquals("response", message.get("type").getAsString(), message.toString());
-
-    return message.getAsJsonObject("result");
-  }
-
-  private JsonObject exchange(ClientWebSocket webSocket, String command)
-      throws InterruptedException {
-    return this.exchangeWith(webSocket, command, () -> webSocket.sendRequest(command, command));
-  }
-
-  private JsonObject exchange(ClientWebSocket webSocket, String command, JsonObject params)
-      throws InterruptedException {
-    return this.exchangeWith(
-        webSocket, command, () -> webSocket.sendRequest(command, command, params));
-  }
-
-  private JsonObject exchangeWith(ClientWebSocket webSocket, String command, Runnable sender)
-      throws InterruptedException {
-    for (int attempt = 0; attempt < RATE_LIMIT_RETRY_COUNT; attempt++) {
-      sender.run();
-
-      JsonObject message = webSocket.receive();
-      if (isRateLimited(message)) {
-        Thread.sleep(RATE_LIMIT_BACKOFF_MILLIS);
-        continue;
-      }
-
-      return message;
+  private static void closeOpenScreen() {
+    if (!screen().open()) {
+      return;
     }
 
-    return Assertions.fail("The command " + command + " stayed rate limited for every attempt.");
+    acceptedResult(InputApi.COMMAND_KEY, keyParameters(KeyNames.KEY_ESCAPE));
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.noScreen());
   }
 
-  private ClientWebSocket openSession() throws InterruptedException {
-    ClientWebSocket webSocket = ClientWebSocket.authenticatedByHeader(this.client, this.httpClient);
-    Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
-
-    return webSocket;
-  }
-
-  private void assumeInputScenario() throws IOException, InterruptedException {
+  private static void assumeInputScenario() {
     Assumptions.assumeTrue(
         ClientScenarios.INPUT.equals(ClientScenarios.requested()),
         "The input client test scenario is not running, start it with -D"
@@ -741,54 +290,270 @@ class InputClientTest {
             + "="
             + ClientScenarios.INPUT.id());
 
-    long deadline = System.currentTimeMillis() + SCENARIO_TIMEOUT_MILLIS;
-    while (!this.playerIsInAWorld()) {
-      Assertions.assertTrue(
-          System.currentTimeMillis() < deadline,
-          "The input client test scenario did not load its world in time.");
-      Thread.sleep(POLL_INTERVAL_MILLIS);
-    }
-
-    try (ClientWebSocket webSocket = this.openSession()) {
-      this.awaitPlayerTickedByTheClient(webSocket, deadline);
-    }
+    CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
+    awaitPlayer(
+        SCENARIO_TIMEOUT,
+        player -> player.movement().onGround(),
+        "a player standing on the ground, so the chunk below it never reached the client");
   }
 
-  private void awaitPlayerTickedByTheClient(ClientWebSocket webSocket, long deadline)
-      throws InterruptedException {
-    while (!this.playerState(webSocket)
-        .getAsJsonObject("movement")
-        .get("onGround")
-        .getAsBoolean()) {
-      Assertions.assertTrue(
-          System.currentTimeMillis() < deadline,
-          "The input client test scenario never simulated its player, so the chunk below it never"
-              + " reached the client.");
-      Thread.sleep(POLL_INTERVAL_MILLIS);
+  private static void sleep(Duration duration) {
+    try {
+      Thread.sleep(duration.toMillis());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted while waiting for the client.", e);
     }
   }
 
-  private boolean playerIsInAWorld() throws IOException, InterruptedException {
-    JsonObject status = this.status();
+  @AfterEach
+  void leaveEveryScreenClosed() {
+    if (!ClientScenarios.INPUT.equals(ClientScenarios.requested())) {
+      return;
+    }
 
-    return status.get("worldLoaded").getAsBoolean() && status.get("playerAvailable").getAsBoolean();
+    closeOpenScreen();
   }
 
-  private JsonObject status() throws IOException, InterruptedException {
-    HttpResponse<String> response =
-        this.httpClient.send(
-            HttpRequest.newBuilder(this.client.statusUri())
-                .header("Authorization", this.client.bearerHeader())
-                .GET()
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
-    Assertions.assertEquals(200, response.statusCode());
+  @Test
+  @DisplayName("The inventory key opens the inventory and escape closes it again")
+  void keyInputOpensAndClosesTheInventory() {
+    assumeInputScenario();
+    closeOpenScreen();
 
-    return JsonParser.parseString(response.body()).getAsJsonObject();
+    JsonValue result = acceptedResult(InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
+    Assertions.assertTrue(result.find(FIELD_EXECUTED_AT_TICK).isPresent(), result.toString());
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(INVENTORY_SCREEN_ID));
+
+    Screen screen = screen();
+    Assertions.assertEquals(Optional.of(true), screen.isContainerScreen(), screen.toString());
+    Assertions.assertEquals(Optional.of(false), screen.isPauseScreen(), screen.toString());
   }
 
-  @FunctionalInterface
-  private interface StateSource<T> {
-    T read(ClientWebSocket webSocket) throws InterruptedException;
+  @Test
+  @DisplayName("A key binding opens the chat and the submitted command reaches the server")
+  void keyBindingOpensTheChatAndSubmitsACommand() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    Position start = player().position();
+    JsonValue result = acceptedResult(InputApi.COMMAND_KEY, bindingParameters(CHAT_BINDING));
+    Assertions.assertEquals(
+        CHAT_BINDING_DEFAULT_KEY, result.string(PARAMETER_KEY), result.toString());
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+
+    acceptedResult(
+        GuiApi.COMMAND_TYPE, submittedTextParameters("/" + ClientScenarios.STEP_FORWARD_COMMAND));
+    awaitPlayer(
+        player -> player.position().x() - start.x() >= TELEPORTED_DISTANCE_BLOCKS,
+        "a player that the command moved along x");
+  }
+
+  @Test
+  @DisplayName("A key binding no client knows is refused")
+  void unboundKeyBindingIsRefused() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    CommandFailedException refused =
+        refusedCommand(InputApi.COMMAND_KEY, bindingParameters(UNBOUND_BINDING));
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
+  }
+
+  @Test
+  @DisplayName(
+      "An absolute mouse move and a click carry the virtual cursor without leaving the GUI")
+  void mouseInputMovesTheVirtualCursor() {
+    assumeInputScenario();
+    openInventory();
+
+    Window window = window();
+    double guiWidth = window.guiWidth();
+    double guiHeight = window.guiHeight();
+
+    acceptedResult(
+        InputApi.COMMAND_MOUSE_MOVE,
+        mouseMoveParameters(MoveMode.ABSOLUTE, guiWidth / 2.0d, guiHeight / 2.0d));
+    assertCursorAt(guiWidth / 2.0d, guiHeight / 2.0d);
+
+    acceptedResult(InputApi.COMMAND_MOUSE_BUTTON, mouseButtonParameters(CLICK_X, CLICK_Y));
+    assertCursorAt(CLICK_X, CLICK_Y);
+
+    acceptedResult(
+        InputApi.COMMAND_MOUSE_MOVE,
+        mouseMoveParameters(
+            MoveMode.ABSOLUTE, guiWidth + OUT_OF_SCREEN_OFFSET, guiHeight + OUT_OF_SCREEN_OFFSET));
+    assertCursorAt(guiWidth - 1.0d, guiHeight - 1.0d);
+  }
+
+  @Test
+  @DisplayName("A click in the open inventory carries an item into another hotbar slot")
+  void mouseClickInTheInventoryMovesAnItem() {
+    assumeInputScenario();
+    openInventory();
+
+    Window window = window();
+    double sourceX = hotbarSlotCenterX(window, FILLED_SLOT);
+    double targetX = hotbarSlotCenterX(window, FREE_SLOT);
+    double slotY = hotbarSlotCenterY(window);
+    String item = hotbarItem(FILLED_SLOT);
+    Assertions.assertNotEquals(ItemStackSnapshot.AIR_ITEM, item, "The source slot is empty.");
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.itemInSlot(FREE_SLOT, ItemStackSnapshot.AIR_ITEM));
+
+    clickAt(sourceX, slotY);
+    clickAt(targetX, slotY);
+    CLIENT.await(
+        OBSERVATION_TIMEOUT,
+        Until.itemInSlot(FREE_SLOT, item),
+        Until.itemInSlot(FILLED_SLOT, ItemStackSnapshot.AIR_ITEM));
+
+    clickAt(targetX, slotY);
+    clickAt(sourceX, slotY);
+    CLIENT.await(
+        OBSERVATION_TIMEOUT,
+        Until.itemInSlot(FILLED_SLOT, item),
+        Until.itemInSlot(FREE_SLOT, ItemStackSnapshot.AIR_ITEM));
+  }
+
+  @Test
+  @DisplayName(
+      "A relative mouse move in a world turns the camera and leaves the cursor where it is")
+  void relativeMouseMoveTurnsTheCamera() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    Cursor cursorBefore = cursor();
+    double yawBefore = player().rotation().yaw();
+
+    acceptedResult(
+        InputApi.COMMAND_MOUSE_MOVE,
+        mouseMoveParameters(MoveMode.RELATIVE, RELATIVE_MOUSE_DELTA, 0.0d));
+    awaitPlayer(
+        player -> yawOffsetDegrees(player.rotation().yaw(), yawBefore) > YAW_TOLERANCE_DEGREES,
+        "a camera that turned away from " + yawBefore + " degrees");
+
+    Cursor cursorAfter = cursor();
+    Assertions.assertEquals(
+        cursorBefore.x(),
+        cursorAfter.x(),
+        CURSOR_TOLERANCE_PIXELS,
+        "Looking around moved the cursor instead of the camera.");
+    Assertions.assertEquals(
+        cursorBefore.y(),
+        cursorAfter.y(),
+        CURSOR_TOLERANCE_PIXELS,
+        "Looking around moved the cursor instead of the camera.");
+  }
+
+  @Test
+  @DisplayName("An absolute camera look reaches the requested yaw")
+  void cameraLookReachesTheAbsoluteYaw() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    acceptedResult(CameraApi.COMMAND_LOOK, absoluteYawParameters(ABSOLUTE_YAW_DEGREES));
+    awaitPlayer(
+        player ->
+            yawOffsetDegrees(player.rotation().yaw(), ABSOLUTE_YAW_DEGREES)
+                <= YAW_TOLERANCE_DEGREES,
+        "a camera looking at " + ABSOLUTE_YAW_DEGREES + " degrees");
+  }
+
+  @Test
+  @DisplayName("A forward move walks the player and releases the control when the hold expires")
+  void playerMoveWalksForwardAndReleasesTheControl() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    Position start = player().position();
+    acceptedResult(ControlApi.COMMAND_PLAYER_MOVE, walkForwardParameters(WALK_TICKS));
+    awaitPlayer(
+        player -> horizontalDistance(start, player.position()) >= WALKED_DISTANCE_BLOCKS,
+        "a player that walked " + WALKED_DISTANCE_BLOCKS + " blocks");
+    awaitSettledPosition();
+  }
+
+  @Test
+  @DisplayName("Closing a session releases the controls it still held")
+  void closingASessionReleasesItsHeldControls() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    Position start = player().position();
+    try (GameClient holder = CLIENT.openSession()) {
+      assertAccepted(
+          holder.run(
+              ControlApi.COMMAND_PLAYER_MOVE, walkForwardParameters(PlayerMoveAction.MAX_TICKS)));
+      awaitPlayer(
+          player -> horizontalDistance(start, player.position()) > STARTED_DISTANCE_BLOCKS,
+          "a walking player");
+    }
+
+    awaitSettledPosition();
+  }
+
+  @Test
+  @DisplayName("A hotbar select and a mouse scroll change the selected slot")
+  void hotbarSelectAndScrollChangeTheSelectedSlot() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    acceptedResult(
+        ControlApi.COMMAND_HOTBAR_SELECT, Parameters.of().with(PARAMETER_SLOT, SELECTED_SLOT));
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.hotbarSlot(SELECTED_SLOT));
+
+    acceptedResult(
+        InputApi.COMMAND_MOUSE_SCROLL, Parameters.of().with(PARAMETER_DELTA, SCROLL_DELTA));
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.hotbarSlot(SELECTED_SLOT - 1));
+  }
+
+  @Test
+  @DisplayName("Text input without an open screen is denied")
+  void textInputNeedsAnOpenScreen() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    CommandFailedException denied = refusedCommand(InputApi.COMMAND_TEXT, textParameters("hello"));
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.POLICY_DENIED), denied.errorCode(), denied.getMessage());
+  }
+
+  @Test
+  @DisplayName("Releasing every held input is accepted wherever the client stands")
+  void releaseAllIsAccepted() {
+    long deadline = System.nanoTime() + SCENARIO_TIMEOUT.toNanos();
+    while (true) {
+      try {
+        acceptedResult(ControlApi.COMMAND_RELEASE_ALL);
+        return;
+      } catch (CommandFailedException e) {
+        Assertions.assertEquals(Optional.of(ApiErrorCode.TIMEOUT), e.errorCode(), e.getMessage());
+        Assertions.assertTrue(
+            System.nanoTime() < deadline,
+            "The client kept its tick loop blocked, so no queued action ever ran.");
+        sleep(POLL_INTERVAL);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("On a multiplayer server control is denied while releasing inputs stays allowed")
+  void multiplayerDeniesControl() {
+    Assumptions.assumeTrue(
+        ConnectionMode.MULTIPLAYER.name().equals(CLIENT.api().status().get().connectionMode()),
+        "The running client is not connected to a multiplayer server.");
+
+    CommandFailedException deniedMove =
+        refusedCommand(ControlApi.COMMAND_PLAYER_MOVE, walkForwardParameters(WALK_TICKS));
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.POLICY_DENIED), deniedMove.errorCode(), deniedMove.getMessage());
+
+    CommandFailedException deniedKey =
+        refusedCommand(InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.POLICY_DENIED), deniedKey.errorCode(), deniedKey.getMessage());
+
+    acceptedResult(ControlApi.COMMAND_RELEASE_ALL);
   }
 }

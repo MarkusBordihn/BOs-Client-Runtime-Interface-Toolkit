@@ -30,11 +30,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOutcome;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitServices;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertionResponses;
 import java.io.IOException;
@@ -145,7 +147,7 @@ class ContractCatalogTest {
     }
   }
 
-  private static ToolkitServices servicesWith(String key, String value) {
+  private static ToolkitServices servicesWith(ConfigKey key, String value) {
     return ToolkitServices.create(ToolkitConfig.DEFAULT.with(key, value), CaptureFixtures::frame);
   }
 
@@ -251,6 +253,28 @@ class ContractCatalogTest {
   }
 
   @Test
+  @DisplayName("A named capability describes its own commands only")
+  void namedCapabilityDescribesItsOwnCommands() {
+    String capabilityId = ToolkitCapability.STATE_GUI.capability().id();
+    JsonObject contract = this.services.contractCatalog().document(capabilityId);
+
+    Assertions.assertEquals(Set.of(capabilityId), capabilityIds(contract));
+    Assertions.assertEquals(Set.of(GuiStateCommandHandler.COMMAND), commandNames(contract));
+    Assertions.assertEquals(ApiVersion.CURRENT, contract.get("apiVersion").getAsString());
+    Assertions.assertEquals(
+        this.services.contractCatalog().document().getAsJsonObject("shapes"),
+        contract.getAsJsonObject("shapes"));
+  }
+
+  @Test
+  @DisplayName("A capability the client does not offer is refused")
+  void unknownCapabilityIsRefused() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> this.services.contractCatalog().document("state.nothing"));
+  }
+
+  @Test
   @DisplayName("The shipped contract resource still matches the generated catalog")
   void shippedContractMatchesTheGeneratedCatalog() {
     Assertions.assertEquals(shippedContract(), this.services.contractCatalog().document());
@@ -266,7 +290,7 @@ class ContractCatalogTest {
   @DisplayName("A read only client documents no control command")
   void readOnlyClientDocumentsNoControlCommand() {
     ToolkitServices readOnly =
-        servicesWith(ToolkitConfig.KEY_CONTROL_ACCESS, ControlAccess.NONE.wireName());
+        servicesWith(ConfigKey.CONTROL_ACCESS, ControlAccess.NONE.wireName());
     try {
       JsonObject contract = readOnly.contractCatalog().document();
 
@@ -284,8 +308,7 @@ class ContractCatalogTest {
   @Test
   @DisplayName("Disabled diagnostics remove the command and the capability alike")
   void disabledDiagnosticsRemoveCommandAndCapability() {
-    ToolkitServices withoutDiagnostics =
-        servicesWith(ToolkitConfig.KEY_DIAGNOSTICS_ENABLED, "false");
+    ToolkitServices withoutDiagnostics = servicesWith(ConfigKey.DIAGNOSTICS_ENABLED, "false");
     try {
       JsonObject contract = withoutDiagnostics.contractCatalog().document();
 

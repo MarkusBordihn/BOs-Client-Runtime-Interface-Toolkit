@@ -100,6 +100,7 @@ public final class MinecraftScreenInspector {
     private final List<WidgetDescriptor> widgets = new ArrayList<>();
     private final Set<GuiEventListener> ancestors =
         Collections.newSetFromMap(new IdentityHashMap<>());
+    private WidgetBounds clip;
     private boolean truncated;
 
     private ScreenWalk(GuiQuery query, CursorSnapshot cursor) {
@@ -191,7 +192,10 @@ public final class MinecraftScreenInspector {
 
       this.widgets.add(this.describe(element, id));
       if (element instanceof AbstractSelectionList<?> selectionList) {
+        WidgetBounds enclosingClip = this.clip;
+        this.clip = boundsOf(selectionList.getRectangle());
         this.visitEntries(selectionList, id, depth + 1);
+        this.clip = enclosingClip;
       } else if (element instanceof ContainerEventHandler container) {
         this.visitChildren(container.children(), id, depth + 1);
       }
@@ -202,6 +206,7 @@ public final class MinecraftScreenInspector {
     private WidgetDescriptor describe(GuiEventListener element, String id) {
       if (element instanceof AbstractWidget widget) {
         Component message = widget.getMessage();
+        WidgetBounds bounds = boundsOf(widget.getRectangle());
         return withTooltipOf(
             new WidgetDescriptor(
                 id,
@@ -211,15 +216,17 @@ public final class MinecraftScreenInspector {
                 ScreenStateCapture.translationKeyOf(message),
                 null,
                 null,
-                boundsOf(widget.getRectangle()),
+                bounds,
                 widget.active,
                 widget.visible,
                 widget.isFocused(),
                 widget.isHovered(),
+                this.clipped(bounds),
                 widgetValue(widget)),
             widget.getTooltip());
       }
 
+      WidgetBounds bounds = boundsOf(element.getRectangle());
       return new WidgetDescriptor(
           id,
           roleOf(element),
@@ -228,12 +235,17 @@ public final class MinecraftScreenInspector {
           null,
           null,
           null,
-          boundsOf(element.getRectangle()),
+          bounds,
           true,
           true,
           element.isFocused(),
           element.isMouseOver(this.cursorX, this.cursorY),
+          this.clipped(bounds),
           null);
+    }
+
+    private boolean clipped(WidgetBounds bounds) {
+      return this.clip != null && !this.clip.contains(bounds);
     }
 
     private void visitEntries(AbstractSelectionList<?> selectionList, String parentId, int depth) {
@@ -302,6 +314,7 @@ public final class MinecraftScreenInspector {
               visible,
               entry.isFocused(),
               entry.isMouseOver(this.cursorX, this.cursorY),
+              this.clipped(bounds),
               null));
 
       if (entry instanceof ContainerEventHandler container) {

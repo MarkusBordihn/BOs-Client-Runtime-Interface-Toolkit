@@ -1,0 +1,301 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ClientProcess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ToolkitProperties;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.RuntimeConnection;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+public final class GameClientBuilder {
+
+  public static final int EPHEMERAL_PORT = 0;
+  public static final Duration DEFAULT_STARTUP_TIMEOUT = Duration.ofMinutes(3);
+  public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
+  public static final Duration DEFAULT_WAIT_TIMEOUT = Duration.ofSeconds(60);
+  public static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
+
+  private final boolean launching;
+  private final Map<String, String> configuration = new LinkedHashMap<>();
+  private final Map<String, String> environment = new LinkedHashMap<>();
+  private final List<String> launchCommand = new ArrayList<>();
+
+  private Path gameDirectory;
+  private Path sessionFile;
+  private Path workingDirectory;
+  private Path logFile;
+  private Loader loader;
+  private Duration startupTimeout = DEFAULT_STARTUP_TIMEOUT;
+  private Duration requestTimeout = DEFAULT_REQUEST_TIMEOUT;
+  private Duration waitTimeout = DEFAULT_WAIT_TIMEOUT;
+  private Duration shutdownTimeout = DEFAULT_SHUTDOWN_TIMEOUT;
+  private boolean quitOnClose;
+
+  GameClientBuilder(boolean launching) {
+    this.launching = launching;
+    this.quitOnClose = launching;
+    if (launching) {
+      this.configuration.put(ToolkitProperties.KEY_PORT, Integer.toString(EPHEMERAL_PORT));
+      this.configuration.put(ToolkitProperties.KEY_RUNTIME_PROFILE, RuntimeProfile.TEST.wireName());
+    }
+  }
+
+  private static Duration positive(Duration timeout, String name) {
+    Objects.requireNonNull(timeout, name);
+    if (timeout.isZero() || timeout.isNegative()) {
+      throw new IllegalArgumentException("The " + name + " must be greater than zero.");
+    }
+
+    return timeout;
+  }
+
+  public GameClientBuilder withGameDirectory(Path gameDirectory) {
+    this.gameDirectory = Objects.requireNonNull(gameDirectory, "gameDirectory");
+
+    return this;
+  }
+
+  public GameClientBuilder withSessionFile(Path sessionFile) {
+    this.sessionFile = Objects.requireNonNull(sessionFile, "sessionFile");
+
+    return this;
+  }
+
+  public GameClientBuilder withLoader(Loader loader) {
+    this.loader = Objects.requireNonNull(loader, "loader");
+
+    return this;
+  }
+
+  public GameClientBuilder withLaunchCommand(String... command) {
+    return this.withLaunchCommand(List.of(command));
+  }
+
+  public GameClientBuilder withLaunchCommand(List<String> command) {
+    this.launchCommand.clear();
+    this.launchCommand.addAll(command);
+
+    return this;
+  }
+
+  public GameClientBuilder withWorkingDirectory(Path workingDirectory) {
+    this.workingDirectory = Objects.requireNonNull(workingDirectory, "workingDirectory");
+
+    return this;
+  }
+
+  public GameClientBuilder withEnvironmentVariable(String name, String value) {
+    this.environment.put(name, value);
+
+    return this;
+  }
+
+  public GameClientBuilder withLogFile(Path logFile) {
+    this.logFile = Objects.requireNonNull(logFile, "logFile");
+
+    return this;
+  }
+
+  public GameClientBuilder withWindowSize(int width, int height) {
+    if (width <= 0 || height <= 0) {
+      throw new IllegalArgumentException("A window size needs a positive width and height.");
+    }
+
+    return this.withConfiguration(ToolkitProperties.KEY_WINDOW_WIDTH, Integer.toString(width))
+        .withConfiguration(ToolkitProperties.KEY_WINDOW_HEIGHT, Integer.toString(height));
+  }
+
+  public GameClientBuilder withGuiScale(int guiScale) {
+    if (guiScale < 0) {
+      throw new IllegalArgumentException("A gui scale of zero means automatic, less is unknown.");
+    }
+
+    return this.withConfiguration(ToolkitProperties.KEY_GUI_SCALE, Integer.toString(guiScale));
+  }
+
+  public GameClientBuilder withRuntimeProfile(RuntimeProfile runtimeProfile) {
+    return this.withConfiguration(
+        ToolkitProperties.KEY_RUNTIME_PROFILE,
+        Objects.requireNonNull(runtimeProfile, "runtimeProfile").wireName());
+  }
+
+  public GameClientBuilder withResetProfileOnStart(boolean resetProfileOnStart) {
+    return this.withConfiguration(
+        ToolkitProperties.KEY_RESET_PROFILE_ON_START, Boolean.toString(resetProfileOnStart));
+  }
+
+  public GameClientBuilder withPort(int port) {
+    if (port < 0 || port > 65535) {
+      throw new IllegalArgumentException("A port is between 0 and 65535, zero picks a free one.");
+    }
+
+    return this.withConfiguration(ToolkitProperties.KEY_PORT, Integer.toString(port));
+  }
+
+  public GameClientBuilder withConfiguration(String key, String value) {
+    if (!this.launching) {
+      throw new IllegalStateException(
+          "An attached client is already configured, " + key + " would be ignored.");
+    }
+
+    this.configuration.put(key, value);
+
+    return this;
+  }
+
+  public GameClientBuilder withStartupTimeout(Duration startupTimeout) {
+    this.startupTimeout = positive(startupTimeout, "startupTimeout");
+
+    return this;
+  }
+
+  public GameClientBuilder withRequestTimeout(Duration requestTimeout) {
+    this.requestTimeout = positive(requestTimeout, "requestTimeout");
+
+    return this;
+  }
+
+  public GameClientBuilder withWaitTimeout(Duration waitTimeout) {
+    this.waitTimeout = positive(waitTimeout, "waitTimeout");
+
+    return this;
+  }
+
+  public GameClientBuilder withShutdownTimeout(Duration shutdownTimeout) {
+    this.shutdownTimeout = positive(shutdownTimeout, "shutdownTimeout");
+
+    return this;
+  }
+
+  public GameClientBuilder withQuitOnClose(boolean quitOnClose) {
+    this.quitOnClose = quitOnClose;
+
+    return this;
+  }
+
+  public Duration requestTimeout() {
+    return this.requestTimeout;
+  }
+
+  public Duration waitTimeout() {
+    return this.waitTimeout;
+  }
+
+  public Duration shutdownTimeout() {
+    return this.shutdownTimeout;
+  }
+
+  public boolean quitOnClose() {
+    return this.quitOnClose;
+  }
+
+  public SessionDiscovery discovery() {
+    if (this.sessionFile != null) {
+      return new SessionDiscovery(this.sessionFile.toAbsolutePath().getParent());
+    }
+
+    if (this.gameDirectory != null) {
+      return SessionDiscovery.ofGameDirectory(this.gameDirectory);
+    }
+
+    return SessionDiscovery.fromSystemProperty()
+        .orElseThrow(
+            () ->
+                new IllegalStateException(
+                    "A game directory, a session file or the system property "
+                        + SessionDiscovery.SESSION_FILE_PROPERTY
+                        + " is required."));
+  }
+
+  public GameClient start() {
+    GameClient client = new GameClient(this);
+    client.open();
+
+    return client;
+  }
+
+  void startInto(GameClient client) {
+    SessionDiscovery discovery = this.discovery();
+    if (!this.launching) {
+      this.attach(client, discovery, null);
+
+      return;
+    }
+
+    this.validateLaunch();
+    new ToolkitProperties(discovery.toolkitDirectory()).merge(this.configuration);
+    discovery.clear();
+    ClientProcess process =
+        ClientProcess.start(
+            this.launchCommand, this.resolveWorkingDirectory(), this.environment, this.logFile);
+
+    try {
+      this.attach(client, discovery, process);
+    } catch (RuntimeException e) {
+      process.stop(this.shutdownTimeout);
+      throw e;
+    }
+  }
+
+  private void attach(GameClient client, SessionDiscovery discovery, ClientProcess process) {
+    SessionFile session = discovery.await(this.startupTimeout);
+    this.verifyLoader(session);
+
+    client.connect(
+        session, discovery, RuntimeConnection.open(session, this.startupTimeout), process);
+  }
+
+  private void verifyLoader(SessionFile session) {
+    if (this.loader != null && !this.loader.matches(session.loader())) {
+      throw new SessionUnavailableException(
+          "Expected a " + this.loader.wireName() + " client but found " + session.loader() + ".");
+    }
+  }
+
+  private Path resolveWorkingDirectory() {
+    if (this.workingDirectory != null) {
+      return this.workingDirectory;
+    }
+
+    return this.gameDirectory;
+  }
+
+  private void validateLaunch() {
+    if (this.launchCommand.isEmpty()) {
+      throw new IllegalStateException("A launched client needs a launch command.");
+    }
+
+    if (this.resolveWorkingDirectory() == null) {
+      throw new IllegalStateException(
+          "A launched client needs a game directory or a working directory.");
+    }
+  }
+}

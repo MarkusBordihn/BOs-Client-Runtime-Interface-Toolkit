@@ -52,6 +52,7 @@ public final class ContractResponses {
       List<CommandDescriptor> commands, Collection<Capability> capabilities) {
     JsonObject contract = new JsonObject();
     contract.addProperty("apiVersion", ApiVersion.CURRENT);
+    contract.addProperty("stability", ApiVersion.DOCUMENT_STABILITY.wireName());
     contract.add("commands", describeCommands(commands));
     contract.add("events", describeEvents());
     contract.add("errors", describeErrors());

@@ -34,6 +34,7 @@ public record WidgetDescriptor(
     boolean visible,
     boolean focused,
     boolean hovered,
+    boolean clipped,
     String value) {
 
   public WidgetDescriptor {
@@ -56,6 +57,7 @@ public record WidgetDescriptor(
         this.visible,
         this.focused,
         this.hovered,
+        this.clipped,
         this.value);
   }
 }

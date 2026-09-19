@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -50,7 +51,7 @@ public final class GameCommandPolicy {
       return Optional.empty();
     }
     if (this.configuredRoots.contains(root)) {
-      return Optional.of(ToolkitConfig.KEY_COMMAND_ALLOWLIST);
+      return Optional.of(ConfigKey.COMMAND_ALLOWLIST.wireName());
     }
 
     return this.grants.releasedBy(root);
@@ -60,16 +61,14 @@ public final class GameCommandPolicy {
     if (!this.enabled) {
       return Optional.of(
           ApiError.policyDenied(
-              "Game commands are switched off by "
-                  + ToolkitConfig.KEY_COMMAND_RUN_ENABLED
-                  + "=false."));
+              "Game commands are switched off by " + ConfigKey.COMMAND_RUN_ENABLED + "=false."));
     }
 
     String root = request.root();
     if (this.blockedRoots.contains(root)) {
       return Optional.of(
           ApiError.policyDenied(
-              "Command " + root + " is refused by " + ToolkitConfig.KEY_COMMAND_BLOCKLIST + "."));
+              "Command " + root + " is refused by " + ConfigKey.COMMAND_BLOCKLIST + "."));
     }
     if (this.releasedBy(request).isEmpty()) {
       return Optional.of(
@@ -84,7 +83,7 @@ public final class GameCommandPolicy {
       return Optional.of(
           ApiError.policyDenied(
               "Game commands are denied on multiplayer servers, enable "
-                  + ToolkitConfig.KEY_ALLOW_MULTIPLAYER_CONTROL
+                  + ConfigKey.ALLOW_MULTIPLAYER_CONTROL
                   + " to change this."));
     }
 

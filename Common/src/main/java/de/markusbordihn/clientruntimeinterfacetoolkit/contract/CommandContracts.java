@@ -39,6 +39,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
@@ -52,6 +53,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
@@ -73,6 +75,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
@@ -121,16 +124,19 @@ public final class CommandContracts {
                   + " same description ships as contract/api-v1.json inside the mod jar, so a"
                   + " consumer can generate against it without a running client. A described field"
                   + " carries required and nullable only where they are true; an absent flag is"
-                  + " false.")
+                  + " false. Naming a capability keeps its commands and drops every other one, so a"
+                  + " generator for one area reads one area.")
+          .withParams(of(ContractCommandHandler.PARAM_CAPABILITY, STRING).optional())
           .withResult(
               of("apiVersion", STRING),
-              of("toolkitVersion", STRING),
+              of("stability", STRING),
               array("commands", OBJECT),
               arrayOf("events", ShapeName.EVENT),
               array("errors", OBJECT),
               arrayOf("capabilities", ShapeName.CAPABILITY),
               of("shapes", OBJECT),
-              of("stateSections", OBJECT));
+              of("stateSections", OBJECT))
+          .withErrors(INVALID_PARAMS);
 
   public static final CommandContract DIAGNOSTICS =
       CommandContract.of(
@@ -226,8 +232,8 @@ public final class CommandContracts {
               ProfileStateCommandHandler.COMMAND,
               "Reads the local player profile with skin and cape textures.")
           .withResult(
-              of("available", BOOLEAN),
-              of("scope", STRING),
+              of(ResponseField.AVAILABLE, BOOLEAN),
+              of(ResponseField.SCOPE, STRING),
               object("profile", ShapeName.PROFILE).orNull());
 
   public static final CommandContract STATE_BUNDLE =
@@ -236,8 +242,8 @@ public final class CommandContracts {
           .withParams(array("include", STRING).allowing(StateSection.class))
           .withResult(
               stateResult(
-                  object("state", ShapeName.STATE_BUNDLE),
-                  array("unavailable", STRING).allowing(StateSection.class)))
+                  object(ResponseField.STATE, ShapeName.STATE_BUNDLE),
+                  array(ResponseField.UNAVAILABLE, STRING).allowing(StateSection.class)))
           .withErrors(INVALID_PARAMS, TIMEOUT);
 
   public static final CommandContract STATE_GUI =
@@ -245,16 +251,17 @@ public final class CommandContracts {
               GuiStateCommandHandler.COMMAND,
               "Lists the widgets and container slots of the open screen. The id of a widget is its"
                   + " path in the screen and addresses it unambiguously, the className is fully"
-                  + " qualified and therefore names the mod a widget comes from.")
+                  + " qualified and therefore names the mod a widget comes from. clipped marks a"
+                  + " widget scrolled out of its list, which is listed but cannot be clicked.")
           .withParams(
               of("includeInvisible", BOOLEAN).optional(),
               of("maxDepth", INTEGER).optional(),
               of("maxWidgets", INTEGER).optional())
           .withResult(
-              of("sequence", INTEGER),
-              of("available", BOOLEAN),
-              of("scope", STRING),
-              of("truncated", BOOLEAN),
+              of(ResponseField.SEQUENCE, INTEGER),
+              of(ResponseField.AVAILABLE, BOOLEAN),
+              of(ResponseField.SCOPE, STRING),
+              of(ResponseField.TRUNCATED, BOOLEAN),
               object("screen", ShapeName.SCREEN),
               arrayOf("widgets", ShapeName.GUI_WIDGET),
               arrayOf("slots", ShapeName.GUI_SLOT))
@@ -269,9 +276,9 @@ public final class CommandContracts {
               of("format", STRING).optional().allowing("png", "jpeg", "auto"),
               of("transfer", STRING).optional().allowing("binary", "base64"))
           .withResult(
-              of("sequence", INTEGER),
-              of("gameTick", INTEGER).orNull(),
-              of("capturedAt", STRING),
+              of(ResponseField.SEQUENCE, INTEGER),
+              of(ResponseField.GAME_TICK, INTEGER).orNull(),
+              of(ResponseField.CAPTURED_AT, STRING),
               object("image", ShapeName.CAPTURE_IMAGE),
               object("window", ShapeName.CAPTURE_WINDOW),
               object("screen", ShapeName.CAPTURE_SCREEN))
@@ -308,7 +315,8 @@ public final class CommandContracts {
                   + " and no injected action is still queued, dayTimeWithin takes day time ticks"
                   + " from 0 to 23999 and may wrap around midnight, and itemInSlot reads slot -1 as"
                   + " the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the"
-                  + " inventory.")
+                  + " inventory. timeoutMillis may not exceed maxWaitTimeoutMillis of the status"
+                  + " limits and defaults to it; a longer wait is repeated by the caller.")
           .withParams(
               arrayOf("all", ShapeName.WAIT_CONDITION).optional(),
               arrayOf("any", ShapeName.WAIT_CONDITION).optional(),
@@ -316,11 +324,11 @@ public final class CommandContracts {
               of("timeoutMillis", INTEGER).optional())
           .withResult(
               of("satisfied", BOOLEAN),
-              of("sequence", INTEGER),
+              of(ResponseField.SEQUENCE, INTEGER),
               of("elapsedMillis", INTEGER),
-              of("capturedAt", STRING).optional(),
-              object("state", ShapeName.STATE_BUNDLE).optional(),
-              array("unavailable", STRING).optional().allowing(StateSection.class))
+              of(ResponseField.CAPTURED_AT, STRING).optional(),
+              object(ResponseField.STATE, ShapeName.STATE_BUNDLE).optional(),
+              array(ResponseField.UNAVAILABLE, STRING).optional().allowing(StateSection.class))
           .withErrors(INVALID_PARAMS, TIMEOUT);
 
   public static final CommandContract ASSERT_STATE =
@@ -335,7 +343,7 @@ public final class CommandContracts {
               arrayOf("any", ShapeName.WAIT_CONDITION).optional())
           .withResult(
               of("passed", BOOLEAN),
-              of("sequence", INTEGER),
+              of(ResponseField.SEQUENCE, INTEGER),
               arrayOf("conditions", ShapeName.ASSERT_OUTCOME))
           .withErrors(INVALID_PARAMS, ASSERTION_FAILED, TIMEOUT);
 
@@ -361,8 +369,8 @@ public final class CommandContracts {
           .withResult(
               of("runId", STRING),
               of("name", STRING),
-              of("sequence", INTEGER),
-              of("gameTick", INTEGER).orNull(),
+              of(ResponseField.SEQUENCE, INTEGER),
+              of(ResponseField.GAME_TICK, INTEGER).orNull(),
               of("screenshot", STRING).optional())
           .withErrors(INVALID_PARAMS, POLICY_DENIED, TIMEOUT);
 
@@ -371,7 +379,9 @@ public final class CommandContracts {
               RunEndCommandHandler.COMMAND,
               "Ends the test run. Every status except PASS writes an evidence bundle, and"
                   + " keepEvidence writes one for a passing run as well. The answer names the"
-                  + " bundle relative to the game directory.")
+                  + " bundle relative to the game directory; its last segment addresses the same"
+                  + " bundle under GET /api/v1/evidence/, which reads a file of it without a shared"
+                  + " file system.")
           .withParams(
               of("status", STRING).optional().allowing(RunStatus.names()),
               of("reason", STRING).optional(),
@@ -417,38 +427,49 @@ public final class CommandContracts {
               of("command", STRING),
               of("root", STRING),
               of("releasedBy", STRING).orNull(),
-              of("sequence", INTEGER))
+              of(ResponseField.SEQUENCE, INTEGER))
           .withErrors(INVALID_PARAMS);
+
+  public static final CommandContract CLIENT_QUIT =
+      CommandContract.of(
+              ClientQuitCommandHandler.COMMAND,
+              "Stops the client the way its quit button does, once this answer has left the client."
+                  + " The toolkit writes shutdown.json next to the discovery file while it stops,"
+                  + " so a runner tells an ordinary quit from a client that crashed or was killed.")
+          .withResult(of("stopping", BOOLEAN))
+          .withErrors(POLICY_DENIED, QUEUE_FULL);
 
   public static final CommandContract INPUT_KEY =
       action(
               KeyInputAction.COMMAND,
-              "Presses, releases or taps a key or a client key binding. A binding answers the key it"
-                  + " resolved to and, in keySharedWith, every other binding on that same key.")
+              "Presses, releases or taps a key or a client key binding. Only a binding answers the"
+                  + " key it resolved to and, in keySharedWith, every other binding on that key.")
           .withParams(
-              of("key", STRING).optional(),
-              of("binding", STRING).optional(),
-              of("action", STRING).optional().allowing(KeyAction.class),
-              array("modifiers", STRING).optional().allowing(KeyModifier.class),
-              of("holdTicks", INTEGER).optional())
-          .withResult(actionResult(of("key", STRING), array("keySharedWith", STRING)));
+              of(ActionParam.KEY, STRING).optional(),
+              of(ActionParam.BINDING, STRING).optional(),
+              of(ActionParam.ACTION, STRING).optional().allowing(KeyAction.class),
+              array(ActionParam.MODIFIERS, STRING).optional().allowing(KeyModifier.class),
+              of(ActionParam.HOLD_TICKS, INTEGER).optional())
+          .withResult(
+              actionResult(
+                  of("key", STRING).optional(), array("keySharedWith", STRING).optional()));
 
   public static final CommandContract INPUT_TEXT =
       action(
               TextInputAction.COMMAND,
               "Types text into the focused edit box and, with submit, confirms it with an enter"
                   + " key press. Use gui.type to pick the edit box or to clear it first.")
-          .withParams(of("text", STRING), of("submit", BOOLEAN).optional())
+          .withParams(of(ActionParam.TEXT, STRING), of(ActionParam.SUBMIT, BOOLEAN).optional())
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_MOVE =
       action(MouseMoveAction.COMMAND, "Moves the virtual cursor in gui coordinates.")
           .withParams(
-              of("mode", STRING).optional().allowing(MoveMode.class),
-              of("x", NUMBER).optional(),
-              of("y", NUMBER).optional(),
-              of("dx", NUMBER).optional(),
-              of("dy", NUMBER).optional())
+              of(ActionParam.MODE, STRING).optional().allowing(MoveMode.class),
+              of(ActionParam.X, NUMBER).optional(),
+              of(ActionParam.Y, NUMBER).optional(),
+              of(ActionParam.DELTA_X, NUMBER).optional(),
+              of(ActionParam.DELTA_Y, NUMBER).optional())
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_BUTTON =
@@ -458,42 +479,44 @@ public final class CommandContracts {
                   + " acts on whatever the crosshair points at, left attacking and right using the"
                   + " held item; x and y need an open screen.")
           .withParams(
-              of("button", STRING).optional().allowing(MouseButton.class),
-              of("action", STRING).optional().allowing(MouseAction.class),
-              of("x", NUMBER).optional(),
-              of("y", NUMBER).optional())
+              of(ActionParam.BUTTON, STRING).optional().allowing(MouseButton.class),
+              of(ActionParam.ACTION, STRING).optional().allowing(MouseAction.class),
+              of(ActionParam.X, NUMBER).optional(),
+              of(ActionParam.Y, NUMBER).optional())
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_SCROLL =
       action(MouseScrollAction.COMMAND, "Scrolls the mouse wheel.")
-          .withParams(of("delta", NUMBER))
+          .withParams(of(ActionParam.DELTA, NUMBER))
           .withResult(actionResult());
 
   public static final CommandContract CAMERA_LOOK =
       action(
               CameraLookAction.COMMAND,
               "Turns the camera to or by the given angles. The turn happens in one tick and cannot"
-                  + " be spread over several.")
+                  + " be spread over several. lookAt with x, y and z turns towards the center of"
+                  + " that block instead and rules out mode, yaw and pitch.")
           .withParams(
-              of("mode", STRING).optional().allowing(MoveMode.class),
-              of("yaw", NUMBER).optional(),
-              of("pitch", NUMBER).optional())
+              of(ActionParam.MODE, STRING).optional().allowing(MoveMode.class),
+              of(ActionParam.YAW, NUMBER).optional(),
+              of(ActionParam.PITCH, NUMBER).optional(),
+              of(ActionParam.LOOK_AT, OBJECT).optional())
           .withResult(actionResult());
 
   public static final CommandContract CONTROL_PLAYER_MOVE =
       action(PlayerMoveAction.COMMAND, "Holds movement input for a number of ticks.")
           .withParams(
-              of("forward", NUMBER).optional(),
-              of("strafe", NUMBER).optional(),
-              of("jump", BOOLEAN).optional(),
-              of("sneak", BOOLEAN).optional(),
-              of("sprint", BOOLEAN).optional(),
-              of("ticks", INTEGER).optional())
+              of(ActionParam.FORWARD, NUMBER).optional(),
+              of(ActionParam.STRAFE, NUMBER).optional(),
+              of(ActionParam.JUMP, BOOLEAN).optional(),
+              of(ActionParam.SNEAK, BOOLEAN).optional(),
+              of(ActionParam.SPRINT, BOOLEAN).optional(),
+              of(ActionParam.TICKS, INTEGER).optional())
           .withResult(actionResult());
 
   public static final CommandContract CONTROL_HOTBAR_SELECT =
       action(HotbarSelectAction.COMMAND, "Selects a hotbar slot.")
-          .withParams(of("slot", INTEGER))
+          .withParams(of(ActionParam.SLOT, INTEGER))
           .withResult(actionResult());
 
   public static final CommandContract CONTROL_RELEASE_ALL =
@@ -505,49 +528,63 @@ public final class CommandContracts {
               GuiClickAction.COMMAND,
               "Clicks a widget or container slot of the open screen. The id from state.gui.get is"
                   + " the only target that stays unique when several widgets carry the same text;"
-                  + " an ambiguous match answers with the ids it found.")
+                  + " an ambiguous match answers with the ids it found. index picks one of them by"
+                  + " their order in state.gui.get and needs text or translationKey. expectScreen"
+                  + " names the screen the click has to lead to, none the closed screen; another"
+                  + " screen answers ASSERTION_FAILED instead of a result.")
           .withParams(
-              of("target", OBJECT).optional(),
-              of("id", STRING).optional(),
-              of("text", STRING).optional(),
-              of("translationKey", STRING).optional(),
-              of("slot", INTEGER).optional(),
-              of("x", NUMBER).optional(),
-              of("y", NUMBER).optional(),
-              of("button", STRING).optional().allowing(MouseButton.class),
-              of("waitTicks", INTEGER).optional())
+              of(ActionParam.TARGET, OBJECT).optional(),
+              of(ActionParam.ID, STRING).optional(),
+              of(ActionParam.TEXT, STRING).optional(),
+              of(ActionParam.TRANSLATION_KEY, STRING).optional(),
+              of(ActionParam.INDEX, INTEGER).optional(),
+              of(ActionParam.SLOT, INTEGER).optional(),
+              of(ActionParam.X, NUMBER).optional(),
+              of(ActionParam.Y, NUMBER).optional(),
+              of(ActionParam.BUTTON, STRING).optional().allowing(MouseButton.class),
+              of(ActionParam.WAIT_TICKS, INTEGER).optional(),
+              of(ActionParam.EXPECT_SCREEN, STRING).optional())
           .withResult(
               actionResult(
                   object("target", ShapeName.GUI_TARGET).orNull(),
-                  object("screenAfter", ShapeName.SCREEN).orNull()));
+                  object("screenAfter", ShapeName.SCREEN).orNull()))
+          .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract GUI_HOVER =
-      action(GuiHoverAction.COMMAND, "Moves the virtual cursor onto a widget or slot.")
+      action(
+              GuiHoverAction.COMMAND,
+              "Moves the virtual cursor onto a widget or slot. index picks one of several widgets"
+                  + " sharing the same text or translationKey.")
           .withParams(
-              of("target", OBJECT).optional(),
-              of("id", STRING).optional(),
-              of("text", STRING).optional(),
-              of("translationKey", STRING).optional(),
-              of("slot", INTEGER).optional(),
-              of("x", NUMBER).optional(),
-              of("y", NUMBER).optional())
+              of(ActionParam.TARGET, OBJECT).optional(),
+              of(ActionParam.ID, STRING).optional(),
+              of(ActionParam.TEXT, STRING).optional(),
+              of(ActionParam.TRANSLATION_KEY, STRING).optional(),
+              of(ActionParam.INDEX, INTEGER).optional(),
+              of(ActionParam.SLOT, INTEGER).optional(),
+              of(ActionParam.X, NUMBER).optional(),
+              of(ActionParam.Y, NUMBER).optional())
           .withResult(
               actionResult(
                   object("target", ShapeName.GUI_TARGET).orNull(),
                   object("screenAfter", ShapeName.SCREEN).orNull()));
 
   public static final CommandContract GUI_TYPE =
-      action(GuiTypeAction.COMMAND, "Types text into an edit box of the open screen.")
+      action(
+              GuiTypeAction.COMMAND,
+              "Types text into an edit box of the open screen. index picks one of several edit"
+                  + " boxes sharing the same translationKey.")
           .withParams(
-              of("text", STRING),
-              of("target", OBJECT).optional(),
-              of("id", STRING).optional(),
-              of("translationKey", STRING).optional(),
-              of("slot", INTEGER).optional(),
-              of("x", NUMBER).optional(),
-              of("y", NUMBER).optional(),
-              of("clear", BOOLEAN).optional(),
-              of("submit", BOOLEAN).optional())
+              of(ActionParam.TEXT, STRING),
+              of(ActionParam.TARGET, OBJECT).optional(),
+              of(ActionParam.ID, STRING).optional(),
+              of(ActionParam.TRANSLATION_KEY, STRING).optional(),
+              of(ActionParam.INDEX, INTEGER).optional(),
+              of(ActionParam.SLOT, INTEGER).optional(),
+              of(ActionParam.X, NUMBER).optional(),
+              of(ActionParam.Y, NUMBER).optional(),
+              of(ActionParam.CLEAR, BOOLEAN).optional(),
+              of(ActionParam.SUBMIT, BOOLEAN).optional())
           .withResult(
               actionResult(
                   object("target", ShapeName.GUI_TARGET).orNull(),
@@ -568,11 +605,11 @@ public final class CommandContracts {
 
   private static FieldContract[] stateResult(FieldContract... sections) {
     List<FieldContract> fields = new ArrayList<>();
-    fields.add(of("sequence", INTEGER));
-    fields.add(of("capturedAt", STRING));
-    fields.add(of("gameTick", INTEGER).orNull());
-    fields.add(of("available", BOOLEAN));
-    fields.add(of("scope", STRING));
+    fields.add(of(ResponseField.SEQUENCE, INTEGER));
+    fields.add(of(ResponseField.CAPTURED_AT, STRING));
+    fields.add(of(ResponseField.GAME_TICK, INTEGER).orNull());
+    fields.add(of(ResponseField.AVAILABLE, BOOLEAN));
+    fields.add(of(ResponseField.SCOPE, STRING));
     fields.addAll(List.of(sections));
     return fields.toArray(FieldContract[]::new);
   }

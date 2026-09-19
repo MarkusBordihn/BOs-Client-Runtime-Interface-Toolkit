@@ -23,7 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -35,7 +35,7 @@ public enum RuntimeProfile implements WireNamed {
   CUSTOM;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
-  private final Map<String, String> pinnedValues;
+  private final Map<ConfigKey, String> pinnedValues;
 
   RuntimeProfile() {
     this.pinnedValues = Map.of();
@@ -45,11 +45,10 @@ public enum RuntimeProfile implements WireNamed {
       MouseGrabPolicy mouseGrabPolicy,
       boolean disablePauseOnLostFocus,
       ControlOverlayMode controlOverlay) {
-    Map<String, String> values = new LinkedHashMap<>();
-    values.put(ToolkitConfig.KEY_MOUSE_GRAB_POLICY, mouseGrabPolicy.wireName());
-    values.put(
-        ToolkitConfig.KEY_DISABLE_PAUSE_ON_LOST_FOCUS, Boolean.toString(disablePauseOnLostFocus));
-    values.put(ToolkitConfig.KEY_CONTROL_OVERLAY, controlOverlay.wireName());
+    Map<ConfigKey, String> values = new EnumMap<>(ConfigKey.class);
+    values.put(ConfigKey.MOUSE_GRAB_POLICY, mouseGrabPolicy.wireName());
+    values.put(ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS, Boolean.toString(disablePauseOnLostFocus));
+    values.put(ConfigKey.CONTROL_OVERLAY, controlOverlay.wireName());
     this.pinnedValues = Collections.unmodifiableMap(values);
   }
 
@@ -58,7 +57,7 @@ public enum RuntimeProfile implements WireNamed {
     return this.wireName;
   }
 
-  public Map<String, String> pinnedValues() {
+  public Map<ConfigKey, String> pinnedValues() {
     return this.pinnedValues;
   }
 }

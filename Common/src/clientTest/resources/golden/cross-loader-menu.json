@@ -39,6 +39,13 @@
         "scope": "SELF"
       },
       {
+        "id": "client.lifecycle",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
         "id": "contract",
         "version": "1.0",
         "stability": "stable",
@@ -195,7 +202,8 @@
     ],
     "limits": {
       "maxTextFrameBytes": 0,
-      "maxBinaryFrameBytes": 0
+      "maxBinaryFrameBytes": 0,
+      "maxWaitTimeoutMillis": 0
     },
     "grantedOrigins": []
   },

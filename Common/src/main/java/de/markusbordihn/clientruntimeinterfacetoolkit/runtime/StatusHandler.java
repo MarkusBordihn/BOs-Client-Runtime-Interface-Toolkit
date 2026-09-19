@@ -65,6 +65,7 @@ public final class StatusHandler {
     JsonObject limits = new JsonObject();
     limits.addProperty("maxTextFrameBytes", ToolkitConfig.MAX_TEXT_FRAME_BYTES);
     limits.addProperty("maxBinaryFrameBytes", this.config.maxBinaryFrameBytes());
+    limits.addProperty("maxWaitTimeoutMillis", this.config.waitMaxTimeoutMillis());
     return limits;
   }
 

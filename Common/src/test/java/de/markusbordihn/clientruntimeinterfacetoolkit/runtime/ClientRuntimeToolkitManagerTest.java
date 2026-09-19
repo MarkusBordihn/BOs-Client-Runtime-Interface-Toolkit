@@ -79,6 +79,9 @@ class ClientRuntimeToolkitManagerTest {
             },
             command -> {
               throw new AssertionError("A disabled runtime interface sent a game command.");
+            },
+            () -> {
+              throw new AssertionError("A disabled runtime interface stopped the client.");
             });
 
     Assertions.assertFalse(started);

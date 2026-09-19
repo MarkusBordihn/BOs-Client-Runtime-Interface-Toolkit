@@ -35,7 +35,9 @@ public enum CaptureImageField implements ShapeField {
   SPACE(of(STRING).allowing(CoordinateSpace.class)),
   SCALE(of(NUMBER)),
   TRANSFER(of(STRING).allowing(ImageTransfer.class)),
-  BYTE_COUNT(of(INTEGER));
+  BYTE_COUNT(of(INTEGER)),
+  BASE64(of(STRING).optional()),
+  FRAME_ID(of(STRING).optional());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.CAPTURE_IMAGE, values());
 

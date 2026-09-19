@@ -40,7 +40,7 @@ import org.apache.logging.log4j.Logger;
 
 public final class GameCommandService {
 
-  public static final String TASK_NAME = "command.run";
+  public static final String TASK_NAME = GameCommandRunHandler.COMMAND;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 

@@ -19,64 +19,49 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
-import java.io.IOException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.util.ArrayList;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.RuntimeProbe;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class StatusClientTest {
 
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+
   private static final int BURST_REQUEST_COUNT = 100;
 
-  private final HttpClient httpClient = HttpClient.newHttpClient();
-
-  private RunningClient client;
-
-  private static List<String> capabilityIds(JsonObject status) {
-    List<String> ids = new ArrayList<>();
-    for (JsonElement capability : status.getAsJsonArray("capabilities")) {
-      ids.add(capability.getAsJsonObject().get("id").getAsString());
-    }
-
-    return ids;
-  }
-
-  @BeforeEach
-  void requireRunningClient() {
-    this.client = RunningClient.required();
+  private static List<String> capabilityIds(JsonValue status) {
+    return status.list("capabilities").stream().map(capability -> capability.string("id")).toList();
   }
 
   @Test
   @DisplayName("TC-004 Status at the main menu reports no world and no player")
-  void statusAtMainMenuReportsMenuMode() throws IOException, InterruptedException {
+  void statusAtMainMenuReportsMenuMode() {
     Assumptions.assumeFalse(
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
 
-    JsonObject status = this.requestStatus();
+    JsonValue status = CLIENT.status();
     Assumptions.assumeTrue(
-        ConnectionMode.MENU.name().equals(status.get("connectionMode").getAsString()),
+        ConnectionMode.MENU.name().equals(status.string("connectionMode")),
         "The running client is not at the main menu.");
 
-    Assertions.assertEquals(ApiVersion.CURRENT, status.get("apiVersion").getAsString());
-    Assertions.assertEquals(this.client.loader(), status.get("loader").getAsString());
-    Assertions.assertFalse(status.get("worldLoaded").getAsBoolean());
-    Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
+    Assertions.assertEquals(ApiVersion.CURRENT, status.string("apiVersion"));
+    Assertions.assertEquals(CLIENT.session().loader(), status.string("loader"));
+    Assertions.assertFalse(status.flag("worldLoaded"));
+    Assertions.assertFalse(status.flag("playerAvailable"));
     Assertions.assertTrue(
         capabilityIds(status).contains(ToolkitCapability.STATE_CLIENT.capability().id()),
         "The client state capability is not offered at the main menu.");
@@ -84,30 +69,28 @@ class StatusClientTest {
 
   @Test
   @DisplayName("Status confirms the loader and versions announced by the session file")
-  void statusConfirmsAnnouncedVersions() throws IOException, InterruptedException {
-    JsonObject status = this.requestStatus();
+  void statusConfirmsAnnouncedVersions() {
+    JsonValue status = CLIENT.status();
+    SessionFile session = CLIENT.session();
 
-    Assertions.assertEquals(this.client.apiVersion(), status.get("apiVersion").getAsString());
-    Assertions.assertEquals(
-        this.client.toolkitVersion(), status.get("toolkitVersion").getAsString());
-    Assertions.assertEquals(
-        this.client.minecraftVersion(), status.get("minecraftVersion").getAsString());
-    Assertions.assertEquals(this.client.loader(), status.get("loader").getAsString());
+    Assertions.assertEquals(session.apiVersion(), status.string("apiVersion"));
+    Assertions.assertEquals(session.toolkitVersion(), status.string("toolkitVersion"));
+    Assertions.assertEquals(session.minecraftVersion(), status.string("minecraftVersion"));
+    Assertions.assertEquals(session.loader(), status.string("loader"));
   }
 
   @Test
   @DisplayName("Status reports the test profile the run pinned")
-  void statusReportsTheTestProfile() throws IOException, InterruptedException {
-    Assertions.assertEquals(
-        "test", this.requestStatus().get("runtimeProfile").getAsString(), "runtime_profile");
+  void statusReportsTheTestProfile() {
+    Assertions.assertEquals("test", CLIENT.status().string("runtimeProfile"), "runtime_profile");
   }
 
   @Test
   @DisplayName("Status reports a client the run is allowed to drive")
-  void statusReportsFullControlAccess() throws IOException, InterruptedException {
-    JsonObject status = this.requestStatus();
+  void statusReportsFullControlAccess() {
+    JsonValue status = CLIENT.status();
 
-    Assertions.assertEquals("full", status.get("controlAccess").getAsString(), "control_access");
+    Assertions.assertEquals("full", status.string("controlAccess"), "control_access");
     Assertions.assertTrue(
         capabilityIds(status).contains(ToolkitCapability.INPUT_KEY.capability().id()),
         "The key input capability is not offered to a run that drives the client.");
@@ -115,54 +98,33 @@ class StatusClientTest {
 
   @Test
   @DisplayName("Status never carries the session secret over the wire")
-  void statusNeverCarriesSessionSecret() throws IOException, InterruptedException {
-    HttpResponse<String> response = this.sendStatusRequest();
-
-    Assertions.assertEquals(200, response.statusCode());
-    Assertions.assertFalse(response.body().contains(this.client.secret()));
+  void statusNeverCarriesSessionSecret() {
+    Assertions.assertFalse(CLIENT.status().toJson().contains(CLIENT.session().secret()));
   }
 
   @Test
   @DisplayName("TC-010 A request burst is rate limited while the session stays open")
-  void requestBurstIsRateLimited() throws InterruptedException {
-    try (ClientWebSocket webSocket =
-        ClientWebSocket.authenticatedByHeader(this.client, this.httpClient)) {
-      Assertions.assertEquals("auth.ok", webSocket.receive().get("type").getAsString());
+  void requestBurstIsRateLimited() {
+    try (RuntimeProbe probe = RuntimeProbe.authenticated(CLIENT.session())) {
+      Assertions.assertEquals("auth.ok", probe.receive().string("type"));
 
       for (int i = 0; i < BURST_REQUEST_COUNT; i++) {
-        webSocket.sendRequest("burst-" + i, StatusCommandHandler.COMMAND);
+        probe.sendRequest("burst-" + i, StatusCommandHandler.COMMAND);
       }
 
       boolean rateLimited = false;
       for (int i = 0; i < BURST_REQUEST_COUNT; i++) {
-        JsonObject message = webSocket.receive();
-        if ("error".equals(message.get("type").getAsString())) {
+        JsonValue message = probe.receive();
+        if ("error".equals(message.string("type"))) {
           Assertions.assertEquals(
-              ApiErrorCode.RATE_LIMITED.name(),
-              message.getAsJsonObject("error").get("code").getAsString());
+              ApiErrorCode.RATE_LIMITED.name(), message.get("error").string("code"));
           rateLimited = true;
         }
       }
 
       Assertions.assertTrue(
           rateLimited, BURST_REQUEST_COUNT + " requests in a burst were not rate limited.");
-      Assertions.assertTrue(webSocket.isOpen());
+      Assertions.assertTrue(probe.isOpen());
     }
-  }
-
-  private JsonObject requestStatus() throws IOException, InterruptedException {
-    HttpResponse<String> response = this.sendStatusRequest();
-    Assertions.assertEquals(200, response.statusCode());
-
-    return JsonParser.parseString(response.body()).getAsJsonObject();
-  }
-
-  private HttpResponse<String> sendStatusRequest() throws IOException, InterruptedException {
-    return this.httpClient.send(
-        HttpRequest.newBuilder(this.client.statusUri())
-            .header("Authorization", this.client.bearerHeader())
-            .GET()
-            .build(),
-        HttpResponse.BodyHandlers.ofString());
   }
 }

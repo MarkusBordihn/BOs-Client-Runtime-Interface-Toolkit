@@ -19,8 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -30,11 +32,25 @@ import java.util.Objects;
 public final class ContractCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "contract.get";
+  public static final String PARAM_CAPABILITY = "capability";
 
   private final ContractCatalog contractCatalog;
 
   public ContractCommandHandler(ContractCatalog contractCatalog) {
     this.contractCatalog = Objects.requireNonNull(contractCatalog, "contractCatalog");
+  }
+
+  private static String requestedCapability(JsonObject params) {
+    JsonElement value = params.get(PARAM_CAPABILITY);
+    if (value == null || value.isJsonNull()) {
+      return null;
+    }
+    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+      throw new IllegalArgumentException(
+          "Parameter " + PARAM_CAPABILITY + " must be the id of a single capability.");
+    }
+
+    return value.getAsString();
   }
 
   @Override
@@ -44,6 +60,10 @@ public final class ContractCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    return CommandResult.ok(this.contractCatalog.document());
+    try {
+      return CommandResult.ok(this.contractCatalog.document(requestedCapability(params)));
+    } catch (IllegalArgumentException e) {
+      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
+    }
   }
 }

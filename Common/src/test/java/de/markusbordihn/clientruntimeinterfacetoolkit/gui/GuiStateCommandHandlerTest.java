@@ -19,10 +19,12 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.gui;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
@@ -98,6 +100,22 @@ class GuiStateCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Marks a widget scrolled out of its list as clipped")
+  void marksAClippedWidget() throws Exception {
+    CommandResult result =
+        this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
+    JsonArray widgets =
+        Assertions.assertInstanceOf(CommandResult.Ok.class, result)
+            .result()
+            .getAsJsonObject()
+            .getAsJsonArray("widgets");
+
+    Assertions.assertFalse(widgets.get(0).getAsJsonObject().get("clipped").getAsBoolean());
+    Assertions.assertTrue(
+        widgets.get(widgets.size() - 1).getAsJsonObject().get("clipped").getAsBoolean());
+  }
+
+  @Test
   @DisplayName("Keeps invisible widgets out of the walk unless they are asked for")
   void keepsInvisibleWidgetsOutByDefault() throws Exception {
     this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
@@ -111,7 +129,7 @@ class GuiStateCommandHandlerTest {
   @Test
   @DisplayName("Caps the default depth at the configured maximum")
   void capsTheDefaultDepthAtTheConfiguredMaximum() throws Exception {
-    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_GUI_MAX_DEPTH, "2");
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.GUI_MAX_DEPTH, "2");
 
     this.awaitResult(this.handler(config).handle(CommandFixtures.context(), new JsonObject()));
     Assertions.assertEquals(2, this.requestedQuery.maxDepth());
@@ -127,7 +145,7 @@ class GuiStateCommandHandlerTest {
   @Test
   @DisplayName("Refuses a depth beyond the configured maximum")
   void refusesADepthBeyondTheMaximum() {
-    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_GUI_MAX_DEPTH, "4");
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.GUI_MAX_DEPTH, "4");
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
@@ -156,7 +174,7 @@ class GuiStateCommandHandlerTest {
   @Test
   @DisplayName("Refuses a widget count beyond the configured maximum")
   void refusesAWidgetCountBeyondTheMaximum() {
-    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_GUI_MAX_WIDGETS, "50");
+    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.GUI_MAX_WIDGETS, "50");
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,

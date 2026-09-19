@@ -54,6 +54,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.WidgetResolver;
 import java.util.ArrayList;
 import java.util.List;
@@ -366,14 +367,28 @@ public final class InputRouter {
     if (!environment.playerAvailable()) {
       return InputPlan.refusedWith(ApiError.playerUnavailable());
     }
-    double yawDelta = action.yawDegrees();
-    double pitchDelta = action.pitchDegrees();
+    if (action.looksAtBlock()) {
+      PositionSnapshot eyePosition = environment.playerEyePosition();
+      return turnTowards(
+          CameraTurn.yawDegreesTowards(eyePosition, action.lookAt()),
+          CameraTurn.pitchDegreesTowards(eyePosition, action.lookAt()),
+          environment);
+    }
     if (action.mode() == MoveMode.ABSOLUTE) {
-      yawDelta = CameraTurn.normalizedDegrees(action.yawDegrees() - environment.playerYawDegrees());
-      pitchDelta =
-          CameraTurn.clampedPitchDegrees(action.pitchDegrees()) - environment.playerPitchDegrees();
+      return turnTowards(action.yawDegrees(), action.pitchDegrees(), environment);
     }
 
+    return turnBy(action.yawDegrees(), action.pitchDegrees());
+  }
+
+  private static InputPlan turnTowards(
+      double yawDegrees, double pitchDegrees, InputEnvironment environment) {
+    return turnBy(
+        CameraTurn.normalizedDegrees(yawDegrees - environment.playerYawDegrees()),
+        CameraTurn.clampedPitchDegrees(pitchDegrees) - environment.playerPitchDegrees());
+  }
+
+  private static InputPlan turnBy(double yawDelta, double pitchDelta) {
     return InputPlan.of(
         new InputDelivery.TurnPlayer(
             CameraTurn.turnUnitsForDegrees(yawDelta), CameraTurn.turnUnitsForDegrees(pitchDelta)));

@@ -1,0 +1,150 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+
+public record Until(Parameters condition) {
+
+  public static final String NO_SCREEN = "none";
+
+  private static final String SEQUENCE_ABOVE = "sequenceAbove";
+  private static final String SCREEN = "screen";
+  private static final String WORLD_LOADED = "worldLoaded";
+  private static final String PLAYER_AVAILABLE = "playerAvailable";
+  private static final String POSITION_WITHIN = "positionWithin";
+  private static final String HEALTH_AT_LEAST = "healthAtLeast";
+  private static final String WIDGET_PRESENT = "widgetPresent";
+  private static final String EVENT_RECEIVED = "eventReceived";
+  private static final String DIMENSION = "dimension";
+  private static final String HOTBAR_SLOT = "hotbarSlot";
+  private static final String TARGET_BLOCK = "targetBlock";
+  private static final String DAY_TIME_WITHIN = "dayTimeWithin";
+  private static final String ITEM_IN_SLOT = "itemInSlot";
+  private static final String TICKS_ELAPSED = "ticksElapsed";
+  private static final String SETTLED = "settled";
+
+  public Until {
+    if (condition == null || condition.names().size() != 1) {
+      throw new IllegalArgumentException("A wait condition names exactly one condition.");
+    }
+  }
+
+  public static Until screen(String screenId) {
+    return new Until(Parameters.of(SCREEN, screenId));
+  }
+
+  public static Until noScreen() {
+    return screen(NO_SCREEN);
+  }
+
+  public static Until sequenceAbove(long sequence) {
+    return new Until(Parameters.of().with(SEQUENCE_ABOVE, sequence));
+  }
+
+  public static Until worldLoaded(boolean loaded) {
+    return new Until(Parameters.of().with(WORLD_LOADED, loaded));
+  }
+
+  public static Until playerAvailable(boolean available) {
+    return new Until(Parameters.of().with(PLAYER_AVAILABLE, available));
+  }
+
+  public static Until positionWithin(double x, double y, double z, double radius) {
+    return new Until(
+        Parameters.of()
+            .with(
+                POSITION_WITHIN,
+                Parameters.of().with("x", x).with("y", y).with("z", z).with("radius", radius)));
+  }
+
+  public static Until healthAtLeast(double health) {
+    return new Until(Parameters.of().with(HEALTH_AT_LEAST, health));
+  }
+
+  public static Until widgetPresent(By locator) {
+    if (!(locator instanceof By.ByText) && !(locator instanceof By.ByTranslationKey)) {
+      throw new IllegalArgumentException(
+          "A " + WIDGET_PRESENT + " condition needs a text or translation key locator.");
+    }
+
+    return new Until(Parameters.of().with(WIDGET_PRESENT, locator.asTarget()));
+  }
+
+  public static Until eventReceived(String event) {
+    return new Until(Parameters.of(EVENT_RECEIVED, event));
+  }
+
+  public static Until dimension(String dimensionId) {
+    return new Until(Parameters.of(DIMENSION, dimensionId));
+  }
+
+  public static Until hotbarSlot(int slot) {
+    return new Until(Parameters.of().with(HOTBAR_SLOT, slot));
+  }
+
+  public static Until targetBlock(String blockId) {
+    return new Until(Parameters.of().with(TARGET_BLOCK, Parameters.of("id", blockId)));
+  }
+
+  public static Until targetBlockAt(int x, int y, int z) {
+    return new Until(
+        Parameters.of()
+            .with(
+                TARGET_BLOCK,
+                Parameters.of()
+                    .with("position", Parameters.of().with("x", x).with("y", y).with("z", z))));
+  }
+
+  public static Until dayTimeWithin(long fromTick, long toTick) {
+    return new Until(
+        Parameters.of()
+            .with(DAY_TIME_WITHIN, Parameters.of().with("from", fromTick).with("to", toTick)));
+  }
+
+  public static Until itemInSlot(int slot, String item) {
+    return new Until(
+        Parameters.of().with(ITEM_IN_SLOT, Parameters.of().with("slot", slot).with("item", item)));
+  }
+
+  public static Until itemInSlot(int slot, String item, int count) {
+    return new Until(
+        Parameters.of()
+            .with(
+                ITEM_IN_SLOT,
+                Parameters.of().with("slot", slot).with("item", item).with("count", count)));
+  }
+
+  public static Until ticksElapsed(long ticks) {
+    return new Until(Parameters.of().with(TICKS_ELAPSED, ticks));
+  }
+
+  public static Until settled(long ticks) {
+    return new Until(Parameters.of().with(SETTLED, Parameters.of().with("ticks", ticks)));
+  }
+
+  public String name() {
+    return this.condition.names().iterator().next();
+  }
+
+  public boolean countsFromTheRequest() {
+    return EVENT_RECEIVED.equals(this.name()) || TICKS_ELAPSED.equals(this.name());
+  }
+}

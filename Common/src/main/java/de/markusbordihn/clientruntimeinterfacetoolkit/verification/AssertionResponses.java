@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOutcome;
 import java.util.List;
 
@@ -32,7 +33,7 @@ public final class AssertionResponses {
   public static JsonObject passed(long sequence, List<ConditionOutcome> outcomes) {
     JsonObject result = new JsonObject();
     result.addProperty("passed", true);
-    result.addProperty("sequence", sequence);
+    result.addProperty(ResponseField.SEQUENCE.wireName(), sequence);
     result.add("conditions", conditions(outcomes));
 
     return result;
@@ -42,7 +43,7 @@ public final class AssertionResponses {
       long sequence, boolean requireAll, List<ConditionOutcome> outcomes) {
     JsonObject data = new JsonObject();
     data.addProperty("passed", false);
-    data.addProperty("sequence", sequence);
+    data.addProperty(ResponseField.SEQUENCE.wireName(), sequence);
     data.addProperty("requireAll", requireAll);
     data.add("conditions", conditions(outcomes));
 

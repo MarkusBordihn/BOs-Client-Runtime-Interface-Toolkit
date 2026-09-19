@@ -27,19 +27,27 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.StartupWindow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.BrowserAccessNotice;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionPaths;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionShutdownReason;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionShutdownFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileReader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
+import java.nio.file.Path;
 import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -51,12 +59,15 @@ public final class ClientRuntimeToolkitManager {
   private static final ControlOverlayState controlOverlayState = new ControlOverlayState();
 
   private static SessionDiscoveryFile discoveryFile;
+  private static SessionShutdownFile shutdownFile;
   private static Thread shutdownHook;
+  private static volatile SessionShutdownReason shutdownReason = SessionShutdownReason.GAME_STOP;
 
   private static volatile RuntimeTransport transport;
   private static volatile ToolkitServices services;
   private static volatile boolean pauseOnLostFocusDisabled;
   private static volatile MouseGrabPolicy mouseGrabPolicy = MouseGrabPolicy.VANILLA;
+  private static volatile StartupWindow startupWindow = StartupWindow.NONE;
 
   private ClientRuntimeToolkitManager() {}
 
@@ -64,7 +75,8 @@ public final class ClientRuntimeToolkitManager {
       FrameSource frameSource,
       ScreenInspector screenInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
-      GameCommandSender gameCommandSender) {
+      GameCommandSender gameCommandSender,
+      ClientShutdown clientShutdown) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
       return false;
@@ -76,6 +88,7 @@ public final class ClientRuntimeToolkitManager {
       return false;
     }
 
+    shutdownReason = SessionShutdownReason.GAME_STOP;
     mouseGrabPolicy = config.mouseGrabPolicy();
     log.info(
         "Runtime profile {} runs with control access {}, mouse grab policy {} and pause on lost"
@@ -86,15 +99,27 @@ public final class ClientRuntimeToolkitManager {
         config.disablePauseOnLostFocus());
 
     pauseOnLostFocusDisabled = config.disablePauseOnLostFocus();
+    startupWindow = StartupWindow.of(config);
     controlOverlayState.start(
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
 
     ToolkitServices startedServices =
         ToolkitServices.create(
-            config, frameSource, screenInspector, inputGatewayFactory, gameCommandSender);
+            config,
+            frameSource,
+            screenInspector,
+            inputGatewayFactory,
+            gameCommandSender,
+            recordingQuit(clientShutdown));
     SessionSecretService sessionSecretService = startedServices.sessionSecretService();
     services = startedServices;
 
+    Path toolkitDirectory = ConfigLoader.configDirectory();
+    SessionPaths sessionPaths =
+        new SessionPaths(
+            Constants.GAME_DIR,
+            toolkitDirectory,
+            toolkitDirectory.resolve(EvidenceWriter.DIRECTORY_NAME));
     RuntimeTransport startedTransport =
         new NettyRuntimeTransport(
             config,
@@ -103,6 +128,7 @@ public final class ClientRuntimeToolkitManager {
             startedServices.statusHandler(),
             startedServices.contractCatalog(),
             startedServices.originGrantService(),
+            evidenceFileReader(config, sessionPaths),
             startedServices.metrics(),
             ClientRuntimeToolkitManager::connectionMode,
             ClientRuntimeToolkitManager::sessionClosed);
@@ -116,8 +142,10 @@ public final class ClientRuntimeToolkitManager {
     }
 
     transport = startedTransport;
+    shutdownFile = new SessionShutdownFile(toolkitDirectory);
+    shutdownFile.clear();
     SessionDiscoveryFile startedDiscoveryFile =
-        new SessionDiscoveryFile(ConfigLoader.configDirectory());
+        new SessionDiscoveryFile(toolkitDirectory, sessionPaths);
     startedDiscoveryFile.removeIfStale();
     startedDiscoveryFile.write(startedTransport.boundPort(), sessionSecretService.current());
     sessionSecretService.onRotated(
@@ -153,6 +181,10 @@ public final class ClientRuntimeToolkitManager {
 
   public static MouseGrabPolicy mouseGrabPolicy() {
     return mouseGrabPolicy;
+  }
+
+  public static StartupWindow startupWindow() {
+    return startupWindow;
   }
 
   public static ControlOverlayFrame controlOverlayFrame(
@@ -196,6 +228,7 @@ public final class ClientRuntimeToolkitManager {
 
   public static synchronized void stop() {
     mouseGrabPolicy = MouseGrabPolicy.VANILLA;
+    startupWindow = StartupWindow.NONE;
     controlOverlayState.stop();
     if (transport == null) {
       return;
@@ -210,6 +243,8 @@ public final class ClientRuntimeToolkitManager {
     ToolkitServices stoppedServices = services;
     services = null;
     stoppedServices.stop();
+    shutdownFile.write(shutdownReason);
+    shutdownFile = null;
     removeShutdownHook();
   }
 
@@ -229,6 +264,26 @@ public final class ClientRuntimeToolkitManager {
     }
 
     return currentServices.connectionMode();
+  }
+
+  private static EvidenceFileReader evidenceFileReader(
+      ToolkitConfig config, SessionPaths sessionPaths) {
+    if (!config.evidenceEnabled()) {
+      return null;
+    }
+
+    return new EvidenceFileReader(sessionPaths.evidenceDirectory(), config.maxBinaryFrameBytes());
+  }
+
+  private static ClientShutdown recordingQuit(ClientShutdown clientShutdown) {
+    if (clientShutdown == null) {
+      return null;
+    }
+
+    return () -> {
+      shutdownReason = SessionShutdownReason.CLIENT_QUIT;
+      clientShutdown.stop();
+    };
   }
 
   private static void removeShutdownHook() {

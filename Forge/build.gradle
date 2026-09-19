@@ -141,6 +141,8 @@ jarJar.enable()
 
 tasks.jarJar {
   archiveClassifier = ''
+  // jarJar builds the distributed artifact next to jar and inherits nothing from it.
+  from project(":Common").sourceSets.testRunner.output
   manifest {
     attributes([
         "Specification-Title"     : "${project.mod_name}",
@@ -171,6 +173,9 @@ apply from: rootProject.file('gradle/client-smoke-test.gradle')
 jar {
   // The jarJar task produces the distributable artifact, it carries the embedded netty-codec-http.
   archiveClassifier = 'slim'
+  // The test runner is compiled in Common against a classpath without Minecraft, so only its output
+  // joins the jar; compiling it here would put the game back on its classpath.
+  from project(":Common").sourceSets.testRunner.output
   manifest {
     attributes([
         "Specification-Title"     : "${project.mod_name}",
@@ -186,6 +191,31 @@ jar {
 
 jar.finalizedBy('reobfJar')
 
+// The contract also ships inside the jar; this copy lets a code generator read it from a release
+// without downloading the mod.
+// A Copy task would claim all of build/libs as its output, and every task that reads a jar from
+// there - reobfJar, reobfJarJar, the publications - would then need an ordering rule against it.
+// Declaring the one file it writes keeps the destination and avoids all of them.
+tasks.register('contractArtifact') {
+  group = 'build'
+  description = 'Copies the API contract next to the built jar.'
+  File contract = project(":Common").file('src/main/resources/contract/api-v1.json')
+  Provider<RegularFile> target =
+      layout.buildDirectory.file("libs/${project.archivesBaseName}-${project.version}-api.json")
+  inputs.file(contract)
+  outputs.file(target)
+  doLast {
+    File artifact = target.get().asFile
+    artifact.parentFile.mkdirs()
+    java.nio.file.Files.copy(
+        contract.toPath(),
+        artifact.toPath(),
+        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+  }
+}
+
+assemble.dependsOn 'contractArtifact'
+
 publishing {
   publications {
     mavenJava(MavenPublication) {
@@ -193,6 +223,21 @@ publishing {
       artifactId project.archivesBaseName
       version project.version
       artifact tasks.jarJar
+      artifact(project(":Common").file('src/main/resources/contract/api-v1.json')) {
+        classifier = 'api'
+        extension = 'json'
+      }
+
+      // This publication lists artifacts instead of a component, so it carries no dependencies of
+      // its own. The game provides Gson, the test runner in the jar uses it, and a consuming test
+      // has to get it with the toolkit.
+      pom.withXml {
+        def dependency = asNode().appendNode('dependencies').appendNode('dependency')
+        dependency.appendNode('groupId', 'com.google.code.gson')
+        dependency.appendNode('artifactId', 'gson')
+        dependency.appendNode('version', gson_version)
+        dependency.appendNode('scope', 'runtime')
+      }
     }
   }
 }

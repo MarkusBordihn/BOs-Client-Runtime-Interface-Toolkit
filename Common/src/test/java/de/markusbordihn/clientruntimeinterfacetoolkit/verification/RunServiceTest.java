@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
@@ -269,7 +270,7 @@ class RunServiceTest {
   void runIsRefusedWhileEvidenceIsOff() {
     RunService disabled =
         new RunService(
-            ToolkitConfig.DEFAULT.with(ToolkitConfig.KEY_EVIDENCE_ENABLED, false),
+            ToolkitConfig.DEFAULT.with(ConfigKey.EVIDENCE_ENABLED, false),
             this.runtimeStateService,
             this.evidenceWriter,
             null);

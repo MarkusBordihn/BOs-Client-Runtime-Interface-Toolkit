@@ -48,7 +48,7 @@ import org.apache.logging.log4j.Logger;
 
 public final class AssertionService {
 
-  private static final String TASK_NAME = "assert.state";
+  private static final String TASK_NAME = AssertStateCommandHandler.COMMAND;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 

@@ -49,6 +49,7 @@ public final class WidgetResolver {
           snapshot,
           widget -> byText.text().equals(widget.text()),
           "text " + byText.text(),
+          byText.index(),
           requireEnabled);
     }
     if (target instanceof WidgetTarget.ByTranslationKey byTranslationKey) {
@@ -56,6 +57,7 @@ public final class WidgetResolver {
           snapshot,
           widget -> byTranslationKey.translationKey().equals(widget.translationKey()),
           "translationKey " + byTranslationKey.translationKey(),
+          byTranslationKey.index(),
           requireEnabled);
     }
     if (target instanceof WidgetTarget.BySlot bySlot) {
@@ -97,6 +99,7 @@ public final class WidgetResolver {
       GuiSnapshot snapshot,
       Predicate<WidgetDescriptor> matches,
       String description,
+      int index,
       boolean requireEnabled) {
     List<WidgetDescriptor> visible =
         snapshot.widgets().stream().filter(WidgetDescriptor::visible).filter(matches).toList();
@@ -109,6 +112,21 @@ public final class WidgetResolver {
         requireEnabled ? visible.stream().filter(WidgetDescriptor::enabled).toList() : visible;
     if (candidates.isEmpty()) {
       return WidgetMatch.refusedWith(DISABLED_WIDGET);
+    }
+    if (index != WidgetTarget.NO_INDEX) {
+      if (index >= candidates.size()) {
+        return WidgetMatch.refusedWith(
+            ApiError.invalidParams(
+                "Only "
+                    + candidates.size()
+                    + " widgets match "
+                    + description
+                    + ", so index "
+                    + index
+                    + " does not exist."));
+      }
+
+      return WidgetMatch.of(candidates.get(index));
     }
     if (candidates.size() > 1) {
       return WidgetMatch.refusedWith(

@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.security.LoopbackHostPolic
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileReader;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
@@ -71,6 +72,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
   private final ContractCatalog contractCatalog;
   private final OriginGrantService grantService;
   private final OriginPolicy originPolicy;
+  private final EvidenceFileReader evidenceFileReader;
   private final Metrics metrics;
   private final Supplier<ConnectionMode> connectionMode;
   private final Consumer<String> sessionClosed;
@@ -87,6 +89,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
       StatusHandler statusHandler,
       ContractCatalog contractCatalog,
       OriginGrantService grantService,
+      EvidenceFileReader evidenceFileReader,
       Metrics metrics,
       Supplier<ConnectionMode> connectionMode,
       Consumer<String> sessionClosed) {
@@ -98,6 +101,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
     this.contractCatalog = Objects.requireNonNull(contractCatalog, "contractCatalog");
     this.grantService = Objects.requireNonNull(grantService, "grantService");
     this.originPolicy = new OriginPolicy(config, grantService);
+    this.evidenceFileReader = evidenceFileReader;
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.connectionMode = Objects.requireNonNull(connectionMode, "connectionMode");
     this.sessionClosed = Objects.requireNonNull(sessionClosed, "sessionClosed");
@@ -140,6 +144,11 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
         HttpEndpointHandler.WEBSOCKET_PATH,
         HttpEndpointHandler.STATUS_PATH,
         HttpEndpointHandler.CONTRACT_PATH);
+    if (this.evidenceFileReader != null) {
+      log.info(
+          "Files of a finished run are readable below {}.",
+          HttpEndpointHandler.EVIDENCE_PATH_PREFIX);
+    }
   }
 
   @Override
@@ -197,6 +206,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   NettyRuntimeTransport.this.statusHandler,
                   NettyRuntimeTransport.this.contractCatalog,
                   NettyRuntimeTransport.this.authenticationHandler,
+                  NettyRuntimeTransport.this.evidenceFileReader,
                   NettyRuntimeTransport.this.connectionMode,
                   NettyRuntimeTransport.this.httpRateLimiter,
                   NettyRuntimeTransport.this.metrics))

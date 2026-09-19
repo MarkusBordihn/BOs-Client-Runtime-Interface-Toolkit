@@ -19,6 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+
 public final class CameraTurn {
 
   public static final double VANILLA_DEGREES_PER_TURN_UNIT = 0.15d;
@@ -46,5 +49,25 @@ public final class CameraTurn {
 
   public static double clampedPitchDegrees(double degrees) {
     return Math.max(MINIMUM_PITCH_DEGREES, Math.min(MAXIMUM_PITCH_DEGREES, degrees));
+  }
+
+  public static double yawDegreesTowards(
+      PositionSnapshot eyePosition, BlockPositionSnapshot block) {
+    double deltaX = blockCenter(block.x()) - eyePosition.x();
+    double deltaZ = blockCenter(block.z()) - eyePosition.z();
+    return Math.toDegrees(Math.atan2(deltaZ, deltaX)) - 90.0d;
+  }
+
+  public static double pitchDegreesTowards(
+      PositionSnapshot eyePosition, BlockPositionSnapshot block) {
+    double deltaX = blockCenter(block.x()) - eyePosition.x();
+    double deltaY = blockCenter(block.y()) - eyePosition.y();
+    double deltaZ = blockCenter(block.z()) - eyePosition.z();
+    double horizontalDistance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+    return -Math.toDegrees(Math.atan2(deltaY, horizontalDistance));
+  }
+
+  private static double blockCenter(int coordinate) {
+    return coordinate + 0.5d;
   }
 }

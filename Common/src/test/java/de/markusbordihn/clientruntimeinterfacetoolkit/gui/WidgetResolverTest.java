@@ -37,6 +37,10 @@ class WidgetResolverTest {
     return WidgetResolver.resolve(GuiFixtures.screen(), target, requireEnabled);
   }
 
+  private static WidgetTarget byText(String text) {
+    return new WidgetTarget.ByText(text, WidgetTarget.NO_INDEX);
+  }
+
   @Test
   @DisplayName("Resolves a widget by its identifier")
   void resolvesById() {
@@ -69,22 +73,37 @@ class WidgetResolverTest {
   @Test
   @DisplayName("Resolves a widget by its label")
   void resolvesByText() {
-    WidgetMatch match = resolve(new WidgetTarget.ByText(GuiFixtures.BUTTON_TEXT), true);
+    WidgetMatch match = resolve(byText(GuiFixtures.BUTTON_TEXT), true);
     Assertions.assertEquals(GuiFixtures.BUTTON_ID, match.target().id());
   }
 
   @Test
   @DisplayName("Refuses a label that more than one widget carries")
   void refusesAnAmbiguousText() {
-    WidgetMatch match = resolve(new WidgetTarget.ByText(GuiFixtures.AMBIGUOUS_TEXT), true);
+    WidgetMatch match = resolve(byText(GuiFixtures.AMBIGUOUS_TEXT), true);
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, match.refusal().code());
     Assertions.assertTrue(match.refusal().message().contains("w:4, w:5"));
   }
 
   @Test
+  @DisplayName("Picks one of several widgets with the same label by index")
+  void picksAnAmbiguousTextByIndex() {
+    WidgetMatch match = resolve(new WidgetTarget.ByText(GuiFixtures.AMBIGUOUS_TEXT, 1), true);
+    Assertions.assertEquals("w:5", match.target().id());
+  }
+
+  @Test
+  @DisplayName("Refuses an index beyond the matching widgets")
+  void refusesAnIndexBeyondTheMatches() {
+    WidgetMatch match = resolve(new WidgetTarget.ByText(GuiFixtures.AMBIGUOUS_TEXT, 2), true);
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, match.refusal().code());
+    Assertions.assertTrue(match.refusal().message().contains("index 2"));
+  }
+
+  @Test
   @DisplayName("Skips an invisible widget while matching a label")
   void skipsAnInvisibleWidget() {
-    WidgetMatch match = resolve(new WidgetTarget.ByText(GuiFixtures.HIDDEN_BUTTON_TEXT), true);
+    WidgetMatch match = resolve(byText(GuiFixtures.HIDDEN_BUTTON_TEXT), true);
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, match.refusal().code());
   }
 
@@ -92,7 +111,10 @@ class WidgetResolverTest {
   @DisplayName("Resolves a widget by its translation key")
   void resolvesByTranslationKey() {
     WidgetMatch match =
-        resolve(new WidgetTarget.ByTranslationKey(GuiFixtures.BUTTON_TRANSLATION_KEY), true);
+        resolve(
+            new WidgetTarget.ByTranslationKey(
+                GuiFixtures.BUTTON_TRANSLATION_KEY, WidgetTarget.NO_INDEX),
+            true);
     Assertions.assertEquals(GuiFixtures.BUTTON_ID, match.target().id());
   }
 

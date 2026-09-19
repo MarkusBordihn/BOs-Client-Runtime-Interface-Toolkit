@@ -22,6 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
+import java.util.List;
 import java.util.Objects;
 
 public final class ContractCatalog {
@@ -51,5 +54,24 @@ public final class ContractCatalog {
     }
 
     return current.deepCopy();
+  }
+
+  public JsonObject document(String capabilityId) {
+    if (capabilityId == null) {
+      return this.document();
+    }
+
+    Capability capability = this.capabilityRegistry.all().get(capabilityId);
+    if (capability == null) {
+      throw new IllegalArgumentException(
+          "This client does not offer the capability " + capabilityId + ".");
+    }
+
+    List<CommandDescriptor> commands =
+        this.commandDispatcher.describe().stream()
+            .filter(descriptor -> capability.equals(descriptor.capability()))
+            .toList();
+
+    return ContractResponses.contract(commands, List.of(capability));
   }
 }

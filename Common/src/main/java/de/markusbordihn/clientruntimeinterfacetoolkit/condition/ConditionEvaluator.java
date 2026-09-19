@@ -32,7 +32,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapsh
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.ArrayList;
@@ -94,7 +93,7 @@ public final class ConditionEvaluator {
       return new ConditionOutcome(
           WaitConditionField.SCREEN.wireName(),
           screenIs.id(),
-          describeScreen(snapshot.screen()),
+          StateCondition.ScreenIs.describe(snapshot.screen()),
           matched);
     }
     if (condition instanceof StateCondition.WorldLoaded worldLoaded) {
@@ -196,10 +195,6 @@ public final class ConditionEvaluator {
     throw new IllegalStateException("Unknown condition: " + condition);
   }
 
-  private static String describeScreen(ScreenSnapshot screen) {
-    return screen.open() ? screen.id() : StateCondition.NO_SCREEN;
-  }
-
   private static String describePosition(PositionSnapshot position) {
     return String.format(Locale.ROOT, "%.2f %.2f %.2f", position.x(), position.y(), position.z());
   }
@@ -258,7 +253,7 @@ public final class ConditionEvaluator {
       return snapshot.sequence() > sequenceAbove.sequence();
     }
     if (condition instanceof StateCondition.ScreenIs screenIs) {
-      return screenMatches(screenIs, snapshot.screen());
+      return screenIs.matches(snapshot.screen());
     }
     if (condition instanceof StateCondition.WorldLoaded worldLoaded) {
       return snapshot.connectionMode().hasWorld() == worldLoaded.loaded();
@@ -382,14 +377,6 @@ public final class ConditionEvaluator {
     }
 
     return stack.item() + " with count " + stack.count();
-  }
-
-  private static boolean screenMatches(StateCondition.ScreenIs screenIs, ScreenSnapshot screen) {
-    if (screenIs.expectsClosedScreen()) {
-      return !screen.open();
-    }
-
-    return screen.open() && screenIs.id().equals(screen.id());
   }
 
   private static boolean within(

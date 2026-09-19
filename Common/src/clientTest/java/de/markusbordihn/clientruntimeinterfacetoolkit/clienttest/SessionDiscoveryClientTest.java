@@ -20,39 +20,67 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
 import java.net.Socket;
+import java.net.SocketException;
 import java.nio.file.Files;
+import java.util.Collections;
+import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class SessionDiscoveryClientTest {
+
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private static final String EXPECTED_LOADER_PROPERTY = "clientruntime.expectedLoader";
   private static final String EXPECTED_MINECRAFT_VERSION_PROPERTY =
       "clientruntime.expectedMinecraftVersion";
+  private static final int CONNECT_TIMEOUT_MILLIS = 2000;
 
-  private RunningClient client;
+  private static Optional<InetAddress> nonLoopbackAddress() {
+    try {
+      return Collections.list(NetworkInterface.getNetworkInterfaces()).stream()
+          .filter(SessionDiscoveryClientTest::isUsable)
+          .flatMap(
+              networkInterface -> Collections.list(networkInterface.getInetAddresses()).stream())
+          .filter(address -> !address.isLoopbackAddress() && address.getAddress().length == 4)
+          .findFirst();
+    } catch (SocketException e) {
+      return Optional.empty();
+    }
+  }
 
-  @BeforeEach
-  void requireRunningClient() {
-    this.client = RunningClient.required();
+  private static boolean isUsable(NetworkInterface networkInterface) {
+    try {
+      return networkInterface.isUp() && !networkInterface.isLoopback();
+    } catch (SocketException e) {
+      return false;
+    }
   }
 
   @Test
   @DisplayName("TC-001 The session file describes a live client process")
   void sessionFileDescribesLiveProcess() {
-    Assertions.assertTrue(Files.isRegularFile(RunningClient.sessionFile().orElseThrow()));
-    Assertions.assertEquals(SessionDiscoveryFile.SCHEMA_VERSION, this.client.schemaVersion());
-    Assertions.assertTrue(ProcessHandle.of(this.client.processId()).orElseThrow().isAlive());
-    Assertions.assertTrue(this.client.port() > 0);
-    Assertions.assertFalse(this.client.secret().isBlank());
-    Assertions.assertFalse(this.client.loader().isBlank());
+    SessionFile session = CLIENT.session();
+
+    Assertions.assertTrue(
+        Files.isRegularFile(SessionDiscovery.fromSystemProperty().orElseThrow().sessionFile()));
+    Assertions.assertEquals(SessionDiscoveryFile.SCHEMA_VERSION, session.schemaVersion());
+    Assertions.assertTrue(ProcessHandle.of(session.processId()).orElseThrow().isAlive());
+    Assertions.assertTrue(session.port() > 0);
+    Assertions.assertFalse(session.secret().isBlank());
+    Assertions.assertFalse(session.loader().isBlank());
   }
 
   @Test
@@ -65,10 +93,12 @@ class SessionDiscoveryClientTest {
         expectedLoader.isEmpty() || expectedMinecraftVersion.isEmpty(),
         "Only the Gradle client smoke test knows which loader and Minecraft version it started.");
 
-    Assertions.assertEquals(expectedLoader, this.client.loader());
-    Assertions.assertEquals(expectedMinecraftVersion, this.client.minecraftVersion());
-    Assertions.assertFalse(this.client.toolkitVersion().isBlank());
-    Assertions.assertNotEquals("unknown", this.client.toolkitVersion());
+    SessionFile session = CLIENT.session();
+
+    Assertions.assertEquals(expectedLoader, session.loader());
+    Assertions.assertEquals(expectedMinecraftVersion, session.minecraftVersion());
+    Assertions.assertFalse(session.toolkitVersion().isBlank());
+    Assertions.assertNotEquals("unknown", session.toolkitVersion());
   }
 
   @Test
@@ -76,8 +106,8 @@ class SessionDiscoveryClientTest {
   void loopbackConnectionIsAccepted() throws IOException {
     try (Socket socket = new Socket()) {
       socket.connect(
-          new InetSocketAddress(InetAddress.getLoopbackAddress(), this.client.port()),
-          RunningClient.CONNECT_TIMEOUT_MILLIS);
+          new InetSocketAddress(InetAddress.getLoopbackAddress(), CLIENT.session().port()),
+          CONNECT_TIMEOUT_MILLIS);
 
       Assertions.assertTrue(socket.isConnected());
     }
@@ -86,7 +116,7 @@ class SessionDiscoveryClientTest {
   @Test
   @DisplayName("TC-002 The runtime interface refuses a connection to the machine address")
   void connectionToMachineAddressIsRefused() throws IOException {
-    InetAddress machineAddress = RunningClient.nonLoopbackAddress().orElse(null);
+    InetAddress machineAddress = nonLoopbackAddress().orElse(null);
     Assumptions.assumeTrue(
         machineAddress != null,
         "This machine has no non-loopback IPv4 address to verify the loopback bind against.");
@@ -96,8 +126,8 @@ class SessionDiscoveryClientTest {
           IOException.class,
           () ->
               socket.connect(
-                  new InetSocketAddress(machineAddress, this.client.port()),
-                  RunningClient.CONNECT_TIMEOUT_MILLIS));
+                  new InetSocketAddress(machineAddress, CLIENT.session().port()),
+                  CONNECT_TIMEOUT_MILLIS));
     }
   }
 }

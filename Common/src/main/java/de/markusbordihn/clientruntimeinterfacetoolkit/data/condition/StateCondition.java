@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSn
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import java.util.Objects;
 import java.util.Set;
 
@@ -51,8 +52,20 @@ public sealed interface StateCondition {
       Objects.requireNonNull(id, "id");
     }
 
+    public static String describe(ScreenSnapshot screen) {
+      return screen.open() ? screen.id() : NO_SCREEN;
+    }
+
     public boolean expectsClosedScreen() {
       return NO_SCREEN.equals(this.id);
+    }
+
+    public boolean matches(ScreenSnapshot screen) {
+      if (this.expectsClosedScreen()) {
+        return !screen.open();
+      }
+
+      return screen.open() && this.id.equals(screen.id());
     }
   }
 

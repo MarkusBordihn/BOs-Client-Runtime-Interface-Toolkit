@@ -1,5 +1,6 @@
 {
   "apiVersion": "1",
+  "stability": "stable",
   "commands": [
     {
       "command": "assert.state",
@@ -78,13 +79,14 @@
     },
     {
       "command": "camera.look",
-      "summary": "Turns the camera to or by the given angles. The turn happens in one tick and cannot be spread over several.",
+      "summary": "Turns the camera to or by the given angles. The turn happens in one tick and cannot be spread over several. lookAt with x, y and z turns towards the center of that block instead and rules out mode, yaw and pitch.",
       "capability": "camera.look",
       "capabilityVersion": "1.0",
       "params": [
         {"name": "mode", "type": "string", "allowedValues": ["absolute", "relative"]},
         {"name": "yaw", "type": "number"},
-        {"name": "pitch", "type": "number"}
+        {"name": "pitch", "type": "number"},
+        {"name": "lookAt", "type": "object"}
       ],
       "result": [
         {"name": "actionId", "type": "string", "required": true},
@@ -122,6 +124,20 @@
       ]
     },
     {
+      "command": "client.quit",
+      "summary": "Stops the client the way its quit button does, once this answer has left the client. The toolkit writes shutdown.json next to the discovery file while it stops, so a runner tells an ordinary quit from a client that crashed or was killed.",
+      "capability": "client.lifecycle",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {"name": "stopping", "type": "boolean", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "QUEUE_FULL", "RATE_LIMITED",
+        "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
       "command": "command.run",
       "summary": "Sends a game command as the local player. A true sent means the command left the client, never that the server accepted or executed it.",
       "capability": "command.run",
@@ -143,13 +159,15 @@
     },
     {
       "command": "contract.get",
-      "summary": "Describes every command, event, error code and capability this client exposes. The same description ships as contract/api-v1.json inside the mod jar, so a consumer can generate against it without a running client. A described field carries required and nullable only where they are true; an absent flag is false.",
+      "summary": "Describes every command, event, error code and capability this client exposes. The same description ships as contract/api-v1.json inside the mod jar, so a consumer can generate against it without a running client. A described field carries required and nullable only where they are true; an absent flag is false. Naming a capability keeps its commands and drops every other one, so a generator for one area reads one area.",
       "capability": "contract",
       "capabilityVersion": "1.0",
-      "params": [],
+      "params": [
+        {"name": "capability", "type": "string"}
+      ],
       "result": [
         {"name": "apiVersion", "type": "string", "required": true},
-        {"name": "toolkitVersion", "type": "string", "required": true},
+        {"name": "stability", "type": "string", "required": true},
         {"name": "commands", "type": "array", "itemType": "object", "required": true},
         {
           "name": "events", "type": "array", "itemType": "object", "shape": "event",
@@ -164,8 +182,8 @@
         {"name": "stateSections", "type": "object", "required": true}
       ],
       "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
+        "UNAUTHORIZED", "UNKNOWN_COMMAND"
       ]
     },
     {
@@ -309,7 +327,7 @@
     },
     {
       "command": "gui.click",
-      "summary": "Clicks a widget or container slot of the open screen. The id from state.gui.get is the only target that stays unique when several widgets carry the same text; an ambiguous match answers with the ids it found.",
+      "summary": "Clicks a widget or container slot of the open screen. The id from state.gui.get is the only target that stays unique when several widgets carry the same text; an ambiguous match answers with the ids it found. index picks one of them by their order in state.gui.get and needs text or translationKey. expectScreen names the screen the click has to lead to, none the closed screen; another screen answers ASSERTION_FAILED instead of a result.",
       "capability": "gui.interact",
       "capabilityVersion": "1.0",
       "params": [
@@ -317,11 +335,13 @@
         {"name": "id", "type": "string"},
         {"name": "text", "type": "string"},
         {"name": "translationKey", "type": "string"},
+        {"name": "index", "type": "integer"},
         {"name": "slot", "type": "integer"},
         {"name": "x", "type": "number"},
         {"name": "y", "type": "number"},
         {"name": "button", "type": "string", "allowedValues": ["left", "right", "middle"]},
-        {"name": "waitTicks", "type": "integer"}
+        {"name": "waitTicks", "type": "integer"},
+        {"name": "expectScreen", "type": "string"}
       ],
       "result": [
         {"name": "actionId", "type": "string", "required": true},
@@ -338,8 +358,8 @@
         }
       ],
       "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
+        "ASSERTION_FAILED", "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED",
+        "QUEUE_FULL", "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
       ]
     },
     {
@@ -369,7 +389,7 @@
     },
     {
       "command": "gui.hover",
-      "summary": "Moves the virtual cursor onto a widget or slot.",
+      "summary": "Moves the virtual cursor onto a widget or slot. index picks one of several widgets sharing the same text or translationKey.",
       "capability": "gui.interact",
       "capabilityVersion": "1.0",
       "params": [
@@ -377,6 +397,7 @@
         {"name": "id", "type": "string"},
         {"name": "text", "type": "string"},
         {"name": "translationKey", "type": "string"},
+        {"name": "index", "type": "integer"},
         {"name": "slot", "type": "integer"},
         {"name": "x", "type": "number"},
         {"name": "y", "type": "number"}
@@ -402,7 +423,7 @@
     },
     {
       "command": "gui.type",
-      "summary": "Types text into an edit box of the open screen.",
+      "summary": "Types text into an edit box of the open screen. index picks one of several edit boxes sharing the same translationKey.",
       "capability": "gui.interact",
       "capabilityVersion": "1.0",
       "params": [
@@ -410,6 +431,7 @@
         {"name": "target", "type": "object"},
         {"name": "id", "type": "string"},
         {"name": "translationKey", "type": "string"},
+        {"name": "index", "type": "integer"},
         {"name": "slot", "type": "integer"},
         {"name": "x", "type": "number"},
         {"name": "y", "type": "number"},
@@ -437,7 +459,7 @@
     },
     {
       "command": "input.key",
-      "summary": "Presses, releases or taps a key or a client key binding. A binding answers the key it resolved to and, in keySharedWith, every other binding on that same key.",
+      "summary": "Presses, releases or taps a key or a client key binding. Only a binding answers the key it resolved to and, in keySharedWith, every other binding on that key.",
       "capability": "input.key",
       "capabilityVersion": "1.0",
       "params": [
@@ -455,8 +477,8 @@
         {"name": "accepted", "type": "boolean", "required": true},
         {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
         {"name": "sequenceAfter", "type": "integer", "required": true},
-        {"name": "key", "type": "string", "required": true},
-        {"name": "keySharedWith", "type": "array", "itemType": "string", "required": true}
+        {"name": "key", "type": "string"},
+        {"name": "keySharedWith", "type": "array", "itemType": "string"}
       ],
       "errors": [
         "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
@@ -657,7 +679,7 @@
     },
     {
       "command": "run.end",
-      "summary": "Ends the test run. Every status except PASS writes an evidence bundle, and keepEvidence writes one for a passing run as well. The answer names the bundle relative to the game directory.",
+      "summary": "Ends the test run. Every status except PASS writes an evidence bundle, and keepEvidence writes one for a passing run as well. The answer names the bundle relative to the game directory; its last segment addresses the same bundle under GET /api/v1/evidence/, which reads a file of it without a shared file system.",
       "capability": "run",
       "capabilityVersion": "1.0",
       "params": [
@@ -724,7 +746,7 @@
     },
     {
       "command": "state.gui.get",
-      "summary": "Lists the widgets and container slots of the open screen. The id of a widget is its path in the screen and addresses it unambiguously, the className is fully qualified and therefore names the mod a widget comes from.",
+      "summary": "Lists the widgets and container slots of the open screen. The id of a widget is its path in the screen and addresses it unambiguously, the className is fully qualified and therefore names the mod a widget comes from. clipped marks a widget scrolled out of its list, which is listed but cannot be clicked.",
       "capability": "state.gui",
       "capabilityVersion": "1.0",
       "params": [
@@ -923,7 +945,7 @@
     },
     {
       "command": "wait.until",
-      "summary": "Waits until the given conditions hold or time runs out. Exactly one of all and any is required, and every entry names exactly one condition. With include the answer carries the state the wait matched on. ticksElapsed counts from the request, settled holds once the screen stopped changing for that many ticks and no injected action is still queued, dayTimeWithin takes day time ticks from 0 to 23999 and may wrap around midnight, and itemInSlot reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the inventory.",
+      "summary": "Waits until the given conditions hold or time runs out. Exactly one of all and any is required, and every entry names exactly one condition. With include the answer carries the state the wait matched on. ticksElapsed counts from the request, settled holds once the screen stopped changing for that many ticks and no injected action is still queued, dayTimeWithin takes day time ticks from 0 to 23999 and may wrap around midnight, and itemInSlot reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the inventory. timeoutMillis may not exceed maxWaitTimeoutMillis of the status limits and defaults to it; a longer wait is repeated by the caller.",
       "capability": "wait",
       "capabilityVersion": "1.0",
       "params": [
@@ -991,6 +1013,10 @@
     },
     {
       "id": "capture.screenshot", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "client.lifecycle", "version": "1.0", "stability": "stable", "environment": "ANY",
       "scope": "SELF"
     },
     {
@@ -1248,6 +1274,7 @@
       {"name": "visible", "type": "boolean", "required": true},
       {"name": "focused", "type": "boolean", "required": true},
       {"name": "hovered", "type": "boolean", "required": true},
+      {"name": "clipped", "type": "boolean", "required": true},
       {"name": "value", "type": "string", "required": true, "nullable": true}
     ],
     "guiSlot": [
@@ -1279,7 +1306,8 @@
     ],
     "limits": [
       {"name": "maxTextFrameBytes", "type": "integer", "required": true},
-      {"name": "maxBinaryFrameBytes", "type": "integer", "required": true}
+      {"name": "maxBinaryFrameBytes", "type": "integer", "required": true},
+      {"name": "maxWaitTimeoutMillis", "type": "integer", "required": true}
     ],
     "grantedOrigin": [
       {"name": "origin", "type": "string", "required": true},
@@ -1295,7 +1323,9 @@
         "name": "transfer", "type": "string", "required": true,
         "allowedValues": ["binary", "base64"]
       },
-      {"name": "byteCount", "type": "integer", "required": true}
+      {"name": "byteCount", "type": "integer", "required": true},
+      {"name": "base64", "type": "string"},
+      {"name": "frameId", "type": "string"}
     ],
     "captureWindow": [
       {"name": "width", "type": "integer", "required": true},

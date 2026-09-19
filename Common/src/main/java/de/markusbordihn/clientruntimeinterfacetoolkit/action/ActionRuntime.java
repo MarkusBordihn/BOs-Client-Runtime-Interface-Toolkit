@@ -22,12 +22,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOutcome;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
@@ -43,6 +47,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputRouter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertionResponses;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -106,6 +111,36 @@ public final class ActionRuntime {
     }
 
     return 0;
+  }
+
+  private static String expectedScreen(ClientAction action) {
+    if (action instanceof GuiClickAction guiClick) {
+      return guiClick.expectedScreen();
+    }
+
+    return GuiClickAction.NO_EXPECTED_SCREEN;
+  }
+
+  private static CommandResult result(ExecutedAction executed, RuntimeSnapshot published) {
+    if (executed.expectedScreen().isEmpty()) {
+      return CommandResult.ok(response(executed, published));
+    }
+
+    StateCondition.ScreenIs expectation = new StateCondition.ScreenIs(executed.expectedScreen());
+    if (expectation.matches(published.screen())) {
+      return CommandResult.ok(response(executed, published));
+    }
+
+    return CommandResult.failed(
+        AssertionResponses.failed(
+            published.sequence(),
+            true,
+            List.of(
+                new ConditionOutcome(
+                    WaitConditionField.SCREEN.wireName(),
+                    expectation.id(),
+                    StateCondition.ScreenIs.describe(published.screen()),
+                    false))));
   }
 
   private static JsonObject response(ExecutedAction executed, RuntimeSnapshot published) {
@@ -213,7 +248,7 @@ public final class ActionRuntime {
       if (executed.readyAtToolkitTick() > this.toolkitTick) {
         continue;
       }
-      executed.future().complete(CommandResult.ok(response(executed, published)));
+      executed.future().complete(result(executed, published));
       executedActions.remove();
     }
   }
@@ -272,6 +307,7 @@ public final class ActionRuntime {
             plan.target(),
             resolvedKeyName(action),
             keyBinding == null ? List.of() : keyBinding.sharedWith(),
+            expectedScreen(action),
             pending.future()));
   }
 
@@ -329,5 +365,6 @@ public final class ActionRuntime {
       GuiTarget target,
       String resolvedKeyName,
       List<String> keySharedWith,
+      String expectedScreen,
       CompletableFuture<CommandResult> future) {}
 }
