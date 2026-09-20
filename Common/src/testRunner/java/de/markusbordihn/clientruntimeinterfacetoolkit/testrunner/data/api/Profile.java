@@ -23,11 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record Profile(
-    String name,
-    String uuid,
-    SkinTexture skin,
-    CapeTexture cape,
-    Optional<Boolean> pending) {
+    String name, String uuid, SkinTexture skin, CapeTexture cape, Optional<Boolean> pending) {
 
   public static Profile from(JsonValue value) {
     return new Profile(

@@ -29,9 +29,10 @@ public record InputPlan(
     List<HeldInput> holds,
     CursorSnapshot cursor,
     GuiTarget target,
+    CameraTurnSchedule turn,
     ApiError refusal) {
 
-  public static final InputPlan EMPTY = new InputPlan(List.of(), List.of(), null, null, null);
+  public static final InputPlan EMPTY = new InputPlan(List.of(), List.of(), null, null, null, null);
 
   public InputPlan {
     deliveries = List.copyOf(deliveries);
@@ -39,15 +40,15 @@ public record InputPlan(
   }
 
   public static InputPlan of(InputDelivery... deliveries) {
-    return new InputPlan(List.of(deliveries), List.of(), null, null, null);
+    return new InputPlan(List.of(deliveries), List.of(), null, null, null, null);
   }
 
   public static InputPlan of(List<InputDelivery> deliveries) {
-    return new InputPlan(deliveries, List.of(), null, null, null);
+    return new InputPlan(deliveries, List.of(), null, null, null, null);
   }
 
   public static InputPlan refusedWith(ApiError refusal) {
-    return new InputPlan(List.of(), List.of(), null, null, refusal);
+    return new InputPlan(List.of(), List.of(), null, null, null, refusal);
   }
 
   public boolean isRefused() {
@@ -55,14 +56,18 @@ public record InputPlan(
   }
 
   public InputPlan withHolds(List<HeldInput> holds) {
-    return new InputPlan(this.deliveries, holds, this.cursor, this.target, this.refusal);
+    return new InputPlan(this.deliveries, holds, this.cursor, this.target, this.turn, this.refusal);
   }
 
   public InputPlan withCursor(CursorSnapshot cursor) {
-    return new InputPlan(this.deliveries, this.holds, cursor, this.target, this.refusal);
+    return new InputPlan(this.deliveries, this.holds, cursor, this.target, this.turn, this.refusal);
   }
 
   public InputPlan withTarget(GuiTarget target) {
-    return new InputPlan(this.deliveries, this.holds, this.cursor, target, this.refusal);
+    return new InputPlan(this.deliveries, this.holds, this.cursor, target, this.turn, this.refusal);
+  }
+
+  public InputPlan withTurn(CameraTurnSchedule turn) {
+    return new InputPlan(this.deliveries, this.holds, this.cursor, this.target, turn, this.refusal);
   }
 }

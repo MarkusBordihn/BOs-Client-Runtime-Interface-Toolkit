@@ -39,6 +39,8 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -56,6 +58,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputActio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
@@ -64,7 +67,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
@@ -77,8 +81,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRun
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
@@ -251,8 +259,14 @@ public final class CommandContracts {
               GuiStateCommandHandler.COMMAND,
               "Lists the widgets and container slots of the open screen. The id of a widget is its"
                   + " path in the screen and addresses it unambiguously, the className is fully"
-                  + " qualified and therefore names the mod a widget comes from. clipped marks a"
-                  + " widget scrolled out of its list, which is listed but cannot be clicked.")
+                  + " qualified and therefore names the mod a widget comes from. textWidth is the"
+                  + " width of the label in GUI pixels as the client font measures it, so a label"
+                  + " wider than the bounds overflows; a list entry reports 0, its text is the"
+                  + " narration and not a drawn label. clipped marks a widget outside an enclosing"
+                  + " scroll list or outside the GUI area of the last drawn frame, which is listed"
+                  + " but cannot be clicked; it catches neither a widget behind a modal overlay nor"
+                  + " one a screen clips itself. frameObserved is false until the first screen was"
+                  + " drawn, where clipped rests on the list alone.")
           .withParams(
               of("includeInvisible", BOOLEAN).optional(),
               of("maxDepth", INTEGER).optional(),
@@ -262,6 +276,7 @@ public final class CommandContracts {
               of(ResponseField.AVAILABLE, BOOLEAN),
               of(ResponseField.SCOPE, STRING),
               of(ResponseField.TRUNCATED, BOOLEAN),
+              of("frameObserved", BOOLEAN),
               object("screen", ShapeName.SCREEN),
               arrayOf("widgets", ShapeName.GUI_WIDGET),
               arrayOf("slots", ShapeName.GUI_SLOT))
@@ -269,12 +284,20 @@ public final class CommandContracts {
 
   public static final CommandContract CAPTURE_SCREENSHOT =
       CommandContract.of(
-              ScreenshotCommandHandler.COMMAND, "Captures the current frame as an image.")
+              ScreenshotCommandHandler.COMMAND,
+              "Captures the current frame as an image. crop cuts a region out of the frame and is"
+                  + " read in the space of the request, so GUI pixels unless space is window;"
+                  + " maxWidth then scales the cut region. transfer=file stores the image in"
+                  + " evidence/captures next to the run bundles, answers with its path below the"
+                  + " game directory and a url for GET /api/v1/evidence, and needs evidence to be"
+                  + " enabled. Such a file never joins the bundle of a running run and the newest"
+                  + " 200 of them are kept.")
           .withParams(
               of("space", STRING).optional().allowing(CoordinateSpace.class),
               of("maxWidth", INTEGER).optional(),
               of("format", STRING).optional().allowing("png", "jpeg", "auto"),
-              of("transfer", STRING).optional().allowing("binary", "base64"))
+              of("transfer", STRING).optional().allowing("binary", "base64", "file"),
+              object("crop", ShapeName.CAPTURE_CROP).optional())
           .withResult(
               of(ResponseField.SEQUENCE, INTEGER),
               of(ResponseField.GAME_TICK, INTEGER).orNull(),
@@ -287,10 +310,13 @@ public final class CommandContracts {
   public static final CommandContract EVENTS_SUBSCRIBE =
       CommandContract.of(
               EventSubscribeCommandHandler.COMMAND,
-              "Subscribes the session to event families or single event names.")
+              "Subscribes the session to event families or single event names. The companion"
+                  + " family is not part of this selection, it is subscribed with "
+                  + CompanionSubscribeCommandHandler.COMMAND
+                  + ".")
           .withParams(
-              array("families", STRING).optional().allowing(EventFamily.class),
-              array("events", STRING).optional().allowing(EventName.class))
+              array("families", STRING).optional().allowing(EventFamily.SUBSCRIBABLE),
+              array("events", STRING).optional().allowing(EventName.SUBSCRIBABLE))
           .withResult(
               array("subscribed", STRING), array("events", STRING), of("queueCapacity", INTEGER))
           .withErrors(INVALID_PARAMS);
@@ -300,10 +326,29 @@ public final class CommandContracts {
               EventUnsubscribeCommandHandler.COMMAND,
               "Removes event families or single event names from the subscription.")
           .withParams(
-              array("families", STRING).optional().allowing(EventFamily.class),
-              array("events", STRING).optional().allowing(EventName.class))
+              array("families", STRING).optional().allowing(EventFamily.SUBSCRIBABLE),
+              array("events", STRING).optional().allowing(EventName.SUBSCRIBABLE))
           .withResult(array("subscribed", STRING), array("events", STRING))
           .withErrors(INVALID_PARAMS);
+
+  public static final CommandContract COMPANION_SUBSCRIBE =
+      CommandContract.of(
+              CompanionSubscribeCommandHandler.COMMAND,
+              "Sends the companion.state event at a fixed rate for as long as the session lives."
+                  + " ratePerSecond is clamped to companionFeedMaxRatePerSecond of the status"
+                  + " limits, the answer carries the rate the feed runs at. A frame equal to the"
+                  + " one before is not sent, so a still client is silent.")
+          .withParams(
+              of(CompanionSubscribeCommandHandler.PARAM_RATE_PER_SECOND, INTEGER).optional())
+          .withResult(
+              of("event", STRING), of("ratePerSecond", INTEGER), of("queueCapacity", INTEGER))
+          .withErrors(INVALID_PARAMS);
+
+  public static final CommandContract COMPANION_UNSUBSCRIBE =
+      CommandContract.of(
+              CompanionUnsubscribeCommandHandler.COMMAND,
+              "Stops the companion feed of this session and leaves an event subscription alone.")
+          .withResult(of("event", STRING));
 
   public static final CommandContract WAIT_UNTIL =
       CommandContract.of(
@@ -351,7 +396,9 @@ public final class CommandContracts {
       CommandContract.of(
               RunBeginCommandHandler.COMMAND,
               "Starts a test run on this session and records actions, events and snapshots until"
-                  + " run.end.")
+                  + " run.end. A session that closes while its run is open ends the run as ABORTED"
+                  + " and writes the evidence bundle, so a driver that dies leaves its evidence"
+                  + " behind.")
           .withParams(of("name", STRING), array("tags", STRING).optional())
           .withResult(
               of("runId", STRING),
@@ -393,11 +440,35 @@ public final class CommandContracts {
               of("evidencePath", STRING).optional())
           .withErrors(INVALID_PARAMS, POLICY_DENIED, TIMEOUT);
 
+  public static final CommandContract RECORDING_PROVIDERS =
+      CommandContract.of(
+              RecordingProvidersCommandHandler.COMMAND,
+              "Lists every installed recording provider with the state it reports right now. A"
+                  + " provider whose tool is not running answers unavailable with a detail instead"
+                  + " of disappearing. selected is null while recording.start falls back to"
+                  + " builtIn.")
+          .withResult(
+              arrayOf("providers", ShapeName.RECORDING_STATUS),
+              of("selected", STRING).orNull(),
+              of("builtIn", STRING));
+
+  public static final CommandContract RECORDING_SELECT =
+      CommandContract.of(
+              RecordingSelectCommandHandler.COMMAND,
+              "Picks the provider a later recording.start without provider uses. The answer is the"
+                  + " state of the picked provider, which stays unavailable if its tool is not"
+                  + " running.")
+          .withParams(of("provider", STRING))
+          .withResult(recordingResult())
+          .withErrors(INVALID_PARAMS, POLICY_DENIED);
+
   public static final CommandContract RECORDING_START =
       CommandContract.of(
               RecordingStartCommandHandler.COMMAND,
-              "Starts the recording provider for the running test. Without provider the built-in"
-                  + " screenshot provider records.")
+              "Starts the recording provider for the running test. Without provider the provider of"
+                  + " recording.select records, and without a selection the built-in screenshot"
+                  + " provider. The recording belongs to the session that started it and stops when"
+                  + " that session closes.")
           .withParams(of("provider", STRING).optional())
           .withResult(recordingResult(of("runId", STRING), array("providers", STRING)))
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
@@ -438,6 +509,30 @@ public final class CommandContracts {
                   + " so a runner tells an ordinary quit from a client that crashed or was killed.")
           .withResult(of("stopping", BOOLEAN))
           .withErrors(POLICY_DENIED, QUEUE_FULL);
+
+  public static final CommandContract RENDER_PROFILE =
+      CommandContract.of(
+              RenderProfileCommandHandler.COMMAND,
+              "Pins the parts of the presentation that let two screenshots of the same scene differ:"
+                  + " particles, clouds, day time and weather. deterministic also stops the daylight"
+                  + " and the weather cycle, so a frame taken now and one taken a minute later"
+                  + " match. Without dayTime the time freezes where it stands, without weather the"
+                  + " sky clears. Time and weather need a single player world; on a server the"
+                  + " answer carries a detail and worldApplied false while the client side still"
+                  + " applies. vanilla puts every changed value back, and so does the end of the"
+                  + " session that asked for the profile. A living entity in frame keeps moving:"
+                  + " the profile pins the presentation, not the world, so a frame that has to"
+                  + " repeat byte for byte points somewhere no mob walks through.")
+          .withParams(
+              of(RenderProfileCommandHandler.PARAM_PRESET, STRING)
+                  .optional()
+                  .allowing(RenderProfilePreset.class),
+              of(RenderProfileCommandHandler.PARAM_DAY_TIME, INTEGER).optional(),
+              of(RenderProfileCommandHandler.PARAM_WEATHER, STRING)
+                  .optional()
+                  .allowing(WeatherKind.class))
+          .withResult(object(RenderResponses.PROFILE, ShapeName.RENDER_PROFILE))
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract INPUT_KEY =
       action(
@@ -493,14 +588,18 @@ public final class CommandContracts {
   public static final CommandContract CAMERA_LOOK =
       action(
               CameraLookAction.COMMAND,
-              "Turns the camera to or by the given angles. The turn happens in one tick and cannot"
-                  + " be spread over several. lookAt with x, y and z turns towards the center of"
+              "Turns the camera to or by the given angles. ticks spreads the turn over that many"
+                  + " client ticks, one step per tick, and answers once the last step ran. A turn"
+                  + " over several ticks takes the whole tick it starts in, a second camera.look"
+                  + " of the same session replaces it, and it is dropped when the session closes"
+                  + " or the world changes. lookAt with x, y and z turns towards the center of"
                   + " that block instead and rules out mode, yaw and pitch.")
           .withParams(
               of(ActionParam.MODE, STRING).optional().allowing(MoveMode.class),
               of(ActionParam.YAW, NUMBER).optional(),
               of(ActionParam.PITCH, NUMBER).optional(),
-              of(ActionParam.LOOK_AT, OBJECT).optional())
+              of(ActionParam.LOOK_AT, OBJECT).optional(),
+              of(ActionParam.TICKS, INTEGER).optional())
           .withResult(actionResult());
 
   public static final CommandContract CONTROL_PLAYER_MOVE =
@@ -520,7 +619,9 @@ public final class CommandContracts {
           .withResult(actionResult());
 
   public static final CommandContract CONTROL_RELEASE_ALL =
-      action(ReleaseAllAction.COMMAND, "Releases every key and button the toolkit holds.")
+      action(
+              ReleaseAllAction.COMMAND,
+              "Releases every key and button the toolkit holds and stops a running camera turn.")
           .withResult(actionResult());
 
   public static final CommandContract GUI_CLICK =
@@ -615,11 +716,7 @@ public final class CommandContracts {
   }
 
   private static FieldContract[] recordingResult(FieldContract... extra) {
-    List<FieldContract> fields = new ArrayList<>();
-    fields.add(of("provider", STRING));
-    fields.add(of("state", STRING).allowing(RecordingState.class));
-    fields.add(of("markers", INTEGER));
-    fields.add(of("detail", STRING).orNull());
+    List<FieldContract> fields = new ArrayList<>(RecordingStatusField.SHAPE.fields());
     fields.addAll(List.of(extra));
     return fields.toArray(FieldContract[]::new);
   }

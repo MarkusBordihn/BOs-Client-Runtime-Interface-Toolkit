@@ -27,10 +27,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionRuntime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CaptureFileSink;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
@@ -64,11 +68,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
+import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.HttpEndpointHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ObsWebSocketProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ReplayModProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.replaymod.ReplayModBridge;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileController;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
@@ -90,6 +103,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginComma
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpointCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.CaptureFileWriter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceScreenshotSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.LogExcerptCollector;
@@ -110,13 +124,16 @@ public record ToolkitServices(
     ScreenshotService screenshotService,
     GuiInspectionService guiInspectionService,
     EventDispatcher eventDispatcher,
+    CompanionFeedService companionFeedService,
     WaitService waitService,
+    RenderProfileService renderProfileService,
     Optional<ActionRuntime> actionRuntime,
     Metrics metrics,
     ContractCatalog contractCatalog,
     SessionSecretService sessionSecretService,
     OriginGrantService originGrantService,
-    RunService runService) {
+    RunService runService,
+    RecordingRegistry recordingRegistry) {
 
   private static final String LOG_FILE = "logs/latest.log";
 
@@ -176,7 +193,7 @@ public record ToolkitServices(
               ActionParser::releaseAll));
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
-    return create(config, frameSource, null, toolkitConfig -> null, null, null);
+    return create(config, frameSource, null, toolkitConfig -> null, null, null, null);
   }
 
   public static ToolkitServices create(
@@ -185,7 +202,8 @@ public record ToolkitServices(
       ScreenInspector screenInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
-      ClientShutdown clientShutdown) {
+      ClientShutdown clientShutdown,
+      RenderProfileController renderProfileController) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapability.forConfig(
             config.controlAccess(), config.diagnosticsEnabled(), config.evidenceEnabled())
@@ -197,12 +215,27 @@ public record ToolkitServices(
     StatusHandler statusHandler =
         new StatusHandler(capabilityRegistry, runtimeStateService, config, originGrantService);
 
+    EvidenceWriter evidenceWriter =
+        new EvidenceWriter(
+            ConfigLoader.configDirectory().resolve(EvidenceWriter.DIRECTORY_NAME),
+            Constants.GAME_DIR,
+            new LogExcerptCollector(Constants.GAME_DIR.resolve(LOG_FILE)),
+            config.evidenceKeepRuns());
+    CaptureFileSink captureFileSink =
+        config.evidenceEnabled()
+            ? new CaptureFileWriter(evidenceWriter, HttpEndpointHandler.EVIDENCE_PATH_PREFIX)
+            : null;
+
     ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
     ScreenshotService screenshotService =
-        new ScreenshotService(config, clientTaskExecutor, runtimeStateService, frameSource);
+        new ScreenshotService(
+            config, clientTaskExecutor, runtimeStateService, frameSource, captureFileSink);
     GuiInspectionService guiInspectionService =
         new GuiInspectionService(config, clientTaskExecutor, runtimeStateService, screenInspector);
     EventDispatcher eventDispatcher = new EventDispatcher(config.eventQueueCapacity());
+    CompanionFeedService companionFeedService =
+        new CompanionFeedService(
+            eventDispatcher, localProfileService::latest, config.companionFeedMaxRatePerSecond());
     CaptureSchedule captureSchedule = new CaptureSchedule();
     WaitService waitService =
         new WaitService(
@@ -215,16 +248,16 @@ public record ToolkitServices(
 
     EvidenceScreenshotSource screenshotSource =
         screenshotService.hasFrameSource() ? screenshotService::captureEvidenceImage : null;
-    EvidenceWriter evidenceWriter =
-        new EvidenceWriter(
-            ConfigLoader.configDirectory().resolve(EvidenceWriter.DIRECTORY_NAME),
-            Constants.GAME_DIR,
-            new LogExcerptCollector(Constants.GAME_DIR.resolve(LOG_FILE)),
-            config.evidenceKeepRuns());
     RunService runService =
         new RunService(config, runtimeStateService, evidenceWriter, screenshotSource);
     RecordingRegistry recordingRegistry =
         new RecordingRegistry(new ScreenshotOnlyProvider(screenshotSource, evidenceWriter));
+    recordingRegistry.register(
+        new ReplayModProvider(ReplayModBridge.discover(), clientTaskExecutor));
+    ObsWebSocketProvider obsWebSocketProvider = ObsWebSocketProvider.createIfConfigured(config);
+    if (obsWebSocketProvider != null) {
+      recordingRegistry.register(obsWebSocketProvider);
+    }
 
     AccessPolicy accessPolicy = new AccessPolicy(capabilityRegistry);
     CommandDispatcher commandDispatcher =
@@ -268,6 +301,12 @@ public record ToolkitServices(
     commandDispatcher.register(
         CommandContracts.EVENTS_UNSUBSCRIBE, new EventUnsubscribeCommandHandler(eventDispatcher));
     commandDispatcher.register(
+        CommandContracts.COMPANION_SUBSCRIBE,
+        new CompanionSubscribeCommandHandler(companionFeedService, eventDispatcher));
+    commandDispatcher.register(
+        CommandContracts.COMPANION_UNSUBSCRIBE,
+        new CompanionUnsubscribeCommandHandler(companionFeedService));
+    commandDispatcher.register(
         CommandContracts.WAIT_UNTIL, new WaitCommandHandler(waitService, accessPolicy));
     commandDispatcher.register(
         CommandContracts.ASSERT_STATE,
@@ -293,12 +332,21 @@ public record ToolkitServices(
           new RecordingMarkerCommandHandler(recordingRegistry, runService));
       commandDispatcher.register(
           CommandContracts.RECORDING_STOP, new RecordingStopCommandHandler(recordingRegistry));
+      commandDispatcher.register(
+          CommandContracts.RECORDING_PROVIDERS,
+          new RecordingProvidersCommandHandler(recordingRegistry));
+      commandDispatcher.register(
+          CommandContracts.RECORDING_SELECT, new RecordingSelectCommandHandler(recordingRegistry));
     }
 
     Optional<ActionRuntime> actionRuntime =
         createActionRuntime(config, screenInspector, inputGatewayFactory);
     actionRuntime.ifPresent(runtime -> registerControlCommands(commandDispatcher, runtime));
+    RenderProfileService renderProfileService =
+        new RenderProfileService(clientTaskExecutor, renderProfileController);
     if (config.controlAccess() != ControlAccess.NONE) {
+      commandDispatcher.register(
+          CommandContracts.RENDER_PROFILE, new RenderProfileCommandHandler(renderProfileService));
       commandDispatcher.register(
           CommandContracts.CLIENT_QUIT,
           new ClientQuitCommandHandler(config, clientTaskExecutor, clientShutdown));
@@ -337,13 +385,16 @@ public record ToolkitServices(
         screenshotService,
         guiInspectionService,
         eventDispatcher,
+        companionFeedService,
         waitService,
+        renderProfileService,
         actionRuntime,
         metrics,
         contractCatalog,
         sessionSecretService,
         originGrantService,
-        runService);
+        runService,
+        recordingRegistry);
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
@@ -382,6 +433,7 @@ public record ToolkitServices(
   private boolean captureDue(int connectedSessions) {
     return this.actionRuntime.map(ActionRuntime::awaitsPublication).orElse(false)
         || this.eventDispatcher.hasSubscribers()
+        || this.companionFeedService.hasSubscribers()
         || this.waitService.hasPending()
         || this.runService.hasActiveRun()
         || this.captureSchedule.captureDue(
@@ -399,6 +451,7 @@ public record ToolkitServices(
     this.actionRuntime.ifPresent(runtime -> runtime.completePublished(published));
     List<ToolkitEvent> events = this.observedEvents(previous, published);
     this.eventDispatcher.publish(events);
+    this.companionFeedService.publish(published);
     this.waitService.evaluate(published, events);
     this.runService.tick(published, events);
     this.localProfileService.update(profileSource);
@@ -407,8 +460,11 @@ public record ToolkitServices(
 
   public void sessionClosed(String sessionId) {
     this.actionRuntime.ifPresent(runtime -> runtime.sessionClosed(sessionId));
+    this.renderProfileService.sessionClosed(sessionId);
+    this.companionFeedService.sessionClosed(sessionId);
     this.eventDispatcher.sessionClosed(sessionId);
     this.waitService.sessionClosed(sessionId);
+    this.recordingRegistry.sessionClosed(sessionId);
     this.runService.sessionClosed(sessionId);
   }
 
@@ -430,15 +486,18 @@ public record ToolkitServices(
 
   public void stop() {
     this.actionRuntime.ifPresent(ActionRuntime::stop);
+    this.renderProfileService.stop();
     this.waitService.stop();
     this.runService.stop();
     this.runtimeStateService.stop();
+    this.companionFeedService.stop();
     this.eventDispatcher.stop();
     this.clientTaskExecutor.cancelAll();
     this.screenshotService.stop();
     this.guiInspectionService.stop();
     this.localProfileService.stop();
     this.originGrantService.clear();
+    this.recordingRegistry.close();
   }
 
   private List<ToolkitEvent> observedEvents(RuntimeSnapshot previous, RuntimeSnapshot published) {

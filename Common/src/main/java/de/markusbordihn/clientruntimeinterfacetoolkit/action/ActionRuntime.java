@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -66,6 +67,7 @@ public final class ActionRuntime {
   private final ActionQueue queue;
   private final ActionPolicy policy;
   private final HeldInputTracker heldInputs = new HeldInputTracker();
+  private final CameraTurnTracker cameraTurns = new CameraTurnTracker();
   private final VirtualCursor virtualCursor = new VirtualCursor();
   private final Set<String> closedSessions = ConcurrentHashMap.newKeySet();
   private final List<ExecutedAction> awaitingPublication = new ArrayList<>();
@@ -108,6 +110,9 @@ public final class ActionRuntime {
   private static int waitTicks(ClientAction action) {
     if (action instanceof GuiAction guiAction) {
       return guiAction.waitTicks();
+    }
+    if (action instanceof CameraLookAction cameraLook) {
+      return cameraLook.ticks() - 1;
     }
 
     return 0;
@@ -212,6 +217,7 @@ public final class ActionRuntime {
     this.releaseClosedSessions();
     this.releaseOnConnectionModeChange(this.gateway.environment());
     this.heldInputs.releaseExpired(this.toolkitTick, this.gateway::deliver);
+    this.cameraTurns.advance(this.gateway::deliver);
     for (PendingAction overdue : this.queue.removeOverdue(this.nanoTimeSource.getAsLong())) {
       overdue.fail(ApiError.timeout("The action was not executed before its deadline."));
     }
@@ -264,6 +270,7 @@ public final class ActionRuntime {
     if (this.gateway != null) {
       this.heldInputs.releaseAll(this.gateway::deliver);
     }
+    this.cameraTurns.cancelAll();
     this.virtualCursor.reset();
     this.failPending(ApiError.capabilityUnavailable("input, the toolkit is stopping"));
   }
@@ -291,10 +298,14 @@ public final class ActionRuntime {
     }
     if (action instanceof ReleaseAllAction) {
       this.heldInputs.releaseAll(this.gateway::deliver);
+      this.cameraTurns.cancelAll();
       this.virtualCursor.reset();
     }
     plan.deliveries().forEach(this.gateway::deliver);
     plan.holds().forEach(hold -> this.heldInputs.hold(pending.sessionId(), this.toolkitTick, hold));
+    if (plan.turn() != null) {
+      this.cameraTurns.schedule(pending.sessionId(), plan.turn(), this.gateway::deliver);
+    }
     if (plan.cursor() != null) {
       this.virtualCursor.moveTo(plan.cursor());
     }
@@ -335,6 +346,7 @@ public final class ActionRuntime {
     for (String sessionId : List.copyOf(this.closedSessions)) {
       this.closedSessions.remove(sessionId);
       this.heldInputs.releaseSession(sessionId, this.gateway::deliver);
+      this.cameraTurns.cancelSession(sessionId);
     }
   }
 
@@ -344,6 +356,7 @@ public final class ActionRuntime {
     }
     this.lastConnectionMode = environment.connectionMode();
     this.heldInputs.releaseAll(this.gateway::deliver);
+    this.cameraTurns.cancelAll();
     this.virtualCursor.reset();
   }
 

@@ -33,4 +33,6 @@ public interface RecordingProvider {
   RecordingStatus marker(String label);
 
   RecordingStatus stop();
+
+  default void close() {}
 }

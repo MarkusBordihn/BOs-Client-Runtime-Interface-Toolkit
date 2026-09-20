@@ -39,6 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetMatch;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraTurnSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
@@ -372,26 +373,32 @@ public final class InputRouter {
       return turnTowards(
           CameraTurn.yawDegreesTowards(eyePosition, action.lookAt()),
           CameraTurn.pitchDegreesTowards(eyePosition, action.lookAt()),
-          environment);
+          environment,
+          action.ticks());
     }
     if (action.mode() == MoveMode.ABSOLUTE) {
-      return turnTowards(action.yawDegrees(), action.pitchDegrees(), environment);
+      return turnTowards(action.yawDegrees(), action.pitchDegrees(), environment, action.ticks());
     }
 
-    return turnBy(action.yawDegrees(), action.pitchDegrees());
+    return turnBy(action.yawDegrees(), action.pitchDegrees(), action.ticks());
   }
 
   private static InputPlan turnTowards(
-      double yawDegrees, double pitchDegrees, InputEnvironment environment) {
+      double yawDegrees, double pitchDegrees, InputEnvironment environment, int ticks) {
     return turnBy(
         CameraTurn.normalizedDegrees(yawDegrees - environment.playerYawDegrees()),
-        CameraTurn.clampedPitchDegrees(pitchDegrees) - environment.playerPitchDegrees());
+        CameraTurn.clampedPitchDegrees(pitchDegrees) - environment.playerPitchDegrees(),
+        ticks);
   }
 
-  private static InputPlan turnBy(double yawDelta, double pitchDelta) {
-    return InputPlan.of(
-        new InputDelivery.TurnPlayer(
-            CameraTurn.turnUnitsForDegrees(yawDelta), CameraTurn.turnUnitsForDegrees(pitchDelta)));
+  private static InputPlan turnBy(double yawDelta, double pitchDelta, int ticks) {
+    double yawTurnUnits = CameraTurn.turnUnitsForDegrees(yawDelta);
+    double pitchTurnUnits = CameraTurn.turnUnitsForDegrees(pitchDelta);
+    if (ticks <= 1) {
+      return InputPlan.of(new InputDelivery.TurnPlayer(yawTurnUnits, pitchTurnUnits));
+    }
+
+    return InputPlan.EMPTY.withTurn(new CameraTurnSchedule(ticks, yawTurnUnits, pitchTurnUnits));
   }
 
   private static InputPlan routePlayerMove(PlayerMoveAction action, InputContext context) {

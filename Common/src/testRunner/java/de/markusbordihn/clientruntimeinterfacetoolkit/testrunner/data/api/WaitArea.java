@@ -25,9 +25,6 @@ public record WaitArea(double x, double y, double z, double radius) {
 
   public static WaitArea from(JsonValue value) {
     return new WaitArea(
-        value.number("x"),
-        value.number("y"),
-        value.number("z"),
-        value.number("radius"));
+        value.number("x"), value.number("y"), value.number("z"), value.number("radius"));
   }
 }

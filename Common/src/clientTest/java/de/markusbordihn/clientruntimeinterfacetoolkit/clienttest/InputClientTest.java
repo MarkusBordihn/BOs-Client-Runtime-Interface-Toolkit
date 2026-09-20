@@ -37,6 +37,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Cursor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Hotbar;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
@@ -86,8 +87,6 @@ class InputClientTest {
 
   private static final int WALK_TICKS = 20;
   private static final int SELECTED_SLOT = 4;
-  private static final int FILLED_SLOT = 0;
-  private static final int FREE_SLOT = 1;
   private static final int INVENTORY_GUI_WIDTH = 176;
   private static final int INVENTORY_GUI_HEIGHT = 166;
   private static final double FIRST_SLOT_CENTER_X = 16.0d;
@@ -211,11 +210,21 @@ class InputClientTest {
     return CLIENT.state().screenGet().cursor();
   }
 
-  private static String hotbarItem(int slot) {
+  private static Hotbar hotbar() {
     StateHotbarGetResult state = CLIENT.state().hotbarGet();
     Assertions.assertTrue(state.available(), state.toString());
 
-    return state.hotbar().orElseThrow().slots().get(slot).item();
+    return state.hotbar().orElseThrow();
+  }
+
+  private static int hotbarSlotMatching(Hotbar hotbar, Predicate<String> matches, String missing) {
+    for (int slot = 0; slot < hotbar.slots().size(); slot++) {
+      if (matches.test(hotbar.slots().get(slot).item())) {
+        return slot;
+      }
+    }
+
+    return Assertions.fail(missing + " " + hotbar);
   }
 
   private static Player awaitPlayer(Predicate<Player> matches, String expectation) {
@@ -394,26 +403,33 @@ class InputClientTest {
     openInventory();
 
     Window window = window();
-    double sourceX = hotbarSlotCenterX(window, FILLED_SLOT);
-    double targetX = hotbarSlotCenterX(window, FREE_SLOT);
+    Hotbar hotbar = hotbar();
+    int sourceSlot =
+        hotbarSlotMatching(
+            hotbar,
+            carried -> !ItemStackSnapshot.AIR_ITEM.equals(carried),
+            "No hotbar slot carries an item.");
+    int targetSlot =
+        hotbarSlotMatching(
+            hotbar, ItemStackSnapshot.AIR_ITEM::equals, "The hotbar has no free slot.");
+    double sourceX = hotbarSlotCenterX(window, sourceSlot);
+    double targetX = hotbarSlotCenterX(window, targetSlot);
     double slotY = hotbarSlotCenterY(window);
-    String item = hotbarItem(FILLED_SLOT);
-    Assertions.assertNotEquals(ItemStackSnapshot.AIR_ITEM, item, "The source slot is empty.");
-    CLIENT.await(OBSERVATION_TIMEOUT, Until.itemInSlot(FREE_SLOT, ItemStackSnapshot.AIR_ITEM));
+    String item = hotbar.slots().get(sourceSlot).item();
 
     clickAt(sourceX, slotY);
     clickAt(targetX, slotY);
     CLIENT.await(
         OBSERVATION_TIMEOUT,
-        Until.itemInSlot(FREE_SLOT, item),
-        Until.itemInSlot(FILLED_SLOT, ItemStackSnapshot.AIR_ITEM));
+        Until.itemInSlot(targetSlot, item),
+        Until.itemInSlot(sourceSlot, ItemStackSnapshot.AIR_ITEM));
 
     clickAt(targetX, slotY);
     clickAt(sourceX, slotY);
     CLIENT.await(
         OBSERVATION_TIMEOUT,
-        Until.itemInSlot(FILLED_SLOT, item),
-        Until.itemInSlot(FREE_SLOT, ItemStackSnapshot.AIR_ITEM));
+        Until.itemInSlot(sourceSlot, item),
+        Until.itemInSlot(targetSlot, ItemStackSnapshot.AIR_ITEM));
   }
 
   @Test

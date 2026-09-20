@@ -46,6 +46,7 @@ public final class RuntimeConnection implements AutoCloseable {
   private final MessageRouter router;
   private final WebSocket webSocket;
   private final String sessionId;
+  private final Object sendLock = new Object();
 
   private RuntimeConnection(MessageRouter router, WebSocket webSocket, String sessionId) {
     this.router = router;
@@ -126,7 +127,10 @@ public final class RuntimeConnection implements AutoCloseable {
     Parameters frame = requestFrame(requestId, command, parameters);
 
     try {
-      await(this.webSocket.sendText(frame.toJson(), true), timeout, "send " + command);
+      // java.net.http.WebSocket refuses a send while an earlier one is still in flight.
+      synchronized (this.sendLock) {
+        await(this.webSocket.sendText(frame.toJson(), true), timeout, "send " + command);
+      }
 
       return await(result, timeout, "run " + command);
     } finally {

@@ -26,8 +26,6 @@ public record WaitItemSlot(long slot, String item, Optional<Long> count) {
 
   public static WaitItemSlot from(JsonValue value) {
     return new WaitItemSlot(
-        value.integer("slot"),
-        value.string("item"),
-        value.find("count").map(JsonValue::asLong));
+        value.integer("slot"), value.string("item"), value.find("count").map(JsonValue::asLong));
   }
 }

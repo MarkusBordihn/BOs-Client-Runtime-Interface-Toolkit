@@ -137,12 +137,14 @@ public final class ActionParser {
   }
 
   public static ClientAction cameraLook(JsonObject params) {
+    int ticks = optionalBoundedInt(params, ActionParam.TICKS, 1, 1, CameraLookAction.MAX_TICKS);
     if (isAbsent(params, ActionParam.LOOK_AT)) {
       return new CameraLookAction(
           enumParam(params, ActionParam.MODE, MoveMode.RELATIVE),
           optionalDouble(params, ActionParam.YAW),
           optionalDouble(params, ActionParam.PITCH),
-          null);
+          null,
+          ticks);
     }
     if (!isAbsent(params, ActionParam.MODE)
         || !isAbsent(params, ActionParam.YAW)
@@ -160,7 +162,7 @@ public final class ActionParser {
     }
 
     return new CameraLookAction(
-        MoveMode.ABSOLUTE, 0.0d, 0.0d, blockPosition(params, ActionParam.LOOK_AT));
+        MoveMode.ABSOLUTE, 0.0d, 0.0d, blockPosition(params, ActionParam.LOOK_AT), ticks);
   }
 
   private static BlockPositionSnapshot blockPosition(JsonObject params, ActionParam name) {

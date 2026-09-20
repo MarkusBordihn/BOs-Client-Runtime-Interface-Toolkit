@@ -24,9 +24,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.AssertionFai
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureCropField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImageField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureWindowField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CompanionStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsActionsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsEventsField;
@@ -50,6 +52,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PlayerField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PointField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RotationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.SkinTextureField;
@@ -97,10 +101,12 @@ public final class ContractShapes {
           CapabilityField.SHAPE,
           LimitsField.SHAPE,
           GrantedOriginField.SHAPE,
+          CaptureCropField.SHAPE,
           CaptureImageField.SHAPE,
           CaptureWindowField.SHAPE,
           CaptureScreenField.SHAPE,
           EventField.SHAPE,
+          CompanionStateField.SHAPE,
           WaitAreaField.SHAPE,
           WaitWidgetField.SHAPE,
           WaitTargetBlockField.SHAPE,
@@ -110,6 +116,8 @@ public final class ContractShapes {
           WaitConditionField.SHAPE,
           AssertOutcomeField.SHAPE,
           AssertionFailureField.SHAPE,
+          RecordingStatusField.SHAPE,
+          RenderProfileField.SHAPE,
           DiagnosticsSnapshotField.SHAPE,
           DiagnosticsRequestsField.SHAPE,
           DiagnosticsExecutorField.SHAPE,

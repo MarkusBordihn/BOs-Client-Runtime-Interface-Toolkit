@@ -24,7 +24,8 @@ import java.util.Locale;
 
 public enum ImageTransfer implements WireNamed {
   BINARY,
-  BASE64;
+  BASE64,
+  FILE;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
 

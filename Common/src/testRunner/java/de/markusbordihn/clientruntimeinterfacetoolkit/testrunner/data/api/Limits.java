@@ -21,12 +21,17 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
-public record Limits(long maxTextFrameBytes, long maxBinaryFrameBytes, long maxWaitTimeoutMillis) {
+public record Limits(
+    long maxTextFrameBytes,
+    long maxBinaryFrameBytes,
+    long maxWaitTimeoutMillis,
+    long companionFeedMaxRatePerSecond) {
 
   public static Limits from(JsonValue value) {
     return new Limits(
         value.integer("maxTextFrameBytes"),
         value.integer("maxBinaryFrameBytes"),
-        value.integer("maxWaitTimeoutMillis"));
+        value.integer("maxWaitTimeoutMillis"),
+        value.integer("companionFeedMaxRatePerSecond"));
   }
 }

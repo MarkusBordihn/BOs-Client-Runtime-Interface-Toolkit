@@ -23,11 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record CommandRunResult(
-    boolean sent,
-    String command,
-    String root,
-    Optional<String> releasedBy,
-    long sequence) {
+    boolean sent, String command, String root, Optional<String> releasedBy, long sequence) {
 
   public static CommandRunResult from(JsonValue value) {
     return new CommandRunResult(

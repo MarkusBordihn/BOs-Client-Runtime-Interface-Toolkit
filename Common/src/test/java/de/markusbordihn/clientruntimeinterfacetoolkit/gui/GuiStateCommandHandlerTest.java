@@ -116,6 +116,24 @@ class GuiStateCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Reports the measured label width of every widget")
+  void reportsTheMeasuredLabelWidth() throws Exception {
+    CommandResult result =
+        this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
+    JsonObject gui =
+        Assertions.assertInstanceOf(CommandResult.Ok.class, result).result().getAsJsonObject();
+    JsonArray widgets = gui.getAsJsonArray("widgets");
+
+    Assertions.assertTrue(gui.get("frameObserved").getAsBoolean());
+    Assertions.assertEquals(
+        GuiFixtures.BUTTON_TEXT_WIDTH,
+        widgets.get(0).getAsJsonObject().get("textWidth").getAsInt());
+    Assertions.assertTrue(
+        widgets.get(widgets.size() - 1).getAsJsonObject().get("textWidth").getAsInt()
+            > GuiFixtures.CLIPPED_BUTTON_BOUNDS.width());
+  }
+
+  @Test
   @DisplayName("Keeps invisible widgets out of the walk unless they are asked for")
   void keepsInvisibleWidgetsOutByDefault() throws Exception {
     this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));

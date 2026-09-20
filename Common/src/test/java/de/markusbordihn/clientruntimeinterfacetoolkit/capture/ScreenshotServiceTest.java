@@ -22,7 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
@@ -40,6 +42,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -59,6 +62,14 @@ class ScreenshotServiceTest {
 
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
+  private final List<byte[]> storedFiles = new ArrayList<>();
+  private final CaptureFileSink captureFileSink =
+      (extension, image) -> {
+        this.storedFiles.add(image);
+        return new CaptureFile(
+            "config/client_runtime_interface_toolkit/evidence/captures/capture." + extension,
+            "/api/v1/evidence/captures/capture." + extension);
+      };
   private ScreenshotService screenshotService = this.serviceOf(ToolkitConfig.DEFAULT, WINDOW);
 
   private static ApiErrorCode errorCodeOf(CommandResult result) {
@@ -85,7 +96,8 @@ class ScreenshotServiceTest {
         config,
         this.clientTaskExecutor,
         this.runtimeStateService,
-        () -> CaptureFixtures.frame(window, ScreenSnapshot.CLOSED));
+        () -> CaptureFixtures.frame(window, ScreenSnapshot.CLOSED),
+        this.captureFileSink);
   }
 
   private void useConfig(ToolkitConfig config) {
@@ -161,6 +173,92 @@ class ScreenshotServiceTest {
   }
 
   @Test
+  @DisplayName("A file screenshot stores the image and answers with its path and url")
+  void fileScreenshotStoresTheImageAndAnswersWithPathAndUrl() throws Exception {
+    CommandResult.Ok result =
+        Assertions.assertInstanceOf(
+            CommandResult.Ok.class,
+            this.awaitResult(ScreenshotRequest.DEFAULT.withTransfer(ImageTransfer.FILE)));
+    JsonObject image = result.result().getAsJsonObject().getAsJsonObject("image");
+
+    Assertions.assertEquals("file", image.get("transfer").getAsString());
+    Assertions.assertFalse(image.has("frameId"));
+    Assertions.assertTrue(image.get("path").getAsString().endsWith("captures/capture.png"));
+    Assertions.assertEquals(
+        "/api/v1/evidence/captures/capture.png", image.get("url").getAsString());
+    Assertions.assertEquals(1, this.storedFiles.size());
+    Assertions.assertEquals(image.get("byteCount").getAsInt(), this.storedFiles.get(0).length);
+  }
+
+  @Test
+  @DisplayName("A file screenshot is never downscaled by the transport budget")
+  void fileScreenshotIsNeverDownscaledByTheTransportBudget() throws Exception {
+    this.useCapture(
+        ToolkitConfig.DEFAULT.with(ConfigKey.MAX_BINARY_FRAME_BYTES, "16"), WIDE_WINDOW);
+
+    CommandResult result =
+        this.awaitResult(
+            ScreenshotRequest.DEFAULT
+                .withTransfer(ImageTransfer.FILE)
+                .withFormat(ImageFormat.AUTO));
+    JsonObject image =
+        Assertions.assertInstanceOf(CommandResult.Ok.class, result)
+            .result()
+            .getAsJsonObject()
+            .getAsJsonObject("image");
+
+    Assertions.assertEquals("png", image.get("format").getAsString());
+    Assertions.assertEquals(WIDE_WINDOW.guiWidth(), image.get("width").getAsInt());
+  }
+
+  @Test
+  @DisplayName("Without a capture file sink a file screenshot is unavailable")
+  void withoutACaptureFileSinkAFileScreenshotIsUnavailable() {
+    ScreenshotService withoutSink =
+        new ScreenshotService(
+            ToolkitConfig.DEFAULT,
+            this.clientTaskExecutor,
+            this.runtimeStateService,
+            () -> CaptureFixtures.frame(WINDOW, ScreenSnapshot.CLOSED),
+            null);
+
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE,
+        errorCodeOf(
+            withoutSink.request(
+                CommandFixtures.context(),
+                ScreenshotRequest.DEFAULT.withTransfer(ImageTransfer.FILE))));
+
+    withoutSink.stop();
+  }
+
+  @Test
+  @DisplayName("A crop answers with the requested region and rescales from it")
+  void cropAnswersWithTheRequestedRegion() throws Exception {
+    CommandResult result =
+        this.awaitResult(ScreenshotRequest.DEFAULT.withCrop(new CropRegion(8, 4, 32, 18)));
+    JsonObject image =
+        Assertions.assertInstanceOf(CommandResult.OkWithBinaryFrame.class, result)
+            .result()
+            .getAsJsonObject()
+            .getAsJsonObject("image");
+
+    Assertions.assertEquals(32, image.get("width").getAsInt());
+    Assertions.assertEquals(18, image.get("height").getAsInt());
+    Assertions.assertEquals(0.5d, image.get("scale").getAsDouble());
+  }
+
+  @Test
+  @DisplayName("A crop that leaves the frame is refused")
+  void cropThatLeavesTheFrameIsRefused() throws Exception {
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.awaitResult(
+                ScreenshotRequest.DEFAULT.withCrop(new CropRegion(8, 4, WINDOW.guiWidth(), 18)))));
+  }
+
+  @Test
   @DisplayName("A window capture returns the unscaled framebuffer size")
   void windowCaptureReturnsTheFramebufferSize() throws Exception {
     this.publishWindow();
@@ -210,7 +308,11 @@ class ScreenshotServiceTest {
   void withoutAFrameSourceTheCapabilityIsUnavailable() {
     ScreenshotService withoutFrameSource =
         new ScreenshotService(
-            ToolkitConfig.DEFAULT, this.clientTaskExecutor, this.runtimeStateService, null);
+            ToolkitConfig.DEFAULT,
+            this.clientTaskExecutor,
+            this.runtimeStateService,
+            null,
+            this.captureFileSink);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,

@@ -19,14 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
-import java.util.Locale;
-import java.util.Set;
-
 public final class LoopbackHostPolicy {
-
-  private static final Set<String> LOOPBACK_NAMES =
-      Set.of(ToolkitConfig.LOOPBACK_ADDRESS, "localhost", "[::1]");
 
   private final String expectedPortSuffix;
 
@@ -68,6 +61,6 @@ public final class LoopbackHostPolicy {
       return false;
     }
 
-    return LOOPBACK_NAMES.contains(hostName.toLowerCase(Locale.ROOT));
+    return LoopbackAddresses.isLoopbackName(hostName);
   }
 }

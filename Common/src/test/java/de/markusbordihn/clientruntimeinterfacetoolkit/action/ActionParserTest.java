@@ -291,6 +291,29 @@ class ActionParserTest {
     Assertions.assertEquals(30.0d, action.yawDegrees(), TOLERANCE);
     Assertions.assertEquals(0.0d, action.pitchDegrees(), TOLERANCE);
     Assertions.assertFalse(action.looksAtBlock());
+    Assertions.assertEquals(1, action.ticks());
+  }
+
+  @Test
+  @DisplayName("Reads the tick count a camera look spreads its turn over")
+  void readsTheTickCountOfACameraLook() {
+    CameraLookAction action =
+        (CameraLookAction)
+            ActionParser.cameraLook(
+                params("{\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3},\"ticks\":20}"));
+
+    Assertions.assertTrue(action.looksAtBlock());
+    Assertions.assertEquals(20, action.ticks());
+  }
+
+  @Test
+  @DisplayName("Refuses more ticks than a camera look allows")
+  void refusesTooManyCameraLookTicks() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.cameraLook(
+                params("{\"yaw\":30,\"ticks\":" + (CameraLookAction.MAX_TICKS + 1) + "}")));
   }
 
   @Test

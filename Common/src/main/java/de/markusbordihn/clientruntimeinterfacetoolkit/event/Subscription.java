@@ -43,7 +43,8 @@ public final class Subscription {
   private final Set<EventName> droppedEvents = EnumSet.noneOf(EventName.class);
   private final LongAdder droppedTotal;
 
-  private volatile Set<EventName> events;
+  private volatile Set<EventName> familyEvents;
+  private volatile Set<EventName> feedEvents = Set.of();
   private volatile boolean coalesce;
   private volatile long lastSequence;
   private volatile Long lastGameTick;
@@ -61,7 +62,7 @@ public final class Subscription {
       LongAdder droppedTotal) {
     this.session = session;
     this.queue = new ArrayBlockingQueue<>(capacity);
-    this.events = Set.copyOf(events);
+    this.familyEvents = Set.copyOf(events);
     this.coalesce = coalesce;
     this.droppedTotal = droppedTotal;
   }
@@ -70,8 +71,19 @@ public final class Subscription {
     return this.session;
   }
 
-  public Set<EventName> events() {
-    return this.events;
+  public Set<EventName> familyEvents() {
+    return this.familyEvents;
+  }
+
+  public Set<EventName> selectedEvents() {
+    if (this.feedEvents.isEmpty()) {
+      return this.familyEvents;
+    }
+    Set<EventName> selected = EnumSet.noneOf(EventName.class);
+    selected.addAll(this.familyEvents);
+    selected.addAll(this.feedEvents);
+
+    return Set.copyOf(selected);
   }
 
   public boolean coalesce() {
@@ -79,17 +91,25 @@ public final class Subscription {
   }
 
   public void resubscribe(Set<EventName> events, boolean coalesce) {
-    this.events = Set.copyOf(events);
+    this.familyEvents = Set.copyOf(events);
     this.coalesce = coalesce;
     this.coalescer.reset();
   }
 
+  public void enableFeed(Set<EventName> events) {
+    this.feedEvents = Set.copyOf(events);
+  }
+
+  public void disableFeed() {
+    this.feedEvents = Set.of();
+  }
+
   public boolean isEmpty() {
-    return this.events.isEmpty();
+    return this.familyEvents.isEmpty() && this.feedEvents.isEmpty();
   }
 
   public void offer(ToolkitEvent event) {
-    if (!this.events.contains(event.name())) {
+    if (!this.familyEvents.contains(event.name()) && !this.feedEvents.contains(event.name())) {
       return;
     }
     this.lastSequence = event.sequence();

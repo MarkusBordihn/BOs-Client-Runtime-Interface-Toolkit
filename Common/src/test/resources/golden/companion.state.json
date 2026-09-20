@@ -1,0 +1,49 @@
+{
+  "screen": {
+    "open": true,
+    "className": "net.minecraft.client.gui.screens.inventory.InventoryScreen",
+    "id": "minecraft:inventory",
+    "title": "Crafting",
+    "titleKey": "container.crafting",
+    "isPauseScreen": false,
+    "isContainerScreen": true
+  },
+  "dimension": "minecraft:overworld",
+  "vitals": {
+    "health": 18.0,
+    "maxHealth": 20.0,
+    "absorption": 0.0,
+    "food": 17,
+    "armor": 4
+  },
+  "heldItem": {
+    "slot": 2,
+    "item": "minecraft:air",
+    "count": 0,
+    "displayName": "",
+    "damage": 0,
+    "maxDamage": 0
+  },
+  "target": {
+    "type": "block",
+    "id": "minecraft:stone",
+    "position": {
+      "x": 10,
+      "y": 63,
+      "z": -3
+    },
+    "side": "up",
+    "distance": 3.2
+  },
+  "profile": {
+    "name": "Steve",
+    "uuid": "8667ba71-b85a-4004-af54-457a9734eed7",
+    "skin": {
+      "url": "https://textures.minecraft.net/texture/1a2b3c",
+      "model": "slim"
+    },
+    "cape": {
+      "url": "https://textures.minecraft.net/texture/4d5e6f"
+    }
+  }
+}

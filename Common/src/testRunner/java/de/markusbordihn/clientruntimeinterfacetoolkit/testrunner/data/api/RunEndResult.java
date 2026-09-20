@@ -23,10 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record RunEndResult(
-    String runId,
-    String status,
-    long durationMillis,
-    Optional<String> evidencePath) {
+    String runId, String status, long durationMillis, Optional<String> evidencePath) {
 
   public static RunEndResult from(JsonValue value) {
     return new RunEndResult(

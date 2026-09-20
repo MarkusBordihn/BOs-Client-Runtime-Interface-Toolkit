@@ -20,6 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.event;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 public enum EventFamily implements WireNamed {
@@ -30,7 +32,11 @@ public enum EventFamily implements WireNamed {
   HOTBAR,
   INVENTORY,
   TARGET,
-  WORLD;
+  WORLD,
+  COMPANION;
+
+  public static final List<EventFamily> SUBSCRIBABLE =
+      Arrays.stream(values()).filter(family -> family != COMPANION).toList();
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT).replace('_', '.');
 

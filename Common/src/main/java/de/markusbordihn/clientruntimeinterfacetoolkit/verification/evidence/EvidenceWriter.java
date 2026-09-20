@@ -54,6 +54,7 @@ import org.apache.logging.log4j.Logger;
 public final class EvidenceWriter {
 
   public static final String DIRECTORY_NAME = "evidence";
+  public static final String CAPTURES_DIRECTORY_NAME = "captures";
   public static final String FILE_RUN = "run.json";
   public static final String FILE_ACTIONS = "actions.ndjson";
   public static final String FILE_EVENTS = "events.ndjson";
@@ -101,6 +102,10 @@ public final class EvidenceWriter {
 
   public static String directoryName(RunDescriptor descriptor) {
     return DIRECTORY_DATE.format(descriptor.startedAt()) + "-" + descriptor.runId();
+  }
+
+  private static boolean isRunDirectory(Path directory) {
+    return !CAPTURES_DIRECTORY_NAME.equals(directory.getFileName().toString());
   }
 
   private static void writeText(Path target, String text) throws IOException {
@@ -244,6 +249,10 @@ public final class EvidenceWriter {
     return this.evidenceDirectory.resolve(directoryName(descriptor));
   }
 
+  public Path capturesDirectory() {
+    return this.evidenceDirectory.resolve(CAPTURES_DIRECTORY_NAME);
+  }
+
   public String reportedPath(Path path) {
     if (this.gameDirectory == null || !path.startsWith(this.gameDirectory)) {
       return path.getFileName().toString();
@@ -323,6 +332,7 @@ public final class EvidenceWriter {
       runDirectories =
           entries
               .filter(Files::isDirectory)
+              .filter(EvidenceWriter::isRunDirectory)
               .sorted(Comparator.comparing(directory -> directory.getFileName().toString()))
               .toList();
     } catch (IOException listFailure) {

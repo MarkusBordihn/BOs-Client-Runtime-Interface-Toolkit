@@ -26,8 +26,6 @@ public record StateProfileGetResult(boolean available, String scope, Optional<Pr
 
   public static StateProfileGetResult from(JsonValue value) {
     return new StateProfileGetResult(
-        value.flag("available"),
-        value.string("scope"),
-        value.find("profile").map(Profile::from));
+        value.flag("available"), value.string("scope"), value.find("profile").map(Profile::from));
   }
 }

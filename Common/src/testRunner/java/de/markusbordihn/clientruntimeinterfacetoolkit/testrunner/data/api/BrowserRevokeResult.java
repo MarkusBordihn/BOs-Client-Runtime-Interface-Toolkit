@@ -23,9 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.List;
 
 public record BrowserRevokeResult(
-    boolean revoked,
-    String origin,
-    List<GrantedOrigin> grantedOrigins) {
+    boolean revoked, String origin, List<GrantedOrigin> grantedOrigins) {
 
   public static BrowserRevokeResult from(JsonValue value) {
     return new BrowserRevokeResult(

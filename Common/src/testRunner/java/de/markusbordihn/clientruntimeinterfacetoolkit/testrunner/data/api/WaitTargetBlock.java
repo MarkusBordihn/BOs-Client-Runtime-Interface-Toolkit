@@ -26,7 +26,6 @@ public record WaitTargetBlock(Optional<String> id, Optional<BlockPosition> posit
 
   public static WaitTargetBlock from(JsonValue value) {
     return new WaitTargetBlock(
-        value.optionalString("id"),
-        value.find("position").map(BlockPosition::from));
+        value.optionalString("id"), value.find("position").map(BlockPosition::from));
   }
 }

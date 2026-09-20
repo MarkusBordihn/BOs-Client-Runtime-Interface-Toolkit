@@ -25,8 +25,6 @@ public record DiagnosticsEvents(long delivered, long dropped, long subscribers) 
 
   public static DiagnosticsEvents from(JsonValue value) {
     return new DiagnosticsEvents(
-        value.integer("delivered"),
-        value.integer("dropped"),
-        value.integer("subscribers"));
+        value.integer("delivered"), value.integer("dropped"), value.integer("subscribers"));
   }
 }

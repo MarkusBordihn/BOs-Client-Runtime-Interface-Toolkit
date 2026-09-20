@@ -102,6 +102,26 @@ class RecordingRegistryTest {
   }
 
   @Test
+  @DisplayName("A closed owning session stops the recording it started")
+  void closedOwningSessionStopsTheRecording() {
+    this.registry.start(null, DESCRIPTOR);
+    this.registry.sessionClosed(DESCRIPTOR.sessionId());
+
+    Assertions.assertFalse(this.registry.isRecording());
+    Assertions.assertEquals(RecordingState.IDLE, this.builtIn.status().state());
+  }
+
+  @Test
+  @DisplayName("A closed session of another driver keeps the recording running")
+  void closedSessionOfAnotherDriverKeepsTheRecordingRunning() {
+    this.registry.start(null, DESCRIPTOR);
+    this.registry.sessionClosed("s2");
+
+    Assertions.assertTrue(this.registry.isRecording());
+    Assertions.assertEquals(RecordingState.ACTIVE, this.builtIn.status().state());
+  }
+
+  @Test
   @DisplayName("A provider that throws is removed instead of failing the run")
   void aProviderThatThrowsIsRemoved() {
     FakeProvider failing = new FakeProvider("failing");
@@ -144,13 +164,75 @@ class RecordingRegistryTest {
         this.registry.statuses().stream().map(RecordingStatus::provider).toList());
   }
 
+  @Test
+  @DisplayName("A selected provider records without a name")
+  void selectedProviderRecordsWithoutAName() {
+    FakeProvider other = new FakeProvider("other");
+    this.registry.register(other);
+
+    Assertions.assertEquals(RecordingState.IDLE, this.registry.select("other").state());
+    Assertions.assertEquals("other", this.registry.selectedProviderId());
+    Assertions.assertEquals("other", this.registry.start(null, DESCRIPTOR).provider());
+  }
+
+  @Test
+  @DisplayName("Selecting an unknown provider changes nothing")
+  void selectingAnUnknownProviderChangesNothing() {
+    RecordingStatus status = this.registry.select("obs");
+
+    Assertions.assertEquals(RecordingState.UNAVAILABLE, status.state());
+    Assertions.assertNull(this.registry.selectedProviderId());
+  }
+
+  @Test
+  @DisplayName("A removed provider loses the selection")
+  void removedProviderLosesTheSelection() {
+    FakeProvider failing = new FakeProvider("failing");
+    failing.failOnMarker = true;
+    this.registry.register(failing);
+    this.registry.select("failing");
+    this.registry.start(null, DESCRIPTOR);
+    this.registry.marker("boom");
+
+    Assertions.assertNull(this.registry.selectedProviderId());
+    Assertions.assertEquals("built-in", this.registry.status().provider());
+  }
+
+  @Test
+  @DisplayName("Closing the registry closes every provider")
+  void closingTheRegistryClosesEveryProvider() {
+    FakeProvider other = new FakeProvider("other");
+    this.registry.register(other);
+    this.registry.start(null, DESCRIPTOR);
+    this.registry.close();
+
+    Assertions.assertTrue(((FakeProvider) this.builtIn).closed);
+    Assertions.assertTrue(other.closed);
+    Assertions.assertFalse(this.registry.isRecording());
+  }
+
+  @Test
+  @DisplayName("A provider failing to close does not stop the others")
+  void providerFailingToCloseDoesNotStopTheOthers() {
+    FakeProvider failing = new FakeProvider("failing");
+    failing.failOnClose = true;
+    this.registry.register(failing);
+    FakeProvider other = new FakeProvider("other");
+    this.registry.register(other);
+    this.registry.close();
+
+    Assertions.assertTrue(other.closed);
+  }
+
   private static final class FakeProvider implements RecordingProvider {
 
     private final String id;
 
     private boolean failOnMarker;
+    private boolean failOnClose;
     private boolean answerNull;
     private boolean recording;
+    private boolean closed;
     private int markers;
 
     private FakeProvider(String id) {
@@ -197,6 +279,14 @@ class RecordingRegistryTest {
       this.recording = false;
 
       return this.status();
+    }
+
+    @Override
+    public void close() {
+      if (this.failOnClose) {
+        throw new IllegalStateException("The recorder is gone.");
+      }
+      this.closed = true;
     }
   }
 }

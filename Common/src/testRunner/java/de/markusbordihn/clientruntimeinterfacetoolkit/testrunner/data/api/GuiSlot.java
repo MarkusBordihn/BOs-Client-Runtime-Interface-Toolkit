@@ -25,8 +25,6 @@ public record GuiSlot(long index, boolean active, ItemStack item) {
 
   public static GuiSlot from(JsonValue value) {
     return new GuiSlot(
-        value.integer("index"),
-        value.flag("active"),
-        ItemStack.from(value.get("item")));
+        value.integer("index"), value.flag("active"), ItemStack.from(value.get("item")));
   }
 }

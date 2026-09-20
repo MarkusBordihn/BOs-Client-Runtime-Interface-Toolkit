@@ -22,11 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
 public record Movement(
-    boolean moving,
-    boolean sprinting,
-    boolean sneaking,
-    boolean swimming,
-    boolean onGround) {
+    boolean moving, boolean sprinting, boolean sneaking, boolean swimming, boolean onGround) {
 
   public static Movement from(JsonValue value) {
     return new Movement(

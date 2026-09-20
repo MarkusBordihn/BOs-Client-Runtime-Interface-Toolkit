@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.EncodedImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
@@ -66,6 +67,7 @@ public final class ScreenshotService {
   private final RuntimeStateService runtimeStateService;
   private final RequestRateLimiter rateLimiter;
   private final FrameSource frameSource;
+  private final CaptureFileSink captureFileSink;
   private final long maxWindowPixels;
   private final int maxBinaryFrameBytes;
   private final ExecutorService imageWorker =
@@ -76,10 +78,12 @@ public final class ScreenshotService {
       ToolkitConfig config,
       ClientTaskExecutor clientTaskExecutor,
       RuntimeStateService runtimeStateService,
-      FrameSource frameSource) {
+      FrameSource frameSource,
+      CaptureFileSink captureFileSink) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
     this.frameSource = frameSource;
+    this.captureFileSink = captureFileSink;
     this.rateLimiter =
         new RequestRateLimiter(
             config.screenshotRateLimitPerSecond(), config.screenshotRateLimitPerSecond());
@@ -107,7 +111,7 @@ public final class ScreenshotService {
     return ApiError.internal();
   }
 
-  private static int unscaledWidth(ScreenshotRequest request, CapturedFrame frame) {
+  private static int spaceWidth(ScreenshotRequest request, CapturedFrame frame) {
     if (request.space() != CoordinateSpace.GUI || frame.window().guiWidth() < 1) {
       return frame.width();
     }
@@ -115,12 +119,37 @@ public final class ScreenshotService {
     return frame.window().guiWidth();
   }
 
-  private static int unscaledHeight(ScreenshotRequest request, CapturedFrame frame) {
+  private static int spaceHeight(ScreenshotRequest request, CapturedFrame frame) {
     if (request.space() != CoordinateSpace.GUI || frame.window().guiHeight() < 1) {
       return frame.height();
     }
 
     return frame.window().guiHeight();
+  }
+
+  private static CapturedFrame cropped(ScreenshotRequest request, CapturedFrame frame) {
+    if (request.crop() == null) {
+      return frame;
+    }
+
+    return FrameCropper.crop(
+        frame, request.crop(), spaceWidth(request, frame), spaceHeight(request, frame));
+  }
+
+  private static int unscaledWidth(ScreenshotRequest request, CapturedFrame frame) {
+    if (request.crop() != null) {
+      return request.crop().width();
+    }
+
+    return spaceWidth(request, frame);
+  }
+
+  private static int unscaledHeight(ScreenshotRequest request, CapturedFrame frame) {
+    if (request.crop() != null) {
+      return request.crop().height();
+    }
+
+    return spaceHeight(request, frame);
   }
 
   private static CapturedFrame requestedSize(ScreenshotRequest request, CapturedFrame frame) {
@@ -193,6 +222,11 @@ public final class ScreenshotService {
           ApiError.capabilityUnavailable("image format " + request.format().wireName()));
     }
 
+    if (request.transfer() == ImageTransfer.FILE && this.captureFileSink == null) {
+      return CommandResult.failed(
+          ApiError.capabilityUnavailable("capture.screenshot transfer=file, evidence is disabled"));
+    }
+
     CommandResult refusal = this.refuseOversizedWindowCapture(request);
     if (refusal != null) {
       return refusal;
@@ -260,7 +294,15 @@ public final class ScreenshotService {
       CommandContext context, ScreenshotRequest request, CapturedFrame frame) {
     long startedAtNanos = System.nanoTime();
     int budgetBytes = this.transportBudgetBytes(request);
-    CapturedFrame scaled = requestedSize(request, frame);
+
+    CapturedFrame source;
+    try {
+      source = cropped(request, frame);
+    } catch (IllegalArgumentException e) {
+      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
+    }
+
+    CapturedFrame scaled = requestedSize(request, source);
 
     EncodedImage encoded;
     try {
@@ -289,7 +331,7 @@ public final class ScreenshotService {
         CaptureResponses.screenshot(
             this.runtimeStateService.latest(),
             scaled,
-            frame.width(),
+            source.width(),
             request.space(),
             encoded.resolvedFormat(),
             request.transfer(),
@@ -297,6 +339,10 @@ public final class ScreenshotService {
 
     if (request.transfer() == ImageTransfer.BASE64) {
       return completeBase64(result, imageBytes);
+    }
+
+    if (request.transfer() == ImageTransfer.FILE) {
+      return this.completeFile(result, encoded);
     }
 
     return this.completeBinary(context, result, encoded);
@@ -307,7 +353,26 @@ public final class ScreenshotService {
       return BASE64_IMAGE_BUDGET_BYTES;
     }
 
+    if (request.transfer() == ImageTransfer.FILE) {
+      return Integer.MAX_VALUE;
+    }
+
     return this.maxBinaryFrameBytes;
+  }
+
+  private CommandResult completeFile(JsonObject result, EncodedImage encoded) {
+    CaptureFile file;
+    try {
+      file = this.captureFileSink.write(encoded.resolvedFormat().wireName(), encoded.imageBytes());
+    } catch (IOException e) {
+      log.error("Unable to store the captured frame.", e);
+      return CommandResult.failed(ApiError.internal());
+    }
+
+    JsonObject image = result.getAsJsonObject(CaptureResponses.IMAGE);
+    image.addProperty(CaptureImageField.PATH.wireName(), file.gameDirectoryPath());
+    image.addProperty(CaptureImageField.URL.wireName(), file.url());
+    return CommandResult.ok(result);
   }
 
   private CommandResult completeBinary(

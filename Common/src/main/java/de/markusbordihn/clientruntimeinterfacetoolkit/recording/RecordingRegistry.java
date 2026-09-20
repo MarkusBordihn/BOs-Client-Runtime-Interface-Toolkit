@@ -39,6 +39,8 @@ public final class RecordingRegistry {
   private final String builtInProviderId;
 
   private volatile RecordingProvider activeProvider;
+  private volatile String selectedProviderId;
+  private volatile String ownerSessionId;
 
   public RecordingRegistry(RecordingProvider builtInProvider) {
     this.builtInProviderId = builtInProvider.id();
@@ -72,6 +74,20 @@ public final class RecordingRegistry {
     return this.builtInProviderId;
   }
 
+  public String selectedProviderId() {
+    return this.selectedProviderId;
+  }
+
+  public RecordingStatus select(String providerId) {
+    RecordingProvider provider = this.providers.get(providerId);
+    if (provider == null) {
+      return RecordingStatus.unavailable(providerId, "The provider is not installed.");
+    }
+    this.selectedProviderId = providerId;
+
+    return this.call(provider, RecordingProvider::status);
+  }
+
   public boolean isRecording() {
     return this.activeProvider != null;
   }
@@ -79,10 +95,10 @@ public final class RecordingRegistry {
   public RecordingStatus status() {
     RecordingProvider provider = this.activeProvider;
     if (provider == null) {
-      provider = this.providers.get(this.builtInProviderId);
+      provider = this.providers.get(this.preferredProviderId());
     }
     if (provider == null) {
-      return RecordingStatus.unavailable(this.builtInProviderId, "No provider is installed.");
+      return RecordingStatus.unavailable(this.preferredProviderId(), "No provider is installed.");
     }
 
     return this.call(provider, RecordingProvider::status);
@@ -95,7 +111,7 @@ public final class RecordingRegistry {
   }
 
   public RecordingStatus start(String providerId, RunDescriptor descriptor) {
-    String requestedId = providerId == null ? this.builtInProviderId : providerId;
+    String requestedId = providerId == null ? this.preferredProviderId() : providerId;
     RecordingProvider provider = this.providers.get(requestedId);
     if (provider == null) {
       return RecordingStatus.unavailable(requestedId, "The provider is not installed.");
@@ -106,6 +122,7 @@ public final class RecordingRegistry {
       this.call(running, RecordingProvider::stop);
     }
     this.activeProvider = provider;
+    this.ownerSessionId = descriptor.sessionId();
 
     return this.call(provider, startingProvider -> startingProvider.start(descriptor));
   }
@@ -113,7 +130,7 @@ public final class RecordingRegistry {
   public RecordingStatus marker(String label) {
     RecordingProvider provider = this.activeProvider;
     if (provider == null) {
-      return RecordingStatus.idle(this.builtInProviderId);
+      return RecordingStatus.idle(this.preferredProviderId());
     }
 
     return this.call(provider, markingProvider -> markingProvider.marker(label));
@@ -122,11 +139,41 @@ public final class RecordingRegistry {
   public RecordingStatus stop() {
     RecordingProvider provider = this.activeProvider;
     if (provider == null) {
-      return RecordingStatus.idle(this.builtInProviderId);
+      return RecordingStatus.idle(this.preferredProviderId());
     }
     this.activeProvider = null;
+    this.ownerSessionId = null;
 
     return this.call(provider, RecordingProvider::stop);
+  }
+
+  public void sessionClosed(String sessionId) {
+    if (this.activeProvider == null || !sessionId.equals(this.ownerSessionId)) {
+      return;
+    }
+
+    log.info(
+        "Recording of provider {} stops because the session that started it closed.",
+        this.activeProvider.id());
+    this.stop();
+  }
+
+  public void close() {
+    this.activeProvider = null;
+    this.ownerSessionId = null;
+    for (RecordingProvider provider : this.providers.values()) {
+      try {
+        provider.close();
+      } catch (RuntimeException e) {
+        log.warn("Recording provider {} failed while closing.", provider.id(), e);
+      }
+    }
+  }
+
+  private String preferredProviderId() {
+    String selected = this.selectedProviderId;
+
+    return selected == null ? this.builtInProviderId : selected;
   }
 
   private RecordingStatus call(
@@ -140,6 +187,9 @@ public final class RecordingRegistry {
       this.providers.remove(provider.id(), provider);
       if (this.activeProvider == provider) {
         this.activeProvider = null;
+      }
+      if (provider.id().equals(this.selectedProviderId)) {
+        this.selectedProviderId = null;
       }
 
       return RecordingStatus.unavailable(provider.id(), e.getMessage());

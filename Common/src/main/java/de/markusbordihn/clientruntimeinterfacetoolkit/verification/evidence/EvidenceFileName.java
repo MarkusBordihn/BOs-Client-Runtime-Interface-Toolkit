@@ -19,16 +19,31 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 public final class EvidenceFileName {
 
   public static final int MAXIMUM_LABEL_LENGTH = 40;
 
+  private static final DateTimeFormatter CAPTURE_TIME =
+      DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault());
+
   private EvidenceFileName() {}
 
   public static String screenshot(String prefix, int number, String label) {
     return String.format(Locale.ROOT, "%s-%02d-%s.png", prefix, number, sanitize(label, prefix));
+  }
+
+  public static String capture(Instant at, long sequence, String extension) {
+    return String.format(
+        Locale.ROOT,
+        "capture-%s-%04d.%s",
+        CAPTURE_TIME.format(at),
+        sequence,
+        sanitize(extension, "png"));
   }
 
   public static String sanitize(String label, String fallback) {

@@ -83,20 +83,16 @@ public final class EventDispatcher {
   public Set<EventName> selectedEvents() {
     Set<EventName> selected = EnumSet.noneOf(EventName.class);
     for (Subscription subscription : this.subscriptions.values()) {
-      selected.addAll(subscription.events());
+      selected.addAll(subscription.selectedEvents());
     }
 
     return selected;
   }
 
   public Set<EventName> subscribe(Session session, Set<EventName> events, boolean coalesce) {
-    Subscription subscription =
-        this.subscriptions.computeIfAbsent(
-            session.id(),
-            sessionId ->
-                new Subscription(session, events, coalesce, this.queueCapacity, this.dropped));
+    Subscription subscription = this.subscriptionFor(session, coalesce);
     subscription.resubscribe(events, coalesce);
-    return subscription.events();
+    return subscription.familyEvents();
   }
 
   public Set<EventName> unsubscribe(Session session, Set<EventName> events) {
@@ -105,19 +101,40 @@ public final class EventDispatcher {
       return Set.of();
     }
     if (events.isEmpty()) {
-      this.subscriptions.remove(session.id());
+      subscription.resubscribe(Set.of(), subscription.coalesce());
+      this.removeWhenEmpty(session.id(), subscription);
       return Set.of();
     }
     Set<EventName> remaining = EnumSet.noneOf(EventName.class);
-    remaining.addAll(subscription.events());
+    remaining.addAll(subscription.familyEvents());
     remaining.removeAll(events);
-    if (remaining.isEmpty()) {
-      this.subscriptions.remove(session.id());
-      return Set.of();
+    subscription.resubscribe(remaining, subscription.coalesce());
+    this.removeWhenEmpty(session.id(), subscription);
+    return subscription.familyEvents();
+  }
+
+  public void enableFeed(Session session, Set<EventName> events) {
+    this.subscriptionFor(session, true).enableFeed(events);
+  }
+
+  public void disableFeed(String sessionId) {
+    Subscription subscription = this.subscriptions.get(sessionId);
+    if (subscription == null) {
+      return;
     }
 
-    subscription.resubscribe(remaining, subscription.coalesce());
-    return subscription.events();
+    subscription.disableFeed();
+    this.removeWhenEmpty(sessionId, subscription);
+  }
+
+  public void publishTo(String sessionId, ToolkitEvent event) {
+    Subscription subscription = this.subscriptions.get(sessionId);
+    if (subscription == null) {
+      return;
+    }
+
+    subscription.offer(event);
+    this.schedule(subscription);
   }
 
   public void publish(List<ToolkitEvent> events) {
@@ -141,6 +158,19 @@ public final class EventDispatcher {
     this.running = false;
     this.subscriptions.clear();
     this.worker.interrupt();
+  }
+
+  private Subscription subscriptionFor(Session session, boolean coalesce) {
+    return this.subscriptions.computeIfAbsent(
+        session.id(),
+        sessionId ->
+            new Subscription(session, Set.of(), coalesce, this.queueCapacity, this.dropped));
+  }
+
+  private void removeWhenEmpty(String sessionId, Subscription subscription) {
+    if (subscription.isEmpty()) {
+      this.subscriptions.remove(sessionId, subscription);
+    }
   }
 
   private void schedule(Subscription subscription) {

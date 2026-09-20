@@ -23,10 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record ControlPlayerMoveResult(
-    String actionId,
-    boolean accepted,
-    Optional<Long> executedAtTick,
-    long sequenceAfter) {
+    String actionId, boolean accepted, Optional<Long> executedAtTick, long sequenceAfter) {
 
   public static ControlPlayerMoveResult from(JsonValue value) {
     return new ControlPlayerMoveResult(

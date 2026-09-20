@@ -31,7 +31,8 @@ public enum ApiEvent {
   INVENTORY_CHANGED("inventory.changed"),
   TARGET_CHANGED("target.changed"),
   WORLD_CHANGED("world.changed"),
-  WORLD_TIME_CHANGED("world.time.changed");
+  WORLD_TIME_CHANGED("world.time.changed"),
+  COMPANION_STATE("companion.state");
 
   private final String wireName;
 

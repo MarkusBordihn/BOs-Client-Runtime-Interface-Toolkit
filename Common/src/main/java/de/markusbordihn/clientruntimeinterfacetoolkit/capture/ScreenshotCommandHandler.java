@@ -25,11 +25,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureCropField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import java.util.Objects;
 
@@ -41,6 +43,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
   private static final String PARAM_MAX_WIDTH = "maxWidth";
   private static final String PARAM_FORMAT = "format";
   private static final String PARAM_TRANSFER = "transfer";
+  private static final String PARAM_CROP = "crop";
 
   private final ScreenshotService screenshotService;
 
@@ -62,8 +65,39 @@ public final class ScreenshotCommandHandler implements CommandHandler {
     if (params.has(PARAM_TRANSFER)) {
       request = request.withTransfer(transfer(string(params, PARAM_TRANSFER)));
     }
+    if (params.has(PARAM_CROP)) {
+      request = request.withCrop(crop(params));
+    }
 
     return request;
+  }
+
+  private static CropRegion crop(JsonObject params) {
+    JsonElement value = params.get(PARAM_CROP);
+    if (value.isJsonNull()) {
+      return null;
+    }
+
+    if (!value.isJsonObject()) {
+      throw new IllegalArgumentException("Parameter crop must be an object.");
+    }
+
+    JsonObject crop = value.getAsJsonObject();
+    return new CropRegion(
+        cropValue(crop, CaptureCropField.X),
+        cropValue(crop, CaptureCropField.Y),
+        cropValue(crop, CaptureCropField.WIDTH),
+        cropValue(crop, CaptureCropField.HEIGHT));
+  }
+
+  private static int cropValue(JsonObject crop, CaptureCropField field) {
+    JsonElement value = crop.get(field.wireName());
+    if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+      throw new IllegalArgumentException(
+          "Parameter crop." + field.wireName() + " must be a number.");
+    }
+
+    return value.getAsInt();
   }
 
   private static CoordinateSpace space(String wireName) {
@@ -90,7 +124,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
     ImageTransfer transfer = ImageTransfer.fromWireName(wireName);
     if (transfer == null) {
       throw new IllegalArgumentException(
-          "Parameter transfer must be one of binary, base64 but was " + wireName + ".");
+          "Parameter transfer must be one of binary, base64, file but was " + wireName + ".");
     }
 
     return transfer;

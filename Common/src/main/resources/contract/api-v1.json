@@ -79,14 +79,15 @@
     },
     {
       "command": "camera.look",
-      "summary": "Turns the camera to or by the given angles. The turn happens in one tick and cannot be spread over several. lookAt with x, y and z turns towards the center of that block instead and rules out mode, yaw and pitch.",
+      "summary": "Turns the camera to or by the given angles. ticks spreads the turn over that many client ticks, one step per tick, and answers once the last step ran. A turn over several ticks takes the whole tick it starts in, a second camera.look of the same session replaces it, and it is dropped when the session closes or the world changes. lookAt with x, y and z turns towards the center of that block instead and rules out mode, yaw and pitch.",
       "capability": "camera.look",
       "capabilityVersion": "1.0",
       "params": [
         {"name": "mode", "type": "string", "allowedValues": ["absolute", "relative"]},
         {"name": "yaw", "type": "number"},
         {"name": "pitch", "type": "number"},
-        {"name": "lookAt", "type": "object"}
+        {"name": "lookAt", "type": "object"},
+        {"name": "ticks", "type": "integer"}
       ],
       "result": [
         {"name": "actionId", "type": "string", "required": true},
@@ -101,14 +102,15 @@
     },
     {
       "command": "capture.screenshot",
-      "summary": "Captures the current frame as an image.",
+      "summary": "Captures the current frame as an image. crop cuts a region out of the frame and is read in the space of the request, so GUI pixels unless space is window; maxWidth then scales the cut region. transfer=file stores the image in evidence/captures next to the run bundles, answers with its path below the game directory and a url for GET /api/v1/evidence, and needs evidence to be enabled. Such a file never joins the bundle of a running run and the newest 200 of them are kept.",
       "capability": "capture.screenshot",
       "capabilityVersion": "1.0",
       "params": [
         {"name": "space", "type": "string", "allowedValues": ["gui", "window"]},
         {"name": "maxWidth", "type": "integer"},
         {"name": "format", "type": "string", "allowedValues": ["png", "jpeg", "auto"]},
-        {"name": "transfer", "type": "string", "allowedValues": ["binary", "base64"]}
+        {"name": "transfer", "type": "string", "allowedValues": ["binary", "base64", "file"]},
+        {"name": "crop", "type": "object", "shape": "captureCrop"}
       ],
       "result": [
         {"name": "sequence", "type": "integer", "required": true},
@@ -155,6 +157,38 @@
       "errors": [
         "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
         "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "companion.subscribe",
+      "summary": "Sends the companion.state event at a fixed rate for as long as the session lives. ratePerSecond is clamped to companionFeedMaxRatePerSecond of the status limits, the answer carries the rate the feed runs at. A frame equal to the one before is not sent, so a still client is silent.",
+      "capability": "companion",
+      "capabilityVersion": "1.0",
+      "params": [
+        {"name": "ratePerSecond", "type": "integer"}
+      ],
+      "result": [
+        {"name": "event", "type": "string", "required": true},
+        {"name": "ratePerSecond", "type": "integer", "required": true},
+        {"name": "queueCapacity", "type": "integer", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
+        "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "companion.unsubscribe",
+      "summary": "Stops the companion feed of this session and leaves an event subscription alone.",
+      "capability": "companion",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {"name": "event", "type": "string", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
       ]
     },
     {
@@ -231,7 +265,7 @@
     },
     {
       "command": "control.releaseAll",
-      "summary": "Releases every key and button the toolkit holds.",
+      "summary": "Releases every key and button the toolkit holds and stops a running camera turn.",
       "capability": "control.release",
       "capabilityVersion": "1.0",
       "params": [],
@@ -268,7 +302,7 @@
     },
     {
       "command": "events.subscribe",
-      "summary": "Subscribes the session to event families or single event names.",
+      "summary": "Subscribes the session to event families or single event names. The companion family is not part of this selection, it is subscribed with companion.subscribe.",
       "capability": "events",
       "capabilityVersion": "1.0",
       "params": [
@@ -593,8 +627,49 @@
       ]
     },
     {
+      "command": "recording.providers",
+      "summary": "Lists every installed recording provider with the state it reports right now. A provider whose tool is not running answers unavailable with a detail instead of disappearing. selected is null while recording.start falls back to builtIn.",
+      "capability": "recording",
+      "capabilityVersion": "1.0",
+      "params": [],
+      "result": [
+        {
+          "name": "providers", "type": "array", "itemType": "object", "shape": "recordingStatus",
+          "required": true
+        },
+        {"name": "selected", "type": "string", "required": true, "nullable": true},
+        {"name": "builtIn", "type": "string", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
+        "UNKNOWN_COMMAND"
+      ]
+    },
+    {
+      "command": "recording.select",
+      "summary": "Picks the provider a later recording.start without provider uses. The answer is the state of the picked provider, which stays unavailable if its tool is not running.",
+      "capability": "recording",
+      "capabilityVersion": "1.0",
+      "params": [
+        {"name": "provider", "type": "string", "required": true}
+      ],
+      "result": [
+        {"name": "provider", "type": "string", "required": true},
+        {
+          "name": "state", "type": "string", "required": true,
+          "allowedValues": ["idle", "active", "unavailable"]
+        },
+        {"name": "markers", "type": "integer", "required": true},
+        {"name": "detail", "type": "string", "required": true, "nullable": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
+        "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
       "command": "recording.start",
-      "summary": "Starts the recording provider for the running test. Without provider the built-in screenshot provider records.",
+      "summary": "Starts the recording provider for the running test. Without provider the provider of recording.select records, and without a selection the built-in screenshot provider. The recording belongs to the session that started it and stops when that session closes.",
       "capability": "recording",
       "capabilityVersion": "1.0",
       "params": [
@@ -637,8 +712,26 @@
       ]
     },
     {
+      "command": "render.profile",
+      "summary": "Pins the parts of the presentation that let two screenshots of the same scene differ: particles, clouds, day time and weather. deterministic also stops the daylight and the weather cycle, so a frame taken now and one taken a minute later match. Without dayTime the time freezes where it stands, without weather the sky clears. Time and weather need a single player world; on a server the answer carries a detail and worldApplied false while the client side still applies. vanilla puts every changed value back, and so does the end of the session that asked for the profile. A living entity in frame keeps moving: the profile pins the presentation, not the world, so a frame that has to repeat byte for byte points somewhere no mob walks through.",
+      "capability": "render.profile",
+      "capabilityVersion": "1.0",
+      "params": [
+        {"name": "preset", "type": "string", "allowedValues": ["deterministic", "vanilla"]},
+        {"name": "dayTime", "type": "integer"},
+        {"name": "weather", "type": "string", "allowedValues": ["clear", "rain", "thunder"]}
+      ],
+      "result": [
+        {"name": "profile", "type": "object", "shape": "renderProfile", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
+        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
       "command": "run.begin",
-      "summary": "Starts a test run on this session and records actions, events and snapshots until run.end.",
+      "summary": "Starts a test run on this session and records actions, events and snapshots until run.end. A session that closes while its run is open ends the run as ABORTED and writes the evidence bundle, so a driver that dies leaves its evidence behind.",
       "capability": "run",
       "capabilityVersion": "1.0",
       "params": [
@@ -746,7 +839,7 @@
     },
     {
       "command": "state.gui.get",
-      "summary": "Lists the widgets and container slots of the open screen. The id of a widget is its path in the screen and addresses it unambiguously, the className is fully qualified and therefore names the mod a widget comes from. clipped marks a widget scrolled out of its list, which is listed but cannot be clicked.",
+      "summary": "Lists the widgets and container slots of the open screen. The id of a widget is its path in the screen and addresses it unambiguously, the className is fully qualified and therefore names the mod a widget comes from. textWidth is the width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry reports 0, its text is the narration and not a drawn label. clipped marks a widget outside an enclosing scroll list or outside the GUI area of the last drawn frame, which is listed but cannot be clicked; it catches neither a widget behind a modal overlay nor one a screen clips itself. frameObserved is false until the first screen was drawn, where clipped rests on the list alone.",
       "capability": "state.gui",
       "capabilityVersion": "1.0",
       "params": [
@@ -759,6 +852,7 @@
         {"name": "available", "type": "boolean", "required": true},
         {"name": "scope", "type": "string", "required": true},
         {"name": "truncated", "type": "boolean", "required": true},
+        {"name": "frameObserved", "type": "boolean", "required": true},
         {"name": "screen", "type": "object", "shape": "screen", "required": true},
         {
           "name": "widgets", "type": "array", "itemType": "object", "shape": "guiWidget",
@@ -984,7 +1078,8 @@
     {"name": "inventory.changed", "family": "inventory"},
     {"name": "target.changed", "family": "target"},
     {"name": "world.changed", "family": "world"},
-    {"name": "world.time.changed", "family": "world"}
+    {"name": "world.time.changed", "family": "world"},
+    {"name": "companion.state", "family": "companion"}
   ],
   "errors": [
     {"code": "UNAUTHORIZED", "httpStatus": 401},
@@ -1021,6 +1116,10 @@
     },
     {
       "id": "command.run", "version": "1.0", "stability": "experimental", "environment": "WORLD",
+      "scope": "SELF"
+    },
+    {
+      "id": "companion", "version": "1.0", "stability": "stable", "environment": "ANY",
       "scope": "SELF"
     },
     {
@@ -1064,6 +1163,10 @@
     },
     {
       "id": "recording", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "scope": "SELF"
+    },
+    {
+      "id": "render.profile", "version": "1.0", "stability": "experimental", "environment": "ANY",
       "scope": "SELF"
     },
     {"id": "run", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF"},
@@ -1266,6 +1369,7 @@
       },
       {"name": "className", "type": "string", "required": true},
       {"name": "text", "type": "string", "required": true, "nullable": true},
+      {"name": "textWidth", "type": "integer", "required": true},
       {"name": "translationKey", "type": "string", "required": true, "nullable": true},
       {"name": "tooltip", "type": "string", "required": true, "nullable": true},
       {"name": "tooltipTranslationKey", "type": "string", "required": true, "nullable": true},
@@ -1307,11 +1411,18 @@
     "limits": [
       {"name": "maxTextFrameBytes", "type": "integer", "required": true},
       {"name": "maxBinaryFrameBytes", "type": "integer", "required": true},
-      {"name": "maxWaitTimeoutMillis", "type": "integer", "required": true}
+      {"name": "maxWaitTimeoutMillis", "type": "integer", "required": true},
+      {"name": "companionFeedMaxRatePerSecond", "type": "integer", "required": true}
     ],
     "grantedOrigin": [
       {"name": "origin", "type": "string", "required": true},
       {"name": "expiresAt", "type": "string", "required": true}
+    ],
+    "captureCrop": [
+      {"name": "x", "type": "integer", "required": true},
+      {"name": "y", "type": "integer", "required": true},
+      {"name": "width", "type": "integer", "required": true},
+      {"name": "height", "type": "integer", "required": true}
     ],
     "captureImage": [
       {"name": "format", "type": "string", "required": true},
@@ -1321,11 +1432,13 @@
       {"name": "scale", "type": "number", "required": true},
       {
         "name": "transfer", "type": "string", "required": true,
-        "allowedValues": ["binary", "base64"]
+        "allowedValues": ["binary", "base64", "file"]
       },
       {"name": "byteCount", "type": "integer", "required": true},
       {"name": "base64", "type": "string"},
-      {"name": "frameId", "type": "string"}
+      {"name": "frameId", "type": "string"},
+      {"name": "path", "type": "string"},
+      {"name": "url", "type": "string"}
     ],
     "captureWindow": [
       {"name": "width", "type": "integer", "required": true},
@@ -1341,6 +1454,17 @@
     "event": [
       {"name": "name", "type": "string", "required": true},
       {"name": "family", "type": "string", "required": true}
+    ],
+    "companionState": [
+      {"name": "screen", "type": "object", "shape": "screen", "required": true},
+      {"name": "dimension", "type": "string", "required": true, "nullable": true},
+      {"name": "vitals", "type": "object", "shape": "vitals", "required": true, "nullable": true},
+      {
+        "name": "heldItem", "type": "object", "shape": "itemStack", "required": true,
+        "nullable": true
+      },
+      {"name": "target", "type": "object", "shape": "target", "required": true, "nullable": true},
+      {"name": "profile", "type": "object", "shape": "profile", "required": true, "nullable": true}
     ],
     "waitArea": [
       {"name": "x", "type": "number", "required": true},
@@ -1379,9 +1503,10 @@
       {
         "name": "eventReceived", "type": "string", "allowedValues": [
         "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory", "target",
-        "world", "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
-        "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-        "target.changed", "world.changed", "world.time.changed"
+        "world", "companion", "lifecycle.world.loaded", "lifecycle.world.unloaded",
+        "screen.changed", "player.movement.changed", "player.health.changed", "hotbar.changed",
+        "inventory.changed", "target.changed", "world.changed", "world.time.changed",
+        "companion.state"
       ]
       },
       {"name": "dimension", "type": "string"},
@@ -1406,6 +1531,30 @@
         "name": "conditions", "type": "array", "itemType": "object", "shape": "assertOutcome",
         "required": true
       }
+    ],
+    "recordingStatus": [
+      {"name": "provider", "type": "string", "required": true},
+      {
+        "name": "state", "type": "string", "required": true,
+        "allowedValues": ["idle", "active", "unavailable"]
+      },
+      {"name": "markers", "type": "integer", "required": true},
+      {"name": "detail", "type": "string", "required": true, "nullable": true}
+    ],
+    "renderProfile": [
+      {
+        "name": "preset", "type": "string", "required": true,
+        "allowedValues": ["deterministic", "vanilla"]
+      },
+      {"name": "particlesMinimal", "type": "boolean", "required": true},
+      {"name": "cloudsOff", "type": "boolean", "required": true},
+      {"name": "dayTime", "type": "integer", "required": true, "nullable": true},
+      {
+        "name": "weather", "type": "string", "required": true, "nullable": true,
+        "allowedValues": ["clear", "rain", "thunder"]
+      },
+      {"name": "worldApplied", "type": "boolean", "required": true},
+      {"name": "detail", "type": "string", "required": true, "nullable": true}
     ],
     "diagnosticsSnapshot": [
       {"name": "ageMillis", "type": "integer", "required": true},

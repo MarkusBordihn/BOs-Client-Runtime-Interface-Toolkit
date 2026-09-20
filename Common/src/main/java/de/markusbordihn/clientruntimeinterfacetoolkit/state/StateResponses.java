@@ -387,7 +387,7 @@ public final class StateResponses {
     return described;
   }
 
-  private static JsonObject describeProfile(ProfileSnapshot profile) {
+  public static JsonObject describeProfile(ProfileSnapshot profile) {
     if (profile == null) {
       return null;
     }

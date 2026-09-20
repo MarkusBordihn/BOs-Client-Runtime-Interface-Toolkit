@@ -21,8 +21,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import java.util.Collection;
+import java.util.List;
 
 public final class RecordingResponses {
 
@@ -48,12 +50,31 @@ public final class RecordingResponses {
     return status(status);
   }
 
+  public static JsonObject selected(RecordingStatus status) {
+    return status(status);
+  }
+
+  public static JsonObject providers(
+      List<RecordingStatus> statuses, String selectedProviderId, String builtInProviderId) {
+    JsonArray described = new JsonArray();
+    for (RecordingStatus status : statuses) {
+      described.add(status(status));
+    }
+
+    JsonObject result = new JsonObject();
+    result.add("providers", described);
+    result.addProperty("selected", selectedProviderId);
+    result.addProperty("builtIn", builtInProviderId);
+
+    return result;
+  }
+
   private static JsonObject status(RecordingStatus status) {
     JsonObject result = new JsonObject();
-    result.addProperty("provider", status.provider());
-    result.addProperty("state", status.state().wireName());
-    result.addProperty("markers", status.markers());
-    result.addProperty("detail", status.detail());
+    result.addProperty(RecordingStatusField.PROVIDER.wireName(), status.provider());
+    result.addProperty(RecordingStatusField.STATE.wireName(), status.state().wireName());
+    result.addProperty(RecordingStatusField.MARKERS.wireName(), status.markers());
+    result.addProperty(RecordingStatusField.DETAIL.wireName(), status.detail());
 
     return result;
   }

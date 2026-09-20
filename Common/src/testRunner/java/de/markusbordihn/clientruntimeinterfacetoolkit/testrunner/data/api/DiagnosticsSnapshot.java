@@ -22,10 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
 public record DiagnosticsSnapshot(
-    long ageMillis,
-    long sequence,
-    long tickMicrosP50,
-    long tickMicrosP99) {
+    long ageMillis, long sequence, long tickMicrosP50, long tickMicrosP99) {
 
   public static DiagnosticsSnapshot from(JsonValue value) {
     return new DiagnosticsSnapshot(

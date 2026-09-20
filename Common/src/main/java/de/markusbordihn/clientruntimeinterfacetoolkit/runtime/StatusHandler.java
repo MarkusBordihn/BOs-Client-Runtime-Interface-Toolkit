@@ -66,6 +66,8 @@ public final class StatusHandler {
     limits.addProperty("maxTextFrameBytes", ToolkitConfig.MAX_TEXT_FRAME_BYTES);
     limits.addProperty("maxBinaryFrameBytes", this.config.maxBinaryFrameBytes());
     limits.addProperty("maxWaitTimeoutMillis", this.config.waitMaxTimeoutMillis());
+    limits.addProperty(
+        "companionFeedMaxRatePerSecond", this.config.companionFeedMaxRatePerSecond());
     return limits;
   }
 

@@ -42,9 +42,13 @@ public final class GuiFixtures {
   public static final String FOCUSED_EDIT_BOX_VALUE = "abc";
   public static final String EDIT_BOX_VALUE = "xyz";
 
+  public static final int BUTTON_TEXT_WIDTH = 22;
+  public static final int CLIPPED_BUTTON_TEXT_WIDTH = 120;
+
   public static final WidgetBounds BUTTON_BOUNDS = new WidgetBounds(10, 20, 100, 20);
   public static final WidgetBounds FOCUSED_EDIT_BOX_BOUNDS = new WidgetBounds(10, 80, 100, 20);
   public static final WidgetBounds EDIT_BOX_BOUNDS = new WidgetBounds(10, 110, 100, 20);
+  public static final WidgetBounds CLIPPED_BUTTON_BOUNDS = new WidgetBounds(10, 230, 100, 20);
 
   public static final int FILLED_SLOT = 0;
   public static final int EMPTY_SLOT = 1;
@@ -53,15 +57,17 @@ public final class GuiFixtures {
   private GuiFixtures() {}
 
   public static GuiSnapshot screen() {
-    return new GuiSnapshot(SnapshotFixtures.titleScreen(), true, widgets(), List.of(), false);
+    return new GuiSnapshot(SnapshotFixtures.titleScreen(), true, widgets(), List.of(), false, true);
   }
 
   public static GuiSnapshot unclosableScreen() {
-    return new GuiSnapshot(SnapshotFixtures.titleScreen(), false, widgets(), List.of(), false);
+    return new GuiSnapshot(
+        SnapshotFixtures.titleScreen(), false, widgets(), List.of(), false, true);
   }
 
   public static GuiSnapshot container() {
-    return new GuiSnapshot(SnapshotFixtures.containerScreen(), true, widgets(), slots(), false);
+    return new GuiSnapshot(
+        SnapshotFixtures.containerScreen(), true, widgets(), slots(), false, true);
   }
 
   public static GuiSnapshot closed() {
@@ -115,6 +121,7 @@ public final class GuiFixtures {
         WidgetRole.BUTTON,
         "net.minecraft.client.gui.components.Button",
         text,
+        BUTTON_TEXT_WIDTH,
         translationKey,
         null,
         null,
@@ -133,10 +140,11 @@ public final class GuiFixtures {
         WidgetRole.BUTTON,
         "net.minecraft.client.gui.components.Button",
         CLIPPED_BUTTON_TEXT,
+        CLIPPED_BUTTON_TEXT_WIDTH,
         null,
         null,
         null,
-        new WidgetBounds(10, 230, 100, 20),
+        CLIPPED_BUTTON_BOUNDS,
         true,
         true,
         false,
@@ -152,6 +160,7 @@ public final class GuiFixtures {
         WidgetRole.EDIT_BOX,
         "net.minecraft.client.gui.components.EditBox",
         null,
+        0,
         null,
         null,
         null,

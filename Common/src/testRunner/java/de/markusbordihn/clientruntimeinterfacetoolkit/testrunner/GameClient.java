@@ -24,12 +24,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.BrowserApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CameraApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CaptureApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CommandApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CompanionApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.ControlApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.DiagnosticsApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.EventsApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.GuiApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.InputApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RecordingApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RenderApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
@@ -256,6 +258,14 @@ public class GameClient implements AutoCloseable {
 
   public EventsApi events() {
     return this.api.events();
+  }
+
+  public CompanionApi companion() {
+    return this.api.companion();
+  }
+
+  public RenderApi render() {
+    return this.api.render();
   }
 
   public RecordingApi recording() {

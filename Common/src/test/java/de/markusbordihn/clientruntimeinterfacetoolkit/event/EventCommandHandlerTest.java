@@ -106,6 +106,22 @@ class EventCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("The companion family is refused")
+  void companionFamilyIsRefused() {
+    this.assertInvalid(
+        this.subscribeHandler.handle(this.context, this.families(EventFamily.COMPANION)));
+    Assertions.assertFalse(this.eventDispatcher.hasSubscribers());
+  }
+
+  @Test
+  @DisplayName("A companion event name is refused")
+  void companionEventNameIsRefused() {
+    this.assertInvalid(
+        this.subscribeHandler.handle(this.context, this.events(EventName.COMPANION_STATE)));
+    Assertions.assertFalse(this.eventDispatcher.hasSubscribers());
+  }
+
+  @Test
   @DisplayName("Subscribing to a single name answers with that name and its family")
   void subscribingToSingleNameAnswersWithThatName() {
     JsonObject result =

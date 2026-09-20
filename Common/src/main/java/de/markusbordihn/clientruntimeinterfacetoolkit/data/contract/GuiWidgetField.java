@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.object;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.INTEGER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
@@ -32,6 +33,7 @@ public enum GuiWidgetField implements ShapeField {
   ROLE(of(STRING).allowing(WidgetRole.class)),
   CLASS_NAME(of(STRING)),
   TEXT(of(STRING).orNull()),
+  TEXT_WIDTH(of(INTEGER)),
   TRANSLATION_KEY(of(STRING).orNull()),
   TOOLTIP(of(STRING).orNull()),
   TOOLTIP_TRANSLATION_KEY(of(STRING).orNull()),

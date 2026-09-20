@@ -23,9 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.List;
 
 public record EventsSubscribeResult(
-    List<String> subscribed,
-    List<String> events,
-    long queueCapacity) {
+    List<String> subscribed, List<String> events, long queueCapacity) {
 
   public static EventsSubscribeResult from(JsonValue value) {
     return new EventsSubscribeResult(

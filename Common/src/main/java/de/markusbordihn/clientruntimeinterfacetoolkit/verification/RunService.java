@@ -62,6 +62,7 @@ public final class RunService {
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final int RUN_ID_SUFFIX_BOUND = 0x10000;
   private static final String CHECKPOINT_FILE_NAME_PREFIX = "checkpoint";
+  private static final String ABANDONED_REASON = "The session closed before run.end.";
 
   private final Map<String, RunContext> runs = new ConcurrentHashMap<>();
   private final RuntimeStateService runtimeStateService;
@@ -209,12 +210,39 @@ public final class RunService {
   }
 
   public void sessionClosed(String sessionId) {
-    this.runs.remove(sessionId);
+    RunContext run = this.runs.remove(sessionId);
+    if (run == null) {
+      return;
+    }
+
+    Instant endedAt = Instant.now();
+    run.recordFailure(
+        new RunFailure(endedAt, RunFailure.SOURCE_SESSION_CLOSED, ABANDONED_REASON, null));
+    if (!this.writesEvidence(run, RunStatus.ABORTED, false)) {
+      return;
+    }
+
+    this.evidenceWriter
+        .write(run.bundle(RunStatus.ABORTED, ABANDONED_REASON, endedAt))
+        .whenComplete((path, throwable) -> this.completeAbandoned(run.runId(), path, throwable));
   }
 
   public void stop() {
     this.runs.clear();
     this.evidenceWriter.stop();
+  }
+
+  private void completeAbandoned(String runId, Path evidencePath, Throwable throwable) {
+    if (throwable != null) {
+      log.error("Could not write the evidence bundle of abandoned run {}.", runId, throwable);
+
+      return;
+    }
+
+    log.info(
+        "Run {} ended as aborted because its session closed, evidence in {}.",
+        runId,
+        this.evidenceWriter.reportedPath(evidencePath));
   }
 
   private boolean writesEvidence(RunContext run, RunStatus status, boolean keepEvidence) {

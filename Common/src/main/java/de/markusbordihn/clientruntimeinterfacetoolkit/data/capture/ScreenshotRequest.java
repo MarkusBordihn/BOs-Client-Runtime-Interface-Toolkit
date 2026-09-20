@@ -23,10 +23,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace
 import java.util.Objects;
 
 public record ScreenshotRequest(
-    CoordinateSpace space, Integer maxWidth, ImageFormat format, ImageTransfer transfer) {
+    CoordinateSpace space,
+    Integer maxWidth,
+    ImageFormat format,
+    ImageTransfer transfer,
+    CropRegion crop) {
 
   public static final ScreenshotRequest DEFAULT =
-      new ScreenshotRequest(CoordinateSpace.GUI, null, ImageFormat.PNG, ImageTransfer.BINARY);
+      new ScreenshotRequest(CoordinateSpace.GUI, null, ImageFormat.PNG, ImageTransfer.BINARY, null);
 
   public ScreenshotRequest {
     Objects.requireNonNull(space, "space");
@@ -38,18 +42,22 @@ public record ScreenshotRequest(
   }
 
   public ScreenshotRequest withSpace(CoordinateSpace space) {
-    return new ScreenshotRequest(space, this.maxWidth, this.format, this.transfer);
+    return new ScreenshotRequest(space, this.maxWidth, this.format, this.transfer, this.crop);
   }
 
   public ScreenshotRequest withMaxWidth(Integer maxWidth) {
-    return new ScreenshotRequest(this.space, maxWidth, this.format, this.transfer);
+    return new ScreenshotRequest(this.space, maxWidth, this.format, this.transfer, this.crop);
   }
 
   public ScreenshotRequest withFormat(ImageFormat format) {
-    return new ScreenshotRequest(this.space, this.maxWidth, format, this.transfer);
+    return new ScreenshotRequest(this.space, this.maxWidth, format, this.transfer, this.crop);
   }
 
   public ScreenshotRequest withTransfer(ImageTransfer transfer) {
-    return new ScreenshotRequest(this.space, this.maxWidth, this.format, transfer);
+    return new ScreenshotRequest(this.space, this.maxWidth, this.format, transfer, this.crop);
+  }
+
+  public ScreenshotRequest withCrop(CropRegion crop) {
+    return new ScreenshotRequest(this.space, this.maxWidth, this.format, this.transfer, crop);
   }
 }

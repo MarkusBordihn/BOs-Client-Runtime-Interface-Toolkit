@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
@@ -54,6 +55,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.CameraTurn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.time.Instant;
@@ -473,6 +475,47 @@ class ActionRuntimeTest {
 
     Assertions.assertEquals(List.of(FORWARD_RELEASED), this.gateway.deliveries());
     Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, this.failure(answer.join()));
+  }
+
+  @Test
+  @DisplayName("Spreads a turn over five ticks and answers in the fifth")
+  void spreadsATurnOverFiveTicks() {
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(
+            this.submit(runtime, new CameraLookAction(MoveMode.RELATIVE, 90.0d, 0.0d, null, 5)));
+
+    for (long tick = 1L; tick <= 4L; tick++) {
+      runtime.drain();
+      runtime.completePublished(published(tick));
+      Assertions.assertFalse(answer.isDone());
+    }
+    runtime.drain();
+    runtime.completePublished(published(5L));
+
+    Assertions.assertInstanceOf(CommandResult.Ok.class, answer.join());
+    Assertions.assertEquals(5, this.gateway.deliveries().size());
+    Assertions.assertEquals(
+        CameraTurn.turnUnitsForDegrees(90.0d),
+        this.gateway.deliveries().stream()
+            .map(InputDelivery.TurnPlayer.class::cast)
+            .mapToDouble(InputDelivery.TurnPlayer::yawTurnUnits)
+            .sum(),
+        1.0e-9d);
+  }
+
+  @Test
+  @DisplayName("Drops the remaining turn steps of a session that closed")
+  void dropsTheTurnStepsOfAClosedSession() {
+    ActionRuntime runtime = this.runtime();
+    this.submit(runtime, new CameraLookAction(MoveMode.RELATIVE, 90.0d, 0.0d, null, 5));
+    runtime.drain();
+    this.gateway.deliveries().clear();
+
+    runtime.sessionClosed("s1");
+    runtime.drain();
+
+    Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
   @Test

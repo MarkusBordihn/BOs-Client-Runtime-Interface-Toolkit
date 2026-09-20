@@ -23,10 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record InputMouseMoveResult(
-    String actionId,
-    boolean accepted,
-    Optional<Long> executedAtTick,
-    long sequenceAfter) {
+    String actionId, boolean accepted, Optional<Long> executedAtTick, long sequenceAfter) {
 
   public static InputMouseMoveResult from(JsonValue value) {
     return new InputMouseMoveResult(

@@ -117,7 +117,8 @@ class SubscriptionTest {
     subscription.offer(EventFixtures.coalescable(EventName.PLAYER_MOVEMENT_CHANGED, 2L));
 
     Assertions.assertEquals(
-        Set.of(EventName.PLAYER_MOVEMENT_CHANGED, EventName.HOTBAR_CHANGED), subscription.events());
+        Set.of(EventName.PLAYER_MOVEMENT_CHANGED, EventName.HOTBAR_CHANGED),
+        subscription.familyEvents());
     Assertions.assertEquals(2, this.drain(subscription));
   }
 

@@ -24,6 +24,8 @@ import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -59,8 +61,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
@@ -122,6 +127,7 @@ class ToolkitServicesTest {
           GuiCloseAction.COMMAND,
           ReleaseAllAction.COMMAND,
           GameCommandRunHandler.COMMAND,
+          RenderProfileCommandHandler.COMMAND,
           ClientQuitCommandHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
   private static final int INVENTORY_PAYLOAD_LIMIT_BYTES = 12 * 1024;
@@ -175,6 +181,8 @@ class ToolkitServicesTest {
             ScreenshotCommandHandler.COMMAND,
             EventSubscribeCommandHandler.COMMAND,
             EventUnsubscribeCommandHandler.COMMAND,
+            CompanionSubscribeCommandHandler.COMMAND,
+            CompanionUnsubscribeCommandHandler.COMMAND,
             WaitCommandHandler.COMMAND,
             KeyInputAction.COMMAND,
             TextInputAction.COMMAND,
@@ -190,6 +198,7 @@ class ToolkitServicesTest {
             GuiCloseAction.COMMAND,
             ReleaseAllAction.COMMAND,
             GameCommandRunHandler.COMMAND,
+            RenderProfileCommandHandler.COMMAND,
             ClientQuitCommandHandler.COMMAND,
             ContractCommandHandler.COMMAND,
             DiagnosticsCommandHandler.COMMAND,
@@ -202,7 +211,9 @@ class ToolkitServicesTest {
             RunEndCommandHandler.COMMAND,
             RecordingStartCommandHandler.COMMAND,
             RecordingMarkerCommandHandler.COMMAND,
-            RecordingStopCommandHandler.COMMAND),
+            RecordingStopCommandHandler.COMMAND,
+            RecordingProvidersCommandHandler.COMMAND,
+            RecordingSelectCommandHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 

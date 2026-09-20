@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
@@ -45,7 +46,8 @@ class ScreenshotCommandHandlerTest {
           ToolkitConfig.DEFAULT,
           this.clientTaskExecutor,
           new RuntimeStateService(),
-          () -> CaptureFixtures.frame(32, 18));
+          () -> CaptureFixtures.frame(32, 18),
+          (extension, image) -> new CaptureFile("captures/capture." + extension, "/url"));
   private final ScreenshotCommandHandler handler =
       new ScreenshotCommandHandler(this.screenshotService);
 
@@ -53,6 +55,15 @@ class ScreenshotCommandHandlerTest {
     JsonObject params = new JsonObject();
     params.addProperty(name, value);
     return params;
+  }
+
+  private static JsonObject crop(int x, int y, int width, int height) {
+    JsonObject crop = new JsonObject();
+    crop.addProperty("x", x);
+    crop.addProperty("y", y);
+    crop.addProperty("width", width);
+    crop.addProperty("height", height);
+    return crop;
   }
 
   private ApiErrorCode errorCodeOf(JsonObject params) {
@@ -133,5 +144,42 @@ class ScreenshotCommandHandlerTest {
 
     Assertions.assertInstanceOf(
         CommandResult.Deferred.class, this.handler.handle(CommandFixtures.context(), params));
+  }
+
+  @Test
+  @DisplayName("A complete crop is accepted and scheduled")
+  void completeCropIsAccepted() {
+    JsonObject params = new JsonObject();
+    params.add("crop", crop(2, 3, 8, 6));
+
+    Assertions.assertInstanceOf(
+        CommandResult.Deferred.class, this.handler.handle(CommandFixtures.context(), params));
+  }
+
+  @Test
+  @DisplayName("A crop with a missing, non-numeric or empty side is refused")
+  void incompleteOrEmptyCropIsRefused() {
+    JsonObject missingHeight = crop(2, 3, 8, 6);
+    missingHeight.remove("height");
+
+    JsonObject textualWidth = crop(2, 3, 8, 6);
+    textualWidth.addProperty("width", "8");
+
+    JsonObject cropWithoutParams = new JsonObject();
+    cropWithoutParams.add("crop", missingHeight);
+
+    JsonObject textualParams = new JsonObject();
+    textualParams.add("crop", textualWidth);
+
+    JsonObject emptyParams = new JsonObject();
+    emptyParams.add("crop", crop(2, 3, 0, 6));
+
+    JsonObject negativeParams = new JsonObject();
+    negativeParams.add("crop", crop(-1, 3, 8, 6));
+
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(cropWithoutParams));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(textualParams));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(emptyParams));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(negativeParams));
   }
 }

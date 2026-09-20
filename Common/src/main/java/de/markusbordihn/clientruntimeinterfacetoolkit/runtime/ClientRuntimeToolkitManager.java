@@ -41,6 +41,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
@@ -76,7 +77,8 @@ public final class ClientRuntimeToolkitManager {
       ScreenInspector screenInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
-      ClientShutdown clientShutdown) {
+      ClientShutdown clientShutdown,
+      RenderProfileController renderProfileController) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
       return false;
@@ -110,7 +112,8 @@ public final class ClientRuntimeToolkitManager {
             screenInspector,
             inputGatewayFactory,
             gameCommandSender,
-            recordingQuit(clientShutdown));
+            recordingQuit(clientShutdown),
+            renderProfileController);
     SessionSecretService sessionSecretService = startedServices.sessionSecretService();
     services = startedServices;
 

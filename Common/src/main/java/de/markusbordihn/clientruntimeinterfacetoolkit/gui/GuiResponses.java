@@ -47,6 +47,7 @@ public final class GuiResponses {
     result.addProperty(ResponseField.AVAILABLE.wireName(), gui.open());
     result.addProperty(ResponseField.SCOPE.wireName(), SubjectScope.SELF.name());
     result.addProperty(ResponseField.TRUNCATED.wireName(), gui.truncated());
+    result.addProperty("frameObserved", gui.frameObserved());
     result.add("screen", StateResponses.describeScreen(gui.screen()));
     result.add("widgets", describeWidgets(gui));
     result.add("slots", describeSlots(gui));
@@ -82,6 +83,7 @@ public final class GuiResponses {
     described.addProperty(GuiWidgetField.ROLE.wireName(), widget.role().wireName());
     described.addProperty(GuiWidgetField.CLASS_NAME.wireName(), widget.className());
     described.addProperty(GuiWidgetField.TEXT.wireName(), widget.text());
+    described.addProperty(GuiWidgetField.TEXT_WIDTH.wireName(), widget.textWidth());
     described.addProperty(GuiWidgetField.TRANSLATION_KEY.wireName(), widget.translationKey());
     described.addProperty(GuiWidgetField.TOOLTIP.wireName(), widget.tooltip());
     described.addProperty(

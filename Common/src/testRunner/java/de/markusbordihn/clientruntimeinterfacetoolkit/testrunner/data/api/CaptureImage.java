@@ -31,7 +31,9 @@ public record CaptureImage(
     String transfer,
     long byteCount,
     Optional<String> base64,
-    Optional<String> frameId) {
+    Optional<String> frameId,
+    Optional<String> path,
+    Optional<String> url) {
 
   public static CaptureImage from(JsonValue value) {
     return new CaptureImage(
@@ -43,6 +45,8 @@ public record CaptureImage(
         value.string("transfer"),
         value.integer("byteCount"),
         value.optionalString("base64"),
-        value.optionalString("frameId"));
+        value.optionalString("frameId"),
+        value.optionalString("path"),
+        value.optionalString("url"));
   }
 }

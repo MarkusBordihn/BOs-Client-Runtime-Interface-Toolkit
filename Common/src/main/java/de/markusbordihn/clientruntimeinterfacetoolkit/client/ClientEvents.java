@@ -41,7 +41,8 @@ public final class ClientEvents {
         MinecraftScreenInspector::inspect,
         config -> new MinecraftInputGateway(),
         MinecraftGameCommandSender::send,
-        MinecraftClientShutdown::stop)) {
+        MinecraftClientShutdown::stop,
+        new MinecraftRenderProfileController())) {
       return;
     }
 
@@ -82,6 +83,7 @@ public final class ClientEvents {
 
   public static void handleRenderScreenEvent(GuiGraphics guiGraphics) {
     MouseGrabGuard.keepGrabsSuppressed();
+    ScreenRenderObservation.observe(guiGraphics.guiWidth(), guiGraphics.guiHeight());
     ControlOverlay.render(guiGraphics);
   }
 
@@ -95,6 +97,7 @@ public final class ClientEvents {
     ClientScenarioRunner.stop();
     MouseGrabGuard.restore();
     FocusPauseGuard.restore();
+    RenderProfileGuard.restore();
     ClientRuntimeToolkitManager.stop();
   }
 }

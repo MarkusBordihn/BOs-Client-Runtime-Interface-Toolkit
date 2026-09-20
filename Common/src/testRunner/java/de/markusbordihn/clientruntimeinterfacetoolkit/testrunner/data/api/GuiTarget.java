@@ -23,11 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record GuiTarget(
-    Optional<String> id,
-    String role,
-    Optional<Long> slot,
-    boolean enabled,
-    GuiBounds bounds) {
+    Optional<String> id, String role, Optional<Long> slot, boolean enabled, GuiBounds bounds) {
 
   public static GuiTarget from(JsonValue value) {
     return new GuiTarget(

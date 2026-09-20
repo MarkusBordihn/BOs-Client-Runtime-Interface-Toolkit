@@ -159,7 +159,7 @@ class WidgetResolverTest {
     List<WidgetDescriptor> unfocused =
         GuiFixtures.widgets().stream().filter(widget -> !widget.focused()).toList();
     GuiSnapshot snapshot =
-        new GuiSnapshot(GuiFixtures.screen().screen(), true, unfocused, List.of(), false);
+        new GuiSnapshot(GuiFixtures.screen().screen(), true, unfocused, List.of(), false, true);
 
     WidgetMatch match = WidgetResolver.resolveFocusedEditBox(snapshot);
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, match.refusal().code());

@@ -22,12 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
 public record ItemStack(
-    long slot,
-    String item,
-    long count,
-    String displayName,
-    long damage,
-    long maxDamage) {
+    long slot, String item, long count, String displayName, long damage, long maxDamage) {
 
   public static ItemStack from(JsonValue value) {
     return new ItemStack(

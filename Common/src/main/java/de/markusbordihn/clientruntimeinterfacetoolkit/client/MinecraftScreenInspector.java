@@ -34,6 +34,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
@@ -66,14 +67,20 @@ public final class MinecraftScreenInspector {
       return GuiSnapshot.CLOSED;
     }
 
-    ScreenWalk walk = new ScreenWalk(query, ScreenStateCapture.captureCursor(minecraft));
+    ScreenWalk walk =
+        new ScreenWalk(
+            query,
+            ScreenStateCapture.captureCursor(minecraft),
+            minecraft.font,
+            ScreenRenderObservation.guiBounds());
     walk.visitChildren(screen.children(), "", 1);
     return new GuiSnapshot(
         ScreenStateCapture.captureScreen(minecraft),
         screen.shouldCloseOnEsc(),
         walk.widgets,
         captureSlots(screen),
-        walk.truncated);
+        walk.truncated,
+        walk.frameBounds != null);
   }
 
   private static List<SlotDescriptor> captureSlots(Screen screen) {
@@ -97,16 +104,20 @@ public final class MinecraftScreenInspector {
     private final GuiQuery query;
     private final double cursorX;
     private final double cursorY;
+    private final Font font;
+    private final WidgetBounds frameBounds;
     private final List<WidgetDescriptor> widgets = new ArrayList<>();
     private final Set<GuiEventListener> ancestors =
         Collections.newSetFromMap(new IdentityHashMap<>());
     private WidgetBounds clip;
     private boolean truncated;
 
-    private ScreenWalk(GuiQuery query, CursorSnapshot cursor) {
+    private ScreenWalk(GuiQuery query, CursorSnapshot cursor, Font font, WidgetBounds frameBounds) {
       this.query = query;
       this.cursorX = cursor.x();
       this.cursorY = cursor.y();
+      this.font = font;
+      this.frameBounds = frameBounds;
     }
 
     private static WidgetRole roleOf(GuiEventListener element) {
@@ -213,6 +224,7 @@ public final class MinecraftScreenInspector {
                 roleOf(widget),
                 widget.getClass().getName(),
                 message.getString(),
+                this.font.width(message),
                 ScreenStateCapture.translationKeyOf(message),
                 null,
                 null,
@@ -232,6 +244,7 @@ public final class MinecraftScreenInspector {
           roleOf(element),
           element.getClass().getName(),
           null,
+          0,
           null,
           null,
           null,
@@ -245,7 +258,11 @@ public final class MinecraftScreenInspector {
     }
 
     private boolean clipped(WidgetBounds bounds) {
-      return this.clip != null && !this.clip.contains(bounds);
+      if (this.clip != null && !this.clip.contains(bounds)) {
+        return true;
+      }
+
+      return this.frameBounds != null && !this.frameBounds.contains(bounds);
     }
 
     private void visitEntries(AbstractSelectionList<?> selectionList, String parentId, int depth) {
@@ -306,6 +323,7 @@ public final class MinecraftScreenInspector {
               WidgetRole.LIST_ENTRY,
               entry.getClass().getName(),
               text,
+              0,
               translationKey,
               null,
               null,

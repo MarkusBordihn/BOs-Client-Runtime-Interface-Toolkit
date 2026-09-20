@@ -23,10 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.List;
 
 public record AssertionFailure(
-    boolean passed,
-    long sequence,
-    boolean requireAll,
-    List<AssertOutcome> conditions) {
+    boolean passed, long sequence, boolean requireAll, List<AssertOutcome> conditions) {
 
   public static AssertionFailure from(JsonValue value) {
     return new AssertionFailure(

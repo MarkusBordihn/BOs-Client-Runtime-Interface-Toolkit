@@ -22,10 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
 public record DiagnosticsExecutor(
-    long clientQueueDepth,
-    long renderQueueDepth,
-    long rejected,
-    long timeouts) {
+    long clientQueueDepth, long renderQueueDepth, long rejected, long timeouts) {
 
   public static DiagnosticsExecutor from(JsonValue value) {
     return new DiagnosticsExecutor(

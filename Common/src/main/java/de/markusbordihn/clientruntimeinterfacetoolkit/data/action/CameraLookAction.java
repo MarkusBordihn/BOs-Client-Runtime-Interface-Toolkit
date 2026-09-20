@@ -24,13 +24,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSn
 import java.util.Objects;
 
 public record CameraLookAction(
-    MoveMode mode, double yawDegrees, double pitchDegrees, BlockPositionSnapshot lookAt)
+    MoveMode mode, double yawDegrees, double pitchDegrees, BlockPositionSnapshot lookAt, int ticks)
     implements ClientAction {
 
   public static final String COMMAND = "camera.look";
+  public static final int MAX_TICKS = 60;
 
   public CameraLookAction {
     Objects.requireNonNull(mode, "mode");
+    if (ticks < 1 || ticks > MAX_TICKS) {
+      throw new IllegalArgumentException("A camera turn runs for 1 to " + MAX_TICKS + " ticks.");
+    }
   }
 
   public boolean looksAtBlock() {
@@ -44,6 +48,6 @@ public record CameraLookAction(
 
   @Override
   public boolean batchable() {
-    return true;
+    return this.ticks <= 1;
   }
 }

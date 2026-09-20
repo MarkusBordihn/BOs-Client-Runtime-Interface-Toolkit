@@ -22,12 +22,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingMarkerResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingProvidersResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingSelectResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStartResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStopResult;
 
 public final class RecordingApi {
 
   public static final String COMMAND_MARKER = "recording.marker";
+  public static final String COMMAND_PROVIDERS = "recording.providers";
+  public static final String COMMAND_SELECT = "recording.select";
   public static final String COMMAND_START = "recording.start";
   public static final String COMMAND_STOP = "recording.stop";
 
@@ -39,6 +43,18 @@ public final class RecordingApi {
 
   public RecordingMarkerResult marker(Parameters parameters) {
     return RecordingMarkerResult.from(this.client.run(COMMAND_MARKER, parameters));
+  }
+
+  public RecordingProvidersResult providers(Parameters parameters) {
+    return RecordingProvidersResult.from(this.client.run(COMMAND_PROVIDERS, parameters));
+  }
+
+  public RecordingProvidersResult providers() {
+    return this.providers(Parameters.of());
+  }
+
+  public RecordingSelectResult select(Parameters parameters) {
+    return RecordingSelectResult.from(this.client.run(COMMAND_SELECT, parameters));
   }
 
   public RecordingStartResult start(Parameters parameters) {

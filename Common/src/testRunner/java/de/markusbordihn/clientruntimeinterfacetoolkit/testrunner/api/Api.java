@@ -29,6 +29,7 @@ public final class Api {
   private final CaptureApi capture;
   private final ClientApi client;
   private final CommandApi command;
+  private final CompanionApi companion;
   private final ContractApi contract;
   private final ControlApi control;
   private final DiagnosticsApi diagnostics;
@@ -36,6 +37,7 @@ public final class Api {
   private final GuiApi gui;
   private final InputApi input;
   private final RecordingApi recording;
+  private final RenderApi render;
   private final RunApi run;
   private final SessionApi session;
   private final StateApi state;
@@ -49,6 +51,7 @@ public final class Api {
     this.capture = new CaptureApi(gameClient);
     this.client = new ClientApi(gameClient);
     this.command = new CommandApi(gameClient);
+    this.companion = new CompanionApi(gameClient);
     this.contract = new ContractApi(gameClient);
     this.control = new ControlApi(gameClient);
     this.diagnostics = new DiagnosticsApi(gameClient);
@@ -56,6 +59,7 @@ public final class Api {
     this.gui = new GuiApi(gameClient);
     this.input = new InputApi(gameClient);
     this.recording = new RecordingApi(gameClient);
+    this.render = new RenderApi(gameClient);
     this.run = new RunApi(gameClient);
     this.session = new SessionApi(gameClient);
     this.state = new StateApi(gameClient);
@@ -87,6 +91,10 @@ public final class Api {
     return this.command;
   }
 
+  public CompanionApi companion() {
+    return this.companion;
+  }
+
   public ContractApi contract() {
     return this.contract;
   }
@@ -113,6 +121,10 @@ public final class Api {
 
   public RecordingApi recording() {
     return this.recording;
+  }
+
+  public RenderApi render() {
+    return this.render;
   }
 
   public RunApi run() {

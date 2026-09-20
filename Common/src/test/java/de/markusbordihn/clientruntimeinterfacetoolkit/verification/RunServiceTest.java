@@ -256,13 +256,21 @@ class RunServiceTest {
   }
 
   @Test
-  @DisplayName("A closed session drops its run without writing a bundle")
-  void closedSessionDropsItsRun() throws IOException {
-    this.begin();
+  @DisplayName("A closed session ends its run as aborted and writes the bundle")
+  void closedSessionEndsItsRunAsAborted() throws IOException {
+    RunDescriptor descriptor = this.begunRun();
     this.runService.sessionClosed(SESSION_ID);
+    this.evidenceWriter.stop();
 
     Assertions.assertFalse(this.runService.hasActiveRun());
-    Assertions.assertEquals(0, this.runFolders());
+    Assertions.assertEquals(1, this.runFolders());
+
+    Path folder = this.evidenceWriter.directoryFor(descriptor);
+    Assertions.assertEquals(
+        "ABORTED", readJson(folder.resolve(EvidenceWriter.FILE_RUN)).get("status").getAsString());
+    Assertions.assertEquals(
+        RunFailure.SOURCE_SESSION_CLOSED,
+        readJson(folder.resolve(EvidenceWriter.FILE_FAILURE)).get("source").getAsString());
   }
 
   @Test

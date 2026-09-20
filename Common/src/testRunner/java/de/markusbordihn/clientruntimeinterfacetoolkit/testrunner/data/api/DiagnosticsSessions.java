@@ -25,8 +25,6 @@ public record DiagnosticsSessions(long active, long peak, long rejected) {
 
   public static DiagnosticsSessions from(JsonValue value) {
     return new DiagnosticsSessions(
-        value.integer("active"),
-        value.integer("peak"),
-        value.integer("rejected"));
+        value.integer("active"), value.integer("peak"), value.integer("rejected"));
   }
 }

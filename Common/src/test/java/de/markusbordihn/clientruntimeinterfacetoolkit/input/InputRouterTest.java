@@ -90,7 +90,7 @@ class InputRouterTest {
   }
 
   private static CameraLookAction look(MoveMode mode, double yawDegrees, double pitchDegrees) {
-    return new CameraLookAction(mode, yawDegrees, pitchDegrees, null);
+    return new CameraLookAction(mode, yawDegrees, pitchDegrees, null, 1);
   }
 
   private static InputPlan route(ClientAction action, InputEnvironment environment) {
@@ -506,7 +506,7 @@ class InputRouterTest {
     InputPlan plan =
         route(
             new CameraLookAction(
-                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(3, 64, 0)),
+                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(3, 64, 0), 1),
             InputFixtures.world());
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
@@ -520,13 +520,27 @@ class InputRouterTest {
     InputPlan plan =
         route(
             new CameraLookAction(
-                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(0, 63, 1)),
+                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(0, 63, 1), 1),
             InputFixtures.world());
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
     Assertions.assertEquals(0.0d, turn.yawTurnUnits(), TOLERANCE);
     Assertions.assertEquals(
         CameraTurn.turnUnitsForDegrees(45.0d), turn.pitchTurnUnits(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Plans a turn over several ticks instead of a single delivery")
+  void plansATurnOverSeveralTicks() {
+    InputPlan plan =
+        route(
+            new CameraLookAction(MoveMode.RELATIVE, 90.0d, 0.0d, null, 10), InputFixtures.world());
+
+    Assertions.assertTrue(plan.deliveries().isEmpty());
+    Assertions.assertEquals(10, plan.turn().ticks());
+    Assertions.assertEquals(
+        CameraTurn.turnUnitsForDegrees(90.0d), plan.turn().totalYawTurnUnits(), TOLERANCE);
+    Assertions.assertEquals(0.0d, plan.turn().totalPitchTurnUnits(), TOLERANCE);
   }
 
   @Test

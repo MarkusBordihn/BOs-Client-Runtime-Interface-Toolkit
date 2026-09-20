@@ -82,7 +82,8 @@ class ClientRuntimeToolkitManagerTest {
             },
             () -> {
               throw new AssertionError("A disabled runtime interface stopped the client.");
-            });
+            },
+            null);
 
     Assertions.assertFalse(started);
     Assertions.assertEquals(MouseGrabPolicy.VANILLA, ClientRuntimeToolkitManager.mouseGrabPolicy());

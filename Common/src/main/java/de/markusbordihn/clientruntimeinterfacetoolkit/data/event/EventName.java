@@ -20,8 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.event;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -35,7 +37,11 @@ public enum EventName implements WireNamed {
   INVENTORY_CHANGED(EventFamily.INVENTORY),
   TARGET_CHANGED(EventFamily.TARGET),
   WORLD_CHANGED(EventFamily.WORLD),
-  WORLD_TIME_CHANGED(EventFamily.WORLD);
+  WORLD_TIME_CHANGED(EventFamily.WORLD),
+  COMPANION_STATE(EventFamily.COMPANION);
+
+  public static final List<EventName> SUBSCRIBABLE =
+      Arrays.stream(values()).filter(name -> name.family != EventFamily.COMPANION).toList();
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT).replace('_', '.');
   private final EventFamily family;

@@ -27,6 +27,7 @@ public record StateGuiGetResult(
     boolean available,
     String scope,
     boolean truncated,
+    boolean frameObserved,
     Screen screen,
     List<GuiWidget> widgets,
     List<GuiSlot> slots) {
@@ -37,6 +38,7 @@ public record StateGuiGetResult(
         value.flag("available"),
         value.string("scope"),
         value.flag("truncated"),
+        value.flag("frameObserved"),
         Screen.from(value.get("screen")),
         value.list("widgets").stream().map(GuiWidget::from).toList(),
         value.list("slots").stream().map(GuiSlot::from).toList());

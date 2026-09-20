@@ -22,11 +22,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import java.util.Objects;
 import java.util.Set;
@@ -79,6 +81,15 @@ public final class EventSubscribeCommandHandler implements CommandHandler {
                   + " or "
                   + EventSelectionParser.PARAM_EVENTS
                   + " must name at least one event."));
+    }
+    if (events.stream().anyMatch(event -> event.family() == EventFamily.COMPANION)) {
+      return CommandResult.failed(
+          ApiError.invalidParams(
+              "The "
+                  + EventFamily.COMPANION.wireName()
+                  + " family is subscribed with "
+                  + CompanionSubscribeCommandHandler.COMMAND
+                  + "."));
     }
 
     return CommandResult.ok(

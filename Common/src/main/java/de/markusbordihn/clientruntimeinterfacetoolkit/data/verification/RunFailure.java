@@ -27,6 +27,7 @@ public record RunFailure(Instant at, String source, String reason, ApiError erro
 
   public static final String SOURCE_ASSERTION = "assert.state";
   public static final String SOURCE_RUN_END = "run.end";
+  public static final String SOURCE_SESSION_CLOSED = "session.closed";
 
   public RunFailure {
     Objects.requireNonNull(at, "at");

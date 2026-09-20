@@ -46,6 +46,13 @@
         "scope": "SELF"
       },
       {
+        "id": "companion",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
         "id": "contract",
         "version": "1.0",
         "stability": "stable",
@@ -119,6 +126,13 @@
         "id": "recording",
         "version": "1.0",
         "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF"
+      },
+      {
+        "id": "render.profile",
+        "version": "1.0",
+        "stability": "experimental",
         "environment": "ANY",
         "scope": "SELF"
       },
@@ -203,7 +217,8 @@
     "limits": {
       "maxTextFrameBytes": 0,
       "maxBinaryFrameBytes": 0,
-      "maxWaitTimeoutMillis": 0
+      "maxWaitTimeoutMillis": 0,
+      "companionFeedMaxRatePerSecond": 0
     },
     "grantedOrigins": []
   },

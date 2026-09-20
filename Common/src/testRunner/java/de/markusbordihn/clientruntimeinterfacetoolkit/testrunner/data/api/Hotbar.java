@@ -26,7 +26,6 @@ public record Hotbar(long selectedSlot, List<ItemStack> slots) {
 
   public static Hotbar from(JsonValue value) {
     return new Hotbar(
-        value.integer("selectedSlot"),
-        value.list("slots").stream().map(ItemStack::from).toList());
+        value.integer("selectedSlot"), value.list("slots").stream().map(ItemStack::from).toList());
   }
 }

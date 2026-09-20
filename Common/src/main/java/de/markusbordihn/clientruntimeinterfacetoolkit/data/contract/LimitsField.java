@@ -27,7 +27,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 public enum LimitsField implements ShapeField {
   MAX_TEXT_FRAME_BYTES(of(INTEGER)),
   MAX_BINARY_FRAME_BYTES(of(INTEGER)),
-  MAX_WAIT_TIMEOUT_MILLIS(of(INTEGER));
+  MAX_WAIT_TIMEOUT_MILLIS(of(INTEGER)),
+  COMPANION_FEED_MAX_RATE_PER_SECOND(of(INTEGER));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.LIMITS, values());
 

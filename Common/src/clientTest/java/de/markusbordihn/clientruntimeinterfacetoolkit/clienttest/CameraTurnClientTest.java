@@ -1,0 +1,243 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+
+class CameraTurnClientTest {
+
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+
+  private static final String PARAMETER_MODE = "mode";
+  private static final String PARAMETER_YAW = "yaw";
+  private static final String PARAMETER_PITCH = "pitch";
+  private static final String PARAMETER_TICKS = "ticks";
+
+  // RotationSnapshot.normalizeYaw wraps at 180, a turn from -90 to +90 never reaches the wrap.
+  private static final double BASE_YAW_DEGREES = -90.0d;
+  private static final double BASE_PITCH_DEGREES = 0.0d;
+  private static final double TURN_DEGREES = 180.0d;
+  private static final int TURN_TICKS = 20;
+  private static final double LANDING_TOLERANCE_DEGREES = 0.2d;
+  private static final double INTERMEDIATE_MARGIN_DEGREES = 5.0d;
+  private static final int INTERMEDIATE_SAMPLE_MINIMUM = 3;
+
+  private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
+  private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
+  private static final Duration SAMPLE_INTERVAL = Duration.ofMillis(80);
+
+  private static Parameters absoluteLook(double yawDegrees, double pitchDegrees) {
+    return Parameters.of(PARAMETER_MODE, MoveMode.ABSOLUTE.wireName())
+        .with(PARAMETER_YAW, yawDegrees)
+        .with(PARAMETER_PITCH, pitchDegrees);
+  }
+
+  private static Parameters relativeTurn(double yawDegrees, int ticks) {
+    return Parameters.of(PARAMETER_MODE, MoveMode.RELATIVE.wireName())
+        .with(PARAMETER_YAW, yawDegrees)
+        .with(PARAMETER_TICKS, ticks);
+  }
+
+  private static double yawDegrees() {
+    StatePlayerGetResult state = CLIENT.state().playerGet();
+    Assertions.assertTrue(state.available(), state.toString());
+
+    return state.player().orElseThrow().rotation().yaw();
+  }
+
+  private static double yawOffsetDegrees(double yawDegrees, double otherYawDegrees) {
+    double difference = (yawDegrees - otherYawDegrees) % 360.0d;
+    if (difference > 180.0d) {
+      difference -= 360.0d;
+    }
+    if (difference < -180.0d) {
+      difference += 360.0d;
+    }
+
+    return Math.abs(difference);
+  }
+
+  private static void lookAtBaseAngle() {
+    CLIENT.camera().look(absoluteLook(BASE_YAW_DEGREES, BASE_PITCH_DEGREES));
+
+    long deadline = System.nanoTime() + OBSERVATION_TIMEOUT.toNanos();
+    while (yawOffsetDegrees(yawDegrees(), BASE_YAW_DEGREES) > LANDING_TOLERANCE_DEGREES) {
+      if (System.nanoTime() > deadline) {
+        Assertions.fail("The camera never reached the base angle of the turn.");
+      }
+
+      sleep(SAMPLE_INTERVAL);
+    }
+  }
+
+  private static void turnHalfCircle() {
+    CameraLookResult result = CLIENT.camera().look(relativeTurn(TURN_DEGREES, TURN_TICKS));
+    Assertions.assertTrue(result.accepted(), result.toString());
+  }
+
+  private static List<Double> turnedDegreesWhile(double startYawDegrees, Runnable turn) {
+    List<Double> turnedDegrees = Collections.synchronizedList(new ArrayList<>());
+    AtomicBoolean turning = new AtomicBoolean(true);
+    AtomicReference<Throwable> samplerFailure = new AtomicReference<>();
+    Thread sampler =
+        new Thread(
+            () -> sample(startYawDegrees, turnedDegrees, turning, samplerFailure),
+            "camera-turn-sampler");
+    sampler.setDaemon(true);
+    sampler.start();
+
+    try {
+      turn.run();
+    } finally {
+      turning.set(false);
+      join(sampler);
+    }
+
+    if (samplerFailure.get() != null) {
+      throw new IllegalStateException(
+          "The camera could not be read while it turned.", samplerFailure.get());
+    }
+
+    turnedDegrees.add(yawDegrees() - startYawDegrees);
+
+    return List.copyOf(turnedDegrees);
+  }
+
+  private static void sample(
+      double startYawDegrees,
+      List<Double> turnedDegrees,
+      AtomicBoolean turning,
+      AtomicReference<Throwable> failure) {
+    try {
+      while (turning.get()) {
+        turnedDegrees.add(yawDegrees() - startYawDegrees);
+        sleep(SAMPLE_INTERVAL);
+      }
+    } catch (RuntimeException | Error e) {
+      failure.compareAndSet(null, e);
+    }
+  }
+
+  private static long intermediateSampleCount(List<Double> turnedDegrees) {
+    return turnedDegrees.stream()
+        .filter(turned -> turned > INTERMEDIATE_MARGIN_DEGREES)
+        .filter(turned -> turned < TURN_DEGREES - INTERMEDIATE_MARGIN_DEGREES)
+        .distinct()
+        .count();
+  }
+
+  private static void assertNeverTurnedBack(List<Double> turnedDegrees) {
+    for (int sample = 1; sample < turnedDegrees.size(); sample++) {
+      Assertions.assertTrue(
+          turnedDegrees.get(sample) >= turnedDegrees.get(sample - 1),
+          "The camera turned back between two samples of " + turnedDegrees);
+    }
+  }
+
+  private static void assumeInputScenario() {
+    Assumptions.assumeTrue(
+        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
+        "The input client test scenario is not running, start it with -D"
+            + ClientScenarios.SCENARIO_PROPERTY
+            + "="
+            + ClientScenarios.INPUT.id());
+
+    CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
+  }
+
+  private static void join(Thread sampler) {
+    try {
+      sampler.join(OBSERVATION_TIMEOUT.toMillis());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted while watching the camera turn.", e);
+    }
+  }
+
+  private static void sleep(Duration duration) {
+    try {
+      Thread.sleep(duration.toMillis());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted while watching the camera turn.", e);
+    }
+  }
+
+  @Test
+  @DisplayName("A half turn over twenty ticks passes through its intermediate angles and lands")
+  void halfTurnOverTwentyTicksPassesThroughItsIntermediateAngles() {
+    assumeInputScenario();
+    lookAtBaseAngle();
+
+    double startYawDegrees = yawDegrees();
+    List<Double> turnedDegrees =
+        turnedDegreesWhile(startYawDegrees, CameraTurnClientTest::turnHalfCircle);
+
+    assertNeverTurnedBack(turnedDegrees);
+
+    long intermediateSamples = intermediateSampleCount(turnedDegrees);
+    Assertions.assertTrue(
+        intermediateSamples >= INTERMEDIATE_SAMPLE_MINIMUM,
+        "The turn showed only "
+            + intermediateSamples
+            + " intermediate angles, so it happened in one tick, samples "
+            + turnedDegrees);
+
+    Assertions.assertEquals(
+        TURN_DEGREES,
+        turnedDegrees.get(turnedDegrees.size() - 1),
+        LANDING_TOLERANCE_DEGREES,
+        "The turn did not land on its target, samples " + turnedDegrees);
+  }
+
+  @Test
+  @DisplayName("A turn spread over more ticks than a camera turn allows is refused")
+  void turnOverTooManyTicksIsRefused() {
+    Parameters parameters = relativeTurn(TURN_DEGREES, CameraLookAction.MAX_TICKS + 1);
+    CommandFailedException refused =
+        Assertions.assertThrows(
+            CommandFailedException.class, () -> CLIENT.camera().look(parameters));
+
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
+  }
+}

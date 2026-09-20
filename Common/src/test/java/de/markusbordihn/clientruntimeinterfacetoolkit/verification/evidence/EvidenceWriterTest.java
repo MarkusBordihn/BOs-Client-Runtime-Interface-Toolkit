@@ -216,6 +216,20 @@ class EvidenceWriterTest {
   }
 
   @Test
+  @DisplayName("Retention leaves the captures folder untouched")
+  void retentionLeavesTheCapturesFolderUntouched() throws Exception {
+    String captureName = "capture-20260912-101112-0001.png";
+    Path captures = Files.createDirectories(this.evidenceWriter.capturesDirectory());
+    Files.write(captures.resolve(captureName), new byte[] {1, 2, 3});
+    for (int run = 0; run < KEEP_RUNS + 2; run++) {
+      this.write(this.bundle(RunStatus.FAIL, null, "10111" + run + "-abc" + run));
+    }
+
+    Assertions.assertEquals(List.of(captureName), fileNames(captures));
+    Assertions.assertEquals(KEEP_RUNS + 1, fileNames(this.evidenceDirectory).size());
+  }
+
+  @Test
   @DisplayName("A screenshot is written into the run folder of its descriptor")
   void screenshotIsWrittenIntoTheRunFolder() throws Exception {
     byte[] image = {1, 2, 3};

@@ -28,10 +28,11 @@ public record GuiSnapshot(
     boolean closeOnEscape,
     List<WidgetDescriptor> widgets,
     List<SlotDescriptor> slots,
-    boolean truncated) {
+    boolean truncated,
+    boolean frameObserved) {
 
   public static final GuiSnapshot CLOSED =
-      new GuiSnapshot(ScreenSnapshot.CLOSED, false, List.of(), List.of(), false);
+      new GuiSnapshot(ScreenSnapshot.CLOSED, false, List.of(), List.of(), false, false);
 
   public GuiSnapshot {
     Objects.requireNonNull(screen, "screen");

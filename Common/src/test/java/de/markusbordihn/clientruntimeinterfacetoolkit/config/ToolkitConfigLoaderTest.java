@@ -503,6 +503,73 @@ class ToolkitConfigLoaderTest {
     Assertions.assertFalse(ToolkitConfig.DEFAULT.originAllowed("http://localhost:3000"));
   }
 
+  @Test
+  @DisplayName("A loopback OBS endpoint and its companion rate are read as written")
+  void obsAndCompanionValuesAreRead() throws IOException {
+    this.writeConfiguration(
+        """
+        obs_websocket_url=ws://127.0.0.1:4455
+        obs_websocket_password_file=obs-password.txt
+        obs_scene=Recording
+        obs_marker_text_source=Marker
+        companion_feed_max_rate_per_second=12
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals("ws://127.0.0.1:4455", config.obsWebSocketUrl());
+    Assertions.assertEquals("obs-password.txt", config.obsWebSocketPasswordFile());
+    Assertions.assertEquals("Recording", config.obsScene());
+    Assertions.assertEquals("Marker", config.obsMarkerTextSource());
+    Assertions.assertEquals(12, config.companionFeedMaxRatePerSecond());
+  }
+
+  @Test
+  @DisplayName("OBS is not reached over the network")
+  void remoteObsEndpointIsRefused() throws IOException {
+    this.writeConfiguration(
+        """
+        obs_websocket_url=ws://192.168.1.5:4455
+        """);
+
+    Assertions.assertEquals("", ToolkitConfigLoader.INSTANCE.load().obsWebSocketUrl());
+  }
+
+  @Test
+  @DisplayName("A malformed OBS endpoint is refused instead of guessed")
+  void malformedObsEndpointIsRefused() throws IOException {
+    this.writeConfiguration(
+        """
+        obs_websocket_url=wss://127.0.0.1:4455/ws
+        """);
+
+    Assertions.assertEquals("", ToolkitConfigLoader.INSTANCE.load().obsWebSocketUrl());
+  }
+
+  @Test
+  @DisplayName("The OBS password file stays inside the configuration directory")
+  void obsPasswordFilePathIsRefused() throws IOException {
+    this.writeConfiguration(
+        """
+        obs_websocket_password_file=../../secrets/obs.txt
+        """);
+
+    Assertions.assertEquals("", ToolkitConfigLoader.INSTANCE.load().obsWebSocketPasswordFile());
+  }
+
+  @Test
+  @DisplayName("A companion rate above the cap falls back to the default")
+  void companionRateAboveCapFallsBackToDefault() throws IOException {
+    this.writeConfiguration(
+        """
+        companion_feed_max_rate_per_second=200
+        """);
+
+    Assertions.assertEquals(
+        ToolkitConfig.DEFAULT.companionFeedMaxRatePerSecond(),
+        ToolkitConfigLoader.INSTANCE.load().companionFeedMaxRatePerSecond());
+  }
+
   private void writeConfiguration(String content) throws IOException {
     Files.writeString(
         this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME),

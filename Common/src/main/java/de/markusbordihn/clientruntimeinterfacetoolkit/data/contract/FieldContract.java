@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -138,5 +139,9 @@ public record FieldContract(
   public <E extends Enum<E> & WireNamed> FieldContract allowing(Class<E> enumType) {
     return this.allowing(
         Arrays.stream(enumType.getEnumConstants()).map(WireNamed::wireName).toArray(String[]::new));
+  }
+
+  public FieldContract allowing(Collection<? extends WireNamed> values) {
+    return this.allowing(values.stream().map(WireNamed::wireName).toArray(String[]::new));
   }
 }
