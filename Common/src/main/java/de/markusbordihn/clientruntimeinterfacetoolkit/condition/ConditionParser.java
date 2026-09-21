@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
@@ -67,13 +68,13 @@ public final class ConditionParser {
   public static ConditionSet parse(JsonObject params) {
     boolean requireAll = params.has(PARAM_ALL);
     if (requireAll == params.has(PARAM_ANY)) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Exactly one of the parameters " + PARAM_ALL + " and " + PARAM_ANY + " is required.");
     }
     String parameter = requireAll ? PARAM_ALL : PARAM_ANY;
     JsonElement value = params.get(parameter);
     if (!value.isJsonArray() || value.getAsJsonArray().size() == 0) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter " + parameter + " must be an array with at least one condition.");
     }
     JsonArray entries = value.getAsJsonArray();
@@ -87,7 +88,7 @@ public final class ConditionParser {
 
   private static StateCondition condition(String parameter, JsonElement entry) {
     if (!entry.isJsonObject() || entry.getAsJsonObject().size() != 1) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter "
               + parameter
               + " must only contain objects naming exactly one of "
@@ -99,7 +100,7 @@ public final class ConditionParser {
     JsonElement value = condition.getValue();
     WaitConditionField field = conditionField(name);
     if (field == null) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Unknown condition " + name + ", expected one of " + CONDITION_NAMES + ".");
     }
 
@@ -137,7 +138,7 @@ public final class ConditionParser {
     JsonObject center = object(name, value);
     double radius = coordinate(name, center, FIELD_RADIUS);
     if (radius <= 0.0) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition " + name + " needs a " + FIELD_RADIUS + " greater than zero.");
     }
 
@@ -154,7 +155,7 @@ public final class ConditionParser {
     String text = optionalString(name, target, FIELD_TEXT);
     String translationKey = optionalString(name, target, FIELD_TRANSLATION_KEY);
     if (text == null && translationKey == null) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition " + name + " needs " + FIELD_TEXT + " or " + FIELD_TRANSLATION_KEY + ".");
     }
 
@@ -169,7 +170,7 @@ public final class ConditionParser {
     }
     EventName event = WireNamed.fromWireName(EventName.class, wireName);
     if (event == null) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition "
               + name
               + " must name one of "
@@ -185,7 +186,7 @@ public final class ConditionParser {
   private static StateCondition hotbarSlot(String name, JsonElement value) {
     long slot = number(name, value).longValue();
     if (slot < 0 || slot >= HotbarSnapshot.SLOT_COUNT) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition "
               + name
               + " must name a slot between 0 and "
@@ -201,7 +202,7 @@ public final class ConditionParser {
     String id = optionalString(name, target, FIELD_BLOCK_ID);
     JsonElement position = target.get(FIELD_BLOCK_POSITION);
     if (id == null && (position == null || position.isJsonNull())) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition " + name + " needs " + FIELD_BLOCK_ID + " or " + FIELD_BLOCK_POSITION + ".");
     }
 
@@ -232,7 +233,7 @@ public final class ConditionParser {
   private static long dayTime(String name, JsonObject range, String field) {
     long tick = integer(name, range, field);
     if (tick < 0 || tick >= WorldSnapshot.TICKS_PER_DAY) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition "
               + name
               + " needs "
@@ -249,7 +250,7 @@ public final class ConditionParser {
     JsonObject target = object(name, value);
     long slot = integer(name, target, FIELD_SLOT);
     if (slot < InventorySnapshot.CURSOR_SLOT || slot >= InventorySnapshot.SLOT_COUNT) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition "
               + name
               + " needs a "
@@ -262,7 +263,7 @@ public final class ConditionParser {
     }
     String item = optionalString(name, target, FIELD_ITEM);
     if (item == null) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition " + name + " needs the field " + FIELD_ITEM + ".");
     }
     JsonElement count = target.get(FIELD_COUNT);
@@ -271,7 +272,7 @@ public final class ConditionParser {
     }
     long expectedCount = number(name + "." + FIELD_COUNT, count).longValue();
     if (expectedCount < 0) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition " + name + " needs a " + FIELD_COUNT + " of zero or more.");
     }
 
@@ -286,7 +287,7 @@ public final class ConditionParser {
 
   private static long positiveTicks(String name, long ticks) {
     if (ticks <= 0) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Condition " + name + " needs a tick count greater than zero.");
     }
 
@@ -295,7 +296,7 @@ public final class ConditionParser {
 
   private static JsonObject object(String name, JsonElement value) {
     if (!value.isJsonObject()) {
-      throw new IllegalArgumentException("Condition " + name + " must be an object.");
+      throw new InvalidParameterException("Condition " + name + " must be an object.");
     }
 
     return value.getAsJsonObject();
@@ -303,7 +304,7 @@ public final class ConditionParser {
 
   private static String string(String name, JsonElement value) {
     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new IllegalArgumentException("Condition " + name + " must be a string.");
+      throw new InvalidParameterException("Condition " + name + " must be a string.");
     }
 
     return value.getAsString();
@@ -311,7 +312,7 @@ public final class ConditionParser {
 
   private static boolean bool(String name, JsonElement value) {
     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
-      throw new IllegalArgumentException("Condition " + name + " must be a boolean.");
+      throw new InvalidParameterException("Condition " + name + " must be a boolean.");
     }
 
     return value.getAsBoolean();
@@ -319,7 +320,7 @@ public final class ConditionParser {
 
   private static Number number(String name, JsonElement value) {
     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new IllegalArgumentException("Condition " + name + " must be a number.");
+      throw new InvalidParameterException("Condition " + name + " must be a number.");
     }
 
     return value.getAsNumber();
@@ -328,7 +329,7 @@ public final class ConditionParser {
   private static double coordinate(String name, JsonObject center, String field) {
     JsonElement value = center.get(field);
     if (value == null) {
-      throw new IllegalArgumentException("Condition " + name + " needs the field " + field + ".");
+      throw new InvalidParameterException("Condition " + name + " needs the field " + field + ".");
     }
 
     return number(name + "." + field, value).doubleValue();
@@ -337,7 +338,7 @@ public final class ConditionParser {
   private static long integer(String name, JsonObject target, String field) {
     JsonElement value = target.get(field);
     if (value == null) {
-      throw new IllegalArgumentException("Condition " + name + " needs the field " + field + ".");
+      throw new InvalidParameterException("Condition " + name + " needs the field " + field + ".");
     }
 
     return number(name + "." + field, value).longValue();

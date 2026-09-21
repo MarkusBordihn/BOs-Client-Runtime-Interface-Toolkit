@@ -31,9 +31,9 @@ public final class StatusCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "status.get";
 
-  private final StatusHandler statusHandler;
+  private final StatusService statusHandler;
 
-  public StatusCommandHandler(StatusHandler statusHandler) {
+  public StatusCommandHandler(StatusService statusHandler) {
     this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
   }
 

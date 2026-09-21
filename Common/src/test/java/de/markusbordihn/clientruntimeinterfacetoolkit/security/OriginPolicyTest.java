@@ -19,10 +19,11 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginAdmission;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

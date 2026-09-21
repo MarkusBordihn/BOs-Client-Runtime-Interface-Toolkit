@@ -17,43 +17,24 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.security;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.browser;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.Instant;
-import java.util.Objects;
+import java.util.List;
 
-public record PairingRequest(String pairingId, String origin, String code, Instant expiresAt) {
+public record BrowserAccessNotice(
+    String pairingOrigin, String pairingCode, List<String> grantedOrigins) {
 
-  public PairingRequest {
-    Objects.requireNonNull(pairingId, "pairingId");
-    Objects.requireNonNull(origin, "origin");
-    Objects.requireNonNull(code, "code");
-    Objects.requireNonNull(expiresAt, "expiresAt");
+  public static final BrowserAccessNotice NONE = new BrowserAccessNotice(null, null, List.of());
+
+  public BrowserAccessNotice {
+    grantedOrigins = grantedOrigins == null ? List.of() : List.copyOf(grantedOrigins);
   }
 
-  public boolean livesAt(Instant moment) {
-    return moment.isBefore(this.expiresAt);
+  public boolean hasPairingCode() {
+    return this.pairingCode != null;
   }
 
-  public boolean matches(String candidateCode) {
-    if (candidateCode == null) {
-      return false;
-    }
-
-    return MessageDigest.isEqual(
-        this.code.getBytes(StandardCharsets.UTF_8), candidateCode.getBytes(StandardCharsets.UTF_8));
-  }
-
-  @Override
-  public String toString() {
-    return "PairingRequest[pairingId="
-        + this.pairingId
-        + ", origin="
-        + this.origin
-        + ", expiresAt="
-        + this.expiresAt
-        + ", code hidden]";
+  public boolean hasGrantedOrigins() {
+    return !this.grantedOrigins.isEmpty();
   }
 }

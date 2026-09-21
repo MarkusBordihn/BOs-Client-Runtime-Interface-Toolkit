@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
 import java.util.List;
@@ -63,7 +64,7 @@ public final class ContractCatalog {
 
     Capability capability = this.capabilityRegistry.all().get(capabilityId);
     if (capability == null) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "This client does not offer the capability " + capabilityId + ".");
     }
 

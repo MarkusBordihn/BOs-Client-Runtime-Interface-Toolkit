@@ -65,8 +65,7 @@ class CompanionCommandHandlerTest {
   @Test
   @DisplayName("Subscribing without a rate answers with the default rate and the queue capacity")
   void subscribingWithoutRateAnswersWithDefaults() {
-    JsonObject result =
-        CommandFixtures.resultOf(this.subscribeHandler.handle(this.context, new JsonObject()));
+    JsonObject result = CommandFixtures.resultOf(this.subscribed(new JsonObject()));
 
     Assertions.assertEquals(
         EventName.COMPANION_STATE.wireName(), result.get("event").getAsString());
@@ -79,8 +78,7 @@ class CompanionCommandHandlerTest {
   @DisplayName("The answer carries the clamped rate, not the requested one")
   void answerCarriesClampedRate() {
     JsonObject result =
-        CommandFixtures.resultOf(
-            this.subscribeHandler.handle(this.context, this.rate(MAXIMUM_RATE_PER_SECOND + 3)));
+        CommandFixtures.resultOf(this.subscribed(this.rate(MAXIMUM_RATE_PER_SECOND + 3)));
 
     Assertions.assertEquals(MAXIMUM_RATE_PER_SECOND, result.get("ratePerSecond").getAsInt());
   }
@@ -88,7 +86,7 @@ class CompanionCommandHandlerTest {
   @Test
   @DisplayName("A rate below one is refused")
   void rateBelowOneIsRefused() {
-    this.assertInvalid(this.subscribeHandler.handle(this.context, this.rate(0)));
+    this.assertInvalid(this.subscribed(this.rate(0)));
     Assertions.assertFalse(this.companionFeedService.hasSubscribers());
   }
 
@@ -98,15 +96,14 @@ class CompanionCommandHandlerTest {
     JsonObject params = new JsonObject();
     params.addProperty(CompanionSubscribeCommandHandler.PARAM_RATE_PER_SECOND, "fast");
 
-    this.assertInvalid(this.subscribeHandler.handle(this.context, params));
+    this.assertInvalid(this.subscribed(params));
   }
 
   @Test
   @DisplayName("Unsubscribing names the event and drops the feed")
   void unsubscribingNamesTheEventAndDropsTheFeed() {
-    this.subscribeHandler.handle(this.context, new JsonObject());
-    JsonObject result =
-        CommandFixtures.resultOf(this.unsubscribeHandler.handle(this.context, new JsonObject()));
+    this.subscribed(new JsonObject());
+    JsonObject result = CommandFixtures.resultOf(this.unsubscribed(new JsonObject()));
 
     Assertions.assertEquals(
         EventName.COMPANION_STATE.wireName(), result.get("event").getAsString());
@@ -116,11 +113,18 @@ class CompanionCommandHandlerTest {
   @Test
   @DisplayName("Unsubscribing without a feed answers instead of failing")
   void unsubscribingWithoutFeedAnswers() {
-    JsonObject result =
-        CommandFixtures.resultOf(this.unsubscribeHandler.handle(this.context, new JsonObject()));
+    JsonObject result = CommandFixtures.resultOf(this.unsubscribed(new JsonObject()));
 
     Assertions.assertEquals(
         EventName.COMPANION_STATE.wireName(), result.get("event").getAsString());
+  }
+
+  private CommandResult subscribed(JsonObject params) {
+    return CommandFixtures.handled(this.subscribeHandler, this.context, params);
+  }
+
+  private CommandResult unsubscribed(JsonObject params) {
+    return CommandFixtures.handled(this.unsubscribeHandler, this.context, params);
   }
 
   private JsonObject rate(int ratePerSecond) {

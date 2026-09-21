@@ -21,7 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.BrowserApi;

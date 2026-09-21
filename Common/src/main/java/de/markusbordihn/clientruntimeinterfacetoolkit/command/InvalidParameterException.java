@@ -17,33 +17,24 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.security;
+package de.markusbordihn.clientruntimeinterfacetoolkit.command;
 
-import java.time.Instant;
-import java.util.Objects;
+import java.util.function.Supplier;
 
-public record OriginGrant(String token, String origin, Instant expiresAt) {
+// CommandDispatcher.handle answers INVALID_PARAMS only for this, not any IllegalArgumentException.
+public final class InvalidParameterException extends IllegalArgumentException {
 
-  public OriginGrant {
-    Objects.requireNonNull(token, "token");
-    Objects.requireNonNull(origin, "origin");
-    Objects.requireNonNull(expiresAt, "expiresAt");
+  public InvalidParameterException(String message) {
+    super(message);
   }
 
-  public boolean livesAt(Instant moment) {
-    return moment.isBefore(this.expiresAt);
-  }
-
-  public boolean admits(String candidateOrigin) {
-    return this.origin.equals(candidateOrigin);
-  }
-
-  @Override
-  public String toString() {
-    return "OriginGrant[origin="
-        + this.origin
-        + ", expiresAt="
-        + this.expiresAt
-        + ", token hidden]";
+  public static <T> T rejecting(Supplier<T> construction) {
+    try {
+      return construction.get();
+    } catch (InvalidParameterException e) {
+      throw e;
+    } catch (IllegalArgumentException e) {
+      throw new InvalidParameterException(e.getMessage());
+    }
   }
 }

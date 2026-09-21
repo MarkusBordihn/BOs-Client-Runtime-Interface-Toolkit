@@ -19,9 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -58,16 +58,15 @@ public final class WaitCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    ConditionSet conditions;
-    Set<StateSection> include;
-    int timeoutMillis;
-    try {
-      conditions = ConditionParser.parse(params);
-      include = StateSectionParser.parseOptional(params);
-      timeoutMillis = this.timeoutMillis(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    ConditionSet conditions = ConditionParser.parse(params);
+    Set<StateSection> include = StateSectionParser.parseOptional(params);
+    int timeoutMillis =
+        Parameters.optionalBoundedInt(
+            params,
+            PARAM_TIMEOUT_MILLIS,
+            this.waitService.maxTimeoutMillis(),
+            1,
+            this.waitService.maxTimeoutMillis());
 
     Optional<ApiError> refusal =
         StateSectionAccess.refusalFor(include, this.accessPolicy, context.connectionMode());
@@ -76,29 +75,5 @@ public final class WaitCommandHandler implements CommandHandler {
     }
 
     return this.waitService.submit(context, conditions, include, timeoutMillis);
-  }
-
-  private int timeoutMillis(JsonObject params) {
-    JsonElement value = params.get(PARAM_TIMEOUT_MILLIS);
-    if (value == null || value.isJsonNull()) {
-      return this.waitService.maxTimeoutMillis();
-    }
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new IllegalArgumentException(
-          "Parameter " + PARAM_TIMEOUT_MILLIS + " must be a number.");
-    }
-    int requested = value.getAsInt();
-    if (requested < 1 || requested > this.waitService.maxTimeoutMillis()) {
-      throw new IllegalArgumentException(
-          "Parameter "
-              + PARAM_TIMEOUT_MILLIS
-              + " must be between 1 and "
-              + this.waitService.maxTimeoutMillis()
-              + " but was "
-              + requested
-              + ".");
-    }
-
-    return requested;
   }
 }

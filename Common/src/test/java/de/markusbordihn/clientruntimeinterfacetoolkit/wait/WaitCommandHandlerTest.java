@@ -107,8 +107,7 @@ class WaitCommandHandlerTest {
     params.addProperty("timeoutMillis", 250);
     CompletableFuture<CommandResult> future =
         Assertions.assertInstanceOf(
-                CommandResult.Deferred.class,
-                this.handler.handle(CommandFixtures.context(), params))
+                CommandResult.Deferred.class, CommandFixtures.handled(this.handler, params))
             .future();
 
     this.clock.set(TimeUnit.MILLISECONDS.toNanos(250));
@@ -131,8 +130,7 @@ class WaitCommandHandlerTest {
     JsonObject params = this.params(PENDING_CONDITION);
     params.addProperty("timeoutMillis", "soon");
 
-    this.assertFailed(
-        this.handler.handle(CommandFixtures.context(), params), ApiErrorCode.INVALID_PARAMS);
+    this.assertFailed(CommandFixtures.handled(this.handler, params), ApiErrorCode.INVALID_PARAMS);
   }
 
   @Test
@@ -151,7 +149,7 @@ class WaitCommandHandlerTest {
   }
 
   private CommandResult handle(String params) {
-    return this.handler.handle(CommandFixtures.context(), this.params(params));
+    return CommandFixtures.handled(this.handler, this.params(params));
   }
 
   private JsonObject params(String params) {
@@ -162,8 +160,7 @@ class WaitCommandHandlerTest {
     JsonObject params = this.params(PENDING_CONDITION);
     params.addProperty("timeoutMillis", timeoutMillis);
 
-    this.assertFailed(
-        this.handler.handle(CommandFixtures.context(), params), ApiErrorCode.INVALID_PARAMS);
+    this.assertFailed(CommandFixtures.handled(this.handler, params), ApiErrorCode.INVALID_PARAMS);
   }
 
   private void assertFailed(CommandResult result, ApiErrorCode code) {

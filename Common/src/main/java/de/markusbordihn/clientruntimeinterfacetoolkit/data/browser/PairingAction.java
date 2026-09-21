@@ -17,7 +17,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.security;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.browser;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Locale;

@@ -144,7 +144,8 @@ class BundledStateCommandHandlerTest {
     CommandResult.Failed failed =
         Assertions.assertInstanceOf(
             CommandResult.Failed.class,
-            this.handler.handle(
+            CommandFixtures.handled(
+                this.handler,
                 CommandFixtures.context(ConnectionMode.MENU),
                 params("{\"include\":[\"target\"]}")));
 
@@ -161,8 +162,7 @@ class BundledStateCommandHandlerTest {
     CompletableFuture<CommandResult> answer =
         Assertions.assertInstanceOf(
                 CommandResult.Deferred.class,
-                this.handler.handle(
-                    CommandFixtures.context(), params("{\"include\":[\"inventory\"]}")))
+                CommandFixtures.handled(this.handler, params("{\"include\":[\"inventory\"]}")))
             .future();
     Assertions.assertNull(answer.getNow(null));
     Assertions.assertTrue(this.captureSchedule.inventoryDemanded(Set.of(), Set.of()));
@@ -173,13 +173,12 @@ class BundledStateCommandHandlerTest {
   }
 
   private JsonObject result(String params) {
-    return CommandFixtures.resultOf(this.handler.handle(CommandFixtures.context(), params(params)));
+    return CommandFixtures.resultOf(CommandFixtures.handled(this.handler, params(params)));
   }
 
   private ApiErrorCode failure(String params) {
     return Assertions.assertInstanceOf(
-            CommandResult.Failed.class,
-            this.handler.handle(CommandFixtures.context(), params(params)))
+            CommandResult.Failed.class, CommandFixtures.handled(this.handler, params(params)))
         .error()
         .code();
   }

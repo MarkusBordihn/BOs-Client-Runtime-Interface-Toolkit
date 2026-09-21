@@ -67,8 +67,7 @@ class EventCommandHandlerTest {
   void subscribingAnswersWithFamiliesAndCapacity() {
     JsonObject result =
         CommandFixtures.resultOf(
-            this.subscribeHandler.handle(
-                this.context, this.families(EventFamily.HOTBAR, EventFamily.LIFECYCLE)));
+            this.subscribed(this.families(EventFamily.HOTBAR, EventFamily.LIFECYCLE)));
 
     Assertions.assertEquals(
         List.of(EventFamily.LIFECYCLE.wireName(), EventFamily.HOTBAR.wireName()),
@@ -79,10 +78,9 @@ class EventCommandHandlerTest {
   @Test
   @DisplayName("Subscribing again replaces the families of the session")
   void subscribingAgainReplacesFamilies() {
-    this.subscribeHandler.handle(this.context, this.families(EventFamily.HOTBAR));
+    this.subscribed(this.families(EventFamily.HOTBAR));
     JsonObject result =
-        CommandFixtures.resultOf(
-            this.subscribeHandler.handle(this.context, this.families(EventFamily.SCREEN)));
+        CommandFixtures.resultOf(this.subscribed(this.families(EventFamily.SCREEN)));
 
     Assertions.assertEquals(List.of(EventFamily.SCREEN.wireName()), this.wireNames(result));
   }
@@ -90,8 +88,8 @@ class EventCommandHandlerTest {
   @Test
   @DisplayName("Subscribing without a family is refused")
   void subscribingWithoutFamilyIsRefused() {
-    this.assertInvalid(this.subscribeHandler.handle(this.context, new JsonObject()));
-    this.assertInvalid(this.subscribeHandler.handle(this.context, this.families()));
+    this.assertInvalid(this.subscribed(new JsonObject()));
+    this.assertInvalid(this.subscribed(this.families()));
   }
 
   @Test
@@ -102,22 +100,20 @@ class EventCommandHandlerTest {
     JsonObject params = new JsonObject();
     params.add("families", names);
 
-    this.assertInvalid(this.subscribeHandler.handle(this.context, params));
+    this.assertInvalid(this.subscribed(params));
   }
 
   @Test
   @DisplayName("The companion family is refused")
   void companionFamilyIsRefused() {
-    this.assertInvalid(
-        this.subscribeHandler.handle(this.context, this.families(EventFamily.COMPANION)));
+    this.assertInvalid(this.subscribed(this.families(EventFamily.COMPANION)));
     Assertions.assertFalse(this.eventDispatcher.hasSubscribers());
   }
 
   @Test
   @DisplayName("A companion event name is refused")
   void companionEventNameIsRefused() {
-    this.assertInvalid(
-        this.subscribeHandler.handle(this.context, this.events(EventName.COMPANION_STATE)));
+    this.assertInvalid(this.subscribed(this.events(EventName.COMPANION_STATE)));
     Assertions.assertFalse(this.eventDispatcher.hasSubscribers());
   }
 
@@ -125,8 +121,7 @@ class EventCommandHandlerTest {
   @DisplayName("Subscribing to a single name answers with that name and its family")
   void subscribingToSingleNameAnswersWithThatName() {
     JsonObject result =
-        CommandFixtures.resultOf(
-            this.subscribeHandler.handle(this.context, this.events(EventName.WORLD_CHANGED)));
+        CommandFixtures.resultOf(this.subscribed(this.events(EventName.WORLD_CHANGED)));
 
     Assertions.assertEquals(List.of(EventFamily.WORLD.wireName()), this.wireNames(result));
     Assertions.assertEquals(List.of(EventName.WORLD_CHANGED.wireName()), this.eventNames(result));
@@ -138,8 +133,7 @@ class EventCommandHandlerTest {
     JsonObject params = this.families(EventFamily.SCREEN);
     params.add("events", this.wireNameArray(EventName.WORLD_CHANGED));
 
-    JsonObject result =
-        CommandFixtures.resultOf(this.subscribeHandler.handle(this.context, params));
+    JsonObject result = CommandFixtures.resultOf(this.subscribed(params));
 
     Assertions.assertEquals(
         List.of(EventFamily.SCREEN.wireName(), EventFamily.WORLD.wireName()),
@@ -153,9 +147,7 @@ class EventCommandHandlerTest {
   @DisplayName("A name outside the requested families is accepted")
   void nameOutsideRequestedFamiliesIsAccepted() {
     JsonObject result =
-        CommandFixtures.resultOf(
-            this.subscribeHandler.handle(
-                this.context, this.events(EventName.LIFECYCLE_WORLD_LOADED)));
+        CommandFixtures.resultOf(this.subscribed(this.events(EventName.LIFECYCLE_WORLD_LOADED)));
 
     Assertions.assertEquals(
         List.of(EventName.LIFECYCLE_WORLD_LOADED.wireName()), this.eventNames(result));
@@ -169,7 +161,7 @@ class EventCommandHandlerTest {
     JsonObject params = new JsonObject();
     params.add("events", names);
 
-    this.assertInvalid(this.subscribeHandler.handle(this.context, params));
+    this.assertInvalid(this.subscribed(params));
   }
 
   @Test
@@ -178,17 +170,15 @@ class EventCommandHandlerTest {
     JsonObject params = this.families();
     params.add("events", new JsonArray());
 
-    this.assertInvalid(this.subscribeHandler.handle(this.context, params));
+    this.assertInvalid(this.subscribed(params));
   }
 
   @Test
   @DisplayName("Unsubscribing a single name keeps the rest of its family")
   void unsubscribingSingleNameKeepsTheRestOfItsFamily() {
-    this.subscribeHandler.handle(this.context, this.families(EventFamily.WORLD));
+    this.subscribed(this.families(EventFamily.WORLD));
     JsonObject result =
-        CommandFixtures.resultOf(
-            this.unsubscribeHandler.handle(
-                this.context, this.events(EventName.WORLD_TIME_CHANGED)));
+        CommandFixtures.resultOf(this.unsubscribed(this.events(EventName.WORLD_TIME_CHANGED)));
 
     Assertions.assertEquals(List.of(EventFamily.WORLD.wireName()), this.wireNames(result));
     Assertions.assertEquals(List.of(EventName.WORLD_CHANGED.wireName()), this.eventNames(result));
@@ -197,11 +187,10 @@ class EventCommandHandlerTest {
   @Test
   @DisplayName("Unsubscribing every name of a family drops it")
   void unsubscribingEveryNameOfAFamilyDropsIt() {
-    this.subscribeHandler.handle(this.context, this.families(EventFamily.WORLD));
+    this.subscribed(this.families(EventFamily.WORLD));
     JsonObject result =
         CommandFixtures.resultOf(
-            this.unsubscribeHandler.handle(
-                this.context, this.events(EventName.WORLD_CHANGED, EventName.WORLD_TIME_CHANGED)));
+            this.unsubscribed(this.events(EventName.WORLD_CHANGED, EventName.WORLD_TIME_CHANGED)));
 
     Assertions.assertEquals(List.of(), this.wireNames(result));
     Assertions.assertFalse(this.eventDispatcher.hasSubscribers());
@@ -213,17 +202,15 @@ class EventCommandHandlerTest {
     JsonObject params = this.families(EventFamily.SCREEN);
     params.addProperty("coalesce", "yes");
 
-    this.assertInvalid(this.subscribeHandler.handle(this.context, params));
+    this.assertInvalid(this.subscribed(params));
   }
 
   @Test
   @DisplayName("Unsubscribing a single family keeps the remaining ones")
   void unsubscribingSingleFamilyKeepsTheRest() {
-    this.subscribeHandler.handle(
-        this.context, this.families(EventFamily.HOTBAR, EventFamily.SCREEN));
+    this.subscribed(this.families(EventFamily.HOTBAR, EventFamily.SCREEN));
     JsonObject result =
-        CommandFixtures.resultOf(
-            this.unsubscribeHandler.handle(this.context, this.families(EventFamily.HOTBAR)));
+        CommandFixtures.resultOf(this.unsubscribed(this.families(EventFamily.HOTBAR)));
 
     Assertions.assertEquals(List.of(EventFamily.SCREEN.wireName()), this.wireNames(result));
     Assertions.assertTrue(this.eventDispatcher.hasSubscribers());
@@ -232,10 +219,8 @@ class EventCommandHandlerTest {
   @Test
   @DisplayName("Unsubscribing without a family drops the whole subscription")
   void unsubscribingWithoutFamilyDropsEverything() {
-    this.subscribeHandler.handle(
-        this.context, this.families(EventFamily.HOTBAR, EventFamily.SCREEN));
-    JsonObject result =
-        CommandFixtures.resultOf(this.unsubscribeHandler.handle(this.context, new JsonObject()));
+    this.subscribed(this.families(EventFamily.HOTBAR, EventFamily.SCREEN));
+    JsonObject result = CommandFixtures.resultOf(this.unsubscribed(new JsonObject()));
 
     Assertions.assertEquals(List.of(), this.wireNames(result));
     Assertions.assertFalse(this.eventDispatcher.hasSubscribers());
@@ -246,11 +231,20 @@ class EventCommandHandlerTest {
   void unsubscribingWithoutSubscriptionAnswersEmpty() {
     JsonObject result =
         CommandFixtures.resultOf(
-            this.unsubscribeHandler.handle(
+            CommandFixtures.handled(
+                this.unsubscribeHandler,
                 CommandFixtures.context("s2", ConnectionMode.SINGLEPLAYER),
                 this.families(EventFamily.HOTBAR)));
 
     Assertions.assertEquals(List.of(), this.wireNames(result));
+  }
+
+  private CommandResult subscribed(JsonObject params) {
+    return CommandFixtures.handled(this.subscribeHandler, this.context, params);
+  }
+
+  private CommandResult unsubscribed(JsonObject params) {
+    return CommandFixtures.handled(this.unsubscribeHandler, this.context, params);
   }
 
   private JsonObject families(EventFamily... families) {

@@ -68,7 +68,7 @@ class ScreenshotCommandHandlerTest {
 
   private ApiErrorCode errorCodeOf(JsonObject params) {
     return Assertions.assertInstanceOf(
-            CommandResult.Failed.class, this.handler.handle(CommandFixtures.context(), params))
+            CommandResult.Failed.class, CommandFixtures.handled(this.handler, params))
         .error()
         .code();
   }
@@ -92,8 +92,7 @@ class ScreenshotCommandHandlerTest {
   void defaultsScheduleACapture() throws Exception {
     CommandResult.Deferred deferred =
         Assertions.assertInstanceOf(
-            CommandResult.Deferred.class,
-            this.handler.handle(CommandFixtures.context(), new JsonObject()));
+            CommandResult.Deferred.class, CommandFixtures.handled(this.handler, new JsonObject()));
 
     Assertions.assertFalse(deferred.future().isDone(), "The capture did not wait for a frame.");
 
@@ -143,7 +142,7 @@ class ScreenshotCommandHandlerTest {
     params.add("maxWidth", null);
 
     Assertions.assertInstanceOf(
-        CommandResult.Deferred.class, this.handler.handle(CommandFixtures.context(), params));
+        CommandResult.Deferred.class, CommandFixtures.handled(this.handler, params));
   }
 
   @Test
@@ -153,7 +152,7 @@ class ScreenshotCommandHandlerTest {
     params.add("crop", crop(2, 3, 8, 6));
 
     Assertions.assertInstanceOf(
-        CommandResult.Deferred.class, this.handler.handle(CommandFixtures.context(), params));
+        CommandResult.Deferred.class, CommandFixtures.handled(this.handler, params));
   }
 
   @Test

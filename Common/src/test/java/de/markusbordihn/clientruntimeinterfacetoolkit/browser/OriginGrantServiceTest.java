@@ -17,11 +17,12 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.security;
+package de.markusbordihn.clientruntimeinterfacetoolkit.browser;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.BrowserAccessNotice;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginGrant;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.BrowserAccessNotice;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.OriginGrant;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.AdvancingClock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;

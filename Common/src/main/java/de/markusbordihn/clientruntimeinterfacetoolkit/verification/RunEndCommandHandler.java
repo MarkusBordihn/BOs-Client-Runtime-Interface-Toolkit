@@ -21,8 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandParams;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -53,29 +53,22 @@ public final class RunEndCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    RunStatus status;
-    String reason;
-    boolean keepEvidence;
-    try {
-      status = this.status(params);
-      reason = CommandParams.optionalText(params, PARAM_REASON, MAXIMUM_REASON_LENGTH);
-      keepEvidence = CommandParams.optionalFlag(params, PARAM_KEEP_EVIDENCE);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    RunStatus status = this.status(params);
+    String reason = Parameters.optionalText(params, PARAM_REASON, MAXIMUM_REASON_LENGTH);
+    boolean keepEvidence = Parameters.optionalFlag(params, PARAM_KEEP_EVIDENCE, false);
 
     return this.runService.end(context, status, reason, keepEvidence);
   }
 
   private RunStatus status(JsonObject params) {
-    String requested = CommandParams.optionalText(params, PARAM_STATUS, MAXIMUM_REASON_LENGTH);
+    String requested = Parameters.optionalText(params, PARAM_STATUS, MAXIMUM_REASON_LENGTH);
     if (requested == null) {
       return RunStatus.PASS;
     }
 
     RunStatus status = RunStatus.fromWireName(requested);
     if (status == null) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter " + PARAM_STATUS + " must be one of " + RunStatus.wireNames() + ".");
     }
 

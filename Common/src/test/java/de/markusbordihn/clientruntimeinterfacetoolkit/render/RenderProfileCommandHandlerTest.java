@@ -70,7 +70,7 @@ class RenderProfileCommandHandlerTest {
   }
 
   private CommandResult handle(JsonObject params) {
-    return this.handler.handle(CommandFixtures.context(), params);
+    return CommandFixtures.handled(this.handler, params);
   }
 
   @Test
@@ -189,7 +189,7 @@ class RenderProfileCommandHandlerTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        errorCodeOf(withoutController.handle(CommandFixtures.context(), new JsonObject())));
+        errorCodeOf(CommandFixtures.handled(withoutController, new JsonObject())));
   }
 
   private static final class RecordingController implements RenderProfileController {

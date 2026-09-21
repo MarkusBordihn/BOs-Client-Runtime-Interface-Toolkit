@@ -44,10 +44,24 @@ public enum WaitConditionField implements ShapeField {
   DIMENSION(of(STRING).optional()),
   HOTBAR_SLOT(of(INTEGER).optional()),
   TARGET_BLOCK(object(ShapeName.WAIT_TARGET_BLOCK).optional()),
-  DAY_TIME_WITHIN(object(ShapeName.WAIT_DAY_TIME).optional()),
-  ITEM_IN_SLOT(object(ShapeName.WAIT_ITEM_SLOT).optional()),
-  TICKS_ELAPSED(of(INTEGER).optional()),
-  SETTLED(object(ShapeName.WAIT_SETTLE).optional());
+  DAY_TIME_WITHIN(
+      object(ShapeName.WAIT_DAY_TIME)
+          .optional()
+          .noting("Takes day time ticks from 0 to 23999 and may wrap around midnight.")),
+  ITEM_IN_SLOT(
+      object(ShapeName.WAIT_ITEM_SLOT)
+          .optional()
+          .noting(
+              "Reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of"
+                  + " the inventory.")),
+  TICKS_ELAPSED(
+      of(INTEGER).optional().noting("Counts from the request. Rejected by assert.state.")),
+  SETTLED(
+      object(ShapeName.WAIT_SETTLE)
+          .optional()
+          .noting(
+              "Holds once the screen stopped changing for that many ticks and no injected action is"
+                  + " still queued. Rejected by assert.state."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WAIT_CONDITION, values());
 
@@ -64,7 +78,8 @@ public enum WaitConditionField implements ShapeField {
             Stream.concat(
                     Arrays.stream(EventFamily.values()).map(EventFamily::wireName),
                     Arrays.stream(EventName.values()).map(EventName::wireName))
-                .toArray(String[]::new));
+                .toArray(String[]::new))
+        .noting("Rejected by assert.state, which checks once instead of watching a span of time.");
   }
 
   @Override

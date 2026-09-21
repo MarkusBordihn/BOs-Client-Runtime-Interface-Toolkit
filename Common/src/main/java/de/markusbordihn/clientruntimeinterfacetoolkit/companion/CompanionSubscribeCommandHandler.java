@@ -19,10 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.companion;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -45,24 +44,6 @@ public final class CompanionSubscribeCommandHandler implements CommandHandler {
     this.eventDispatcher = Objects.requireNonNull(eventDispatcher, "eventDispatcher");
   }
 
-  private static int ratePerSecond(JsonObject params) {
-    JsonElement value = params.get(PARAM_RATE_PER_SECOND);
-    if (value == null || value.isJsonNull()) {
-      return CompanionFeedService.DEFAULT_RATE_PER_SECOND;
-    }
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new IllegalArgumentException(
-          "Parameter " + PARAM_RATE_PER_SECOND + " must be a number.");
-    }
-    int requested = value.getAsInt();
-    if (requested < 1) {
-      throw new IllegalArgumentException(
-          "Parameter " + PARAM_RATE_PER_SECOND + " must be at least 1 but was " + requested + ".");
-    }
-
-    return requested;
-  }
-
   @Override
   public Capability capability() {
     return ToolkitCapability.COMPANION.capability();
@@ -70,12 +51,9 @@ public final class CompanionSubscribeCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    int ratePerSecond;
-    try {
-      ratePerSecond = ratePerSecond(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    int ratePerSecond =
+        Parameters.optionalIntAtLeast(
+            params, PARAM_RATE_PER_SECOND, CompanionFeedService.DEFAULT_RATE_PER_SECOND, 1);
 
     return CommandResult.ok(
         CompanionResponses.subscribed(

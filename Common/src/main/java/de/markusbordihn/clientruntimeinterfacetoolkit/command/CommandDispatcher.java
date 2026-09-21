@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.command;
 
+import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -55,6 +56,15 @@ public final class CommandDispatcher {
   public CommandDispatcher(AccessPolicy accessPolicy, ActionRecorder actionRecorder) {
     this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy");
     this.actionRecorder = Objects.requireNonNull(actionRecorder, "actionRecorder");
+  }
+
+  public static CommandResult resultOf(
+      CommandHandler handler, CommandContext context, JsonObject params) {
+    try {
+      return handler.handle(context, params);
+    } catch (InvalidParameterException e) {
+      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
+    }
   }
 
   public void register(CommandContract contract, CommandHandler handler) {
@@ -113,7 +123,7 @@ public final class CommandDispatcher {
     }
 
     try {
-      return handler.handle(context, request.params());
+      return resultOf(handler, context, request.params());
     } catch (RuntimeException e) {
       log.error("Command {} failed unexpectedly.", request.command(), e);
       return CommandResult.failed(ApiError.internal());

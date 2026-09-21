@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.command;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
@@ -39,6 +40,15 @@ public final class CommandFixtures {
         Assertions.assertInstanceOf(
             CommandResult.Ok.class, handler.handle(context(), new JsonObject()));
     return result.result().getAsJsonObject();
+  }
+
+  public static CommandResult handled(CommandHandler handler, JsonObject params) {
+    return handled(handler, context(), params);
+  }
+
+  public static CommandResult handled(
+      CommandHandler handler, CommandContext context, JsonObject params) {
+    return CommandDispatcher.resultOf(handler, context, params);
   }
 
   public static JsonObject resultOf(CommandResult commandResult) {

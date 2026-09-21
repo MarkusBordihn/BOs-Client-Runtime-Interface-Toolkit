@@ -22,7 +22,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionParser;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -47,12 +46,7 @@ public final class AssertStateCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    ConditionSet conditions;
-    try {
-      conditions = ConditionParser.parse(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    ConditionSet conditions = ConditionParser.parse(params);
 
     return this.assertionService.evaluate(context, conditions);
   }

@@ -19,9 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -46,18 +46,6 @@ public final class EventSubscribeCommandHandler implements CommandHandler {
     this.eventDispatcher = Objects.requireNonNull(eventDispatcher, "eventDispatcher");
   }
 
-  private static boolean coalesce(JsonObject params) {
-    JsonElement value = params.get(PARAM_COALESCE);
-    if (value == null || value.isJsonNull()) {
-      return DEFAULT_COALESCE;
-    }
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
-      throw new IllegalArgumentException("Parameter " + PARAM_COALESCE + " must be a boolean.");
-    }
-
-    return value.getAsBoolean();
-  }
-
   @Override
   public Capability capability() {
     return ToolkitCapability.EVENTS.capability();
@@ -65,14 +53,8 @@ public final class EventSubscribeCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    Set<EventName> events;
-    boolean coalesce;
-    try {
-      events = EventSelectionParser.parse(params);
-      coalesce = coalesce(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    Set<EventName> events = EventSelectionParser.parse(params);
+    boolean coalesce = Parameters.optionalFlag(params, PARAM_COALESCE, DEFAULT_COALESCE);
     if (events.isEmpty()) {
       return CommandResult.failed(
           ApiError.invalidParams(

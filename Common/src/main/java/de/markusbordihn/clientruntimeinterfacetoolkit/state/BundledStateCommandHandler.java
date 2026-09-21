@@ -61,12 +61,7 @@ public final class BundledStateCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    Set<StateSection> sections;
-    try {
-      sections = StateSectionParser.parse(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    Set<StateSection> sections = StateSectionParser.parse(params);
 
     Optional<ApiError> refusal =
         StateSectionAccess.refusalFor(sections, this.accessPolicy, context.connectionMode());

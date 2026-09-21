@@ -20,10 +20,15 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.EncodedImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImageField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureWindowField;
@@ -32,6 +37,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import java.time.Instant;
+import java.util.Base64;
 
 public final class CaptureResponses {
 
@@ -65,6 +71,48 @@ public final class CaptureResponses {
     result.add("window", describeWindow(scaledFrame.window()));
     result.add("screen", describeCapturedScreen(scaledFrame.screen()));
     return result;
+  }
+
+  public static CommandResult base64(JsonObject result, byte[] imageBytes) {
+    String encoded = Base64.getEncoder().encodeToString(imageBytes);
+    if (encoded.length() > ToolkitConfig.MAX_TEXT_FRAME_BYTES) {
+      return CommandResult.failed(
+          ApiError.payloadTooLarge(
+              "The base64 image is "
+                  + encoded.length()
+                  + " bytes and exceeds the text frame limit of "
+                  + ToolkitConfig.MAX_TEXT_FRAME_BYTES
+                  + " bytes, retry with transfer=binary or a smaller maxWidth."));
+    }
+
+    result.getAsJsonObject(IMAGE).addProperty(CaptureImageField.BASE64.wireName(), encoded);
+    return CommandResult.ok(result);
+  }
+
+  public static CommandResult file(JsonObject result, CaptureFile file) {
+    JsonObject image = result.getAsJsonObject(IMAGE);
+    image.addProperty(CaptureImageField.PATH.wireName(), file.gameDirectoryPath());
+    image.addProperty(CaptureImageField.URL.wireName(), file.url());
+    return CommandResult.ok(result);
+  }
+
+  public static CommandResult binaryFrame(
+      JsonObject result, String frameId, String requestId, EncodedImage encoded) {
+    result.getAsJsonObject(IMAGE).addProperty(CaptureImageField.FRAME_ID.wireName(), frameId);
+    return CommandResult.okWithBinaryFrame(
+        result,
+        BinaryFrameWriter.frame(
+            frameId, requestId, encoded.resolvedFormat(), encoded.imageBytes()));
+  }
+
+  public static CommandResult tooLargeForBinaryFrame(int byteCount, int limitBytes) {
+    return CommandResult.failed(
+        ApiError.payloadTooLarge(
+            "The encoded image is "
+                + byteCount
+                + " bytes and exceeds the binary frame limit of "
+                + limitBytes
+                + " bytes, retry with a smaller maxWidth."));
   }
 
   private static JsonObject describeWindow(WindowSnapshot window) {

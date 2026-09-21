@@ -1,1226 +1,1136 @@
 {
   "apiVersion": "1",
   "stability": "stable",
+  "conventions": {"commandAvailability": ["any"], "fieldOptional": false, "fieldNullable": false},
+  "commonErrors": [
+    "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
+    "UNKNOWN_COMMAND"
+  ],
   "commands": [
     {
       "command": "assert.state",
-      "summary": "Checks the conditions of wait.until once, without waiting. A failed check answers ASSERTION_FAILED and carries the expected and the actual value of every condition. eventReceived, ticksElapsed and settled watch a span of time and are rejected here; they belong to wait.until.",
+      "summary": "Checks the conditions of wait.until once, without waiting.",
       "capability": "assert",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "all", "type": "array", "itemType": "object", "shape": "waitCondition"},
-        {"name": "any", "type": "array", "itemType": "object", "shape": "waitCondition"}
-      ],
-      "result": [
-        {"name": "passed", "type": "boolean", "required": true},
-        {"name": "sequence", "type": "integer", "required": true},
         {
-          "name": "conditions", "type": "array", "itemType": "object", "shape": "assertOutcome",
-          "required": true
+          "name": "all", "type": "array", "itemType": "object", "shape": "waitCondition",
+          "optional": true,
+          "notes": "Exactly one of all and any is required. A failed check answers ASSERTION_FAILED and carries the expected and the actual value of every condition."
+        },
+        {
+          "name": "any", "type": "array", "itemType": "object", "shape": "waitCondition",
+          "optional": true
         }
       ],
-      "errors": [
-        "ASSERTION_FAILED", "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "result": [
+        {"name": "passed", "type": "boolean"},
+        {"name": "sequence", "type": "integer"},
+        {"name": "conditions", "type": "array", "itemType": "object", "shape": "assertOutcome"}
+      ],
+      "errors": ["ASSERTION_FAILED", "INVALID_PARAMS", "TIMEOUT"]
     },
     {
       "command": "browser.pair",
-      "summary": "Pairs the browser origin of this session with the client. A request shows a short code on the client's own screen and answers only the pairing id; a confirm exchanges that code for an observing grant bound to the same origin. A session holding the session secret can allow a waiting pairing without the code and receives the same grant.",
+      "summary": "Pairs the browser origin of this session with the client.",
       "capability": "browser",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
         {
-          "name": "action", "type": "string", "required": true,
-          "allowedValues": ["request", "confirm", "allow"]
+          "name": "action", "type": "string", "allowedValues": ["request", "confirm", "allow"],
+          "notes": "request shows a short code on the client's own screen and answers only the pairing id, confirm exchanges that code for an observing grant bound to the same origin, and allow lets a session holding the session secret grant a waiting pairing without the code."
         },
-        {"name": "pairingId", "type": "string"},
-        {"name": "code", "type": "string"}
+        {
+          "name": "pairingId", "type": "string", "optional": true,
+          "notes": "Required for confirm and allow."
+        },
+        {"name": "code", "type": "string", "optional": true, "notes": "Required for confirm."}
       ],
       "result": [
+        {"name": "action", "type": "string", "allowedValues": ["request", "confirm", "allow"]},
+        {"name": "origin", "type": "string"},
+        {"name": "pairingId", "type": "string"},
+        {"name": "expiresAt", "type": "string"},
+        {"name": "token", "type": "string", "nullable": true},
         {
-          "name": "action", "type": "string", "required": true,
-          "allowedValues": ["request", "confirm", "allow"]
-        },
-        {"name": "origin", "type": "string", "required": true},
-        {"name": "pairingId", "type": "string", "required": true},
-        {"name": "expiresAt", "type": "string", "required": true},
-        {"name": "token", "type": "string", "required": true, "nullable": true},
-        {
-          "name": "accessScope", "type": "string", "required": true, "nullable": true,
+          "name": "accessScope", "type": "string", "nullable": true,
           "allowedValues": ["full", "observing"]
         }
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED"]
     },
     {
       "command": "browser.revoke",
       "summary": "Ends the grant of a browser origin and closes every session opened under it.",
       "capability": "browser",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "origin", "type": "string", "required": true}
+        {"name": "origin", "type": "string"}
       ],
       "result": [
-        {"name": "revoked", "type": "boolean", "required": true},
-        {"name": "origin", "type": "string", "required": true},
-        {
-          "name": "grantedOrigins", "type": "array", "itemType": "object", "shape": "grantedOrigin",
-          "required": true
-        }
+        {"name": "revoked", "type": "boolean"},
+        {"name": "origin", "type": "string"},
+        {"name": "grantedOrigins", "type": "array", "itemType": "object", "shape": "grantedOrigin"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
     },
     {
       "command": "camera.look",
-      "summary": "Turns the camera to or by the given angles. ticks spreads the turn over that many client ticks, one step per tick, and answers once the last step ran. A turn over several ticks takes the whole tick it starts in, a second camera.look of the same session replaces it, and it is dropped when the session closes or the world changes. lookAt with x, y and z turns towards the center of that block instead and rules out mode, yaw and pitch.",
+      "summary": "Turns the camera to or by the given angles.",
       "capability": "camera.look",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "mode", "type": "string", "allowedValues": ["absolute", "relative"]},
-        {"name": "yaw", "type": "number"},
-        {"name": "pitch", "type": "number"},
-        {"name": "lookAt", "type": "object"},
-        {"name": "ticks", "type": "integer"}
+        {
+          "name": "mode", "type": "string", "optional": true,
+          "allowedValues": ["absolute", "relative"]
+        },
+        {"name": "yaw", "type": "number", "optional": true},
+        {"name": "pitch", "type": "number", "optional": true},
+        {
+          "name": "lookAt", "type": "object", "optional": true,
+          "notes": "Turns towards the center of the block at x, y and z instead, and rules out mode, yaw and pitch."
+        },
+        {
+          "name": "ticks", "type": "integer", "optional": true,
+          "notes": "Spreads the turn over that many client ticks, one step per tick, and answers once the last step ran. Such a turn takes the whole tick it starts in, a second camera.look of the same session replaces it, and it is dropped when the session closes or the world changes."
+        }
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "capture.screenshot",
-      "summary": "Captures the current frame as an image. crop cuts a region out of the frame and is read in the space of the request, so GUI pixels unless space is window; maxWidth then scales the cut region. transfer=file stores the image in evidence/captures next to the run bundles, answers with its path below the game directory and a url for GET /api/v1/evidence, and needs evidence to be enabled. Such a file never joins the bundle of a running run and the newest 200 of them are kept.",
+      "summary": "Captures the current frame as an image.",
       "capability": "capture.screenshot",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "space", "type": "string", "allowedValues": ["gui", "window"]},
-        {"name": "maxWidth", "type": "integer"},
-        {"name": "format", "type": "string", "allowedValues": ["png", "jpeg", "auto"]},
-        {"name": "transfer", "type": "string", "allowedValues": ["binary", "base64", "file"]},
-        {"name": "crop", "type": "object", "shape": "captureCrop"}
+        {"name": "space", "type": "string", "optional": true, "allowedValues": ["gui", "window"]},
+        {
+          "name": "maxWidth", "type": "integer", "optional": true, "notes": "Scales the cut region."
+        },
+        {
+          "name": "format", "type": "string", "optional": true,
+          "allowedValues": ["png", "jpeg", "auto"]
+        },
+        {
+          "name": "transfer", "type": "string", "optional": true,
+          "allowedValues": ["binary", "base64", "file"],
+          "notes": "file stores the image in evidence/captures next to the run bundles and answers with its path below the game directory and a url for GET /api/v1/evidence; it needs evidence enabled, never joins the bundle of a running run, and the newest 200 are kept."
+        },
+        {
+          "name": "crop", "type": "object", "shape": "captureCrop", "optional": true,
+          "notes": "Cuts a region out of the frame, read in the space of the request, so GUI pixels unless space is window."
+        }
       ],
       "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "image", "type": "object", "shape": "captureImage", "required": true},
-        {"name": "window", "type": "object", "shape": "captureWindow", "required": true},
-        {"name": "screen", "type": "object", "shape": "captureScreen", "required": true}
+        {"name": "sequence", "type": "integer"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "image", "type": "object", "shape": "captureImage"},
+        {"name": "window", "type": "object", "shape": "captureWindow"},
+        {"name": "screen", "type": "object", "shape": "captureScreen"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "PAYLOAD_TOO_LARGE",
-        "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "PAYLOAD_TOO_LARGE", "TIMEOUT"]
     },
     {
       "command": "client.quit",
-      "summary": "Stops the client the way its quit button does, once this answer has left the client. The toolkit writes shutdown.json next to the discovery file while it stops, so a runner tells an ordinary quit from a client that crashed or was killed.",
+      "summary": "Stops the client the way its quit button does, once this answer has left the client.",
       "capability": "client.lifecycle",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
-        {"name": "stopping", "type": "boolean", "required": true}
+        {
+          "name": "stopping", "type": "boolean",
+          "notes": "The toolkit writes shutdown.json next to the discovery file while it stops, so a runner tells an ordinary quit from a client that crashed or was killed."
+        }
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "QUEUE_FULL", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["POLICY_DENIED", "QUEUE_FULL"]
     },
     {
       "command": "command.run",
-      "summary": "Sends a game command as the local player. A true sent means the command left the client, never that the server accepted or executed it.",
+      "summary": "Sends a game command as the local player.",
       "capability": "command.run",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "command", "type": "string", "required": true}
+        {"name": "command", "type": "string"}
       ],
       "result": [
-        {"name": "sent", "type": "boolean", "required": true},
-        {"name": "command", "type": "string", "required": true},
-        {"name": "root", "type": "string", "required": true},
-        {"name": "releasedBy", "type": "string", "required": true, "nullable": true},
-        {"name": "sequence", "type": "integer", "required": true}
+        {
+          "name": "sent", "type": "boolean",
+          "notes": "True means the command left the client, never that the server accepted or executed it."
+        },
+        {"name": "command", "type": "string"},
+        {"name": "root", "type": "string"},
+        {"name": "releasedBy", "type": "string", "nullable": true},
+        {"name": "sequence", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS"]
     },
     {
       "command": "companion.subscribe",
-      "summary": "Sends the companion.state event at a fixed rate for as long as the session lives. ratePerSecond is clamped to companionFeedMaxRatePerSecond of the status limits, the answer carries the rate the feed runs at. A frame equal to the one before is not sent, so a still client is silent.",
+      "summary": "Sends the companion.state event at a fixed rate for as long as the session lives.",
       "capability": "companion",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "ratePerSecond", "type": "integer"}
+        {
+          "name": "ratePerSecond", "type": "integer", "optional": true,
+          "notes": "Clamped to companionFeedMaxRatePerSecond of the status limits. A frame equal to the one before is not sent, so a still client is silent."
+        }
       ],
       "result": [
-        {"name": "event", "type": "string", "required": true},
-        {"name": "ratePerSecond", "type": "integer", "required": true},
-        {"name": "queueCapacity", "type": "integer", "required": true}
+        {"name": "event", "type": "string"},
+        {
+          "name": "ratePerSecond", "type": "integer", "notes": "The rate the feed actually runs at."
+        },
+        {"name": "queueCapacity", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS"]
     },
     {
       "command": "companion.unsubscribe",
       "summary": "Stops the companion feed of this session and leaves an event subscription alone.",
       "capability": "companion",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
-        {"name": "event", "type": "string", "required": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
+        {"name": "event", "type": "string"}
       ]
     },
     {
       "command": "contract.get",
-      "summary": "Describes every command, event, error code and capability this client exposes. The same description ships as contract/api-v1.json inside the mod jar, so a consumer can generate against it without a running client. A described field carries required and nullable only where they are true; an absent flag is false. Naming a capability keeps its commands and drops every other one, so a generator for one area reads one area.",
+      "summary": "Describes every command, event, error code and capability this client exposes; the same document ships as contract/api-v1.json inside the mod jar.",
       "capability": "contract",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "capability", "type": "string"}
+        {
+          "name": "capability", "type": "string", "optional": true,
+          "notes": "Keeps the commands of that capability and drops every other one, so a generator for one area reads one area."
+        }
       ],
       "result": [
-        {"name": "apiVersion", "type": "string", "required": true},
-        {"name": "stability", "type": "string", "required": true},
-        {"name": "commands", "type": "array", "itemType": "object", "required": true},
-        {
-          "name": "events", "type": "array", "itemType": "object", "shape": "event",
-          "required": true
-        },
-        {"name": "errors", "type": "array", "itemType": "object", "required": true},
-        {
-          "name": "capabilities", "type": "array", "itemType": "object", "shape": "capability",
-          "required": true
-        },
-        {"name": "shapes", "type": "object", "required": true},
-        {"name": "stateSections", "type": "object", "required": true}
+        {"name": "apiVersion", "type": "string"},
+        {"name": "stability", "type": "string"},
+        {"name": "commands", "type": "array", "itemType": "object"},
+        {"name": "events", "type": "array", "itemType": "object", "shape": "event"},
+        {"name": "errors", "type": "array", "itemType": "object"},
+        {"name": "capabilities", "type": "array", "itemType": "object", "shape": "capability"},
+        {"name": "shapes", "type": "object"},
+        {"name": "stateSections", "type": "object"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS"]
     },
     {
       "command": "control.hotbar.select",
       "summary": "Selects a hotbar slot.",
       "capability": "control.hotbar",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "slot", "type": "integer", "required": true}
+        {"name": "slot", "type": "integer"}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "control.inventory.give",
-      "summary": "Asks the server to put an item stack into the inventory of the local player. What does not fit drops at the player. The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup.",
+      "summary": "Asks the server to put an item stack into the inventory of the local player.",
       "capability": "world.setup",
-      "capabilityVersion": "1.0",
       "availability": ["singleplayer", "server-granted"],
       "params": [
-        {"name": "item", "type": "string", "required": true},
-        {"name": "count", "type": "integer"}
+        {"name": "item", "type": "string", "notes": "What does not fit drops at the player."},
+        {"name": "count", "type": "integer", "optional": true}
       ],
       "result": [
-        {"name": "applied", "type": "boolean", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true}
+        {
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+        },
+        {"name": "gameTick", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
     {
       "command": "control.player.move",
       "summary": "Holds movement input for a number of ticks.",
       "capability": "control.player",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "forward", "type": "number"},
-        {"name": "strafe", "type": "number"},
-        {"name": "jump", "type": "boolean"},
-        {"name": "sneak", "type": "boolean"},
-        {"name": "sprint", "type": "boolean"},
-        {"name": "ticks", "type": "integer"}
+        {"name": "forward", "type": "number", "optional": true},
+        {"name": "strafe", "type": "number", "optional": true},
+        {"name": "jump", "type": "boolean", "optional": true},
+        {"name": "sneak", "type": "boolean", "optional": true},
+        {"name": "sprint", "type": "boolean", "optional": true},
+        {"name": "ticks", "type": "integer", "optional": true}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "control.player.teleport",
-      "summary": "Asks the server to move the local player to a position in its current dimension. The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup.",
+      "summary": "Asks the server to move the local player to a position in its current dimension.",
       "capability": "world.setup",
-      "capabilityVersion": "1.0",
       "availability": ["singleplayer", "server-granted"],
       "params": [
-        {"name": "x", "type": "number", "required": true},
-        {"name": "y", "type": "number", "required": true},
-        {"name": "z", "type": "number", "required": true}
+        {"name": "x", "type": "number"},
+        {"name": "y", "type": "number"},
+        {"name": "z", "type": "number"}
       ],
       "result": [
-        {"name": "applied", "type": "boolean", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true}
+        {
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+        },
+        {"name": "gameTick", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
     {
       "command": "control.releaseAll",
       "summary": "Releases every key and button the toolkit holds and stops a running camera turn.",
       "capability": "control.release",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "control.world.time",
-      "summary": "Asks the server to set the day time of the dimension the local player is in. The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup.",
+      "summary": "Asks the server to set the day time of the dimension the local player is in.",
       "capability": "world.setup",
-      "capabilityVersion": "1.0",
       "availability": ["singleplayer", "server-granted"],
       "params": [
-        {"name": "dayTime", "type": "integer", "required": true}
+        {"name": "dayTime", "type": "integer"}
       ],
       "result": [
-        {"name": "applied", "type": "boolean", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true}
+        {
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+        },
+        {"name": "gameTick", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
     {
       "command": "diagnostics.get",
       "summary": "Reports uptime, queue depths, latency percentiles and drop counters.",
       "capability": "diagnostics",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
-        {"name": "uptimeMillis", "type": "integer", "required": true},
-        {"name": "snapshot", "type": "object", "shape": "diagnosticsSnapshot", "required": true},
-        {"name": "requests", "type": "object", "shape": "diagnosticsRequests", "required": true},
-        {"name": "executor", "type": "object", "shape": "diagnosticsExecutor", "required": true},
-        {"name": "actions", "type": "object", "shape": "diagnosticsActions", "required": true},
-        {"name": "events", "type": "object", "shape": "diagnosticsEvents", "required": true},
-        {"name": "sessions", "type": "object", "shape": "diagnosticsSessions", "required": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
+        {"name": "uptimeMillis", "type": "integer"},
+        {"name": "snapshot", "type": "object", "shape": "diagnosticsSnapshot"},
+        {"name": "requests", "type": "object", "shape": "diagnosticsRequests"},
+        {"name": "executor", "type": "object", "shape": "diagnosticsExecutor"},
+        {"name": "actions", "type": "object", "shape": "diagnosticsActions"},
+        {"name": "events", "type": "object", "shape": "diagnosticsEvents"},
+        {"name": "sessions", "type": "object", "shape": "diagnosticsSessions"}
       ]
     },
     {
       "command": "events.subscribe",
-      "summary": "Subscribes the session to event families or single event names. The companion family is not part of this selection, it is subscribed with companion.subscribe.",
+      "summary": "Subscribes the session to event families or single event names.",
       "capability": "events",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
         {
-          "name": "families", "type": "array", "itemType": "string", "allowedValues": [
-          "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation"
-        ]
+          "name": "families", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
+            "target", "world", "cooperation"
+          ],
+          "notes": "The companion family is not part of this selection, it is subscribed with companion.subscribe."
         },
         {
-          "name": "events", "type": "array", "itemType": "string", "allowedValues": [
-          "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
-          "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
-        ]
+          "name": "events", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
+            "player.movement.changed", "player.health.changed", "hotbar.changed",
+            "inventory.changed",
+            "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
+          ]
         }
       ],
       "result": [
-        {"name": "subscribed", "type": "array", "itemType": "string", "required": true},
-        {"name": "events", "type": "array", "itemType": "string", "required": true},
-        {"name": "queueCapacity", "type": "integer", "required": true}
+        {"name": "subscribed", "type": "array", "itemType": "string"},
+        {"name": "events", "type": "array", "itemType": "string"},
+        {"name": "queueCapacity", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS"]
     },
     {
       "command": "events.unsubscribe",
       "summary": "Removes event families or single event names from the subscription.",
       "capability": "events",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
         {
-          "name": "families", "type": "array", "itemType": "string", "allowedValues": [
-          "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation"
-        ]
+          "name": "families", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
+            "target", "world", "cooperation"
+          ]
         },
         {
-          "name": "events", "type": "array", "itemType": "string", "allowedValues": [
-          "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
-          "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
-        ]
+          "name": "events", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
+            "player.movement.changed", "player.health.changed", "hotbar.changed",
+            "inventory.changed",
+            "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
+          ]
         }
       ],
       "result": [
-        {"name": "subscribed", "type": "array", "itemType": "string", "required": true},
-        {"name": "events", "type": "array", "itemType": "string", "required": true}
+        {"name": "subscribed", "type": "array", "itemType": "string"},
+        {"name": "events", "type": "array", "itemType": "string"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS"]
     },
     {
       "command": "gui.click",
-      "summary": "Clicks a widget or container slot of the open screen. The id from state.gui.get is the only target that stays unique when several widgets carry the same text; an ambiguous match answers with the ids it found. index picks one of them by their order in state.gui.get and needs text or translationKey. expectScreen names the screen the click has to lead to, none the closed screen; another screen answers ASSERTION_FAILED instead of a result.",
+      "summary": "Clicks a widget or container slot of the open screen.",
       "capability": "gui.interact",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "target", "type": "object"},
-        {"name": "id", "type": "string"},
-        {"name": "text", "type": "string"},
-        {"name": "translationKey", "type": "string"},
-        {"name": "index", "type": "integer"},
-        {"name": "slot", "type": "integer"},
-        {"name": "x", "type": "number"},
-        {"name": "y", "type": "number"},
-        {"name": "button", "type": "string", "allowedValues": ["left", "right", "middle"]},
-        {"name": "waitTicks", "type": "integer"},
-        {"name": "expectScreen", "type": "string"}
-      ],
-      "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true},
+        {"name": "target", "type": "object", "optional": true},
         {
-          "name": "target", "type": "object", "shape": "guiTarget", "required": true,
-          "nullable": true
+          "name": "id", "type": "string", "optional": true,
+          "notes": "The id from state.gui.get is the only target that stays unique when several widgets carry the same text; an ambiguous match answers with the ids it found."
         },
+        {"name": "text", "type": "string", "optional": true},
+        {"name": "translationKey", "type": "string", "optional": true},
         {
-          "name": "screenAfter", "type": "object", "shape": "screen", "required": true,
-          "nullable": true
+          "name": "index", "type": "integer", "optional": true,
+          "notes": "Picks one of several matches by their order in state.gui.get and needs text or translationKey."
+        },
+        {"name": "slot", "type": "integer", "optional": true},
+        {"name": "x", "type": "number", "optional": true},
+        {"name": "y", "type": "number", "optional": true},
+        {
+          "name": "button", "type": "string", "optional": true,
+          "allowedValues": ["left", "right", "middle"]
+        },
+        {"name": "waitTicks", "type": "integer", "optional": true},
+        {
+          "name": "expectScreen", "type": "string", "optional": true,
+          "notes": "Names the screen the click has to lead to, none the closed screen; another screen answers ASSERTION_FAILED instead of a result."
         }
       ],
-      "errors": [
-        "ASSERTION_FAILED", "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED",
-        "QUEUE_FULL", "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "result": [
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"},
+        {"name": "target", "type": "object", "shape": "guiTarget", "nullable": true},
+        {"name": "screenAfter", "type": "object", "shape": "screen", "nullable": true}
+      ],
+      "errors": ["ASSERTION_FAILED", "INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "gui.close",
       "summary": "Closes the open screen.",
       "capability": "gui.interact",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true},
-        {
-          "name": "target", "type": "object", "shape": "guiTarget", "required": true,
-          "nullable": true
-        },
-        {
-          "name": "screenAfter", "type": "object", "shape": "screen", "required": true,
-          "nullable": true
-        }
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"},
+        {"name": "target", "type": "object", "shape": "guiTarget", "nullable": true},
+        {"name": "screenAfter", "type": "object", "shape": "screen", "nullable": true}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "gui.hover",
-      "summary": "Moves the virtual cursor onto a widget or slot. index picks one of several widgets sharing the same text or translationKey.",
+      "summary": "Moves the virtual cursor onto a widget or slot.",
       "capability": "gui.interact",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "target", "type": "object"},
-        {"name": "id", "type": "string"},
-        {"name": "text", "type": "string"},
-        {"name": "translationKey", "type": "string"},
-        {"name": "index", "type": "integer"},
-        {"name": "slot", "type": "integer"},
-        {"name": "x", "type": "number"},
-        {"name": "y", "type": "number"}
+        {"name": "target", "type": "object", "optional": true},
+        {"name": "id", "type": "string", "optional": true},
+        {"name": "text", "type": "string", "optional": true},
+        {"name": "translationKey", "type": "string", "optional": true},
+        {
+          "name": "index", "type": "integer", "optional": true,
+          "notes": "Picks one of several widgets sharing the same text or translationKey."
+        },
+        {"name": "slot", "type": "integer", "optional": true},
+        {"name": "x", "type": "number", "optional": true},
+        {"name": "y", "type": "number", "optional": true}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true},
-        {
-          "name": "target", "type": "object", "shape": "guiTarget", "required": true,
-          "nullable": true
-        },
-        {
-          "name": "screenAfter", "type": "object", "shape": "screen", "required": true,
-          "nullable": true
-        }
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"},
+        {"name": "target", "type": "object", "shape": "guiTarget", "nullable": true},
+        {"name": "screenAfter", "type": "object", "shape": "screen", "nullable": true}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "gui.type",
-      "summary": "Types text into an edit box of the open screen. index picks one of several edit boxes sharing the same translationKey.",
+      "summary": "Types text into an edit box of the open screen.",
       "capability": "gui.interact",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "text", "type": "string", "required": true},
-        {"name": "target", "type": "object"},
-        {"name": "id", "type": "string"},
-        {"name": "translationKey", "type": "string"},
-        {"name": "index", "type": "integer"},
-        {"name": "slot", "type": "integer"},
-        {"name": "x", "type": "number"},
-        {"name": "y", "type": "number"},
-        {"name": "clear", "type": "boolean"},
-        {"name": "submit", "type": "boolean"}
+        {"name": "text", "type": "string"},
+        {"name": "target", "type": "object", "optional": true},
+        {"name": "id", "type": "string", "optional": true},
+        {"name": "translationKey", "type": "string", "optional": true},
+        {
+          "name": "index", "type": "integer", "optional": true,
+          "notes": "Picks one of several edit boxes sharing the same translationKey."
+        },
+        {"name": "slot", "type": "integer", "optional": true},
+        {"name": "x", "type": "number", "optional": true},
+        {"name": "y", "type": "number", "optional": true},
+        {"name": "clear", "type": "boolean", "optional": true},
+        {"name": "submit", "type": "boolean", "optional": true}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true},
-        {
-          "name": "target", "type": "object", "shape": "guiTarget", "required": true,
-          "nullable": true
-        },
-        {
-          "name": "screenAfter", "type": "object", "shape": "screen", "required": true,
-          "nullable": true
-        }
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"},
+        {"name": "target", "type": "object", "shape": "guiTarget", "nullable": true},
+        {"name": "screenAfter", "type": "object", "shape": "screen", "nullable": true}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "input.key",
-      "summary": "Presses, releases or taps a key or a client key binding. Only a binding answers the key it resolved to and, in keySharedWith, every other binding on that key.",
+      "summary": "Presses, releases or taps a key or a client key binding.",
       "capability": "input.key",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "key", "type": "string"},
-        {"name": "binding", "type": "string"},
-        {"name": "action", "type": "string", "allowedValues": ["press", "release", "tap"]},
+        {"name": "key", "type": "string", "optional": true},
         {
-          "name": "modifiers", "type": "array", "itemType": "string",
+          "name": "binding", "type": "string", "optional": true,
+          "notes": "Only a binding answers the key it resolved to and, in keySharedWith, every other binding on that key."
+        },
+        {
+          "name": "action", "type": "string", "optional": true,
+          "allowedValues": ["press", "release", "tap"]
+        },
+        {
+          "name": "modifiers", "type": "array", "itemType": "string", "optional": true,
           "allowedValues": ["shift", "ctrl", "alt", "super"]
         },
-        {"name": "holdTicks", "type": "integer"}
+        {"name": "holdTicks", "type": "integer", "optional": true}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true},
-        {"name": "key", "type": "string"},
-        {"name": "keySharedWith", "type": "array", "itemType": "string"}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"},
+        {"name": "key", "type": "string", "optional": true},
+        {"name": "keySharedWith", "type": "array", "itemType": "string", "optional": true}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "input.mouse.button",
-      "summary": "Presses, releases or clicks a mouse button. Without x and y in the world the button acts on whatever the crosshair points at, left attacking and right using the held item; x and y need an open screen.",
+      "summary": "Presses, releases or clicks a mouse button.",
       "capability": "input.mouse",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "button", "type": "string", "allowedValues": ["left", "right", "middle"]},
-        {"name": "action", "type": "string", "allowedValues": ["press", "release", "click"]},
-        {"name": "x", "type": "number"},
-        {"name": "y", "type": "number"}
+        {
+          "name": "button", "type": "string", "optional": true,
+          "allowedValues": ["left", "right", "middle"]
+        },
+        {
+          "name": "action", "type": "string", "optional": true,
+          "allowedValues": ["press", "release", "click"]
+        },
+        {
+          "name": "x", "type": "number", "optional": true,
+          "notes": "Needs an open screen. Without x and y in the world the button acts on whatever the crosshair points at, left attacking and right using the held item."
+        },
+        {"name": "y", "type": "number", "optional": true}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "input.mouse.move",
       "summary": "Moves the virtual cursor in gui coordinates.",
       "capability": "input.mouse",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "mode", "type": "string", "allowedValues": ["absolute", "relative"]},
-        {"name": "x", "type": "number"},
-        {"name": "y", "type": "number"},
-        {"name": "dx", "type": "number"},
-        {"name": "dy", "type": "number"}
+        {
+          "name": "mode", "type": "string", "optional": true,
+          "allowedValues": ["absolute", "relative"]
+        },
+        {"name": "x", "type": "number", "optional": true},
+        {"name": "y", "type": "number", "optional": true},
+        {"name": "dx", "type": "number", "optional": true},
+        {"name": "dy", "type": "number", "optional": true}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "input.mouse.scroll",
       "summary": "Scrolls the mouse wheel.",
       "capability": "input.mouse",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "delta", "type": "number", "required": true}
+        {"name": "delta", "type": "number"}
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "input.text",
-      "summary": "Types text into the focused edit box and, with submit, confirms it with an enter key press. Use gui.type to pick the edit box or to clear it first.",
+      "summary": "Types text into the focused edit box; use gui.type to pick the edit box or to clear it first.",
       "capability": "input.text",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "text", "type": "string", "required": true},
-        {"name": "submit", "type": "boolean"}
+        {"name": "text", "type": "string"},
+        {
+          "name": "submit", "type": "boolean", "optional": true,
+          "notes": "Confirms the text with an enter key press."
+        }
       ],
       "result": [
-        {"name": "actionId", "type": "string", "required": true},
-        {"name": "accepted", "type": "boolean", "required": true},
-        {"name": "executedAtTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "sequenceAfter", "type": "integer", "required": true}
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "recording.marker",
-      "summary": "Sends a labelled marker to the running recording provider. The answer reports what the provider knew at the time of the call, never that the marker is stored.",
+      "summary": "Sends a labelled marker to the running recording provider.",
       "capability": "recording",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "label", "type": "string", "required": true}
+        {"name": "label", "type": "string"}
       ],
       "result": [
-        {"name": "provider", "type": "string", "required": true},
+        {"name": "provider", "type": "string"},
+        {"name": "state", "type": "string", "allowedValues": ["idle", "active", "unavailable"]},
+        {"name": "markers", "type": "integer"},
+        {"name": "detail", "type": "string", "nullable": true},
         {
-          "name": "state", "type": "string", "required": true,
-          "allowedValues": ["idle", "active", "unavailable"]
-        },
-        {"name": "markers", "type": "integer", "required": true},
-        {"name": "detail", "type": "string", "required": true, "nullable": true},
-        {"name": "label", "type": "string", "required": true}
+          "name": "label", "type": "string",
+          "notes": "The answer reports what the provider knew at the time of the call, never that the marker is stored."
+        }
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
     },
     {
       "command": "recording.providers",
-      "summary": "Lists every installed recording provider with the state it reports right now. A provider whose tool is not running answers unavailable with a detail instead of disappearing. selected is null while recording.start falls back to builtIn.",
+      "summary": "Lists every installed recording provider with the state it reports right now.",
       "capability": "recording",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
         {
           "name": "providers", "type": "array", "itemType": "object", "shape": "recordingStatus",
-          "required": true
+          "notes": "A provider whose tool is not running answers unavailable with a detail instead of disappearing."
         },
-        {"name": "selected", "type": "string", "required": true, "nullable": true},
-        {"name": "builtIn", "type": "string", "required": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
+        {
+          "name": "selected", "type": "string", "nullable": true,
+          "notes": "Null while recording.start falls back to builtIn."
+        },
+        {"name": "builtIn", "type": "string"}
       ]
     },
     {
       "command": "recording.select",
-      "summary": "Picks the provider a later recording.start without provider uses. The answer is the state of the picked provider, which stays unavailable if its tool is not running.",
+      "summary": "Picks the provider a later recording.start without provider uses.",
       "capability": "recording",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "provider", "type": "string", "required": true}
+        {
+          "name": "provider", "type": "string",
+          "notes": "The answer is the state of the picked provider, which stays unavailable if its tool is not running."
+        }
       ],
       "result": [
-        {"name": "provider", "type": "string", "required": true},
-        {
-          "name": "state", "type": "string", "required": true,
-          "allowedValues": ["idle", "active", "unavailable"]
-        },
-        {"name": "markers", "type": "integer", "required": true},
-        {"name": "detail", "type": "string", "required": true, "nullable": true}
+        {"name": "provider", "type": "string"},
+        {"name": "state", "type": "string", "allowedValues": ["idle", "active", "unavailable"]},
+        {"name": "markers", "type": "integer"},
+        {"name": "detail", "type": "string", "nullable": true}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
     },
     {
       "command": "recording.start",
-      "summary": "Starts the recording provider for the running test. Without provider the provider of recording.select records, and without a selection the built-in screenshot provider. The recording belongs to the session that started it and stops when that session closes.",
+      "summary": "Starts the recording provider for the running test.",
       "capability": "recording",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "provider", "type": "string"}
+        {
+          "name": "provider", "type": "string", "optional": true,
+          "notes": "Without it the provider of recording.select records, and without a selection the built-in screenshot provider."
+        }
       ],
       "result": [
-        {"name": "provider", "type": "string", "required": true},
+        {"name": "provider", "type": "string"},
+        {"name": "state", "type": "string", "allowedValues": ["idle", "active", "unavailable"]},
+        {"name": "markers", "type": "integer"},
+        {"name": "detail", "type": "string", "nullable": true},
         {
-          "name": "state", "type": "string", "required": true,
-          "allowedValues": ["idle", "active", "unavailable"]
+          "name": "runId", "type": "string",
+          "notes": "The recording belongs to the session that started it and stops when that session closes."
         },
-        {"name": "markers", "type": "integer", "required": true},
-        {"name": "detail", "type": "string", "required": true, "nullable": true},
-        {"name": "runId", "type": "string", "required": true},
-        {"name": "providers", "type": "array", "itemType": "string", "required": true}
+        {"name": "providers", "type": "array", "itemType": "string"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
     },
     {
       "command": "recording.stop",
       "summary": "Stops the running recording provider.",
       "capability": "recording",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
-        {"name": "provider", "type": "string", "required": true},
-        {
-          "name": "state", "type": "string", "required": true,
-          "allowedValues": ["idle", "active", "unavailable"]
-        },
-        {"name": "markers", "type": "integer", "required": true},
-        {"name": "detail", "type": "string", "required": true, "nullable": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
+        {"name": "provider", "type": "string"},
+        {"name": "state", "type": "string", "allowedValues": ["idle", "active", "unavailable"]},
+        {"name": "markers", "type": "integer"},
+        {"name": "detail", "type": "string", "nullable": true}
       ]
     },
     {
       "command": "render.profile",
-      "summary": "Pins the parts of the presentation that let two screenshots of the same scene differ: particles, clouds, day time and weather. deterministic also stops the daylight and the weather cycle, so a frame taken now and one taken a minute later match. Without dayTime the time freezes where it stands, without weather the sky clears. Time and weather need a single player world; on a server the answer carries a detail and worldApplied false while the client side still applies. vanilla puts every changed value back, and so does the end of the session that asked for the profile. A living entity in frame keeps moving: the profile pins the presentation, not the world, so a frame that has to repeat byte for byte points somewhere no mob walks through.",
+      "summary": "Pins the parts of the presentation that let two screenshots of the same scene differ: particles, clouds, day time and weather.",
       "capability": "render.profile",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "preset", "type": "string", "allowedValues": ["deterministic", "vanilla"]},
-        {"name": "dayTime", "type": "integer"},
-        {"name": "weather", "type": "string", "allowedValues": ["clear", "rain", "thunder"]}
+        {
+          "name": "preset", "type": "string", "optional": true,
+          "allowedValues": ["deterministic", "vanilla"],
+          "notes": "deterministic also stops the daylight and the weather cycle, so a frame taken now and one taken a minute later match. vanilla puts every changed value back, and so does the end of the session that asked for the profile."
+        },
+        {
+          "name": "dayTime", "type": "integer", "optional": true,
+          "notes": "Without it the time freezes where it stands."
+        },
+        {
+          "name": "weather", "type": "string", "optional": true,
+          "allowedValues": ["clear", "rain", "thunder"], "notes": "Without it the sky clears."
+        }
       ],
       "result": [
-        {"name": "profile", "type": "object", "shape": "renderProfile", "required": true}
+        {
+          "name": "profile", "type": "object", "shape": "renderProfile",
+          "notes": "Time and weather need a single player world; on a server the answer carries a detail and worldApplied false while the client side still applies. A living entity in frame keeps moving, because the profile pins the presentation and not the world, so a frame that has to repeat byte for byte points somewhere no mob walks through."
+        }
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL",
-        "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "run.begin",
-      "summary": "Starts a test run on this session and records actions, events and snapshots until run.end. A session that closes while its run is open ends the run as ABORTED and writes the evidence bundle, so a driver that dies leaves its evidence behind.",
+      "summary": "Starts a test run on this session and records actions, events and snapshots until run.end.",
       "capability": "run",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "name", "type": "string", "required": true},
-        {"name": "tags", "type": "array", "itemType": "string"}
+        {"name": "name", "type": "string"},
+        {"name": "tags", "type": "array", "itemType": "string", "optional": true}
       ],
       "result": [
-        {"name": "runId", "type": "string", "required": true},
-        {"name": "name", "type": "string", "required": true},
-        {"name": "tags", "type": "array", "itemType": "string", "required": true},
-        {"name": "startedAt", "type": "string", "required": true}
+        {
+          "name": "runId", "type": "string",
+          "notes": "A session that closes while its run is open ends the run as ABORTED and writes the evidence bundle, so a driver that dies leaves its evidence behind."
+        },
+        {"name": "name", "type": "string"},
+        {"name": "tags", "type": "array", "itemType": "string"},
+        {"name": "startedAt", "type": "string"}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
     },
     {
       "command": "run.checkpoint",
-      "summary": "Marks a named point of the running test. With screenshot the client stores an image in the evidence folder of the run.",
+      "summary": "Marks a named point of the running test.",
       "capability": "run",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "name", "type": "string", "required": true},
-        {"name": "screenshot", "type": "boolean"}
+        {"name": "name", "type": "string"},
+        {
+          "name": "screenshot", "type": "boolean", "optional": true,
+          "notes": "Stores an image in the evidence folder of the run."
+        }
       ],
       "result": [
-        {"name": "runId", "type": "string", "required": true},
-        {"name": "name", "type": "string", "required": true},
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "screenshot", "type": "string"}
+        {"name": "runId", "type": "string"},
+        {"name": "name", "type": "string"},
+        {"name": "sequence", "type": "integer"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "screenshot", "type": "string", "optional": true}
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "TIMEOUT"]
     },
     {
       "command": "run.end",
-      "summary": "Ends the test run. Every status except PASS writes an evidence bundle, and keepEvidence writes one for a passing run as well. The answer names the bundle relative to the game directory; its last segment addresses the same bundle under GET /api/v1/evidence/, which reads a file of it without a shared file system.",
+      "summary": "Ends the test run.",
       "capability": "run",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {"name": "status", "type": "string", "allowedValues": ["PASS", "FAIL", "ABORTED"]},
-        {"name": "reason", "type": "string"},
-        {"name": "keepEvidence", "type": "boolean"}
+        {
+          "name": "status", "type": "string", "optional": true,
+          "allowedValues": ["PASS", "FAIL", "ABORTED"],
+          "notes": "Every status except PASS writes an evidence bundle."
+        },
+        {"name": "reason", "type": "string", "optional": true},
+        {
+          "name": "keepEvidence", "type": "boolean", "optional": true,
+          "notes": "Writes an evidence bundle for a passing run as well."
+        }
       ],
       "result": [
-        {"name": "runId", "type": "string", "required": true},
+        {"name": "runId", "type": "string"},
+        {"name": "status", "type": "string", "allowedValues": ["PASS", "FAIL", "ABORTED"]},
+        {"name": "durationMillis", "type": "integer"},
         {
-          "name": "status", "type": "string", "required": true,
-          "allowedValues": ["PASS", "FAIL", "ABORTED"]
-        },
-        {"name": "durationMillis", "type": "integer", "required": true},
-        {"name": "evidencePath", "type": "string"}
+          "name": "evidencePath", "type": "string", "optional": true,
+          "notes": "Relative to the game directory; its last segment addresses the same bundle under GET /api/v1/evidence/, which reads a file of it without a shared file system."
+        }
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "TIMEOUT"]
     },
     {
       "command": "session.rotate",
       "summary": "Replaces the session secret and rewrites the discovery file.",
       "capability": "session",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [],
       "result": [
-        {"name": "secret", "type": "string", "required": true},
-        {"name": "rotatedAt", "type": "string", "required": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
+        {"name": "secret", "type": "string"},
+        {"name": "rotatedAt", "type": "string"}
       ]
     },
     {
       "command": "state.get",
       "summary": "Reads several state sections in one request.",
       "capability": "state.bundle",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
       "params": [
-        {
-          "name": "include", "type": "array", "itemType": "string", "required": true,
-          "allowedValues": ["player", "hotbar", "inventory", "target", "world", "screen", "profile"]
-        }
-      ],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {"name": "state", "type": "object", "shape": "stateBundle", "required": true},
-        {
-          "name": "unavailable", "type": "array", "itemType": "string", "required": true,
-          "allowedValues": ["player", "hotbar", "inventory", "target", "world", "screen", "profile"]
-        }
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.gui.get",
-      "summary": "Lists the widgets and container slots of the open screen. The id of a widget is its path in the screen and addresses it unambiguously, the className is fully qualified and therefore names the mod a widget comes from. textWidth is the width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry reports 0, its text is the narration and not a drawn label. clipped marks a widget outside an enclosing scroll list or outside the GUI area of the last drawn frame, which is listed but cannot be clicked; it catches neither a widget behind a modal overlay nor one a screen clips itself. frameObserved is false until the first screen was drawn, where clipped rests on the list alone.",
-      "capability": "state.gui",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [
-        {"name": "includeInvisible", "type": "boolean"},
-        {"name": "maxDepth", "type": "integer"},
-        {"name": "maxWidgets", "type": "integer"}
-      ],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {"name": "truncated", "type": "boolean", "required": true},
-        {"name": "frameObserved", "type": "boolean", "required": true},
-        {"name": "screen", "type": "object", "shape": "screen", "required": true},
-        {
-          "name": "widgets", "type": "array", "itemType": "object", "shape": "guiWidget",
-          "required": true
-        },
-        {
-          "name": "slots", "type": "array", "itemType": "object", "shape": "guiSlot",
-          "required": true
-        }
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.hotbar.get",
-      "summary": "Reads the nine hotbar slots and the selection.",
-      "capability": "state.hotbar.self",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {"name": "hotbar", "type": "object", "shape": "hotbar", "required": true, "nullable": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.inventory.get",
-      "summary": "Reads all inventory slots and the carried stack.",
-      "capability": "state.inventory.self",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {
-          "name": "inventory", "type": "object", "shape": "inventory", "required": true,
-          "nullable": true
-        }
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.player.get",
-      "summary": "Reads position, rotation, vitals and movement.",
-      "capability": "state.player.self.basic",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {"name": "player", "type": "object", "shape": "player", "required": true, "nullable": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.profile.get",
-      "summary": "Reads the local player profile with skin and cape textures.",
-      "capability": "state.profile.self",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {
-          "name": "profile", "type": "object", "shape": "profile", "required": true,
-          "nullable": true
-        }
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.screen.get",
-      "summary": "Reads the open screen together with window and cursor.",
-      "capability": "state.screen",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {"name": "screen", "type": "object", "shape": "screen", "required": true},
-        {"name": "window", "type": "object", "shape": "window", "required": true},
-        {"name": "cursor", "type": "object", "shape": "cursor", "required": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.server.player.get",
-      "summary": "Reads the player state the server itself holds, not the one the client renders. The host of a singleplayer world reads it directly; on another server it needs a server that runs the toolkit and grants this client cooperation. Without either the capability is absent and the command answers CAPABILITY_UNAVAILABLE.",
-      "capability": "state.server.player",
-      "capabilityVersion": "1.0",
-      "availability": ["singleplayer", "server-granted"],
-      "params": [],
-      "result": [
-        {"name": "dimension", "type": "string", "required": true},
-        {"name": "position", "type": "object", "shape": "position", "required": true},
-        {"name": "rotation", "type": "object", "shape": "rotation", "required": true},
-        {"name": "onGround", "type": "boolean", "required": true},
-        {"name": "health", "type": "number", "required": true},
-        {"name": "foodLevel", "type": "integer", "required": true},
-        {"name": "experienceLevel", "type": "integer", "required": true},
-        {"name": "gameMode", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT",
-        "UNAUTHORIZED", "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.target.get",
-      "summary": "Reads the block or entity under the crosshair.",
-      "capability": "state.target.self",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {"name": "target", "type": "object", "shape": "target", "required": true, "nullable": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "state.world.get",
-      "summary": "Reads dimension, time, weather, difficulty and spawn point.",
-      "capability": "state.world.basic",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "capturedAt", "type": "string", "required": true},
-        {"name": "gameTick", "type": "integer", "required": true, "nullable": true},
-        {"name": "available", "type": "boolean", "required": true},
-        {"name": "scope", "type": "string", "required": true},
-        {"name": "world", "type": "object", "shape": "world", "required": true, "nullable": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "status.get",
-      "summary": "Reports api version, loader, runtime profile and the capabilities active right now.",
-      "capability": "state.client",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [],
-      "result": [
-        {"name": "apiVersion", "type": "string", "required": true},
-        {"name": "toolkitVersion", "type": "string", "required": true},
-        {"name": "minecraftVersion", "type": "string", "required": true},
-        {"name": "loader", "type": "string", "required": true},
-        {"name": "runtimeProfile", "type": "string", "required": true},
-        {"name": "controlAccess", "type": "string", "required": true},
-        {"name": "connectionMode", "type": "string", "required": true},
-        {"name": "worldLoaded", "type": "boolean", "required": true},
-        {"name": "playerAvailable", "type": "boolean", "required": true},
-        {
-          "name": "capabilities", "type": "array", "itemType": "object", "shape": "capability",
-          "required": true
-        },
-        {"name": "limits", "type": "object", "shape": "limits", "required": true},
-        {
-          "name": "grantedOrigins", "type": "array", "itemType": "object", "shape": "grantedOrigin",
-          "required": true
-        },
-        {"name": "cooperation", "type": "object", "shape": "cooperation", "required": true}
-      ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
-        "UNKNOWN_COMMAND"
-      ]
-    },
-    {
-      "command": "wait.until",
-      "summary": "Waits until the given conditions hold or time runs out. Exactly one of all and any is required, and every entry names exactly one condition. With include the answer carries the state the wait matched on. ticksElapsed counts from the request, settled holds once the screen stopped changing for that many ticks and no injected action is still queued, dayTimeWithin takes day time ticks from 0 to 23999 and may wrap around midnight, and itemInSlot reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the inventory. timeoutMillis may not exceed maxWaitTimeoutMillis of the status limits and defaults to it; a longer wait is repeated by the caller.",
-      "capability": "wait",
-      "capabilityVersion": "1.0",
-      "availability": ["any"],
-      "params": [
-        {"name": "all", "type": "array", "itemType": "object", "shape": "waitCondition"},
-        {"name": "any", "type": "array", "itemType": "object", "shape": "waitCondition"},
         {
           "name": "include", "type": "array", "itemType": "string",
           "allowedValues": ["player", "hotbar", "inventory", "target", "world", "screen", "profile"]
-        },
-        {"name": "timeoutMillis", "type": "integer"}
+        }
       ],
       "result": [
-        {"name": "satisfied", "type": "boolean", "required": true},
-        {"name": "sequence", "type": "integer", "required": true},
-        {"name": "elapsedMillis", "type": "integer", "required": true},
+        {"name": "sequence", "type": "integer"},
         {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
         {"name": "state", "type": "object", "shape": "stateBundle"},
         {
           "name": "unavailable", "type": "array", "itemType": "string",
           "allowedValues": ["player", "hotbar", "inventory", "target", "world", "screen", "profile"]
         }
       ],
-      "errors": [
-        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
-        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      "errors": ["INVALID_PARAMS", "TIMEOUT"]
+    },
+    {
+      "command": "state.gui.get",
+      "summary": "Lists the widgets and container slots of the open screen.",
+      "capability": "state.gui",
+      "params": [
+        {"name": "includeInvisible", "type": "boolean", "optional": true},
+        {"name": "maxDepth", "type": "integer", "optional": true},
+        {
+          "name": "maxWidgets", "type": "integer", "optional": true,
+          "notes": "Asks for a smaller answer than the configured cap."
+        }
+      ],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "truncated", "type": "boolean"},
+        {
+          "name": "frameObserved", "type": "boolean",
+          "notes": "False until the first screen was drawn, where clipped rests on the enclosing scroll list alone."
+        },
+        {"name": "screen", "type": "object", "shape": "screen"},
+        {"name": "widgets", "type": "array", "itemType": "object", "shape": "guiWidget"},
+        {"name": "slots", "type": "array", "itemType": "object", "shape": "guiSlot"}
+      ],
+      "errors": ["INVALID_PARAMS"]
+    },
+    {
+      "command": "state.hotbar.get",
+      "summary": "Reads the nine hotbar slots and the selection.",
+      "capability": "state.hotbar.self",
+      "params": [],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "hotbar", "type": "object", "shape": "hotbar", "nullable": true}
       ]
+    },
+    {
+      "command": "state.inventory.get",
+      "summary": "Reads all inventory slots and the carried stack.",
+      "capability": "state.inventory.self",
+      "params": [],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "inventory", "type": "object", "shape": "inventory", "nullable": true}
+      ],
+      "errors": ["TIMEOUT"]
+    },
+    {
+      "command": "state.player.get",
+      "summary": "Reads position, rotation, vitals and movement.",
+      "capability": "state.player.self.basic",
+      "params": [],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "player", "type": "object", "shape": "player", "nullable": true}
+      ]
+    },
+    {
+      "command": "state.profile.get",
+      "summary": "Reads the local player profile with skin and cape textures.",
+      "capability": "state.profile.self",
+      "params": [],
+      "result": [
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "profile", "type": "object", "shape": "profile", "nullable": true}
+      ]
+    },
+    {
+      "command": "state.screen.get",
+      "summary": "Reads the open screen together with window and cursor.",
+      "capability": "state.screen",
+      "params": [],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "screen", "type": "object", "shape": "screen"},
+        {"name": "window", "type": "object", "shape": "window"},
+        {"name": "cursor", "type": "object", "shape": "cursor"}
+      ]
+    },
+    {
+      "command": "state.server.player.get",
+      "summary": "Reads the player state the server itself holds, not the one the client renders.",
+      "capability": "state.server.player",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [],
+      "result": [
+        {
+          "name": "dimension", "type": "string",
+          "notes": "The host of a singleplayer world reads this directly; on another server it needs a server that runs the toolkit and grants this client cooperation. Without either the capability is absent and the command answers CAPABILITY_UNAVAILABLE."
+        },
+        {"name": "position", "type": "object", "shape": "position"},
+        {"name": "rotation", "type": "object", "shape": "rotation"},
+        {"name": "onGround", "type": "boolean"},
+        {"name": "health", "type": "number"},
+        {"name": "foodLevel", "type": "integer"},
+        {"name": "experienceLevel", "type": "integer"},
+        {"name": "gameMode", "type": "string"},
+        {"name": "gameTick", "type": "integer"}
+      ],
+      "errors": ["POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
+    },
+    {
+      "command": "state.target.get",
+      "summary": "Reads the block or entity under the crosshair.",
+      "capability": "state.target.self",
+      "params": [],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "target", "type": "object", "shape": "target", "nullable": true}
+      ]
+    },
+    {
+      "command": "state.world.get",
+      "summary": "Reads dimension, time, weather, difficulty and spawn point.",
+      "capability": "state.world.basic",
+      "params": [],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "world", "type": "object", "shape": "world", "nullable": true}
+      ]
+    },
+    {
+      "command": "status.get",
+      "summary": "Reports api version, loader, runtime profile and the capabilities active right now.",
+      "capability": "state.client",
+      "params": [],
+      "result": [
+        {"name": "apiVersion", "type": "string"},
+        {"name": "toolkitVersion", "type": "string"},
+        {"name": "minecraftVersion", "type": "string"},
+        {"name": "loader", "type": "string"},
+        {"name": "runtimeProfile", "type": "string"},
+        {"name": "controlAccess", "type": "string"},
+        {"name": "connectionMode", "type": "string"},
+        {"name": "worldLoaded", "type": "boolean"},
+        {"name": "playerAvailable", "type": "boolean"},
+        {"name": "capabilities", "type": "array", "itemType": "object", "shape": "capability"},
+        {"name": "limits", "type": "object", "shape": "limits"},
+        {"name": "grantedOrigins", "type": "array", "itemType": "object", "shape": "grantedOrigin"},
+        {"name": "cooperation", "type": "object", "shape": "cooperation"}
+      ]
+    },
+    {
+      "command": "wait.until",
+      "summary": "Waits until the given conditions hold or time runs out.",
+      "capability": "wait",
+      "params": [
+        {
+          "name": "all", "type": "array", "itemType": "object", "shape": "waitCondition",
+          "optional": true,
+          "notes": "Exactly one of all and any is required, and every entry names exactly one condition."
+        },
+        {
+          "name": "any", "type": "array", "itemType": "object", "shape": "waitCondition",
+          "optional": true
+        },
+        {
+          "name": "include", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "player", "hotbar", "inventory", "target", "world", "screen", "profile"
+          ], "notes": "Adds the state the wait matched on to the answer."
+        },
+        {
+          "name": "timeoutMillis", "type": "integer", "optional": true,
+          "notes": "May not exceed maxWaitTimeoutMillis of the status limits and defaults to it; a longer wait is repeated by the caller."
+        }
+      ],
+      "result": [
+        {"name": "satisfied", "type": "boolean"},
+        {"name": "sequence", "type": "integer"},
+        {"name": "elapsedMillis", "type": "integer"},
+        {"name": "capturedAt", "type": "string", "optional": true},
+        {"name": "state", "type": "object", "shape": "stateBundle", "optional": true},
+        {
+          "name": "unavailable", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": ["player", "hotbar", "inventory", "target", "world", "screen", "profile"]
+        }
+      ],
+      "errors": ["INVALID_PARAMS", "TIMEOUT"]
     }
   ],
   "events": [
-    {"name": "lifecycle.world.loaded", "family": "lifecycle"},
-    {"name": "lifecycle.world.unloaded", "family": "lifecycle"},
-    {"name": "screen.changed", "family": "screen"},
-    {"name": "player.movement.changed", "family": "player.movement"},
-    {"name": "player.health.changed", "family": "player.health"},
-    {"name": "hotbar.changed", "family": "hotbar"},
-    {"name": "inventory.changed", "family": "inventory"},
-    {"name": "target.changed", "family": "target"},
-    {"name": "world.changed", "family": "world"},
-    {"name": "world.time.changed", "family": "world"},
-    {"name": "cooperation.grant.changed", "family": "cooperation"},
-    {"name": "companion.state", "family": "companion"}
+    {
+      "name": "lifecycle.world.loaded", "summary": "The client entered a world or a server.",
+      "family": "lifecycle"
+    },
+    {
+      "name": "lifecycle.world.unloaded", "summary": "The client left the world or server.",
+      "family": "lifecycle"
+    },
+    {
+      "name": "screen.changed", "summary": "Another screen opened or the last one closed.",
+      "family": "screen"
+    },
+    {
+      "name": "player.movement.changed",
+      "summary": "The player position or look direction changed.", "family": "player.movement"
+    },
+    {
+      "name": "player.health.changed", "summary": "Health, food, air or absorption changed.",
+      "family": "player.health"
+    },
+    {
+      "name": "hotbar.changed", "summary": "The selected hotbar slot or one of its items changed.",
+      "family": "hotbar"
+    },
+    {
+      "name": "inventory.changed",
+      "summary": "An inventory slot or the carried cursor stack changed.", "family": "inventory"
+    },
+    {
+      "name": "target.changed", "summary": "The block or entity under the crosshair changed.",
+      "family": "target"
+    },
+    {
+      "name": "world.changed",
+      "summary": "Dimension, weather, difficulty, hardcore or world spawn changed.",
+      "family": "world"
+    },
+    {
+      "name": "world.time.changed", "summary": "The world time advanced by a second.",
+      "family": "world"
+    },
+    {
+      "name": "cooperation.grant.changed",
+      "summary": "A server cooperation grant changed or ended.", "family": "cooperation"
+    },
+    {
+      "name": "companion.state", "summary": "The state feed of an active companion.subscribe.",
+      "family": "companion"
+    }
   ],
   "errors": [
-    {"code": "UNAUTHORIZED", "httpStatus": 401},
-    {"code": "RATE_LIMITED", "httpStatus": 429},
-    {"code": "UNKNOWN_COMMAND", "httpStatus": 404},
-    {"code": "INVALID_PARAMS", "httpStatus": 400},
-    {"code": "CAPABILITY_UNAVAILABLE", "httpStatus": 503},
-    {"code": "POLICY_DENIED", "httpStatus": 403},
-    {"code": "PAYLOAD_TOO_LARGE", "httpStatus": 413},
-    {"code": "TIMEOUT", "httpStatus": 504},
-    {"code": "QUEUE_FULL", "httpStatus": 503},
-    {"code": "ASSERTION_FAILED", "httpStatus": 422, "dataShape": "assertionFailure"},
-    {"code": "INTERNAL", "httpStatus": 500}
+    {
+      "code": "UNAUTHORIZED", "summary": "The request carried no valid session token.",
+      "httpStatus": 401
+    },
+    {"code": "RATE_LIMITED", "summary": "The session spent its request budget.", "httpStatus": 429},
+    {
+      "code": "UNKNOWN_COMMAND", "summary": "No handler is registered for that command.",
+      "httpStatus": 404
+    },
+    {
+      "code": "INVALID_PARAMS",
+      "summary": "A parameter is missing, of the wrong type or outside its allowed values.",
+      "httpStatus": 400
+    },
+    {
+      "code": "CAPABILITY_UNAVAILABLE",
+      "summary": "The capability is switched off, or the client is not in a state that can serve it.",
+      "httpStatus": 503
+    },
+    {
+      "code": "POLICY_DENIED", "summary": "The runtime profile or a policy forbids this.",
+      "httpStatus": 403
+    },
+    {
+      "code": "PAYLOAD_TOO_LARGE", "summary": "The message exceeds the configured size limit.",
+      "httpStatus": 413
+    },
+    {
+      "code": "TIMEOUT", "summary": "The command did not finish within its deadline.",
+      "httpStatus": 504
+    },
+    {
+      "code": "QUEUE_FULL", "summary": "The client task queue is full, nothing was carried out.",
+      "httpStatus": 503
+    },
+    {
+      "code": "ASSERTION_FAILED",
+      "summary": "The assertion did not hold; data carries the expected and the actual value.",
+      "httpStatus": 422, "dataShape": "assertionFailure"
+    },
+    {
+      "code": "INTERNAL", "summary": "The command failed unexpectedly, see the client log.",
+      "httpStatus": 500
+    }
   ],
   "capabilities": [
     {
@@ -1366,388 +1276,385 @@
   ],
   "shapes": {
     "position": [
-      {"name": "x", "type": "number", "required": true},
-      {"name": "y", "type": "number", "required": true},
-      {"name": "z", "type": "number", "required": true}
+      {"name": "x", "type": "number"},
+      {"name": "y", "type": "number"},
+      {"name": "z", "type": "number"}
     ],
     "blockPosition": [
-      {"name": "x", "type": "integer", "required": true},
-      {"name": "y", "type": "integer", "required": true},
-      {"name": "z", "type": "integer", "required": true}
+      {"name": "x", "type": "integer"},
+      {"name": "y", "type": "integer"},
+      {"name": "z", "type": "integer"}
     ],
     "point": [
-      {"name": "x", "type": "integer", "required": true},
-      {"name": "y", "type": "integer", "required": true}
+      {"name": "x", "type": "integer"},
+      {"name": "y", "type": "integer"}
     ],
     "rotation": [
-      {"name": "yaw", "type": "number", "required": true},
-      {"name": "pitch", "type": "number", "required": true}
+      {"name": "yaw", "type": "number"},
+      {"name": "pitch", "type": "number"}
     ],
     "vitals": [
-      {"name": "health", "type": "number", "required": true},
-      {"name": "maxHealth", "type": "number", "required": true},
-      {"name": "absorption", "type": "number", "required": true},
-      {"name": "food", "type": "integer", "required": true},
-      {"name": "armor", "type": "integer", "required": true}
+      {"name": "health", "type": "number"},
+      {"name": "maxHealth", "type": "number"},
+      {"name": "absorption", "type": "number"},
+      {"name": "food", "type": "integer"},
+      {"name": "armor", "type": "integer"}
     ],
     "movement": [
-      {"name": "moving", "type": "boolean", "required": true},
-      {"name": "sprinting", "type": "boolean", "required": true},
-      {"name": "sneaking", "type": "boolean", "required": true},
-      {"name": "swimming", "type": "boolean", "required": true},
-      {"name": "onGround", "type": "boolean", "required": true}
+      {"name": "moving", "type": "boolean"},
+      {"name": "sprinting", "type": "boolean"},
+      {"name": "sneaking", "type": "boolean"},
+      {"name": "swimming", "type": "boolean"},
+      {"name": "onGround", "type": "boolean"}
     ],
     "player": [
-      {"name": "position", "type": "object", "shape": "position", "required": true},
-      {"name": "rotation", "type": "object", "shape": "rotation", "required": true},
-      {"name": "vitals", "type": "object", "shape": "vitals", "required": true},
-      {"name": "movement", "type": "object", "shape": "movement", "required": true},
-      {"name": "dimension", "type": "string", "required": true},
-      {"name": "gameMode", "type": "string", "required": true}
+      {"name": "position", "type": "object", "shape": "position"},
+      {"name": "rotation", "type": "object", "shape": "rotation"},
+      {"name": "vitals", "type": "object", "shape": "vitals"},
+      {"name": "movement", "type": "object", "shape": "movement"},
+      {"name": "dimension", "type": "string"},
+      {"name": "gameMode", "type": "string"}
     ],
     "itemStack": [
-      {"name": "slot", "type": "integer", "required": true},
-      {"name": "item", "type": "string", "required": true},
-      {"name": "count", "type": "integer", "required": true},
-      {"name": "displayName", "type": "string", "required": true},
-      {"name": "damage", "type": "integer", "required": true},
-      {"name": "maxDamage", "type": "integer", "required": true}
+      {"name": "slot", "type": "integer"},
+      {"name": "item", "type": "string"},
+      {"name": "count", "type": "integer"},
+      {"name": "displayName", "type": "string"},
+      {"name": "damage", "type": "integer"},
+      {"name": "maxDamage", "type": "integer"}
     ],
     "hotbar": [
-      {"name": "selectedSlot", "type": "integer", "required": true},
-      {
-        "name": "slots", "type": "array", "itemType": "object", "shape": "itemStack",
-        "required": true
-      }
+      {"name": "selectedSlot", "type": "integer"},
+      {"name": "slots", "type": "array", "itemType": "object", "shape": "itemStack"}
     ],
     "inventory": [
-      {"name": "selectedSlot", "type": "integer", "required": true},
-      {
-        "name": "slots", "type": "array", "itemType": "object", "shape": "itemStack",
-        "required": true
-      },
-      {"name": "cursor", "type": "object", "shape": "itemStack", "required": true}
+      {"name": "selectedSlot", "type": "integer"},
+      {"name": "slots", "type": "array", "itemType": "object", "shape": "itemStack"},
+      {"name": "cursor", "type": "object", "shape": "itemStack"}
     ],
     "target": [
-      {
-        "name": "type", "type": "string", "required": true,
-        "allowedValues": ["block", "entity", "miss"]
-      },
-      {"name": "id", "type": "string"},
-      {"name": "position", "type": "object", "shape": "position"},
-      {"name": "side", "type": "string"},
-      {"name": "distance", "type": "number"}
+      {"name": "type", "type": "string", "allowedValues": ["block", "entity", "miss"]},
+      {"name": "id", "type": "string", "optional": true},
+      {"name": "position", "type": "object", "shape": "position", "optional": true},
+      {"name": "side", "type": "string", "optional": true},
+      {"name": "distance", "type": "number", "optional": true}
     ],
     "world": [
-      {"name": "dimension", "type": "string", "required": true},
-      {"name": "dayTime", "type": "integer", "required": true},
-      {"name": "gameTime", "type": "integer", "required": true},
-      {"name": "raining", "type": "boolean", "required": true},
-      {"name": "thundering", "type": "boolean", "required": true},
-      {"name": "difficulty", "type": "string", "required": true},
-      {"name": "hardcore", "type": "boolean", "required": true},
-      {
-        "name": "spawnPosition", "type": "object", "shape": "blockPosition", "required": true,
-        "nullable": true
-      }
+      {"name": "dimension", "type": "string"},
+      {"name": "dayTime", "type": "integer"},
+      {"name": "gameTime", "type": "integer"},
+      {"name": "raining", "type": "boolean"},
+      {"name": "thundering", "type": "boolean"},
+      {"name": "difficulty", "type": "string"},
+      {"name": "hardcore", "type": "boolean"},
+      {"name": "spawnPosition", "type": "object", "shape": "blockPosition", "nullable": true}
     ],
     "screen": [
-      {"name": "open", "type": "boolean", "required": true},
-      {"name": "className", "type": "string", "nullable": true},
-      {"name": "id", "type": "string", "nullable": true},
-      {"name": "title", "type": "string", "nullable": true},
-      {"name": "titleKey", "type": "string", "nullable": true},
-      {"name": "isPauseScreen", "type": "boolean"},
-      {"name": "isContainerScreen", "type": "boolean"}
+      {"name": "open", "type": "boolean"},
+      {"name": "className", "type": "string", "optional": true, "nullable": true},
+      {"name": "id", "type": "string", "optional": true, "nullable": true},
+      {"name": "title", "type": "string", "optional": true, "nullable": true},
+      {"name": "titleKey", "type": "string", "optional": true, "nullable": true},
+      {"name": "isPauseScreen", "type": "boolean", "optional": true},
+      {"name": "isContainerScreen", "type": "boolean", "optional": true}
     ],
     "window": [
-      {"name": "width", "type": "integer", "required": true},
-      {"name": "height", "type": "integer", "required": true},
-      {"name": "guiScale", "type": "integer", "required": true},
-      {"name": "guiWidth", "type": "integer", "required": true},
-      {"name": "guiHeight", "type": "integer", "required": true},
-      {"name": "focused", "type": "boolean", "required": true},
-      {"name": "minimized", "type": "boolean", "required": true},
-      {"name": "mouseGrabbed", "type": "boolean", "required": true}
+      {"name": "width", "type": "integer"},
+      {"name": "height", "type": "integer"},
+      {"name": "guiScale", "type": "integer"},
+      {"name": "guiWidth", "type": "integer"},
+      {"name": "guiHeight", "type": "integer"},
+      {"name": "focused", "type": "boolean"},
+      {"name": "minimized", "type": "boolean"},
+      {"name": "mouseGrabbed", "type": "boolean"}
     ],
     "cursor": [
-      {"name": "x", "type": "number", "required": true},
-      {"name": "y", "type": "number", "required": true},
-      {"name": "space", "type": "string", "required": true, "allowedValues": ["gui", "window"]}
+      {"name": "x", "type": "number"},
+      {"name": "y", "type": "number"},
+      {"name": "space", "type": "string", "allowedValues": ["gui", "window"]}
     ],
     "skinTexture": [
-      {"name": "url", "type": "string", "required": true, "nullable": true},
-      {"name": "model", "type": "string", "required": true}
+      {"name": "url", "type": "string", "nullable": true},
+      {"name": "model", "type": "string"}
     ],
     "capeTexture": [
-      {"name": "url", "type": "string", "required": true, "nullable": true}
+      {"name": "url", "type": "string", "nullable": true}
     ],
     "profile": [
-      {"name": "name", "type": "string", "required": true},
-      {"name": "uuid", "type": "string", "required": true},
-      {"name": "skin", "type": "object", "shape": "skinTexture", "required": true},
-      {"name": "cape", "type": "object", "shape": "capeTexture", "required": true},
-      {"name": "pending", "type": "boolean"}
+      {"name": "name", "type": "string"},
+      {"name": "uuid", "type": "string"},
+      {"name": "skin", "type": "object", "shape": "skinTexture"},
+      {"name": "cape", "type": "object", "shape": "capeTexture"},
+      {"name": "pending", "type": "boolean", "optional": true}
     ],
     "stateBundle": [
-      {"name": "player", "type": "object", "shape": "player", "nullable": true},
-      {"name": "hotbar", "type": "object", "shape": "hotbar", "nullable": true},
-      {"name": "inventory", "type": "object", "shape": "inventory", "nullable": true},
-      {"name": "target", "type": "object", "shape": "target", "nullable": true},
-      {"name": "world", "type": "object", "shape": "world", "nullable": true},
-      {"name": "screen", "type": "object", "shape": "screen", "nullable": true},
-      {"name": "window", "type": "object", "shape": "window", "nullable": true},
-      {"name": "cursor", "type": "object", "shape": "cursor", "nullable": true},
-      {"name": "profile", "type": "object", "shape": "profile", "nullable": true}
-    ],
-    "guiBounds": [
-      {"name": "x", "type": "integer", "required": true},
-      {"name": "y", "type": "integer", "required": true},
-      {"name": "width", "type": "integer", "required": true},
-      {"name": "height", "type": "integer", "required": true},
-      {"name": "center", "type": "object", "shape": "point", "required": true}
-    ],
-    "guiWidget": [
-      {"name": "id", "type": "string", "required": true, "nullable": true},
+      {"name": "player", "type": "object", "shape": "player", "optional": true, "nullable": true},
+      {"name": "hotbar", "type": "object", "shape": "hotbar", "optional": true, "nullable": true},
       {
-        "name": "role", "type": "string", "required": true, "allowedValues": [
-        "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-        "container", "unknown"
-      ]
-      },
-      {"name": "className", "type": "string", "required": true},
-      {"name": "text", "type": "string", "required": true, "nullable": true},
-      {"name": "textWidth", "type": "integer", "required": true},
-      {"name": "translationKey", "type": "string", "required": true, "nullable": true},
-      {"name": "tooltip", "type": "string", "required": true, "nullable": true},
-      {"name": "tooltipTranslationKey", "type": "string", "required": true, "nullable": true},
-      {"name": "bounds", "type": "object", "shape": "guiBounds", "required": true},
-      {"name": "enabled", "type": "boolean", "required": true},
-      {"name": "visible", "type": "boolean", "required": true},
-      {"name": "focused", "type": "boolean", "required": true},
-      {"name": "hovered", "type": "boolean", "required": true},
-      {"name": "clipped", "type": "boolean", "required": true},
-      {"name": "value", "type": "string", "required": true, "nullable": true}
-    ],
-    "guiSlot": [
-      {"name": "index", "type": "integer", "required": true},
-      {"name": "active", "type": "boolean", "required": true},
-      {"name": "item", "type": "object", "shape": "itemStack", "required": true}
-    ],
-    "guiTarget": [
-      {"name": "id", "type": "string", "required": true, "nullable": true},
-      {
-        "name": "role", "type": "string", "required": true, "allowedValues": [
-        "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-        "container", "unknown"
-      ]
-      },
-      {"name": "slot", "type": "integer", "required": true, "nullable": true},
-      {"name": "enabled", "type": "boolean", "required": true},
-      {"name": "bounds", "type": "object", "shape": "guiBounds", "required": true}
-    ],
-    "capability": [
-      {"name": "id", "type": "string", "required": true},
-      {"name": "version", "type": "string", "required": true},
-      {
-        "name": "stability", "type": "string", "required": true,
-        "allowedValues": ["experimental", "stable"]
-      },
-      {"name": "environment", "type": "string", "required": true},
-      {"name": "scope", "type": "string", "required": true},
-      {"name": "source", "type": "string", "required": true, "allowedValues": ["client", "server"]}
-    ],
-    "limits": [
-      {"name": "maxTextFrameBytes", "type": "integer", "required": true},
-      {"name": "maxBinaryFrameBytes", "type": "integer", "required": true},
-      {"name": "maxWaitTimeoutMillis", "type": "integer", "required": true},
-      {"name": "companionFeedMaxRatePerSecond", "type": "integer", "required": true}
-    ],
-    "grantedOrigin": [
-      {"name": "origin", "type": "string", "required": true},
-      {"name": "expiresAt", "type": "string", "required": true}
-    ],
-    "cooperation": [
-      {"name": "accepted", "type": "boolean", "required": true},
-      {"name": "granted", "type": "boolean", "required": true},
-      {"name": "grantId", "type": "string", "required": true},
-      {"name": "grantNumber", "type": "integer", "required": true},
-      {"name": "capabilities", "type": "array", "itemType": "string", "required": true},
-      {"name": "revocationReason", "type": "string", "required": true}
-    ],
-    "captureCrop": [
-      {"name": "x", "type": "integer", "required": true},
-      {"name": "y", "type": "integer", "required": true},
-      {"name": "width", "type": "integer", "required": true},
-      {"name": "height", "type": "integer", "required": true}
-    ],
-    "captureImage": [
-      {"name": "format", "type": "string", "required": true},
-      {"name": "width", "type": "integer", "required": true},
-      {"name": "height", "type": "integer", "required": true},
-      {"name": "space", "type": "string", "required": true, "allowedValues": ["gui", "window"]},
-      {"name": "scale", "type": "number", "required": true},
-      {
-        "name": "transfer", "type": "string", "required": true,
-        "allowedValues": ["binary", "base64", "file"]
-      },
-      {"name": "byteCount", "type": "integer", "required": true},
-      {"name": "base64", "type": "string"},
-      {"name": "frameId", "type": "string"},
-      {"name": "path", "type": "string"},
-      {"name": "url", "type": "string"}
-    ],
-    "captureWindow": [
-      {"name": "width", "type": "integer", "required": true},
-      {"name": "height", "type": "integer", "required": true},
-      {"name": "guiScale", "type": "integer", "required": true},
-      {"name": "guiWidth", "type": "integer", "required": true},
-      {"name": "guiHeight", "type": "integer", "required": true}
-    ],
-    "captureScreen": [
-      {"name": "open", "type": "boolean", "required": true},
-      {"name": "id", "type": "string", "nullable": true}
-    ],
-    "event": [
-      {"name": "name", "type": "string", "required": true},
-      {"name": "family", "type": "string", "required": true}
-    ],
-    "companionState": [
-      {"name": "screen", "type": "object", "shape": "screen", "required": true},
-      {"name": "dimension", "type": "string", "required": true, "nullable": true},
-      {"name": "vitals", "type": "object", "shape": "vitals", "required": true, "nullable": true},
-      {
-        "name": "heldItem", "type": "object", "shape": "itemStack", "required": true,
+        "name": "inventory", "type": "object", "shape": "inventory", "optional": true,
         "nullable": true
       },
-      {"name": "target", "type": "object", "shape": "target", "required": true, "nullable": true},
-      {"name": "profile", "type": "object", "shape": "profile", "required": true, "nullable": true}
+      {"name": "target", "type": "object", "shape": "target", "optional": true, "nullable": true},
+      {"name": "world", "type": "object", "shape": "world", "optional": true, "nullable": true},
+      {"name": "screen", "type": "object", "shape": "screen", "optional": true, "nullable": true},
+      {"name": "window", "type": "object", "shape": "window", "optional": true, "nullable": true},
+      {"name": "cursor", "type": "object", "shape": "cursor", "optional": true, "nullable": true},
+      {"name": "profile", "type": "object", "shape": "profile", "optional": true, "nullable": true}
+    ],
+    "guiBounds": [
+      {"name": "x", "type": "integer"},
+      {"name": "y", "type": "integer"},
+      {"name": "width", "type": "integer"},
+      {"name": "height", "type": "integer"},
+      {"name": "center", "type": "object", "shape": "point"}
+    ],
+    "guiWidget": [
+      {
+        "name": "id", "type": "string", "nullable": true,
+        "notes": "The path of the widget in the screen, which addresses it unambiguously."
+      },
+      {
+        "name": "role", "type": "string", "allowedValues": [
+        "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
+        "container", "unknown"
+      ]
+      },
+      {
+        "name": "className", "type": "string",
+        "notes": "Fully qualified, so it names the mod a widget comes from."
+      },
+      {"name": "text", "type": "string", "nullable": true},
+      {
+        "name": "textWidth", "type": "integer",
+        "notes": "The width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry reports 0, its text is the narration and not a drawn label."
+      },
+      {"name": "translationKey", "type": "string", "nullable": true},
+      {"name": "tooltip", "type": "string", "nullable": true},
+      {"name": "tooltipTranslationKey", "type": "string", "nullable": true},
+      {"name": "bounds", "type": "object", "shape": "guiBounds"},
+      {"name": "enabled", "type": "boolean"},
+      {"name": "visible", "type": "boolean"},
+      {"name": "focused", "type": "boolean"},
+      {"name": "hovered", "type": "boolean"},
+      {
+        "name": "clipped", "type": "boolean",
+        "notes": "Marks a widget outside an enclosing scroll list or outside the GUI area of the last drawn frame, which is listed but cannot be clicked; it catches neither a widget behind a modal overlay nor one a screen clips itself."
+      },
+      {"name": "value", "type": "string", "nullable": true}
+    ],
+    "guiSlot": [
+      {"name": "index", "type": "integer"},
+      {"name": "active", "type": "boolean"},
+      {"name": "item", "type": "object", "shape": "itemStack"}
+    ],
+    "guiTarget": [
+      {"name": "id", "type": "string", "nullable": true},
+      {
+        "name": "role", "type": "string", "allowedValues": [
+        "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
+        "container", "unknown"
+      ]
+      },
+      {"name": "slot", "type": "integer", "nullable": true},
+      {"name": "enabled", "type": "boolean"},
+      {"name": "bounds", "type": "object", "shape": "guiBounds"}
+    ],
+    "capability": [
+      {"name": "id", "type": "string"},
+      {"name": "version", "type": "string"},
+      {"name": "stability", "type": "string", "allowedValues": ["experimental", "stable"]},
+      {"name": "environment", "type": "string"},
+      {"name": "scope", "type": "string"},
+      {"name": "source", "type": "string", "allowedValues": ["client", "server"]}
+    ],
+    "limits": [
+      {"name": "maxTextFrameBytes", "type": "integer"},
+      {"name": "maxBinaryFrameBytes", "type": "integer"},
+      {"name": "maxWaitTimeoutMillis", "type": "integer"},
+      {"name": "companionFeedMaxRatePerSecond", "type": "integer"}
+    ],
+    "grantedOrigin": [
+      {"name": "origin", "type": "string"},
+      {"name": "expiresAt", "type": "string"}
+    ],
+    "cooperation": [
+      {"name": "accepted", "type": "boolean"},
+      {"name": "granted", "type": "boolean"},
+      {"name": "grantId", "type": "string"},
+      {"name": "grantNumber", "type": "integer"},
+      {"name": "capabilities", "type": "array", "itemType": "string"},
+      {"name": "revocationReason", "type": "string"}
+    ],
+    "captureCrop": [
+      {"name": "x", "type": "integer"},
+      {"name": "y", "type": "integer"},
+      {"name": "width", "type": "integer"},
+      {"name": "height", "type": "integer"}
+    ],
+    "captureImage": [
+      {"name": "format", "type": "string"},
+      {"name": "width", "type": "integer"},
+      {"name": "height", "type": "integer"},
+      {"name": "space", "type": "string", "allowedValues": ["gui", "window"]},
+      {"name": "scale", "type": "number"},
+      {"name": "transfer", "type": "string", "allowedValues": ["binary", "base64", "file"]},
+      {"name": "byteCount", "type": "integer"},
+      {"name": "base64", "type": "string", "optional": true},
+      {"name": "frameId", "type": "string", "optional": true},
+      {"name": "path", "type": "string", "optional": true},
+      {"name": "url", "type": "string", "optional": true}
+    ],
+    "captureWindow": [
+      {"name": "width", "type": "integer"},
+      {"name": "height", "type": "integer"},
+      {"name": "guiScale", "type": "integer"},
+      {"name": "guiWidth", "type": "integer"},
+      {"name": "guiHeight", "type": "integer"}
+    ],
+    "captureScreen": [
+      {"name": "open", "type": "boolean"},
+      {"name": "id", "type": "string", "optional": true, "nullable": true}
+    ],
+    "event": [
+      {"name": "name", "type": "string"},
+      {"name": "family", "type": "string"}
+    ],
+    "companionState": [
+      {"name": "screen", "type": "object", "shape": "screen"},
+      {"name": "dimension", "type": "string", "nullable": true},
+      {"name": "vitals", "type": "object", "shape": "vitals", "nullable": true},
+      {"name": "heldItem", "type": "object", "shape": "itemStack", "nullable": true},
+      {"name": "target", "type": "object", "shape": "target", "nullable": true},
+      {"name": "profile", "type": "object", "shape": "profile", "nullable": true}
     ],
     "waitArea": [
-      {"name": "x", "type": "number", "required": true},
-      {"name": "y", "type": "number", "required": true},
-      {"name": "z", "type": "number", "required": true},
-      {"name": "radius", "type": "number", "required": true}
+      {"name": "x", "type": "number"},
+      {"name": "y", "type": "number"},
+      {"name": "z", "type": "number"},
+      {"name": "radius", "type": "number"}
     ],
     "waitWidget": [
-      {"name": "text", "type": "string"},
-      {"name": "translationKey", "type": "string"}
+      {"name": "text", "type": "string", "optional": true},
+      {"name": "translationKey", "type": "string", "optional": true}
     ],
     "waitTargetBlock": [
-      {"name": "id", "type": "string"},
-      {"name": "position", "type": "object", "shape": "blockPosition"}
+      {"name": "id", "type": "string", "optional": true},
+      {"name": "position", "type": "object", "shape": "blockPosition", "optional": true}
     ],
     "waitDayTime": [
-      {"name": "from", "type": "integer", "required": true},
-      {"name": "to", "type": "integer", "required": true}
+      {"name": "from", "type": "integer"},
+      {"name": "to", "type": "integer"}
     ],
     "waitItemSlot": [
-      {"name": "slot", "type": "integer", "required": true},
-      {"name": "item", "type": "string", "required": true},
-      {"name": "count", "type": "integer"}
+      {"name": "slot", "type": "integer"},
+      {"name": "item", "type": "string"},
+      {"name": "count", "type": "integer", "optional": true}
     ],
     "waitSettle": [
-      {"name": "ticks", "type": "integer", "required": true}
+      {"name": "ticks", "type": "integer"}
     ],
     "waitCondition": [
-      {"name": "sequenceAbove", "type": "integer"},
-      {"name": "screen", "type": "string"},
-      {"name": "worldLoaded", "type": "boolean"},
-      {"name": "playerAvailable", "type": "boolean"},
-      {"name": "positionWithin", "type": "object", "shape": "waitArea"},
-      {"name": "healthAtLeast", "type": "number"},
-      {"name": "widgetPresent", "type": "object", "shape": "waitWidget"},
+      {"name": "sequenceAbove", "type": "integer", "optional": true},
+      {"name": "screen", "type": "string", "optional": true},
+      {"name": "worldLoaded", "type": "boolean", "optional": true},
+      {"name": "playerAvailable", "type": "boolean", "optional": true},
+      {"name": "positionWithin", "type": "object", "shape": "waitArea", "optional": true},
+      {"name": "healthAtLeast", "type": "number", "optional": true},
+      {"name": "widgetPresent", "type": "object", "shape": "waitWidget", "optional": true},
       {
-        "name": "eventReceived", "type": "string", "allowedValues": [
+        "name": "eventReceived", "type": "string", "optional": true, "allowedValues": [
         "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory", "target",
         "world", "cooperation", "companion", "lifecycle.world.loaded", "lifecycle.world.unloaded",
         "screen.changed", "player.movement.changed", "player.health.changed", "hotbar.changed",
         "inventory.changed", "target.changed", "world.changed", "world.time.changed",
         "cooperation.grant.changed", "companion.state"
-      ]
+      ], "notes": "Rejected by assert.state, which checks once instead of watching a span of time."
       },
-      {"name": "dimension", "type": "string"},
-      {"name": "hotbarSlot", "type": "integer"},
-      {"name": "targetBlock", "type": "object", "shape": "waitTargetBlock"},
-      {"name": "dayTimeWithin", "type": "object", "shape": "waitDayTime"},
-      {"name": "itemInSlot", "type": "object", "shape": "waitItemSlot"},
-      {"name": "ticksElapsed", "type": "integer"},
-      {"name": "settled", "type": "object", "shape": "waitSettle"}
-    ],
-    "assertOutcome": [
-      {"name": "condition", "type": "string", "required": true},
-      {"name": "expected", "type": "string", "required": true},
-      {"name": "actual", "type": "string", "required": true},
-      {"name": "matched", "type": "boolean", "required": true}
-    ],
-    "assertionFailure": [
-      {"name": "passed", "type": "boolean", "required": true},
-      {"name": "sequence", "type": "integer", "required": true},
-      {"name": "requireAll", "type": "boolean", "required": true},
+      {"name": "dimension", "type": "string", "optional": true},
+      {"name": "hotbarSlot", "type": "integer", "optional": true},
+      {"name": "targetBlock", "type": "object", "shape": "waitTargetBlock", "optional": true},
       {
-        "name": "conditions", "type": "array", "itemType": "object", "shape": "assertOutcome",
-        "required": true
+        "name": "dayTimeWithin", "type": "object", "shape": "waitDayTime", "optional": true,
+        "notes": "Takes day time ticks from 0 to 23999 and may wrap around midnight."
+      },
+      {
+        "name": "itemInSlot", "type": "object", "shape": "waitItemSlot", "optional": true,
+        "notes": "Reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the inventory."
+      },
+      {
+        "name": "ticksElapsed", "type": "integer", "optional": true,
+        "notes": "Counts from the request. Rejected by assert.state."
+      },
+      {
+        "name": "settled", "type": "object", "shape": "waitSettle", "optional": true,
+        "notes": "Holds once the screen stopped changing for that many ticks and no injected action is still queued. Rejected by assert.state."
       }
     ],
+    "assertOutcome": [
+      {"name": "condition", "type": "string"},
+      {"name": "expected", "type": "string"},
+      {"name": "actual", "type": "string"},
+      {"name": "matched", "type": "boolean"}
+    ],
+    "assertionFailure": [
+      {"name": "passed", "type": "boolean"},
+      {"name": "sequence", "type": "integer"},
+      {"name": "requireAll", "type": "boolean"},
+      {"name": "conditions", "type": "array", "itemType": "object", "shape": "assertOutcome"}
+    ],
     "recordingStatus": [
-      {"name": "provider", "type": "string", "required": true},
-      {
-        "name": "state", "type": "string", "required": true,
-        "allowedValues": ["idle", "active", "unavailable"]
-      },
-      {"name": "markers", "type": "integer", "required": true},
-      {"name": "detail", "type": "string", "required": true, "nullable": true}
+      {"name": "provider", "type": "string"},
+      {"name": "state", "type": "string", "allowedValues": ["idle", "active", "unavailable"]},
+      {"name": "markers", "type": "integer"},
+      {"name": "detail", "type": "string", "nullable": true}
     ],
     "renderProfile": [
+      {"name": "preset", "type": "string", "allowedValues": ["deterministic", "vanilla"]},
+      {"name": "particlesMinimal", "type": "boolean"},
+      {"name": "cloudsOff", "type": "boolean"},
+      {"name": "toastsOff", "type": "boolean"},
+      {"name": "fogOff", "type": "boolean"},
+      {"name": "dayTime", "type": "integer", "nullable": true},
       {
-        "name": "preset", "type": "string", "required": true,
-        "allowedValues": ["deterministic", "vanilla"]
-      },
-      {"name": "particlesMinimal", "type": "boolean", "required": true},
-      {"name": "cloudsOff", "type": "boolean", "required": true},
-      {"name": "toastsOff", "type": "boolean", "required": true},
-      {"name": "fogOff", "type": "boolean", "required": true},
-      {"name": "dayTime", "type": "integer", "required": true, "nullable": true},
-      {
-        "name": "weather", "type": "string", "required": true, "nullable": true,
+        "name": "weather", "type": "string", "nullable": true,
         "allowedValues": ["clear", "rain", "thunder"]
       },
-      {"name": "worldApplied", "type": "boolean", "required": true},
-      {"name": "detail", "type": "string", "required": true, "nullable": true}
+      {"name": "worldApplied", "type": "boolean"},
+      {"name": "detail", "type": "string", "nullable": true}
     ],
     "diagnosticsSnapshot": [
-      {"name": "ageMillis", "type": "integer", "required": true},
-      {"name": "sequence", "type": "integer", "required": true},
-      {"name": "tickMicrosP50", "type": "integer", "required": true},
-      {"name": "tickMicrosP99", "type": "integer", "required": true}
+      {"name": "ageMillis", "type": "integer"},
+      {"name": "sequence", "type": "integer"},
+      {"name": "tickMicrosP50", "type": "integer"},
+      {"name": "tickMicrosP99", "type": "integer"}
     ],
     "diagnosticsRequests": [
-      {"name": "total", "type": "integer", "required": true},
-      {"name": "latencyMillisP50", "type": "integer", "required": true},
-      {"name": "latencyMillisP99", "type": "integer", "required": true},
-      {"name": "unauthorized", "type": "integer", "required": true},
-      {"name": "rateLimited", "type": "integer", "required": true},
-      {"name": "failed", "type": "integer", "required": true}
+      {"name": "total", "type": "integer"},
+      {"name": "latencyMillisP50", "type": "integer"},
+      {"name": "latencyMillisP99", "type": "integer"},
+      {"name": "unauthorized", "type": "integer"},
+      {"name": "rateLimited", "type": "integer"},
+      {"name": "failed", "type": "integer"}
     ],
     "diagnosticsExecutor": [
-      {"name": "clientQueueDepth", "type": "integer", "required": true},
-      {"name": "renderQueueDepth", "type": "integer", "required": true},
-      {"name": "rejected", "type": "integer", "required": true},
-      {"name": "timeouts", "type": "integer", "required": true}
+      {"name": "clientQueueDepth", "type": "integer"},
+      {"name": "renderQueueDepth", "type": "integer"},
+      {"name": "rejected", "type": "integer"},
+      {"name": "timeouts", "type": "integer"}
     ],
     "diagnosticsActions": [
-      {"name": "queueDepth", "type": "integer", "required": true},
-      {"name": "rejected", "type": "integer", "required": true}
+      {"name": "queueDepth", "type": "integer"},
+      {"name": "rejected", "type": "integer"}
     ],
     "diagnosticsEvents": [
-      {"name": "delivered", "type": "integer", "required": true},
-      {"name": "dropped", "type": "integer", "required": true},
-      {"name": "subscribers", "type": "integer", "required": true}
+      {"name": "delivered", "type": "integer"},
+      {"name": "dropped", "type": "integer"},
+      {"name": "subscribers", "type": "integer"}
     ],
     "diagnosticsSessions": [
-      {"name": "active", "type": "integer", "required": true},
-      {"name": "peak", "type": "integer", "required": true},
-      {"name": "rejected", "type": "integer", "required": true}
+      {"name": "active", "type": "integer"},
+      {"name": "peak", "type": "integer"},
+      {"name": "rejected", "type": "integer"}
     ]
   },
   "stateSections": {

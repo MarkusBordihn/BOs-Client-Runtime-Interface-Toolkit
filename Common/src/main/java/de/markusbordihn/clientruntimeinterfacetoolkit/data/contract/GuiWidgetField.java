@@ -29,11 +29,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 
 public enum GuiWidgetField implements ShapeField {
-  ID(of(STRING).orNull()),
+  ID(
+      of(STRING)
+          .orNull()
+          .noting("The path of the widget in the screen, which addresses it unambiguously.")),
   ROLE(of(STRING).allowing(WidgetRole.class)),
-  CLASS_NAME(of(STRING)),
+  CLASS_NAME(of(STRING).noting("Fully qualified, so it names the mod a widget comes from.")),
   TEXT(of(STRING).orNull()),
-  TEXT_WIDTH(of(INTEGER)),
+  TEXT_WIDTH(
+      of(INTEGER)
+          .noting(
+              "The width of the label in GUI pixels as the client font measures it, so a label"
+                  + " wider than the bounds overflows; a list entry reports 0, its text is the"
+                  + " narration and not a drawn label.")),
   TRANSLATION_KEY(of(STRING).orNull()),
   TOOLTIP(of(STRING).orNull()),
   TOOLTIP_TRANSLATION_KEY(of(STRING).orNull()),
@@ -42,7 +50,12 @@ public enum GuiWidgetField implements ShapeField {
   VISIBLE(of(BOOLEAN)),
   FOCUSED(of(BOOLEAN)),
   HOVERED(of(BOOLEAN)),
-  CLIPPED(of(BOOLEAN)),
+  CLIPPED(
+      of(BOOLEAN)
+          .noting(
+              "Marks a widget outside an enclosing scroll list or outside the GUI area of the last"
+                  + " drawn frame, which is listed but cannot be clicked; it catches neither a"
+                  + " widget behind a modal overlay nor one a screen clips itself.")),
   VALUE(of(STRING).orNull());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.GUI_WIDGET, values());

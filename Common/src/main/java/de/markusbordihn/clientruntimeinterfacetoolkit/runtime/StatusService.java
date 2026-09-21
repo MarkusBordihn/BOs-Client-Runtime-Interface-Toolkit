@@ -24,6 +24,7 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.GrantedOrigins;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -31,12 +32,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-public final class StatusHandler {
+public final class StatusService {
 
   private final CapabilityRegistry capabilityRegistry;
   private final RuntimeStateService runtimeStateService;
@@ -44,7 +44,7 @@ public final class StatusHandler {
   private final OriginGrantService grantService;
   private final Supplier<CoopGrantState> cooperationGrantState;
 
-  public StatusHandler(
+  public StatusService(
       CapabilityRegistry capabilityRegistry,
       RuntimeStateService runtimeStateService,
       ToolkitConfig config,

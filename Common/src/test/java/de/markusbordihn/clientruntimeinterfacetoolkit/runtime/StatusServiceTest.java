@@ -23,7 +23,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.OriginGrant;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
@@ -32,13 +35,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginGrant;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -47,7 +47,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class StatusHandlerTest {
+class StatusServiceTest {
 
   private static final Capability NEEDS_WORLD =
       new Capability(
@@ -63,7 +63,7 @@ class StatusHandlerTest {
   private final OriginGrantService grantService = new OriginGrantService();
 
   private CoopGrantState grantState = CoopGrantState.NONE;
-  private StatusHandler statusHandler;
+  private StatusService statusHandler;
   private String modVersion;
   private String minecraftVersion;
   private String loaderName;
@@ -80,7 +80,7 @@ class StatusHandlerTest {
     this.registry.register(ToolkitCapability.STATE_CLIENT.capability());
     this.registry.register(NEEDS_WORLD);
     this.statusHandler =
-        new StatusHandler(
+        new StatusService(
             this.registry,
             this.runtimeStateService,
             ToolkitConfig.DEFAULT,

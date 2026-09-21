@@ -61,7 +61,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixture
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
@@ -131,7 +131,7 @@ class ToolkitServicesTest {
           GuiTypeAction.COMMAND,
           GuiCloseAction.COMMAND,
           ReleaseAllAction.COMMAND,
-          GameCommandRunHandler.COMMAND,
+          GameCommandRunCommandHandler.COMMAND,
           RenderProfileCommandHandler.COMMAND,
           ClientQuitCommandHandler.COMMAND,
           CoopTeleportCommandHandler.COMMAND,
@@ -211,7 +211,7 @@ class ToolkitServicesTest {
             GuiTypeAction.COMMAND,
             GuiCloseAction.COMMAND,
             ReleaseAllAction.COMMAND,
-            GameCommandRunHandler.COMMAND,
+            GameCommandRunCommandHandler.COMMAND,
             RenderProfileCommandHandler.COMMAND,
             ClientQuitCommandHandler.COMMAND,
             ContractCommandHandler.COMMAND,

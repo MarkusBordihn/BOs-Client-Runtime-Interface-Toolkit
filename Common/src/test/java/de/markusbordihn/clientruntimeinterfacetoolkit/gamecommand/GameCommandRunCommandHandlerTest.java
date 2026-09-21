@@ -38,14 +38,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class GameCommandRunHandlerTest {
+class GameCommandRunCommandHandlerTest {
 
   private final List<String> sentCommands = new ArrayList<>();
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private final GameCommandGrants grants = new GameCommandGrants();
-  private final GameCommandRunHandler handler =
-      new GameCommandRunHandler(this.service(this.sentCommands::add));
+  private final GameCommandRunCommandHandler handler =
+      new GameCommandRunCommandHandler(this.service(this.sentCommands::add));
 
   @BeforeEach
   void releaseOneCommandAndPublishASnapshot() {
@@ -129,11 +129,11 @@ class GameCommandRunHandlerTest {
   @Test
   @DisplayName("A client without a command sender answers capability unavailable")
   void clientWithoutASenderAnswersCapabilityUnavailable() {
-    GameCommandRunHandler senderless = new GameCommandRunHandler(this.service(null));
+    GameCommandRunCommandHandler senderless = new GameCommandRunCommandHandler(this.service(null));
 
     JsonObject params = new JsonObject();
     params.addProperty("command", "mstructure list");
-    CommandResult result = senderless.handle(CommandFixtures.context(), params);
+    CommandResult result = CommandFixtures.handled(senderless, params);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
@@ -156,7 +156,7 @@ class GameCommandRunHandlerTest {
       params.addProperty("command", command);
     }
 
-    return this.handler.handle(CommandFixtures.context(), params);
+    return CommandFixtures.handled(this.handler, params);
   }
 
   private CompletableFuture<CommandResult> deferred(String command) {

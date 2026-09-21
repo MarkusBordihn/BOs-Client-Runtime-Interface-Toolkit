@@ -21,8 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandParams;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -49,14 +48,8 @@ public final class RunCheckpointCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    String name;
-    boolean screenshot;
-    try {
-      name = CommandParams.requiredText(params, PARAM_NAME, RunService.MAXIMUM_NAME_LENGTH);
-      screenshot = CommandParams.optionalFlag(params, PARAM_SCREENSHOT);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    String name = Parameters.requiredText(params, PARAM_NAME, RunService.MAXIMUM_NAME_LENGTH);
+    boolean screenshot = Parameters.optionalFlag(params, PARAM_SCREENSHOT, false);
 
     return this.runService.checkpoint(context, name, screenshot);
   }

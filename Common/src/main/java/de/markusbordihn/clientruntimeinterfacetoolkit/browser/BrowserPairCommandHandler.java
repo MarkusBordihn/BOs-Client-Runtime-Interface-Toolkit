@@ -24,15 +24,14 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.OriginGrant;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginGrant;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import java.util.Objects;
 import java.util.Optional;
 

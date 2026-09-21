@@ -21,8 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.browser;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginGrant;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.OriginGrant;
 
 public final class GrantedOrigins {
 

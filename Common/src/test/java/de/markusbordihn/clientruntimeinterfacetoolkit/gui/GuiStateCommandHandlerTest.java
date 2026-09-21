@@ -90,7 +90,7 @@ class GuiStateCommandHandlerTest {
   @DisplayName("Answers with the widgets and slots of the open screen")
   void answersWithTheWidgetsAndSlots() throws Exception {
     CommandResult result =
-        this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
+        this.awaitResult(CommandFixtures.handled(this.handler(), new JsonObject()));
     JsonObject gui =
         Assertions.assertInstanceOf(CommandResult.Ok.class, result).result().getAsJsonObject();
 
@@ -103,7 +103,7 @@ class GuiStateCommandHandlerTest {
   @DisplayName("Marks a widget scrolled out of its list as clipped")
   void marksAClippedWidget() throws Exception {
     CommandResult result =
-        this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
+        this.awaitResult(CommandFixtures.handled(this.handler(), new JsonObject()));
     JsonArray widgets =
         Assertions.assertInstanceOf(CommandResult.Ok.class, result)
             .result()
@@ -119,7 +119,7 @@ class GuiStateCommandHandlerTest {
   @DisplayName("Reports the measured label width of every widget")
   void reportsTheMeasuredLabelWidth() throws Exception {
     CommandResult result =
-        this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
+        this.awaitResult(CommandFixtures.handled(this.handler(), new JsonObject()));
     JsonObject gui =
         Assertions.assertInstanceOf(CommandResult.Ok.class, result).result().getAsJsonObject();
     JsonArray widgets = gui.getAsJsonArray("widgets");
@@ -136,11 +136,10 @@ class GuiStateCommandHandlerTest {
   @Test
   @DisplayName("Keeps invisible widgets out of the walk unless they are asked for")
   void keepsInvisibleWidgetsOutByDefault() throws Exception {
-    this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
+    this.awaitResult(CommandFixtures.handled(this.handler(), new JsonObject()));
     Assertions.assertFalse(this.requestedQuery.includeInvisible());
 
-    this.awaitResult(
-        this.handler().handle(CommandFixtures.context(), params("includeInvisible", true)));
+    this.awaitResult(CommandFixtures.handled(this.handler(), params("includeInvisible", true)));
     Assertions.assertTrue(this.requestedQuery.includeInvisible());
   }
 
@@ -149,14 +148,14 @@ class GuiStateCommandHandlerTest {
   void capsTheDefaultDepthAtTheConfiguredMaximum() throws Exception {
     ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.GUI_MAX_DEPTH, "2");
 
-    this.awaitResult(this.handler(config).handle(CommandFixtures.context(), new JsonObject()));
+    this.awaitResult(CommandFixtures.handled(this.handler(config), new JsonObject()));
     Assertions.assertEquals(2, this.requestedQuery.maxDepth());
   }
 
   @Test
   @DisplayName("Takes a requested depth within the configured maximum")
   void takesARequestedDepth() throws Exception {
-    this.awaitResult(this.handler().handle(CommandFixtures.context(), params("maxDepth", 3)));
+    this.awaitResult(CommandFixtures.handled(this.handler(), params("maxDepth", 3)));
     Assertions.assertEquals(3, this.requestedQuery.maxDepth());
   }
 
@@ -167,7 +166,7 @@ class GuiStateCommandHandlerTest {
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(this.handler(config).handle(CommandFixtures.context(), params("maxDepth", 5))));
+        errorCodeOf(CommandFixtures.handled(this.handler(config), params("maxDepth", 5))));
   }
 
   @Test
@@ -175,17 +174,17 @@ class GuiStateCommandHandlerTest {
   void refusesADepthBelowOne() {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(this.handler().handle(CommandFixtures.context(), params("maxDepth", 0))));
+        errorCodeOf(CommandFixtures.handled(this.handler(), params("maxDepth", 0))));
   }
 
   @Test
   @DisplayName("Uses the configured widget cap unless a smaller one is asked for")
   void usesTheConfiguredWidgetCap() throws Exception {
-    this.awaitResult(this.handler().handle(CommandFixtures.context(), new JsonObject()));
+    this.awaitResult(CommandFixtures.handled(this.handler(), new JsonObject()));
     Assertions.assertEquals(
         ToolkitConfig.DEFAULT.guiMaxWidgets(), this.requestedQuery.maxWidgets());
 
-    this.awaitResult(this.handler().handle(CommandFixtures.context(), params("maxWidgets", 20)));
+    this.awaitResult(CommandFixtures.handled(this.handler(), params("maxWidgets", 20)));
     Assertions.assertEquals(20, this.requestedQuery.maxWidgets());
   }
 
@@ -196,8 +195,7 @@ class GuiStateCommandHandlerTest {
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(
-            this.handler(config).handle(CommandFixtures.context(), params("maxWidgets", 51))));
+        errorCodeOf(CommandFixtures.handled(this.handler(config), params("maxWidgets", 51))));
   }
 
   @Test
@@ -205,7 +203,7 @@ class GuiStateCommandHandlerTest {
   void refusesAWidgetCountBelowOne() {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(this.handler().handle(CommandFixtures.context(), params("maxWidgets", 0))));
+        errorCodeOf(CommandFixtures.handled(this.handler(), params("maxWidgets", 0))));
   }
 
   @Test
@@ -213,8 +211,7 @@ class GuiStateCommandHandlerTest {
   void refusesAParameterWithTheWrongType() {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(
-            this.handler().handle(CommandFixtures.context(), params("includeInvisible", 1))));
+        errorCodeOf(CommandFixtures.handled(this.handler(), params("includeInvisible", 1))));
   }
 
   @Test
@@ -227,6 +224,6 @@ class GuiStateCommandHandlerTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        errorCodeOf(handler.handle(CommandFixtures.context(), new JsonObject())));
+        errorCodeOf(CommandFixtures.handled(handler, new JsonObject())));
   }
 }

@@ -17,24 +17,33 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.security;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.browser;
 
-import java.util.List;
+import java.time.Instant;
+import java.util.Objects;
 
-public record BrowserAccessNotice(
-    String pairingOrigin, String pairingCode, List<String> grantedOrigins) {
+public record OriginGrant(String token, String origin, Instant expiresAt) {
 
-  public static final BrowserAccessNotice NONE = new BrowserAccessNotice(null, null, List.of());
-
-  public BrowserAccessNotice {
-    grantedOrigins = grantedOrigins == null ? List.of() : List.copyOf(grantedOrigins);
+  public OriginGrant {
+    Objects.requireNonNull(token, "token");
+    Objects.requireNonNull(origin, "origin");
+    Objects.requireNonNull(expiresAt, "expiresAt");
   }
 
-  public boolean hasPairingCode() {
-    return this.pairingCode != null;
+  public boolean livesAt(Instant moment) {
+    return moment.isBefore(this.expiresAt);
   }
 
-  public boolean hasGrantedOrigins() {
-    return !this.grantedOrigins.isEmpty();
+  public boolean admits(String candidateOrigin) {
+    return this.origin.equals(candidateOrigin);
+  }
+
+  @Override
+  public String toString() {
+    return "OriginGrant[origin="
+        + this.origin
+        + ", expiresAt="
+        + this.expiresAt
+        + ", token hidden]";
   }
 }

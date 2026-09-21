@@ -36,7 +36,7 @@ class OptionsScreenTest {
 
   @RegisterExtension
   static final GameClientExtension CLIENT =
-      GameClientExtension.of(GameClient.launch().withWindowSize(854, 480));
+    GameClientExtension.of(GameClient.launch().withWindowSize(854, 480));
 
   @Test
   void doneButtonClosesOptions() {

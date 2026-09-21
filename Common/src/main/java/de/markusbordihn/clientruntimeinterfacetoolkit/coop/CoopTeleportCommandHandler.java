@@ -21,7 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -49,16 +49,11 @@ public final class CoopTeleportCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    CoopTeleportRequest request;
-    try {
-      request =
-          new CoopTeleportRequest(
-              CoopParams.requiredNumber(params, PARAM_X),
-              CoopParams.requiredNumber(params, PARAM_Y),
-              CoopParams.requiredNumber(params, PARAM_Z));
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    CoopTeleportRequest request =
+        new CoopTeleportRequest(
+            Parameters.requiredNumber(params, PARAM_X),
+            Parameters.requiredNumber(params, PARAM_Y),
+            Parameters.requiredNumber(params, PARAM_Z));
 
     return this.coopCommandService.applied(request);
   }

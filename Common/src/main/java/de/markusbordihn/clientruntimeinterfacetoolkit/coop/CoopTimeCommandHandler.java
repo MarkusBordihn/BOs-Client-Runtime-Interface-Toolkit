@@ -21,7 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -47,12 +47,8 @@ public final class CoopTimeCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    CoopTimeRequest request;
-    try {
-      request = new CoopTimeRequest(CoopParams.requiredLong(params, PARAM_DAY_TIME));
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    CoopTimeRequest request =
+        new CoopTimeRequest(Parameters.requiredWholeNumber(params, PARAM_DAY_TIME));
 
     return this.coopCommandService.applied(request);
   }

@@ -517,7 +517,7 @@ public final class ApiSources {
   }
 
   private static boolean isRequired(JsonObject field) {
-    return field.has("required") && field.get("required").getAsBoolean();
+    return !field.has("optional") || !field.get("optional").getAsBoolean();
   }
 
   private static boolean isOptional(JsonObject field) {

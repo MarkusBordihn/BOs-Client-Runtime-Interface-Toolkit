@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
@@ -42,7 +43,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.InvalidMessageException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;

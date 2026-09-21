@@ -19,10 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.render;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -46,65 +46,14 @@ public final class RenderProfileCommandHandler implements CommandHandler {
         Objects.requireNonNull(renderProfileService, "renderProfileService");
   }
 
-  private static String text(JsonObject params, String name) {
-    JsonElement value = params.get(name);
-    if (value == null || value.isJsonNull()) {
-      return null;
-    }
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a string.");
-    }
-
-    return value.getAsString();
-  }
-
-  private static RenderProfilePreset preset(JsonObject params) {
-    String wireName = text(params, PARAM_PRESET);
-    if (wireName == null) {
-      return RenderProfilePreset.DETERMINISTIC;
-    }
-    RenderProfilePreset preset = RenderProfilePreset.fromWireName(wireName);
-    if (preset == null) {
-      throw new IllegalArgumentException(
-          "Parameter " + PARAM_PRESET + " must name a known preset but was " + wireName + ".");
-    }
-
-    return preset;
-  }
-
-  private static WeatherKind weather(JsonObject params) {
-    String wireName = text(params, PARAM_WEATHER);
-    if (wireName == null) {
-      return null;
-    }
-    WeatherKind weather = WeatherKind.fromWireName(wireName);
-    if (weather == null) {
-      throw new IllegalArgumentException(
-          "Parameter " + PARAM_WEATHER + " must name a known weather but was " + wireName + ".");
-    }
-
-    return weather;
-  }
-
-  private static Long dayTime(JsonObject params) {
-    JsonElement value = params.get(PARAM_DAY_TIME);
-    if (value == null || value.isJsonNull()) {
-      return null;
-    }
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new IllegalArgumentException("Parameter " + PARAM_DAY_TIME + " must be a number.");
-    }
-
-    return value.getAsLong();
-  }
-
   private static RenderProfile profileOf(JsonObject params) {
-    RenderProfilePreset preset = preset(params);
-    Long dayTime = dayTime(params);
-    WeatherKind weather = weather(params);
+    RenderProfilePreset preset =
+        Parameters.optionalEnum(params, PARAM_PRESET, RenderProfilePreset.DETERMINISTIC);
+    Long dayTime = Parameters.boxedWholeNumber(params, PARAM_DAY_TIME);
+    WeatherKind weather = Parameters.boxedEnum(params, PARAM_WEATHER, WeatherKind.class);
     if (preset == RenderProfilePreset.VANILLA) {
       if (dayTime != null || weather != null) {
-        throw new IllegalArgumentException(
+        throw new InvalidParameterException(
             "Parameter "
                 + PARAM_PRESET
                 + " vanilla puts every value back and takes no "
@@ -117,15 +66,18 @@ public final class RenderProfileCommandHandler implements CommandHandler {
       return RenderProfile.VANILLA;
     }
 
-    RenderProfile profile = RenderProfile.DETERMINISTIC;
-    if (dayTime != null) {
-      profile = profile.withDayTime(dayTime);
-    }
-    if (weather != null) {
-      profile = profile.withWeather(weather);
-    }
+    return InvalidParameterException.rejecting(
+        () -> {
+          RenderProfile profile = RenderProfile.DETERMINISTIC;
+          if (dayTime != null) {
+            profile = profile.withDayTime(dayTime);
+          }
+          if (weather != null) {
+            profile = profile.withWeather(weather);
+          }
 
-    return profile;
+          return profile;
+        });
   }
 
   @Override
@@ -135,12 +87,7 @@ public final class RenderProfileCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    RenderProfile profile;
-    try {
-      profile = profileOf(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    RenderProfile profile = profileOf(params);
 
     return this.renderProfileService.request(context.session().id(), profile);
   }

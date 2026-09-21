@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 
@@ -29,7 +30,7 @@ public final class FrameCropper {
   public static CapturedFrame crop(
       CapturedFrame frame, CropRegion crop, int spaceWidth, int spaceHeight) {
     if (!crop.fitsInside(spaceWidth, spaceHeight)) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "A crop of "
               + crop.describe()
               + " leaves the "

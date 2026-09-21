@@ -31,9 +31,9 @@ public final class DiagnosticsCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "diagnostics.get";
 
-  private final DiagnosticsHandler diagnosticsHandler;
+  private final DiagnosticsService diagnosticsHandler;
 
-  public DiagnosticsCommandHandler(DiagnosticsHandler diagnosticsHandler) {
+  public DiagnosticsCommandHandler(DiagnosticsService diagnosticsHandler) {
     this.diagnosticsHandler = Objects.requireNonNull(diagnosticsHandler, "diagnosticsHandler");
   }
 

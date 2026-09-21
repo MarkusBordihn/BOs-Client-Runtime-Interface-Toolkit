@@ -37,7 +37,7 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 
-public final class DiagnosticsHandler {
+public final class DiagnosticsService {
 
   private static final int P50 = 50;
   private static final int P99 = 99;
@@ -49,7 +49,7 @@ public final class DiagnosticsHandler {
   private final Optional<ActionRuntime> actionRuntime;
   private final Clock clock;
 
-  public DiagnosticsHandler(
+  public DiagnosticsService(
       Metrics metrics,
       RuntimeStateService runtimeStateService,
       ClientTaskExecutor clientTaskExecutor,
@@ -64,7 +64,7 @@ public final class DiagnosticsHandler {
         Clock.systemUTC());
   }
 
-  public DiagnosticsHandler(
+  public DiagnosticsService(
       Metrics metrics,
       RuntimeStateService runtimeStateService,
       ClientTaskExecutor clientTaskExecutor,

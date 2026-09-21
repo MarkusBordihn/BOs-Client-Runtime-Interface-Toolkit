@@ -19,12 +19,12 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.BrowserAccessNotice;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayBanner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.BrowserAccessNotice;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;

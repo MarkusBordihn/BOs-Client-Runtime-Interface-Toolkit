@@ -21,7 +21,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -47,12 +46,7 @@ public final class EventUnsubscribeCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    Set<EventName> events;
-    try {
-      events = EventSelectionParser.parse(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    Set<EventName> events = EventSelectionParser.parse(params);
 
     return CommandResult.ok(
         EventResponses.unsubscribed(this.eventDispatcher.unsubscribe(context.session(), events)));

@@ -19,10 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.gui;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -45,36 +44,6 @@ public final class GuiStateCommandHandler implements CommandHandler {
         Objects.requireNonNull(guiInspectionService, "guiInspectionService");
   }
 
-  private static boolean bool(JsonObject params, String name) {
-    JsonElement value = params.get(name);
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a boolean.");
-    }
-
-    return value.getAsBoolean();
-  }
-
-  private static int bounded(JsonObject params, String name, int maximum) {
-    JsonElement value = params.get(name);
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a number.");
-    }
-
-    int requested = value.getAsInt();
-    if (requested < 1 || requested > maximum) {
-      throw new IllegalArgumentException(
-          "Parameter "
-              + name
-              + " must be between 1 and "
-              + maximum
-              + " but was "
-              + requested
-              + ".");
-    }
-
-    return requested;
-  }
-
   @Override
   public Capability capability() {
     return ToolkitCapability.STATE_GUI.capability();
@@ -82,32 +51,23 @@ public final class GuiStateCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    GuiQuery query;
-    try {
-      query = this.parse(params);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    GuiQuery query = this.parse(params);
 
     return this.guiInspectionService.request(query);
   }
 
   private GuiQuery parse(JsonObject params) {
     GuiQuery query = this.guiInspectionService.defaultQuery();
-    if (params.has(PARAM_INCLUDE_INVISIBLE)) {
-      query = query.withIncludeInvisible(bool(params, PARAM_INCLUDE_INVISIBLE));
-    }
-    if (params.has(PARAM_MAX_DEPTH)) {
-      query =
-          query.withMaxDepth(
-              bounded(params, PARAM_MAX_DEPTH, this.guiInspectionService.maxDepth()));
-    }
-    if (params.has(PARAM_MAX_WIDGETS)) {
-      query =
-          query.withMaxWidgets(
-              bounded(params, PARAM_MAX_WIDGETS, this.guiInspectionService.maxWidgets()));
-    }
 
-    return query;
+    return new GuiQuery(
+        Parameters.optionalFlag(params, PARAM_INCLUDE_INVISIBLE, query.includeInvisible()),
+        Parameters.optionalBoundedInt(
+            params, PARAM_MAX_DEPTH, query.maxDepth(), 1, this.guiInspectionService.maxDepth()),
+        Parameters.optionalBoundedInt(
+            params,
+            PARAM_MAX_WIDGETS,
+            query.maxWidgets(),
+            1,
+            this.guiInspectionService.maxWidgets()));
   }
 }

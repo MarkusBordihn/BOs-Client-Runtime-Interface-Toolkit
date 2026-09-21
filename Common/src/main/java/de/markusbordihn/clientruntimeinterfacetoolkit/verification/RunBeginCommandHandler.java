@@ -21,8 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandParams;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -50,16 +49,10 @@ public final class RunBeginCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    String name;
-    List<String> tags;
-    try {
-      name = CommandParams.requiredText(params, PARAM_NAME, RunService.MAXIMUM_NAME_LENGTH);
-      tags =
-          CommandParams.optionalTexts(
-              params, PARAM_TAGS, RunService.MAXIMUM_TAGS, RunService.MAXIMUM_NAME_LENGTH);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    String name = Parameters.requiredText(params, PARAM_NAME, RunService.MAXIMUM_NAME_LENGTH);
+    List<String> tags =
+        Parameters.optionalTexts(
+            params, PARAM_TAGS, RunService.MAXIMUM_TAGS, RunService.MAXIMUM_NAME_LENGTH);
 
     return this.runService.begin(context, name, tags);
   }

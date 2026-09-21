@@ -21,7 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandParams;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -55,12 +55,7 @@ public final class RecordingMarkerCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    String label;
-    try {
-      label = CommandParams.requiredText(params, PARAM_LABEL, MAXIMUM_LABEL_LENGTH);
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    String label = Parameters.requiredText(params, PARAM_LABEL, MAXIMUM_LABEL_LENGTH);
 
     if (!this.recordingRegistry.isRecording()) {
       return CommandResult.failed(

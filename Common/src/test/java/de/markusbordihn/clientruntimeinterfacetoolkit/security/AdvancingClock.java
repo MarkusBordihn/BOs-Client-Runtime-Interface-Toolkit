@@ -25,13 +25,13 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
-final class AdvancingClock extends Clock {
+public final class AdvancingClock extends Clock {
 
   private static final Instant START = Instant.parse("2026-01-01T12:00:00Z");
 
   private Instant moment = START;
 
-  void advance(Duration amount) {
+  public void advance(Duration amount) {
     this.moment = this.moment.plus(amount);
   }
 

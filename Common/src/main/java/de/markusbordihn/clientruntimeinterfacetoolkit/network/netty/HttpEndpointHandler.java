@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
@@ -29,7 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileReader;
@@ -57,7 +58,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
-  private final StatusHandler statusHandler;
+  private final StatusService statusHandler;
   private final ContractCatalog contractCatalog;
   private final AuthenticationHandler authenticationHandler;
   private final EvidenceFileReader evidenceFileReader;
@@ -66,7 +67,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
   private final Metrics metrics;
 
   public HttpEndpointHandler(
-      StatusHandler statusHandler,
+      StatusService statusHandler,
       ContractCatalog contractCatalog,
       AuthenticationHandler authenticationHandler,
       EvidenceFileReader evidenceFileReader,
@@ -173,7 +174,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
     JsonObject contract;
     try {
       contract = this.contractCatalog.document(requestedCapability(uri));
-    } catch (IllegalArgumentException e) {
+    } catch (InvalidParameterException e) {
       HttpResponses.sendError(context, ApiError.invalidParams(e.getMessage()));
       return ApiErrorCode.INVALID_PARAMS;
     }

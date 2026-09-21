@@ -29,7 +29,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContex
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginFormat;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import java.util.Objects;
 
 public final class BrowserRevokeCommandHandler implements CommandHandler {

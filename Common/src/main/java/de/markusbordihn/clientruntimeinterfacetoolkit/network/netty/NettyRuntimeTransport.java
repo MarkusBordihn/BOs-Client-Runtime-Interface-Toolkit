@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.network.netty;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
@@ -27,10 +28,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.SessionRegistry;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.LoopbackHostPolicy;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileReader;
@@ -68,7 +68,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
   private final ToolkitConfig config;
   private final AuthenticationHandler authenticationHandler;
   private final CommandDispatcher commandDispatcher;
-  private final StatusHandler statusHandler;
+  private final StatusService statusHandler;
   private final ContractCatalog contractCatalog;
   private final OriginGrantService grantService;
   private final OriginPolicy originPolicy;
@@ -86,7 +86,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
       ToolkitConfig config,
       AuthenticationHandler authenticationHandler,
       CommandDispatcher commandDispatcher,
-      StatusHandler statusHandler,
+      StatusService statusHandler,
       ContractCatalog contractCatalog,
       OriginGrantService grantService,
       EvidenceFileReader evidenceFileReader,

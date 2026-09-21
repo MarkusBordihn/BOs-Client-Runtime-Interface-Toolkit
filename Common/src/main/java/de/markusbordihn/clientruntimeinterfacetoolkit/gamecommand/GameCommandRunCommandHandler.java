@@ -19,10 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -30,7 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import java.util.Objects;
 
-public final class GameCommandRunHandler implements CommandHandler {
+public final class GameCommandRunCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "command.run";
 
@@ -38,17 +38,8 @@ public final class GameCommandRunHandler implements CommandHandler {
 
   private final GameCommandService gameCommandService;
 
-  public GameCommandRunHandler(GameCommandService gameCommandService) {
+  public GameCommandRunCommandHandler(GameCommandService gameCommandService) {
     this.gameCommandService = Objects.requireNonNull(gameCommandService, "gameCommandService");
-  }
-
-  private static String string(JsonObject params, String name) {
-    JsonElement value = params.get(name);
-    if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a string.");
-    }
-
-    return value.getAsString();
   }
 
   @Override
@@ -58,12 +49,9 @@ public final class GameCommandRunHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    GameCommandRequest request;
-    try {
-      request = GameCommandRequest.of(string(params, PARAM_COMMAND));
-    } catch (IllegalArgumentException e) {
-      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
-    }
+    String command = Parameters.requiredString(params, PARAM_COMMAND);
+    GameCommandRequest request =
+        InvalidParameterException.rejecting(() -> GameCommandRequest.of(command));
 
     return this.gameCommandService.request(context, request);
   }

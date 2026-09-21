@@ -245,6 +245,13 @@ class RunServiceTest {
   }
 
   @Test
+  @DisplayName("The failure sources naming a command stay spelled like that command")
+  void failureSourcesNamingACommandStaySpelledLikeThatCommand() {
+    Assertions.assertEquals(AssertStateCommandHandler.COMMAND, RunFailure.SOURCE_ASSERTION);
+    Assertions.assertEquals(RunEndCommandHandler.COMMAND, RunFailure.SOURCE_RUN_END);
+  }
+
+  @Test
   @DisplayName("Recording an action, a failure or a tick without an active run changes nothing")
   void recordingWithoutAnActiveRunChangesNothing() {
     this.runService.recordAction(SESSION_ID, "r1", "gui.click", RecordedAction.OUTCOME_OK);

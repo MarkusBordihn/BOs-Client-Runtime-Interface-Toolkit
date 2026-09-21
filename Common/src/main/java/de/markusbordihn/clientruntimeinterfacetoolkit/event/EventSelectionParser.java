@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.event;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
@@ -54,7 +55,7 @@ public final class EventSelectionParser {
       return new JsonArray();
     }
     if (!value.isJsonArray()) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter " + parameter + " must be an array of " + WireNamed.wireNames(type) + ".");
     }
 
@@ -70,7 +71,7 @@ public final class EventSelectionParser {
       }
     }
 
-    throw new IllegalArgumentException(
+    throw new InvalidParameterException(
         "Parameter " + parameter + " must only contain " + WireNamed.wireNames(type) + ".");
   }
 }

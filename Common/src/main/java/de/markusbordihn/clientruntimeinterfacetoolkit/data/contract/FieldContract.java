@@ -32,7 +32,8 @@ public record FieldContract(
     ShapeName shape,
     boolean required,
     boolean nullable,
-    List<String> allowedValues) {
+    List<String> allowedValues,
+    String notes) {
 
   public FieldContract {
     Objects.requireNonNull(type, "type");
@@ -40,7 +41,7 @@ public record FieldContract(
   }
 
   public static FieldContract of(ValueType type) {
-    return new FieldContract(null, type, null, null, true, false, List.of());
+    return new FieldContract(null, type, null, null, true, false, List.of(), null);
   }
 
   public static FieldContract of(String name, ValueType type) {
@@ -59,7 +60,8 @@ public record FieldContract(
         Objects.requireNonNull(shape, "shape"),
         true,
         false,
-        List.of());
+        List.of(),
+        null);
   }
 
   public static FieldContract object(String name, ShapeName shape) {
@@ -78,7 +80,8 @@ public record FieldContract(
         null,
         true,
         false,
-        List.of());
+        List.of(),
+        null);
   }
 
   public static FieldContract array(String name, ValueType itemType) {
@@ -97,7 +100,8 @@ public record FieldContract(
         Objects.requireNonNull(shape, "shape"),
         true,
         false,
-        List.of());
+        List.of(),
+        null);
   }
 
   public static FieldContract arrayOf(String name, ShapeName shape) {
@@ -112,17 +116,44 @@ public record FieldContract(
         this.shape,
         this.required,
         this.nullable,
-        this.allowedValues);
+        this.allowedValues,
+        this.notes);
   }
 
   public FieldContract optional() {
     return new FieldContract(
-        this.name, this.type, this.itemType, this.shape, false, this.nullable, this.allowedValues);
+        this.name,
+        this.type,
+        this.itemType,
+        this.shape,
+        false,
+        this.nullable,
+        this.allowedValues,
+        this.notes);
   }
 
   public FieldContract orNull() {
     return new FieldContract(
-        this.name, this.type, this.itemType, this.shape, this.required, true, this.allowedValues);
+        this.name,
+        this.type,
+        this.itemType,
+        this.shape,
+        this.required,
+        true,
+        this.allowedValues,
+        this.notes);
+  }
+
+  public FieldContract noting(String notes) {
+    return new FieldContract(
+        this.name,
+        this.type,
+        this.itemType,
+        this.shape,
+        this.required,
+        this.nullable,
+        this.allowedValues,
+        Objects.requireNonNull(notes, "notes"));
   }
 
   public FieldContract allowing(String... values) {
@@ -133,7 +164,8 @@ public record FieldContract(
         this.shape,
         this.required,
         this.nullable,
-        List.of(values));
+        List.of(values),
+        this.notes);
   }
 
   public <E extends Enum<E> & WireNamed> FieldContract allowing(Class<E> enumType) {

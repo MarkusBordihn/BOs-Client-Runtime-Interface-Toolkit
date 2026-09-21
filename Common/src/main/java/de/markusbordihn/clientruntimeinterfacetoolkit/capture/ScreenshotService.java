@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
@@ -31,7 +32,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotReq
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImageField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
@@ -39,7 +39,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.io.IOException;
-import java.util.Base64;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -193,24 +192,6 @@ public final class ScreenshotService {
         FrameScaler.heightForWidth(frame.width(), frame.height(), frame.width() / 2));
   }
 
-  private static CommandResult completeBase64(JsonObject result, byte[] imageBytes) {
-    String encoded = Base64.getEncoder().encodeToString(imageBytes);
-    if (encoded.length() > ToolkitConfig.MAX_TEXT_FRAME_BYTES) {
-      return CommandResult.failed(
-          ApiError.payloadTooLarge(
-              "The base64 image is "
-                  + encoded.length()
-                  + " bytes and exceeds the text frame limit of "
-                  + ToolkitConfig.MAX_TEXT_FRAME_BYTES
-                  + " bytes, retry with transfer=binary or a smaller maxWidth."));
-    }
-
-    result
-        .getAsJsonObject(CaptureResponses.IMAGE)
-        .addProperty(CaptureImageField.BASE64.wireName(), encoded);
-    return CommandResult.ok(result);
-  }
-
   public CommandResult request(CommandContext context, ScreenshotRequest request) {
     if (this.frameSource == null) {
       return CommandResult.failed(
@@ -298,7 +279,7 @@ public final class ScreenshotService {
     CapturedFrame source;
     try {
       source = cropped(request, frame);
-    } catch (IllegalArgumentException e) {
+    } catch (InvalidParameterException e) {
       return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
     }
 
@@ -338,7 +319,7 @@ public final class ScreenshotService {
             imageBytes.length);
 
     if (request.transfer() == ImageTransfer.BASE64) {
-      return completeBase64(result, imageBytes);
+      return CaptureResponses.base64(result, imageBytes);
     }
 
     if (request.transfer() == ImageTransfer.FILE) {
@@ -369,32 +350,17 @@ public final class ScreenshotService {
       return CommandResult.failed(ApiError.internal());
     }
 
-    JsonObject image = result.getAsJsonObject(CaptureResponses.IMAGE);
-    image.addProperty(CaptureImageField.PATH.wireName(), file.gameDirectoryPath());
-    image.addProperty(CaptureImageField.URL.wireName(), file.url());
-    return CommandResult.ok(result);
+    return CaptureResponses.file(result, file);
   }
 
   private CommandResult completeBinary(
       CommandContext context, JsonObject result, EncodedImage encoded) {
-    byte[] imageBytes = encoded.imageBytes();
-    if (imageBytes.length > this.maxBinaryFrameBytes) {
-      return CommandResult.failed(
-          ApiError.payloadTooLarge(
-              "The encoded image is "
-                  + imageBytes.length
-                  + " bytes and exceeds the binary frame limit of "
-                  + this.maxBinaryFrameBytes
-                  + " bytes, retry with a smaller maxWidth."));
+    int byteCount = encoded.imageBytes().length;
+    if (byteCount > this.maxBinaryFrameBytes) {
+      return CaptureResponses.tooLargeForBinaryFrame(byteCount, this.maxBinaryFrameBytes);
     }
 
-    String frameId = Long.toString(this.frameSequence.incrementAndGet());
-    result
-        .getAsJsonObject(CaptureResponses.IMAGE)
-        .addProperty(CaptureImageField.FRAME_ID.wireName(), frameId);
-    return CommandResult.okWithBinaryFrame(
-        result,
-        BinaryFrameWriter.frame(
-            frameId, context.requestId(), encoded.resolvedFormat(), imageBytes));
+    return CaptureResponses.binaryFrame(
+        result, Long.toString(this.frameSequence.incrementAndGet()), context.requestId(), encoded);
   }
 }

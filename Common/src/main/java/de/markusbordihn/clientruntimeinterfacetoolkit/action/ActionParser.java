@@ -21,6 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
@@ -66,7 +68,7 @@ public final class ActionParser {
     boolean hasKey = !isAbsent(params, ActionParam.KEY);
     boolean hasBinding = !isAbsent(params, ActionParam.BINDING);
     if (hasKey == hasBinding) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Exactly one of the parameters "
               + ActionParam.KEY
               + " or "
@@ -97,7 +99,7 @@ public final class ActionParser {
   public static ClientAction textInput(JsonObject params) {
     String text = withoutControlCharacters(requiredString(params, ActionParam.TEXT));
     if (text.codePointCount(0, text.length()) > TextInputAction.MAX_CODE_POINTS) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter text must not exceed "
               + TextInputAction.MAX_CODE_POINTS
               + " characters but was longer.");
@@ -125,7 +127,7 @@ public final class ActionParser {
     Double x = boxedDouble(params, ActionParam.X);
     Double y = boxedDouble(params, ActionParam.Y);
     if ((x == null) != (y == null)) {
-      throw new IllegalArgumentException("Parameters x and y must be given together.");
+      throw new InvalidParameterException("Parameters x and y must be given together.");
     }
 
     return new MouseButtonAction(
@@ -149,7 +151,7 @@ public final class ActionParser {
     if (!isAbsent(params, ActionParam.MODE)
         || !isAbsent(params, ActionParam.YAW)
         || !isAbsent(params, ActionParam.PITCH)) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter "
               + ActionParam.LOOK_AT
               + " must not be combined with "
@@ -168,7 +170,7 @@ public final class ActionParser {
   private static BlockPositionSnapshot blockPosition(JsonObject params, ActionParam name) {
     JsonElement value = params.get(name.wireName());
     if (!value.isJsonObject()) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter " + name + " must be an object with x, y and z.");
     }
     JsonObject position = value.getAsJsonObject();
@@ -217,7 +219,7 @@ public final class ActionParser {
     }
     String screen = requiredString(params, ActionParam.EXPECT_SCREEN).trim();
     if (screen.isEmpty()) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter "
               + ActionParam.EXPECT_SCREEN
               + " must name a screen or "
@@ -235,7 +237,7 @@ public final class ActionParser {
   public static ClientAction guiType(JsonObject params) {
     String text = withoutControlCharacters(optionalString(params, ActionParam.TEXT));
     if (text.codePointCount(0, text.length()) > TextInputAction.MAX_CODE_POINTS) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter text must not exceed "
               + TextInputAction.MAX_CODE_POINTS
               + " characters but was longer.");
@@ -258,7 +260,7 @@ public final class ActionParser {
       return widgetTarget(params);
     }
     if (!identifyingTargets(params).isEmpty() || !isAbsent(params, ActionParam.TEXT)) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter "
               + ActionParam.TARGET
               + " must not be combined with "
@@ -274,7 +276,7 @@ public final class ActionParser {
       return editBoxTarget(params);
     }
     if (!identifyingTargets(params).isEmpty()) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter "
               + ActionParam.TARGET
               + " must not be combined with "
@@ -288,7 +290,8 @@ public final class ActionParser {
   private static JsonObject targetObject(JsonObject params) {
     JsonElement value = params.get(ActionParam.TARGET.wireName());
     if (!value.isJsonObject()) {
-      throw new IllegalArgumentException("Parameter " + ActionParam.TARGET + " must be an object.");
+      throw new InvalidParameterException(
+          "Parameter " + ActionParam.TARGET + " must be an object.");
     }
 
     return value.getAsJsonObject();
@@ -301,11 +304,11 @@ public final class ActionParser {
           new WidgetTarget.ByText(requiredString(params, ActionParam.TEXT), targetIndex(params)));
     }
     if (targets.isEmpty()) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "One of the parameters " + WIDGET_TARGET_PARAMETERS + " is required.");
     }
     if (targets.size() > 1) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Only one of the parameters " + WIDGET_TARGET_PARAMETERS + " is allowed.");
     }
 
@@ -315,7 +318,7 @@ public final class ActionParser {
   private static WidgetTarget editBoxTarget(JsonObject params) {
     List<WidgetTarget> targets = identifyingTargets(params);
     if (targets.size() > 1) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Only one of the parameters " + EDIT_BOX_TARGET_PARAMETERS + " is allowed.");
     }
 
@@ -329,7 +332,7 @@ public final class ActionParser {
       return target;
     }
 
-    throw new IllegalArgumentException(
+    throw new InvalidParameterException(
         "Parameter "
             + ActionParam.INDEX
             + " is only allowed together with "
@@ -373,32 +376,12 @@ public final class ActionParser {
   }
 
   private static String optionalString(JsonObject params, ActionParam name) {
-    if (isAbsent(params, name)) {
-      return "";
-    }
-
-    return requiredString(params, name);
+    return Parameters.optionalString(params, name.wireName(), "");
   }
 
   private static <E extends Enum<E> & WireNamed> E enumParam(
       JsonObject params, ActionParam name, E defaultValue) {
-    if (isAbsent(params, name)) {
-      return defaultValue;
-    }
-    String wireName = requiredString(params, name);
-    E value = WireNamed.fromWireName(defaultValue.getDeclaringClass(), wireName);
-    if (value == null) {
-      throw new IllegalArgumentException(
-          "Parameter "
-              + name
-              + " must be one of "
-              + WireNamed.wireNames(defaultValue.getDeclaringClass())
-              + " but was "
-              + wireName
-              + ".");
-    }
-
-    return value;
+    return Parameters.optionalEnum(params, name.wireName(), defaultValue);
   }
 
   private static List<KeyModifier> modifiers(JsonObject params) {
@@ -407,16 +390,16 @@ public final class ActionParser {
     }
     JsonElement value = params.get(ActionParam.MODIFIERS.wireName());
     if (!value.isJsonArray()) {
-      throw new IllegalArgumentException("Parameter modifiers must be an array of strings.");
+      throw new InvalidParameterException("Parameter modifiers must be an array of strings.");
     }
     List<KeyModifier> modifiers = new ArrayList<>();
     for (JsonElement element : value.getAsJsonArray()) {
       if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
-        throw new IllegalArgumentException("Parameter modifiers must be an array of strings.");
+        throw new InvalidParameterException("Parameter modifiers must be an array of strings.");
       }
       KeyModifier modifier = KeyModifier.fromWireName(element.getAsString());
       if (modifier == null) {
-        throw new IllegalArgumentException(
+        throw new InvalidParameterException(
             "Parameter modifiers must only contain "
                 + WireNamed.wireNames(KeyModifier.class)
                 + " but was "
@@ -434,7 +417,7 @@ public final class ActionParser {
       return 0;
     }
     if (!allowed) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter holdTicks is only valid together with a press action.");
     }
 
@@ -461,111 +444,39 @@ public final class ActionParser {
       return requiredDouble(params, alternateName);
     }
 
-    throw new IllegalArgumentException("Parameter " + name + " is required.");
+    throw new InvalidParameterException("Parameter " + name + " is required.");
   }
 
   private static String requiredString(JsonObject params, ActionParam name) {
-    if (isAbsent(params, name)) {
-      throw new IllegalArgumentException("Parameter " + name + " is required.");
-    }
-    JsonElement value = params.get(name.wireName());
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a string.");
-    }
-
-    return value.getAsString();
+    return Parameters.requiredString(params, name.wireName());
   }
 
   private static double requiredDouble(JsonObject params, ActionParam name) {
-    if (isAbsent(params, name)) {
-      throw new IllegalArgumentException("Parameter " + name + " is required.");
-    }
-
-    return number(params, name);
+    return Parameters.requiredNumber(params, name.wireName());
   }
 
   private static double optionalDouble(JsonObject params, ActionParam name) {
-    if (isAbsent(params, name)) {
-      return 0.0d;
-    }
-
-    return number(params, name);
+    return Parameters.optionalNumber(params, name.wireName(), 0.0d);
   }
 
   private static Double boxedDouble(JsonObject params, ActionParam name) {
-    if (isAbsent(params, name)) {
-      return null;
-    }
-
-    return number(params, name);
-  }
-
-  private static double number(JsonObject params, ActionParam name) {
-    JsonElement value = params.get(name.wireName());
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a number.");
-    }
-    double number = value.getAsDouble();
-    if (!Double.isFinite(number)) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a finite number.");
-    }
-
-    return number;
+    return Parameters.boxedNumber(params, name.wireName());
   }
 
   private static boolean optionalBoolean(JsonObject params, ActionParam name) {
-    if (isAbsent(params, name)) {
-      return false;
-    }
-    JsonElement value = params.get(name.wireName());
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a boolean.");
-    }
-
-    return value.getAsBoolean();
+    return Parameters.optionalFlag(params, name.wireName(), false);
   }
 
   private static int boundedInt(JsonObject params, ActionParam name, int minimum, int maximum) {
-    if (isAbsent(params, name)) {
-      throw new IllegalArgumentException("Parameter " + name + " is required.");
-    }
-
-    return checkedInt(params, name, minimum, maximum);
+    return Parameters.requiredBoundedInt(params, name.wireName(), minimum, maximum);
   }
 
   private static int optionalBoundedInt(
       JsonObject params, ActionParam name, int defaultValue, int minimum, int maximum) {
-    if (isAbsent(params, name)) {
-      return defaultValue;
-    }
-
-    return checkedInt(params, name, minimum, maximum);
-  }
-
-  private static int checkedInt(JsonObject params, ActionParam name, int minimum, int maximum) {
-    JsonElement value = params.get(name.wireName());
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new IllegalArgumentException("Parameter " + name + " must be a number.");
-    }
-    int number = value.getAsInt();
-    if (number < minimum || number > maximum) {
-      throw new IllegalArgumentException(
-          "Parameter "
-              + name
-              + " must be between "
-              + minimum
-              + " and "
-              + maximum
-              + " but was "
-              + number
-              + ".");
-    }
-
-    return number;
+    return Parameters.optionalBoundedInt(params, name.wireName(), defaultValue, minimum, maximum);
   }
 
   private static boolean isAbsent(JsonObject params, ActionParam name) {
-    String wireName = name.wireName();
-    return !params.has(wireName) || params.get(wireName).isJsonNull();
+    return Parameters.isAbsent(params, name.wireName());
   }
 }

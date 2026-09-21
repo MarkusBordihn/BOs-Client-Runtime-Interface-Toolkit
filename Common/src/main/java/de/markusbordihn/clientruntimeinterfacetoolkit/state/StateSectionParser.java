@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import java.util.EnumSet;
@@ -35,7 +36,7 @@ public final class StateSectionParser {
   public static Set<StateSection> parse(JsonObject params) {
     JsonElement value = params.get(PARAM_INCLUDE);
     if (value == null || !value.isJsonArray() || value.getAsJsonArray().isEmpty()) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Parameter "
               + PARAM_INCLUDE
               + " must be an array with at least one of "
@@ -68,7 +69,7 @@ public final class StateSectionParser {
       }
     }
 
-    throw new IllegalArgumentException(
+    throw new InvalidParameterException(
         "Parameter "
             + PARAM_INCLUDE
             + " must only contain "

@@ -34,15 +34,15 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-class DiagnosticsHandlerTest {
+class DiagnosticsServiceTest {
 
   private static final List<String> SECTIONS =
       List.of("uptimeMillis", "snapshot", "requests", "executor", "actions", "events", "sessions");
 
   private final ToolkitServices services =
       ToolkitServices.create(ToolkitConfig.DEFAULT, CaptureFixtures::frame);
-  private final DiagnosticsHandler handler =
-      new DiagnosticsHandler(
+  private final DiagnosticsService handler =
+      new DiagnosticsService(
           this.services.metrics(),
           this.services.runtimeStateService(),
           this.services.clientTaskExecutor(),
