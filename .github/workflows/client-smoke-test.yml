@@ -43,21 +43,22 @@ jobs:
 
       # The smoke test starts the client through a detached Gradle build, which inherits DISPLAY
       # from this step, so wrapping the outer build is enough.
-      - name: Run client smoke and scenario tests on Fabric and Forge
+      - name: Run client smoke, scenario and input tests on Fabric and Forge
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: >
           xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew --console=plain
           -Pclientruntime.captureCostBudgetNanos=400000 allClientTests
 
-      - name: Upload client logs
+      # Every client run copies its readable evidence into .client_runtime_interface_toolkit, so the
+      # run directories themselves never have to be uploaded.
+      - name: Upload run artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: client-smoke-test-logs
+          name: client-test-run-artifacts
           path: |
-            Fabric/run/clienttest/logs/
-            Forge/run/clienttest/logs/
-            Fabric/build/client*.log
-            Forge/build/client*.log
+            .client_runtime_interface_toolkit/
+            Fabric/run/clienttest/crash-reports/
+            Forge/run/clienttest/crash-reports/
           if-no-files-found: warn

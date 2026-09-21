@@ -29,3 +29,11 @@ jobs:
 
       - name: Run GameTests (Forge)
         run: ./gradlew :Forge:runGameTestServer
+
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-game-test-run-artifacts
+          path: .client_runtime_interface_toolkit/
+          if-no-files-found: warn

@@ -364,6 +364,12 @@ public final class ApiSources {
       return;
     }
 
+    String continuationLine = indent + "    " + String.join(", ", parts) + close;
+    if (continuationLine.length() <= MAXIMUM_WIDTH) {
+      text.append(indent).append(open).append('\n').append(continuationLine);
+      return;
+    }
+
     text.append(indent).append(open).append('\n');
     for (int index = 0; index < parts.size(); index++) {
       boolean last = index + 1 == parts.size();

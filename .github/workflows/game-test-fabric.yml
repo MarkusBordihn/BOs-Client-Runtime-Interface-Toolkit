@@ -29,3 +29,11 @@ jobs:
 
       - name: Run GameTests (Fabric)
         run: ./gradlew :Fabric:runGameTest
+
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabric-game-test-run-artifacts
+          path: .client_runtime_interface_toolkit/
+          if-no-files-found: warn
