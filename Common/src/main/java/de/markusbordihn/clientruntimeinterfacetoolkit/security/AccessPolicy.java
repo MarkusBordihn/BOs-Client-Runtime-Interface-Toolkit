@@ -50,7 +50,7 @@ public final class AccessPolicy {
               "This session may only read the client, so it cannot use " + capability.id() + "."));
     }
 
-    if (this.registry.find(capability.id()).filter(capability::equals).isEmpty()) {
+    if (!this.registry.isActive(capability)) {
       return Optional.of(ApiError.capabilityUnavailable(capability.id()));
     }
 

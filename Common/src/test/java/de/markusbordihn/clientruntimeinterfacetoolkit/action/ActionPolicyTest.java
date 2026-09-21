@@ -34,8 +34,9 @@ import org.junit.jupiter.api.Test;
 class ActionPolicyTest {
 
   private static final ClientAction ACTION = new TextInputAction("hi", false);
-  private static final ActionPolicy DENYING = new ActionPolicy(false);
-  private static final ActionPolicy ALLOWING = new ActionPolicy(true);
+  private static final ActionPolicy DENYING = new ActionPolicy(false, () -> false);
+  private static final ActionPolicy ALLOWING = new ActionPolicy(true, () -> false);
+  private static final ActionPolicy GRANTED = new ActionPolicy(false, () -> true);
 
   @Test
   @DisplayName("Allows synthetic input in the menu and in singleplayer")
@@ -56,6 +57,21 @@ class ActionPolicyTest {
   @DisplayName("Allows synthetic input on a multiplayer server once it is opted in")
   void allowsInputInMultiplayerWhenConfigured() {
     Assertions.assertTrue(ALLOWING.refusalFor(ACTION, ConnectionMode.MULTIPLAYER).isEmpty());
+  }
+
+  @Test
+  @DisplayName("Allows synthetic input on a multiplayer server that grants control")
+  void allowsInputInMultiplayerWhenGranted() {
+    Assertions.assertTrue(GRANTED.refusalFor(ACTION, ConnectionMode.MULTIPLAYER).isEmpty());
+  }
+
+  @Test
+  @DisplayName("Denies the chat screen on a multiplayer server that grants control")
+  void deniesTheChatScreenWhenGranted() {
+    Optional<ApiError> refusal =
+        GRANTED.refusalFor(ACTION, InputFixtures.chatScreen(ConnectionMode.MULTIPLAYER));
+
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, refusal.orElseThrow().code());
   }
 
   @Test

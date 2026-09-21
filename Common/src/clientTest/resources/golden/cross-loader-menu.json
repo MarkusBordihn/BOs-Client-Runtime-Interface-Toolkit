@@ -15,203 +15,232 @@
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "browser",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "camera.look",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "capture.screenshot",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "client.lifecycle",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "companion",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "contract",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "control.hotbar",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "control.player",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "control.release",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "diagnostics",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "events",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "gui.interact",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "input.key",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "input.mouse",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "input.text",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "recording",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "render.profile",
         "version": "1.0",
         "stability": "experimental",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "run",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "session",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.bundle",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.client",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.gui",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.hotbar.self",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.inventory.self",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.player.self.basic",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.profile.self",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "state.screen",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       },
       {
         "id": "wait",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",
-        "scope": "SELF"
+        "scope": "SELF",
+        "source": "client"
       }
     ],
     "limits": {
@@ -220,7 +249,15 @@
       "maxWaitTimeoutMillis": 0,
       "companionFeedMaxRatePerSecond": 0
     },
-    "grantedOrigins": []
+    "grantedOrigins": [],
+    "cooperation": {
+      "accepted": true,
+      "granted": false,
+      "grantId": "",
+      "grantNumber": 0,
+      "capabilities": [],
+      "revocationReason": ""
+    }
   },
   "state.player.get": {
     "id": "state.player.get",

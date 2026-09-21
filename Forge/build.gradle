@@ -59,6 +59,13 @@ minecraft {
       args '--username', 'guest_player'
     }
 
+    // The client tests overwrite options.txt, the toolkit properties and the world list of their
+    // run directory, so they never share one with a client started by hand.
+    clientTest {
+      parent minecraft.runs.client
+      workingDirectory project.file('run/clienttest')
+    }
+
     server {
       if (jetBrainsRuntime) {
         jvmArgs "-XX:+AllowEnhancedClassRedefinition"
@@ -166,8 +173,9 @@ processResources {
   from project(":Common").sourceSets.main.resources
 }
 
-ext.clientSmokeTestRunTask = 'runClient'
-ext.clientSmokeTestRunDirectory = file('run/client')
+ext.clientManualRunDirectory = file('run/client')
+ext.clientSmokeTestRunTask = 'runClientTest'
+ext.clientSmokeTestRunDirectory = file('run/clienttest')
 apply from: rootProject.file('gradle/client-smoke-test.gradle')
 
 jar {

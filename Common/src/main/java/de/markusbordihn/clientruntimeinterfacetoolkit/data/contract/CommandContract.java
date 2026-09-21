@@ -28,7 +28,8 @@ public record CommandContract(
     String summary,
     List<FieldContract> params,
     List<FieldContract> result,
-    List<ApiErrorCode> errors) {
+    List<ApiErrorCode> errors,
+    List<CommandAvailability> availability) {
 
   public CommandContract {
     Objects.requireNonNull(command, "command");
@@ -36,24 +37,31 @@ public record CommandContract(
     params = List.copyOf(params);
     result = List.copyOf(result);
     errors = List.copyOf(errors);
+    availability = List.copyOf(availability);
   }
 
   public static CommandContract of(String command, String summary) {
-    return new CommandContract(command, summary, List.of(), List.of(), List.of());
+    return new CommandContract(
+        command, summary, List.of(), List.of(), List.of(), List.of(CommandAvailability.ANY));
   }
 
   public CommandContract withParams(FieldContract... params) {
     return new CommandContract(
-        this.command, this.summary, List.of(params), this.result, this.errors);
+        this.command, this.summary, List.of(params), this.result, this.errors, this.availability);
   }
 
   public CommandContract withResult(FieldContract... result) {
     return new CommandContract(
-        this.command, this.summary, this.params, List.of(result), this.errors);
+        this.command, this.summary, this.params, List.of(result), this.errors, this.availability);
   }
 
   public CommandContract withErrors(ApiErrorCode... errors) {
     return new CommandContract(
-        this.command, this.summary, this.params, this.result, List.of(errors));
+        this.command, this.summary, this.params, this.result, List.of(errors), this.availability);
+  }
+
+  public CommandContract withAvailability(CommandAvailability... availability) {
+    return new CommandContract(
+        this.command, this.summary, this.params, this.result, this.errors, List.of(availability));
   }
 }

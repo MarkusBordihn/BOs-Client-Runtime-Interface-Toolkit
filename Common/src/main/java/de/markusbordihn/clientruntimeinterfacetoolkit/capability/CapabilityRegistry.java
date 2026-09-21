@@ -20,17 +20,22 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.capability;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 public final class CapabilityRegistry {
 
   private final Map<String, Capability> capabilities = new ConcurrentSkipListMap<>();
+  private final Set<String> grantedServerCapabilities = ConcurrentHashMap.newKeySet();
 
   public void register(Capability capability) {
     Capability previous = this.capabilities.putIfAbsent(capability.id(), capability);
@@ -43,8 +48,39 @@ public final class CapabilityRegistry {
     return Optional.ofNullable(this.capabilities.get(id));
   }
 
+  public List<String> grantServerCapabilities(Collection<String> ids) {
+    List<String> activated =
+        ids.stream()
+            .distinct()
+            .filter(
+                id ->
+                    this.find(id)
+                        .filter(capability -> capability.source() == CapabilitySource.SERVER)
+                        .isPresent())
+            .toList();
+    this.grantedServerCapabilities.clear();
+    this.grantedServerCapabilities.addAll(activated);
+
+    return activated;
+  }
+
+  public void revokeServerCapabilities() {
+    this.grantedServerCapabilities.clear();
+  }
+
+  public boolean isActive(Capability capability) {
+    Capability registered = this.capabilities.get(capability.id());
+    if (registered == null || !registered.equals(capability)) {
+      return false;
+    }
+
+    return registered.source() == CapabilitySource.CLIENT
+        || this.grantedServerCapabilities.contains(registered.id());
+  }
+
   public List<Capability> active(ConnectionMode connectionMode) {
     return this.capabilities.values().stream()
+        .filter(this::isActive)
         .filter(capability -> capability.environment().satisfiedBy(connectionMode))
         .toList();
   }

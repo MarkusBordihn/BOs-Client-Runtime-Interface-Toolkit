@@ -49,6 +49,19 @@ loom {
       ideConfigGenerated(true)
       runDir("run")
     }
+    // The client tests overwrite options.txt, the toolkit properties and the world list of their
+    // run directory, so they never share one with a client started by hand.
+    clientTest {
+      client()
+      setConfigName("Fabric Client Test")
+      property("fabric.logging.markers", "REGISTRIES")
+      property("fabric.log.level", "debug")
+      property("mixin.debug.verbose", "false")
+      property("mixin.debug.export", "false")
+      property("clientruntime.testScenario", project.findProperty("clientruntime.testScenario") ?: "")
+      ideConfigGenerated(true)
+      runDir("run/clienttest")
+    }
     server {
       server()
       setConfigName("Fabric Server")
@@ -86,8 +99,9 @@ jar {
   from project(":Common").sourceSets.testRunner.output
 }
 
-ext.clientSmokeTestRunTask = 'runClient'
-ext.clientSmokeTestRunDirectory = file('run')
+ext.clientManualRunDirectory = file('run')
+ext.clientSmokeTestRunTask = 'runClientTest'
+ext.clientSmokeTestRunDirectory = file('run/clienttest')
 apply from: rootProject.file('gradle/client-smoke-test.gradle')
 
 // The contract also ships inside the jar; this copy lets a code generator read it from a release

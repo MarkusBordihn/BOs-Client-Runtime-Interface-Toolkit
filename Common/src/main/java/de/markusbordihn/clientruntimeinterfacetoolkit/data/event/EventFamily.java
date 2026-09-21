@@ -33,6 +33,7 @@ public enum EventFamily implements WireNamed {
   INVENTORY,
   TARGET,
   WORLD,
+  COOPERATION,
   COMPANION;
 
   public static final List<EventFamily> SUBSCRIBABLE =

@@ -24,21 +24,25 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 public final class ActionPolicy {
 
   private final boolean allowMultiplayerControl;
+  private final BooleanSupplier coopControlGranted;
 
-  public ActionPolicy(boolean allowMultiplayerControl) {
+  public ActionPolicy(boolean allowMultiplayerControl, BooleanSupplier coopControlGranted) {
     this.allowMultiplayerControl = allowMultiplayerControl;
+    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
   }
 
   public Optional<ApiError> refusalFor(ClientAction action, ConnectionMode connectionMode) {
     if (action instanceof ReleaseAllAction || connectionMode != ConnectionMode.MULTIPLAYER) {
       return Optional.empty();
     }
-    if (!this.allowMultiplayerControl) {
+    if (!this.allowMultiplayerControl && !this.coopControlGranted.getAsBoolean()) {
       return Optional.of(
           ApiError.policyDenied(
               "Synthetic input is denied on multiplayer servers, enable"

@@ -161,13 +161,15 @@ class RenderProfileClientTest {
   }
 
   @Test
-  @DisplayName("The deterministic profile pins the particles and the clouds")
-  void deterministicProfilePinsParticlesAndClouds() {
+  @DisplayName("The deterministic profile pins the particles, the clouds, the toasts and the fog")
+  void deterministicProfilePinsParticlesCloudsToastsAndFog() {
     RenderProfile profile = applyProfile(preset(RenderProfilePreset.DETERMINISTIC));
 
     Assertions.assertEquals(RenderProfilePreset.DETERMINISTIC.wireName(), profile.preset());
     Assertions.assertTrue(profile.particlesMinimal(), profile.toString());
     Assertions.assertTrue(profile.cloudsOff(), profile.toString());
+    Assertions.assertTrue(profile.toastsOff(), profile.toString());
+    Assertions.assertTrue(profile.fogOff(), profile.toString());
     Assertions.assertEquals(
         Optional.of(WeatherKind.CLEAR.wireName()), profile.weather(), profile.toString());
   }

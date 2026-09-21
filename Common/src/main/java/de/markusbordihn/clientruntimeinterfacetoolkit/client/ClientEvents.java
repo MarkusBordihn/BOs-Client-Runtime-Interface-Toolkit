@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import net.minecraft.client.Minecraft;
@@ -55,6 +56,7 @@ public final class ClientEvents {
         ClientRuntimeToolkitManager.mouseGrabPolicy(),
         ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive());
     ClientScenarioRunner.tick();
+    RenderProfileGuard.tick();
     if (!drainedInRenderPass) {
       ClientRuntimeToolkitManager.drainRenderFrame();
     }
@@ -85,6 +87,10 @@ public final class ClientEvents {
     MouseGrabGuard.keepGrabsSuppressed();
     ScreenRenderObservation.observe(guiGraphics.guiWidth(), guiGraphics.guiHeight());
     ControlOverlay.render(guiGraphics);
+  }
+
+  public static FogOverride fogOverride() {
+    return RenderProfileGuard.fogOverride();
   }
 
   public static void handleRenderFrameEndEvent() {

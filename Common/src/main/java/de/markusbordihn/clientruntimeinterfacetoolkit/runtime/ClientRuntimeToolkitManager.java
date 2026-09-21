@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.StartupControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientChannel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
@@ -258,6 +259,33 @@ public final class ClientRuntimeToolkitManager {
     }
 
     currentServices.sessionClosed(sessionId);
+  }
+
+  public static void coopJoined(CoopClientChannel channel) {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.coopClientSession().connected(channel);
+  }
+
+  public static void coopLeft() {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.coopClientSession().disconnected();
+  }
+
+  public static void coopReceived(byte[] payload) {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.coopClientSession().receive(payload);
   }
 
   public static ConnectionMode connectionMode() {

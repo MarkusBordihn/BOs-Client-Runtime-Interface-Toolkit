@@ -1,0 +1,78 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+
+public final class CoopResponses {
+
+  public static final String FIELD_APPLIED = "applied";
+
+  private CoopResponses() {}
+
+  public static JsonObject applied(CoopAcknowledgement acknowledgement) {
+    JsonObject result = new JsonObject();
+    result.addProperty(FIELD_APPLIED, true);
+    result.addProperty(ResponseField.GAME_TICK.wireName(), acknowledgement.gameTick());
+    return result;
+  }
+
+  public static JsonObject grantState(CoopGrantState state) {
+    JsonArray capabilities = new JsonArray();
+    state.capabilities().forEach(capabilities::add);
+
+    JsonObject result = new JsonObject();
+    result.addProperty("accepted", state.accepted());
+    result.addProperty("granted", state.granted());
+    result.addProperty("grantId", state.grantId());
+    result.addProperty("grantNumber", state.grantNumber());
+    result.add("capabilities", capabilities);
+    result.addProperty("revocationReason", state.revocationReason());
+    return result;
+  }
+
+  public static JsonObject playerState(ServerPlayerSnapshot snapshot) {
+    JsonObject position = new JsonObject();
+    position.addProperty("x", snapshot.x());
+    position.addProperty("y", snapshot.y());
+    position.addProperty("z", snapshot.z());
+
+    JsonObject rotation = new JsonObject();
+    rotation.addProperty("yaw", snapshot.yaw());
+    rotation.addProperty("pitch", snapshot.pitch());
+
+    JsonObject result = new JsonObject();
+    result.addProperty("dimension", snapshot.dimension());
+    result.add("position", position);
+    result.add("rotation", rotation);
+    result.addProperty("onGround", snapshot.onGround());
+    result.addProperty("health", snapshot.health());
+    result.addProperty("foodLevel", snapshot.foodLevel());
+    result.addProperty("experienceLevel", snapshot.experienceLevel());
+    result.addProperty("gameMode", snapshot.gameMode());
+    result.addProperty(ResponseField.GAME_TICK.wireName(), snapshot.gameTick());
+    return result;
+  }
+}

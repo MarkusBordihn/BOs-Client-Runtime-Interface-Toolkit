@@ -23,10 +23,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegis
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -40,14 +42,24 @@ class AccessPolicyTest {
           "1.0",
           CapabilityStability.STABLE,
           RequiredEnvironment.ANY,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
   private static final Capability NEEDS_WORLD =
       new Capability(
           "world.query",
           "1.0",
           CapabilityStability.EXPERIMENTAL,
           RequiredEnvironment.WORLD,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
+  private static final Capability SERVER_GRANTED =
+      new Capability(
+          "coop.control",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.WORLD,
+          SubjectScope.SELF,
+          CapabilitySource.SERVER);
 
   private final CapabilityRegistry registry = new CapabilityRegistry();
   private final AccessPolicy accessPolicy = new AccessPolicy(this.registry);
@@ -80,10 +92,39 @@ class AccessPolicyTest {
             "2.0",
             CapabilityStability.STABLE,
             RequiredEnvironment.ANY,
-            SubjectScope.SELF);
+            SubjectScope.SELF,
+            CapabilitySource.CLIENT);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE, this.refusalCode(impostor, ConnectionMode.MENU));
+  }
+
+  @Test
+  @DisplayName("A server capability is refused until the server grants it")
+  void serverCapabilityIsRefusedWithoutAGrant() {
+    this.registry.register(SERVER_GRANTED);
+
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE,
+        this.refusalCode(SERVER_GRANTED, ConnectionMode.MULTIPLAYER));
+
+    this.registry.grantServerCapabilities(List.of(SERVER_GRANTED.id()));
+
+    Assertions.assertTrue(
+        this.accessPolicy.refusalFor(SERVER_GRANTED, ConnectionMode.MULTIPLAYER).isEmpty());
+  }
+
+  @Test
+  @DisplayName("A revoked server capability is refused again")
+  void revokedServerCapabilityIsRefusedAgain() {
+    this.registry.register(SERVER_GRANTED);
+    this.registry.grantServerCapabilities(List.of(SERVER_GRANTED.id()));
+
+    this.registry.revokeServerCapabilities();
+
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE,
+        this.refusalCode(SERVER_GRANTED, ConnectionMode.MULTIPLAYER));
   }
 
   @Test

@@ -41,6 +41,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeComma
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPlayerStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -56,6 +61,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
@@ -123,7 +129,8 @@ public final class CommandContracts {
               of("playerAvailable", BOOLEAN),
               arrayOf("capabilities", ShapeName.CAPABILITY),
               object("limits", ShapeName.LIMITS),
-              arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN));
+              arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN),
+              object("cooperation", ShapeName.COOPERATION));
 
   public static final CommandContract CONTRACT =
       CommandContract.of(
@@ -698,7 +705,72 @@ public final class CommandContracts {
                   object("target", ShapeName.GUI_TARGET).orNull(),
                   object("screenAfter", ShapeName.SCREEN).orNull()));
 
+  public static final CommandContract STATE_SERVER_PLAYER_GET =
+      CommandContract.of(
+              CoopPlayerStateCommandHandler.COMMAND,
+              "Reads the player state the server itself holds, not the one the client renders. The"
+                  + " host of a singleplayer world reads it directly; on another server it needs a"
+                  + " server that runs the toolkit and grants this client cooperation. Without"
+                  + " either the capability is absent and the command answers"
+                  + " CAPABILITY_UNAVAILABLE.")
+          .withAvailability(CommandAvailability.SINGLEPLAYER, CommandAvailability.SERVER_GRANTED)
+          .withResult(
+              of("dimension", STRING),
+              object("position", ShapeName.POSITION),
+              object("rotation", ShapeName.ROTATION),
+              of("onGround", BOOLEAN),
+              of("health", NUMBER),
+              of("foodLevel", INTEGER),
+              of("experienceLevel", INTEGER),
+              of("gameMode", STRING),
+              of(ResponseField.GAME_TICK, INTEGER))
+          .withErrors(POLICY_DENIED, RATE_LIMITED, TIMEOUT);
+
+  public static final CommandContract CONTROL_PLAYER_TELEPORT =
+      worldSetup(
+              CoopTeleportCommandHandler.COMMAND,
+              "Asks the server to move the local player to a position in its current dimension.")
+          .withParams(
+              of(CoopTeleportCommandHandler.PARAM_X, NUMBER),
+              of(CoopTeleportCommandHandler.PARAM_Y, NUMBER),
+              of(CoopTeleportCommandHandler.PARAM_Z, NUMBER))
+          .withResult(coopResult());
+
+  public static final CommandContract CONTROL_INVENTORY_GIVE =
+      worldSetup(
+              CoopGiveCommandHandler.COMMAND,
+              "Asks the server to put an item stack into the inventory of the local player. What"
+                  + " does not fit drops at the player.")
+          .withParams(
+              of(CoopGiveCommandHandler.PARAM_ITEM, STRING),
+              of(CoopGiveCommandHandler.PARAM_COUNT, INTEGER).optional())
+          .withResult(coopResult());
+
+  public static final CommandContract CONTROL_WORLD_TIME =
+      worldSetup(
+              CoopTimeCommandHandler.COMMAND,
+              "Asks the server to set the day time of the dimension the local player is in.")
+          .withParams(of(CoopTimeCommandHandler.PARAM_DAY_TIME, INTEGER))
+          .withResult(coopResult());
+
   private CommandContracts() {}
+
+  private static CommandContract worldSetup(String command, String summary) {
+    return CommandContract.of(
+            command,
+            summary
+                + " The host of a singleplayer world may do this directly; on another server the"
+                + " server decides whether it runs the request at all, and it needs a server that"
+                + " runs the toolkit, grants this client cooperation and allows world setup.")
+        .withAvailability(CommandAvailability.SINGLEPLAYER, CommandAvailability.SERVER_GRANTED)
+        .withErrors(INVALID_PARAMS, POLICY_DENIED, RATE_LIMITED, TIMEOUT);
+  }
+
+  private static FieldContract[] coopResult() {
+    return new FieldContract[] {
+      of(CoopResponses.FIELD_APPLIED, BOOLEAN), of(ResponseField.GAME_TICK, INTEGER)
+    };
+  }
 
   private static CommandContract action(String command, String summary) {
     return CommandContract.of(command, summary).withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);

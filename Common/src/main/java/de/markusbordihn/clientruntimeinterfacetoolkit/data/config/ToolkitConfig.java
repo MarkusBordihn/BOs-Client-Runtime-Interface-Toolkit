@@ -87,6 +87,7 @@ public final class ToolkitConfig {
     values.put(ConfigKey.MAX_BINARY_FRAME_BYTES, "8388608");
     values.put(ConfigKey.CONTROL_ACCESS, ControlAccess.FULL.wireName());
     values.put(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, "false");
+    values.put(ConfigKey.SERVER_COOPERATION, ServerCooperation.ACCEPT.wireName());
     values.put(ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.ATTENDED.wireName());
     values.put(ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.HINT.wireName());
     values.put(ConfigKey.WINDOW_WIDTH, Integer.toString(WINDOW_SIZE_UNCHANGED));
@@ -177,6 +178,10 @@ public final class ToolkitConfig {
 
   public boolean allowMultiplayerControl() {
     return Boolean.parseBoolean(this.value(ConfigKey.ALLOW_MULTIPLAYER_CONTROL));
+  }
+
+  public ServerCooperation serverCooperation() {
+    return this.enumValue(ConfigKey.SERVER_COOPERATION, ServerCooperation.class);
   }
 
   public MouseGrabPolicy mouseGrabPolicy() {

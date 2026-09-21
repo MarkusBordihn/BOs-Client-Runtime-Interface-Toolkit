@@ -361,7 +361,7 @@ tasks.register('collectRunArtifacts') {
   doLast {
     def loader = project.findProperty('clientruntime.collectLoader') ?: 'Fabric'
     def loaderProject = project(":${loader}")
-    def runDirectory = loaderProject.clientSmokeTestRunDirectory
+    def runDirectory = loaderProject.clientManualRunDirectory
     def runName = "${loader.toString().toLowerCase(Locale.ROOT)}-manual"
 
     beginRunArtifacts(runName, [loader: loader, task: 'runClient'])

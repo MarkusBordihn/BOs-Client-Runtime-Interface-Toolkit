@@ -38,6 +38,7 @@ public enum EventName implements WireNamed {
   TARGET_CHANGED(EventFamily.TARGET),
   WORLD_CHANGED(EventFamily.WORLD),
   WORLD_TIME_CHANGED(EventFamily.WORLD),
+  COOPERATION_GRANT_CHANGED(EventFamily.COOPERATION),
   COMPANION_STATE(EventFamily.COMPANION);
 
   public static final List<EventName> SUBSCRIBABLE =

@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.capability;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -37,21 +38,32 @@ class CapabilityRegistryTest {
           "1.0",
           CapabilityStability.STABLE,
           RequiredEnvironment.ANY,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
   private static final Capability NEEDS_WORLD =
       new Capability(
           "world.query",
           "1.0",
           CapabilityStability.EXPERIMENTAL,
           RequiredEnvironment.WORLD,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
   private static final Capability NEEDS_SINGLEPLAYER =
       new Capability(
           "world.command",
           "1.0",
           CapabilityStability.EXPERIMENTAL,
           RequiredEnvironment.SINGLEPLAYER,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
+  private static final Capability SERVER_GRANTED =
+      new Capability(
+          "coop.control",
+          "1.0",
+          CapabilityStability.STABLE,
+          RequiredEnvironment.WORLD,
+          SubjectScope.SELF,
+          CapabilitySource.SERVER);
 
   private final CapabilityRegistry registry = new CapabilityRegistry();
 
@@ -112,6 +124,54 @@ class CapabilityRegistryTest {
                 "1",
                 CapabilityStability.STABLE,
                 RequiredEnvironment.ANY,
-                SubjectScope.SELF));
+                SubjectScope.SELF,
+                CapabilitySource.CLIENT));
+  }
+
+  @Test
+  @DisplayName("A server capability stays inactive until the server grants it")
+  void serverCapabilityNeedsAGrant() {
+    this.registry.register(SERVER_GRANTED);
+
+    Assertions.assertFalse(this.registry.isActive(SERVER_GRANTED));
+    Assertions.assertEquals(
+        List.of("coop.control"), this.registry.grantServerCapabilities(List.of("coop.control")));
+    Assertions.assertTrue(this.registry.isActive(SERVER_GRANTED));
+    Assertions.assertEquals(
+        List.of(SERVER_GRANTED), this.registry.active(ConnectionMode.MULTIPLAYER));
+  }
+
+  @Test
+  @DisplayName("Revoking ends every server grant")
+  void revokingEndsEveryServerGrant() {
+    this.registry.register(SERVER_GRANTED);
+    this.registry.grantServerCapabilities(List.of("coop.control"));
+
+    this.registry.revokeServerCapabilities();
+
+    Assertions.assertFalse(this.registry.isActive(SERVER_GRANTED));
+  }
+
+  @Test
+  @DisplayName("A grant covers neither an unknown nor a client capability")
+  void grantCoversOnlyRegisteredServerCapabilities() {
+    this.registry.register(SERVER_GRANTED);
+    this.registry.register(ALWAYS_AVAILABLE);
+
+    Assertions.assertEquals(
+        List.of("coop.control"),
+        this.registry.grantServerCapabilities(
+            List.of("coop.control", "coop.unknown", "state.client")));
+  }
+
+  @Test
+  @DisplayName("A later grant replaces the previous one")
+  void laterGrantReplacesThePreviousOne() {
+    this.registry.register(SERVER_GRANTED);
+    this.registry.grantServerCapabilities(List.of("coop.control"));
+
+    this.registry.grantServerCapabilities(List.of());
+
+    Assertions.assertFalse(this.registry.isActive(SERVER_GRANTED));
   }
 }

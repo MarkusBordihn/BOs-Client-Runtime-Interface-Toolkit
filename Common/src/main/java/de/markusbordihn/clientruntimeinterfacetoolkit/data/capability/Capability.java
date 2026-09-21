@@ -27,7 +27,8 @@ public record Capability(
     String version,
     CapabilityStability stability,
     RequiredEnvironment environment,
-    SubjectScope scope) {
+    SubjectScope scope,
+    CapabilitySource source) {
 
   public Capability {
     Objects.requireNonNull(id, "id");
@@ -35,6 +36,7 @@ public record Capability(
     Objects.requireNonNull(stability, "stability");
     Objects.requireNonNull(environment, "environment");
     Objects.requireNonNull(scope, "scope");
+    Objects.requireNonNull(source, "source");
     if (id.isBlank()) {
       throw new IllegalArgumentException("Capability id must not be blank.");
     }

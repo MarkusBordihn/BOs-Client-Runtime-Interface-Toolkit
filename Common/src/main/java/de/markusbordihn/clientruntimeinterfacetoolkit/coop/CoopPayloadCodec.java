@@ -1,0 +1,284 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopMessageType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRevocation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class CoopPayloadCodec {
+
+  private CoopPayloadCodec() {}
+
+  public static byte[] encode(CoopMessage message) {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (DataOutputStream out = new DataOutputStream(bytes)) {
+      out.writeByte(message.type().id());
+      writeMessage(out, message);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+
+    byte[] payload = bytes.toByteArray();
+    if (payload.length > CoopProtocol.MAX_PAYLOAD_BYTES) {
+      throw new IllegalStateException("Cooperation payload is too large: " + payload.length);
+    }
+
+    return payload;
+  }
+
+  public static CoopMessage decode(byte[] payload) throws CoopProtocolException {
+    if (payload.length > CoopProtocol.MAX_PAYLOAD_BYTES) {
+      throw new CoopProtocolException("Cooperation payload is too large: " + payload.length);
+    }
+
+    try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload))) {
+      CoopMessageType type = CoopMessageType.fromId(in.readUnsignedByte());
+      if (type == null) {
+        throw new CoopProtocolException("Unknown cooperation message type.");
+      }
+
+      CoopMessage message = readMessage(in, type);
+      if (in.read() != -1) {
+        throw new CoopProtocolException("Trailing bytes after a cooperation message.");
+      }
+
+      return message;
+    } catch (EOFException e) {
+      throw new CoopProtocolException("Truncated cooperation message.");
+    } catch (IOException e) {
+      throw new CoopProtocolException("Unreadable cooperation message: " + e.getMessage());
+    }
+  }
+
+  private static void writeMessage(DataOutputStream out, CoopMessage message) throws IOException {
+    switch (message.type()) {
+      case HELLO -> out.writeInt(((CoopHello) message).protocol());
+      case GRANT -> writeGrant(out, (CoopGrant) message);
+      case REVOCATION -> writeRevocation(out, (CoopRevocation) message);
+      case REQUEST -> writeRequestEnvelope(out, (CoopRequestEnvelope) message);
+      case RESPONSE -> writeResponseEnvelope(out, (CoopResponseEnvelope) message);
+    }
+  }
+
+  private static void writeGrant(DataOutputStream out, CoopGrant grant) throws IOException {
+    out.writeInt(grant.protocol());
+    writeStringList(out, grant.capabilities());
+    writeString(out, grant.grantId());
+  }
+
+  private static void writeRevocation(DataOutputStream out, CoopRevocation revocation)
+      throws IOException {
+    writeString(out, revocation.grantId());
+    writeString(out, revocation.reason());
+  }
+
+  private static void writeRequestEnvelope(DataOutputStream out, CoopRequestEnvelope envelope)
+      throws IOException {
+    writeString(out, envelope.grantId());
+    out.writeInt(envelope.requestId());
+    writeRequest(out, envelope.request());
+  }
+
+  private static void writeResponseEnvelope(DataOutputStream out, CoopResponseEnvelope envelope)
+      throws IOException {
+    out.writeInt(envelope.requestId());
+    writeResponse(out, envelope.response());
+  }
+
+  private static void writeRequest(DataOutputStream out, CoopRequest request) throws IOException {
+    out.writeByte(request.type().id());
+    switch (request.type()) {
+      case TELEPORT -> writeTeleport(out, (CoopTeleportRequest) request);
+      case GIVE -> writeGive(out, (CoopGiveRequest) request);
+      case TIME -> out.writeLong(((CoopTimeRequest) request).dayTime());
+      case PLAYER_STATE -> {}
+    }
+  }
+
+  private static void writeTeleport(DataOutputStream out, CoopTeleportRequest teleport)
+      throws IOException {
+    out.writeDouble(teleport.x());
+    out.writeDouble(teleport.y());
+    out.writeDouble(teleport.z());
+  }
+
+  private static void writeGive(DataOutputStream out, CoopGiveRequest give) throws IOException {
+    writeString(out, give.itemId());
+    out.writeInt(give.count());
+  }
+
+  private static void writeResponse(DataOutputStream out, CoopResponse response)
+      throws IOException {
+    out.writeByte(response.type().id());
+    switch (response.type()) {
+      case REFUSAL -> writeRefusal(out, (CoopRefusal) response);
+      case ACKNOWLEDGEMENT -> out.writeLong(((CoopAcknowledgement) response).gameTick());
+      case PLAYER_SNAPSHOT -> writeSnapshot(out, (ServerPlayerSnapshot) response);
+    }
+  }
+
+  private static void writeRefusal(DataOutputStream out, CoopRefusal refusal) throws IOException {
+    writeString(out, refusal.errorCode());
+    writeString(out, refusal.message());
+  }
+
+  private static void writeSnapshot(DataOutputStream out, ServerPlayerSnapshot snapshot)
+      throws IOException {
+    writeString(out, snapshot.dimension());
+    out.writeDouble(snapshot.x());
+    out.writeDouble(snapshot.y());
+    out.writeDouble(snapshot.z());
+    out.writeFloat(snapshot.yaw());
+    out.writeFloat(snapshot.pitch());
+    out.writeBoolean(snapshot.onGround());
+    out.writeFloat(snapshot.health());
+    out.writeInt(snapshot.foodLevel());
+    out.writeInt(snapshot.experienceLevel());
+    writeString(out, snapshot.gameMode());
+    out.writeLong(snapshot.gameTick());
+  }
+
+  private static CoopMessage readMessage(DataInputStream in, CoopMessageType type)
+      throws IOException, CoopProtocolException {
+    return switch (type) {
+      case HELLO -> new CoopHello(in.readInt());
+      case GRANT -> new CoopGrant(in.readInt(), readStringList(in), readString(in));
+      case REVOCATION -> new CoopRevocation(readString(in), readString(in));
+      case REQUEST -> new CoopRequestEnvelope(readString(in), in.readInt(), readRequest(in));
+      case RESPONSE -> new CoopResponseEnvelope(in.readInt(), readResponse(in));
+    };
+  }
+
+  private static CoopRequest readRequest(DataInputStream in)
+      throws IOException, CoopProtocolException {
+    CoopRequestType type = CoopRequestType.fromId(in.readUnsignedByte());
+    if (type == null) {
+      throw new CoopProtocolException("Unknown cooperation request type.");
+    }
+
+    return switch (type) {
+      case TELEPORT -> new CoopTeleportRequest(in.readDouble(), in.readDouble(), in.readDouble());
+      case GIVE -> new CoopGiveRequest(readString(in), in.readInt());
+      case TIME -> new CoopTimeRequest(in.readLong());
+      case PLAYER_STATE -> CoopPlayerStateRequest.INSTANCE;
+    };
+  }
+
+  private static CoopResponse readResponse(DataInputStream in)
+      throws IOException, CoopProtocolException {
+    CoopResponseType type = CoopResponseType.fromId(in.readUnsignedByte());
+    if (type == null) {
+      throw new CoopProtocolException("Unknown cooperation response type.");
+    }
+
+    return switch (type) {
+      case REFUSAL -> new CoopRefusal(readString(in), readString(in));
+      case ACKNOWLEDGEMENT -> new CoopAcknowledgement(in.readLong());
+      case PLAYER_SNAPSHOT ->
+          new ServerPlayerSnapshot(
+              readString(in),
+              in.readDouble(),
+              in.readDouble(),
+              in.readDouble(),
+              in.readFloat(),
+              in.readFloat(),
+              in.readBoolean(),
+              in.readFloat(),
+              in.readInt(),
+              in.readInt(),
+              readString(in),
+              in.readLong());
+    };
+  }
+
+  private static void writeString(DataOutputStream out, String value) throws IOException {
+    byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
+    if (encoded.length > CoopProtocol.MAX_STRING_BYTES) {
+      throw new IllegalStateException("Cooperation text is too long: " + encoded.length);
+    }
+
+    out.writeShort(encoded.length);
+    out.write(encoded);
+  }
+
+  private static String readString(DataInputStream in) throws IOException, CoopProtocolException {
+    int length = in.readUnsignedShort();
+    if (length > CoopProtocol.MAX_STRING_BYTES) {
+      throw new CoopProtocolException("Cooperation text is too long: " + length);
+    }
+
+    byte[] encoded = new byte[length];
+    in.readFully(encoded);
+    return new String(encoded, StandardCharsets.UTF_8);
+  }
+
+  private static void writeStringList(DataOutputStream out, List<String> values)
+      throws IOException {
+    if (values.size() > CoopProtocol.MAX_CAPABILITIES) {
+      throw new IllegalStateException("Cooperation list is too long: " + values.size());
+    }
+
+    out.writeByte(values.size());
+    for (String value : values) {
+      writeString(out, value);
+    }
+  }
+
+  private static List<String> readStringList(DataInputStream in)
+      throws IOException, CoopProtocolException {
+    int size = in.readUnsignedByte();
+    if (size > CoopProtocol.MAX_CAPABILITIES) {
+      throw new CoopProtocolException("Cooperation list is too long: " + size);
+    }
+
+    List<String> values = new ArrayList<>(size);
+    for (int i = 0; i < size; i++) {
+      values.add(readString(in));
+    }
+
+    return List.copyOf(values);
+  }
+}

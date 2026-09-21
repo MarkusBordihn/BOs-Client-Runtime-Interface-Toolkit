@@ -22,14 +22,20 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlHotbarSelectResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlInventoryGiveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerMoveResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerTeleportResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlReleaseAllResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldTimeResult;
 
 public final class ControlApi {
 
   public static final String COMMAND_HOTBAR_SELECT = "control.hotbar.select";
+  public static final String COMMAND_INVENTORY_GIVE = "control.inventory.give";
   public static final String COMMAND_PLAYER_MOVE = "control.player.move";
+  public static final String COMMAND_PLAYER_TELEPORT = "control.player.teleport";
   public static final String COMMAND_RELEASE_ALL = "control.releaseAll";
+  public static final String COMMAND_WORLD_TIME = "control.world.time";
 
   private final GameClient client;
 
@@ -41,6 +47,10 @@ public final class ControlApi {
     return ControlHotbarSelectResult.from(this.client.run(COMMAND_HOTBAR_SELECT, parameters));
   }
 
+  public ControlInventoryGiveResult inventoryGive(Parameters parameters) {
+    return ControlInventoryGiveResult.from(this.client.run(COMMAND_INVENTORY_GIVE, parameters));
+  }
+
   public ControlPlayerMoveResult playerMove(Parameters parameters) {
     return ControlPlayerMoveResult.from(this.client.run(COMMAND_PLAYER_MOVE, parameters));
   }
@@ -49,11 +59,19 @@ public final class ControlApi {
     return this.playerMove(Parameters.of());
   }
 
+  public ControlPlayerTeleportResult playerTeleport(Parameters parameters) {
+    return ControlPlayerTeleportResult.from(this.client.run(COMMAND_PLAYER_TELEPORT, parameters));
+  }
+
   public ControlReleaseAllResult releaseAll(Parameters parameters) {
     return ControlReleaseAllResult.from(this.client.run(COMMAND_RELEASE_ALL, parameters));
   }
 
   public ControlReleaseAllResult releaseAll() {
     return this.releaseAll(Parameters.of());
+  }
+
+  public ControlWorldTimeResult worldTime(Parameters parameters) {
+    return ControlWorldTimeResult.from(this.client.run(COMMAND_WORLD_TIME, parameters));
   }
 }

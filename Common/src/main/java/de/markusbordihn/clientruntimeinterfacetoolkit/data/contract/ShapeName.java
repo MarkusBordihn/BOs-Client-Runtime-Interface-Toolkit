@@ -48,6 +48,7 @@ public enum ShapeName implements WireNamed {
   CAPABILITY,
   LIMITS,
   GRANTED_ORIGIN,
+  COOPERATION,
   CAPTURE_CROP,
   CAPTURE_IMAGE,
   CAPTURE_WINDOW,

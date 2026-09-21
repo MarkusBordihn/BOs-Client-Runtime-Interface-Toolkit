@@ -90,6 +90,8 @@ class RenderProfileCommandHandlerTest {
         RenderProfilePreset.DETERMINISTIC.wireName(), profile.get("preset").getAsString());
     Assertions.assertTrue(profile.get("particlesMinimal").getAsBoolean());
     Assertions.assertTrue(profile.get("cloudsOff").getAsBoolean());
+    Assertions.assertTrue(profile.get("toastsOff").getAsBoolean());
+    Assertions.assertTrue(profile.get("fogOff").getAsBoolean());
     Assertions.assertEquals(WeatherKind.CLEAR.wireName(), profile.get("weather").getAsString());
     Assertions.assertTrue(profile.get("dayTime").isJsonNull());
     Assertions.assertTrue(profile.get("worldApplied").getAsBoolean());

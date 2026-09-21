@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -46,12 +47,17 @@ public final class ClientQuitCommandHandler implements CommandHandler {
   private final ClientTaskExecutor clientTaskExecutor;
   private final ClientShutdown clientShutdown;
   private final boolean allowMultiplayerControl;
+  private final BooleanSupplier coopControlGranted;
 
   public ClientQuitCommandHandler(
-      ToolkitConfig config, ClientTaskExecutor clientTaskExecutor, ClientShutdown clientShutdown) {
+      ToolkitConfig config,
+      ClientTaskExecutor clientTaskExecutor,
+      ClientShutdown clientShutdown,
+      BooleanSupplier coopControlGranted) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.clientShutdown = clientShutdown;
     this.allowMultiplayerControl = config.allowMultiplayerControl();
+    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
   }
 
   @Override
@@ -65,7 +71,9 @@ public final class ClientQuitCommandHandler implements CommandHandler {
       return CommandResult.failed(
           ApiError.capabilityUnavailable(COMMAND + ", no client shutdown is installed"));
     }
-    if (context.connectionMode() == ConnectionMode.MULTIPLAYER && !this.allowMultiplayerControl) {
+    if (context.connectionMode() == ConnectionMode.MULTIPLAYER
+        && !this.allowMultiplayerControl
+        && !this.coopControlGranted.getAsBoolean()) {
       return CommandResult.failed(
           ApiError.policyDenied(
               "Quitting the client is denied on multiplayer servers, enable"

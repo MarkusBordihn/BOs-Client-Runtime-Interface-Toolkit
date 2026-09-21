@@ -146,7 +146,8 @@ class GameCommandRunHandlerTest {
         this.clientTaskExecutor,
         this.runtimeStateService,
         sender,
-        this.grants);
+        this.grants,
+        () -> false);
   }
 
   private CommandResult handle(String command) {

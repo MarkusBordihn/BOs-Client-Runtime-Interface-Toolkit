@@ -23,6 +23,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Field
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 
 public enum CapabilityField implements ShapeField {
@@ -30,7 +31,8 @@ public enum CapabilityField implements ShapeField {
   VERSION(of(STRING)),
   STABILITY(of(STRING).allowing(CapabilityStability.class)),
   ENVIRONMENT(of(STRING)),
-  SCOPE(of(STRING));
+  SCOPE(of(STRING)),
+  SOURCE(of(STRING).allowing(CapabilitySource.class));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.CAPABILITY, values());
 

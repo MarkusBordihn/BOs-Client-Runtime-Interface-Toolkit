@@ -27,6 +27,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandH
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPlayerStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
@@ -42,6 +46,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
@@ -128,7 +133,10 @@ class ToolkitServicesTest {
           ReleaseAllAction.COMMAND,
           GameCommandRunHandler.COMMAND,
           RenderProfileCommandHandler.COMMAND,
-          ClientQuitCommandHandler.COMMAND);
+          ClientQuitCommandHandler.COMMAND,
+          CoopTeleportCommandHandler.COMMAND,
+          CoopGiveCommandHandler.COMMAND,
+          CoopTimeCommandHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
   private static final int INVENTORY_PAYLOAD_LIMIT_BYTES = 12 * 1024;
 
@@ -142,6 +150,12 @@ class ToolkitServicesTest {
   private static List<Capability> worldBoundCapabilities() {
     return ToolkitCapability.ALL.stream()
         .filter(capability -> capability.environment() == RequiredEnvironment.WORLD)
+        .toList();
+  }
+
+  private static List<Capability> clientWorldBoundCapabilities() {
+    return worldBoundCapabilities().stream()
+        .filter(capability -> capability.source() == CapabilitySource.CLIENT)
         .toList();
   }
 
@@ -213,18 +227,23 @@ class ToolkitServicesTest {
             RecordingMarkerCommandHandler.COMMAND,
             RecordingStopCommandHandler.COMMAND,
             RecordingProvidersCommandHandler.COMMAND,
-            RecordingSelectCommandHandler.COMMAND),
+            RecordingSelectCommandHandler.COMMAND,
+            CoopPlayerStateCommandHandler.COMMAND,
+            CoopTeleportCommandHandler.COMMAND,
+            CoopGiveCommandHandler.COMMAND,
+            CoopTimeCommandHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 
   @Test
   @DisplayName("Every capability that does not need a world is offered in every connection mode")
   void everyCapabilityIsOfferedInEveryConnectionMode() {
+    int clientCapabilities = ToolkitCapability.ALL.size() - ToolkitCapability.SERVER_GRANTED.size();
     for (ConnectionMode connectionMode : ConnectionMode.values()) {
       int expected =
           connectionMode.hasWorld()
-              ? ToolkitCapability.ALL.size()
-              : ToolkitCapability.ALL.size() - worldBoundCapabilities().size();
+              ? clientCapabilities
+              : clientCapabilities - clientWorldBoundCapabilities().size();
 
       Assertions.assertEquals(
           expected,
@@ -234,13 +253,16 @@ class ToolkitServicesTest {
   }
 
   @Test
-  @DisplayName("Only the target, world and game command capabilities need a loaded world")
-  void onlyTargetWorldAndGameCommandNeedAWorld() {
+  @DisplayName("Only the target, world, game command and cooperation capabilities need a world")
+  void onlyTargetWorldGameCommandAndCooperationNeedAWorld() {
     Assertions.assertEquals(
         List.of(
             ToolkitCapability.STATE_TARGET_SELF.capability(),
             ToolkitCapability.STATE_WORLD_BASIC.capability(),
-            ToolkitCapability.COMMAND_RUN.capability()),
+            ToolkitCapability.STATE_SERVER_PLAYER.capability(),
+            ToolkitCapability.COMMAND_RUN.capability(),
+            ToolkitCapability.COOP_CONTROL.capability(),
+            ToolkitCapability.WORLD_SETUP.capability()),
         worldBoundCapabilities());
   }
 

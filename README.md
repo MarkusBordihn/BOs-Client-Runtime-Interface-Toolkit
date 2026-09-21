@@ -60,6 +60,13 @@ how far the toolkit reaches into the client: `attended` (default, a click hands 
 back), `test` and `movie` for unattended runs, `observer` for reading only. `control_access=none`
 builds the controlling half of the runtime not at all.
 
+`control.player.teleport`, `control.inventory.give`, `control.world.time` and
+`state.server.player.get` need a server that runs them. The host of a singleplayer or opened world
+is served right away; every other player needs a server that names it in its own
+`cooperation.properties`. `server_cooperation=reject` refuses every such grant on the client side,
+whatever the server offers. Every command names in `contract.get` where it runs, as `availability`
+`any`, `singleplayer` or `server-granted`.
+
 ## Documentation
 
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) - what is stable, what is not, and the test runner.

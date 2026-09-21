@@ -19,9 +19,11 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
@@ -64,6 +66,18 @@ public final class ClientEventHandler {
   @SubscribeEvent
   public static void onScreenRender(ScreenEvent.Render.Post event) {
     ClientEvents.handleRenderScreenEvent(event.getGuiGraphics());
+  }
+
+  @SubscribeEvent
+  public static void onRenderFog(ViewportEvent.RenderFog event) {
+    FogOverride fogOverride = ClientEvents.fogOverride();
+    if (!fogOverride.suppressed()) {
+      return;
+    }
+
+    event.setNearPlaneDistance(fogOverride.nearPlaneDistance());
+    event.setFarPlaneDistance(fogOverride.farPlaneDistance());
+    event.setCanceled(true);
   }
 
   @SubscribeEvent

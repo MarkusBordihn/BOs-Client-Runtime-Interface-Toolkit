@@ -43,6 +43,8 @@ public final class RenderResponses {
     described.addProperty(
         RenderProfileField.PARTICLES_MINIMAL.wireName(), profile.particlesMinimal());
     described.addProperty(RenderProfileField.CLOUDS_OFF.wireName(), profile.cloudsOff());
+    described.addProperty(RenderProfileField.TOASTS_OFF.wireName(), profile.toastsOff());
+    described.addProperty(RenderProfileField.FOG_OFF.wireName(), profile.fogOff());
     described.addProperty(RenderProfileField.DAY_TIME.wireName(), profile.dayTime());
     described.addProperty(RenderProfileField.WEATHER.wireName(), weather(profile));
     described.addProperty(RenderProfileField.WORLD_APPLIED.wireName(), status.worldApplied());

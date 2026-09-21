@@ -22,7 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
 public record Capability(
-    String id, String version, String stability, String environment, String scope) {
+    String id, String version, String stability, String environment, String scope, String source) {
 
   public static Capability from(JsonValue value) {
     return new Capability(
@@ -30,6 +30,7 @@ public record Capability(
         value.string("version"),
         value.string("stability"),
         value.string("environment"),
-        value.string("scope"));
+        value.string("scope"),
+        value.string("source"));
   }
 }

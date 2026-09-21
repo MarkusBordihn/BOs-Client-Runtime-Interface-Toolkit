@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfileStatus;
 import net.minecraft.client.CloudStatus;
@@ -41,6 +42,8 @@ public final class RenderProfileGuard {
 
   private static ParticleStatus particlePreference;
   private static CloudStatus cloudPreference;
+  private static boolean toastsSuppressed;
+  private static volatile boolean fogSuppressed;
   private static volatile WorldPreference worldPreference;
 
   private RenderProfileGuard() {}
@@ -56,8 +59,27 @@ public final class RenderProfileGuard {
     return new RenderProfileStatus(effectiveProfile(minecraft, profile), detail == null, detail);
   }
 
+  // Options.notificationDisplayTime only shortens a toast, 1.20.1 has no option turning them off.
+  public static void tick() {
+    if (toastsSuppressed) {
+      Minecraft.getInstance().getToasts().clear();
+    }
+  }
+
+  public static FogOverride fogOverride() {
+    if (fogSuppressed) {
+      return FogOverride.CLEAR;
+    }
+
+    return FogOverride.NONE;
+  }
+
   public static RenderProfileStatus restore() {
-    if (particlePreference == null && cloudPreference == null && worldPreference == null) {
+    if (particlePreference == null
+        && cloudPreference == null
+        && !toastsSuppressed
+        && !fogSuppressed
+        && worldPreference == null) {
       return RenderProfileStatus.vanilla(false);
     }
 
@@ -77,9 +99,20 @@ public final class RenderProfileGuard {
       options.cloudStatus().set(CloudStatus.OFF);
       log.info("Turned the clouds off while a render profile is applied.");
     }
+    if (profile.toastsOff() && !toastsSuppressed) {
+      toastsSuppressed = true;
+      Minecraft.getInstance().getToasts().clear();
+      log.info("Suppressed the toasts while a render profile is applied.");
+    }
+    if (profile.fogOff() && !fogSuppressed) {
+      fogSuppressed = true;
+      log.info("Turned the fog off while a render profile is applied.");
+    }
   }
 
   private static void restoreOptions(Options options) {
+    toastsSuppressed = false;
+    fogSuppressed = false;
     if (particlePreference == null && cloudPreference == null) {
       return;
     }

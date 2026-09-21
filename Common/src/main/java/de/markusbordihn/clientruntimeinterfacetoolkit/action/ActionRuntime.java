@@ -58,6 +58,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 public final class ActionRuntime {
@@ -81,17 +82,21 @@ public final class ActionRuntime {
   private ConnectionMode lastConnectionMode = ConnectionMode.MENU;
 
   public ActionRuntime(
-      ToolkitConfig config, InputGateway gateway, ScreenInspector screenInspector) {
-    this(config, gateway, screenInspector, System::nanoTime);
+      ToolkitConfig config,
+      InputGateway gateway,
+      ScreenInspector screenInspector,
+      BooleanSupplier coopControlGranted) {
+    this(config, gateway, screenInspector, coopControlGranted, System::nanoTime);
   }
 
   public ActionRuntime(
       ToolkitConfig config,
       InputGateway gateway,
       ScreenInspector screenInspector,
+      BooleanSupplier coopControlGranted,
       LongSupplier nanoTimeSource) {
     this.queue = new ActionQueue(config.actionQueueCapacity());
-    this.policy = new ActionPolicy(config.allowMultiplayerControl());
+    this.policy = new ActionPolicy(config.allowMultiplayerControl(), coopControlGranted);
     this.deadlineNanos = TimeUnit.MILLISECONDS.toNanos(config.actionDeadlineMillis());
     this.gateway = gateway;
     this.screenInspector = screenInspector;

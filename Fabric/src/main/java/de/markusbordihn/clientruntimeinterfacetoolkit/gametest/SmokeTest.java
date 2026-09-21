@@ -95,4 +95,34 @@ public class SmokeTest {
   public void testBinaryFrameCarriesTheEncodedImage(GameTestHelper helper) {
     ScreenCaptureTestHelper.binaryFrameCarriesTheEncodedImage(helper);
   }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testListedPlayerIsGrantedOnThisServer(GameTestHelper helper) {
+    CooperationTestHelper.listedPlayerIsGrantedOnThisServer(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testWorldSetupOffOmitsTheSetupCapability(GameTestHelper helper) {
+    CooperationTestHelper.worldSetupOffOmitsTheSetupCapability(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testUnlistedPlayerIsGrantedNothing(GameTestHelper helper) {
+    CooperationTestHelper.unlistedPlayerIsGrantedNothing(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testRevokedGrantDeniesTheNextRequest(GameTestHelper helper) {
+    CooperationTestHelper.revokedGrantDeniesTheNextRequest(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testWorldSetupOffRefusesASetupRequest(GameTestHelper helper) {
+    CooperationTestHelper.worldSetupOffRefusesASetupRequest(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testRequestOfAPlayerOffThisServerIsRefused(GameTestHelper helper) {
+    CooperationTestHelper.requestOfAPlayerOffThisServerIsRefused(helper);
+  }
 }

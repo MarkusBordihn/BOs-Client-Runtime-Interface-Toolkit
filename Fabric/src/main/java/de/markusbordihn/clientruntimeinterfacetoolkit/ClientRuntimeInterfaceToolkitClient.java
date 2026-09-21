@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEventHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.client.CoopClientEventHandler;
 import net.fabricmc.api.ClientModInitializer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -34,5 +35,8 @@ public class ClientRuntimeInterfaceToolkitClient implements ClientModInitializer
 
     log.debug("{} Client Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     ClientEventHandler.registerClientEvents();
+
+    log.debug("{} Cooperation Client Event Handler ...", Constants.LOG_REGISTER_PREFIX);
+    CoopClientEventHandler.registerClientEvents();
   }
 }

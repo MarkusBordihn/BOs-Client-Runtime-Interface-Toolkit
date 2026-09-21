@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
 import net.minecraft.SharedConstants;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -42,6 +43,9 @@ public class ClientRuntimeInterfaceToolkitMain {
     Constants.LOADER_NAME = "forge";
     Constants.MOD_VERSION = context.getContainer().getModInfo().getVersion().toString();
     Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().getName();
+
+    log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
+    CoopEventHandler.registerServerEvents();
 
     DistExecutor.unsafeRunWhenOn(
         Dist.CLIENT, () -> () -> new ClientRuntimeInterfaceToolkitClient(context.getModEventBus()));

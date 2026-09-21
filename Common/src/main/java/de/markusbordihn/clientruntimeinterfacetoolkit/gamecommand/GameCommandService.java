@@ -35,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -54,10 +55,11 @@ public final class GameCommandService {
       ClientTaskExecutor clientTaskExecutor,
       RuntimeStateService runtimeStateService,
       GameCommandSender sender,
-      GameCommandGrants grants) {
+      GameCommandGrants grants,
+      BooleanSupplier coopControlGranted) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
-    this.policy = new GameCommandPolicy(config, grants);
+    this.policy = new GameCommandPolicy(config, grants, coopControlGranted);
     this.sender = sender;
   }
 

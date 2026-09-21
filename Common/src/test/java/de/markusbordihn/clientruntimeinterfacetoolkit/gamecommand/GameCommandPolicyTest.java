@@ -130,6 +130,32 @@ class GameCommandPolicyTest {
   }
 
   @Test
+  @DisplayName("A server granting control runs a released command without the opt in")
+  void multiplayerRunsWithAServerGrant() {
+    GameCommandPolicy policy =
+        new GameCommandPolicy(ToolkitConfig.DEFAULT, this.grants, () -> true);
+
+    Assertions.assertEquals(
+        Optional.empty(),
+        policy.refusalFor(GameCommandRequest.of("mstructure list"), ConnectionMode.MULTIPLAYER));
+  }
+
+  @Test
+  @DisplayName("A server grant never releases a command the blocklist refuses")
+  void serverGrantNeverReleasesABlockedCommand() {
+    this.grants.register("msw", "stop");
+    GameCommandPolicy policy =
+        new GameCommandPolicy(ToolkitConfig.DEFAULT, this.grants, () -> true);
+
+    Assertions.assertEquals(
+        ApiErrorCode.POLICY_DENIED,
+        policy
+            .refusalFor(GameCommandRequest.of("stop"), ConnectionMode.MULTIPLAYER)
+            .map(ApiError::code)
+            .orElse(null));
+  }
+
+  @Test
   @DisplayName("The released commands leave out what the blocklist refuses")
   void releasedCommandsLeaveOutWhatTheBlocklistRefuses() {
     this.grants.register("msw", "stop");
@@ -139,7 +165,7 @@ class GameCommandPolicyTest {
   }
 
   private GameCommandPolicy policy(ToolkitConfig config) {
-    return new GameCommandPolicy(config, this.grants);
+    return new GameCommandPolicy(config, this.grants, () -> false);
   }
 
   private Optional<ApiError> refusalFor(ToolkitConfig config, String command) {

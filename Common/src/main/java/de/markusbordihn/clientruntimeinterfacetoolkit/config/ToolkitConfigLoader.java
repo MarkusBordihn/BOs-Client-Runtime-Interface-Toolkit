@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ServerCooperation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
@@ -109,7 +110,13 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  program can widen it behind your back.
       # allow_multiplayer_control        Allows synthetic input while connected to a server. Chat
       #                                  input stays denied there either way.
-      # mouse_grab_policy                Keeps the desktop cursor free while a session or a client
+      # server_cooperation               Whether a server that runs the toolkit may grant this client
+      #                                  extra capabilities on its own world. accept lets a granted
+      #                                  capability appear with source server, reject refuses every
+      #                                  grant, so a cooperating server changes nothing here. This
+      #                                  key can only remove capabilities, never add one, and no
+      #                                  profile pins it.
+      # mouse_grab_policy              Keeps the desktop cursor free while a session or a client
       #                                  test drives the client: attended grabs the mouse again as
       #                                  soon as somebody clicks into the focused window, never
       #                                  keeps it free, vanilla disables the protection.
@@ -449,6 +456,11 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         properties, ConfigKey.CONTROL_ACCESS, ControlAccess.class, defaults.controlAccess());
     normalizeBoolean(
         properties, ConfigKey.ALLOW_MULTIPLAYER_CONTROL, defaults.allowMultiplayerControl());
+    normalizeEnum(
+        properties,
+        ConfigKey.SERVER_COOPERATION,
+        ServerCooperation.class,
+        defaults.serverCooperation());
     normalizeEnum(
         properties, ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.class, defaults.mouseGrabPolicy());
     normalizeEnum(

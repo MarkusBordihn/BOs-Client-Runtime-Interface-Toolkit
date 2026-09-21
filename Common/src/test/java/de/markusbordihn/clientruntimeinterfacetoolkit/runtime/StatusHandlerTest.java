@@ -25,10 +25,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.OriginGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.PairingRequest;
@@ -38,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,12 +55,14 @@ class StatusHandlerTest {
           "1.0",
           CapabilityStability.EXPERIMENTAL,
           RequiredEnvironment.WORLD,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
 
   private final CapabilityRegistry registry = new CapabilityRegistry();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private final OriginGrantService grantService = new OriginGrantService();
 
+  private CoopGrantState grantState = CoopGrantState.NONE;
   private StatusHandler statusHandler;
   private String modVersion;
   private String minecraftVersion;
@@ -76,7 +81,11 @@ class StatusHandlerTest {
     this.registry.register(NEEDS_WORLD);
     this.statusHandler =
         new StatusHandler(
-            this.registry, this.runtimeStateService, ToolkitConfig.DEFAULT, this.grantService);
+            this.registry,
+            this.runtimeStateService,
+            ToolkitConfig.DEFAULT,
+            this.grantService,
+            () -> this.grantState);
   }
 
   @AfterEach
@@ -212,6 +221,35 @@ class StatusHandlerTest {
 
     Assertions.assertFalse(
         this.statusHandler.status(ConnectionMode.MENU).toString().contains(grant.token()));
+  }
+
+  @Test
+  @DisplayName("Status reports the capabilities a server granted")
+  void statusReportsServerGrant() {
+    this.grantState = new CoopGrantState(true, "grant-2", 2, List.of("coop.control"), "");
+
+    JsonObject cooperation =
+        this.statusHandler.status(ConnectionMode.MULTIPLAYER).getAsJsonObject("cooperation");
+
+    Assertions.assertTrue(cooperation.get("accepted").getAsBoolean());
+    Assertions.assertTrue(cooperation.get("granted").getAsBoolean());
+    Assertions.assertEquals("grant-2", cooperation.get("grantId").getAsString());
+    Assertions.assertEquals(2, cooperation.get("grantNumber").getAsInt());
+    Assertions.assertEquals(
+        "coop.control", cooperation.getAsJsonArray("capabilities").get(0).getAsString());
+  }
+
+  @Test
+  @DisplayName("Status names the reason a server withdrew its grant")
+  void statusReportsRevocationReason() {
+    this.grantState = new CoopGrantState(true, "", 1, List.of(), "The client left the server.");
+
+    JsonObject cooperation =
+        this.statusHandler.status(ConnectionMode.MENU).getAsJsonObject("cooperation");
+
+    Assertions.assertFalse(cooperation.get("granted").getAsBoolean());
+    Assertions.assertEquals(
+        "The client left the server.", cooperation.get("revocationReason").getAsString());
   }
 
   private JsonArray capabilities(JsonObject status) {

@@ -26,15 +26,18 @@ public record RenderProfile(
     Long dayTime,
     WeatherKind weather,
     boolean particlesMinimal,
-    boolean cloudsOff) {
+    boolean cloudsOff,
+    boolean toastsOff,
+    boolean fogOff) {
 
   public static final long MINIMUM_DAY_TIME = 0L;
   public static final long MAXIMUM_DAY_TIME = 23999L;
 
   public static final RenderProfile VANILLA =
-      new RenderProfile(RenderProfilePreset.VANILLA, null, null, false, false);
+      new RenderProfile(RenderProfilePreset.VANILLA, null, null, false, false, false, false);
   public static final RenderProfile DETERMINISTIC =
-      new RenderProfile(RenderProfilePreset.DETERMINISTIC, null, WeatherKind.CLEAR, true, true);
+      new RenderProfile(
+          RenderProfilePreset.DETERMINISTIC, null, WeatherKind.CLEAR, true, true, true, true);
 
   public RenderProfile {
     Objects.requireNonNull(preset, "preset");
@@ -60,12 +63,24 @@ public record RenderProfile(
 
   public RenderProfile withDayTime(Long dayTime) {
     return new RenderProfile(
-        this.preset, dayTime, this.weather, this.particlesMinimal, this.cloudsOff);
+        this.preset,
+        dayTime,
+        this.weather,
+        this.particlesMinimal,
+        this.cloudsOff,
+        this.toastsOff,
+        this.fogOff);
   }
 
   public RenderProfile withWeather(WeatherKind weather) {
     return new RenderProfile(
-        this.preset, this.dayTime, weather, this.particlesMinimal, this.cloudsOff);
+        this.preset,
+        this.dayTime,
+        weather,
+        this.particlesMinimal,
+        this.cloudsOff,
+        this.toastsOff,
+        this.fogOff);
   }
 
   public boolean deterministic() {

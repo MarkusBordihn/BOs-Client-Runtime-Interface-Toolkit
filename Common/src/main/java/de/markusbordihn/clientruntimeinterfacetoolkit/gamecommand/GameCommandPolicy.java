@@ -28,17 +28,21 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BooleanSupplier;
 
 public final class GameCommandPolicy {
 
   private final GameCommandGrants grants;
+  private final BooleanSupplier coopControlGranted;
   private final boolean enabled;
   private final boolean allowMultiplayerControl;
   private final Set<String> configuredRoots;
   private final Set<String> blockedRoots;
 
-  public GameCommandPolicy(ToolkitConfig config, GameCommandGrants grants) {
+  public GameCommandPolicy(
+      ToolkitConfig config, GameCommandGrants grants, BooleanSupplier coopControlGranted) {
     this.grants = Objects.requireNonNull(grants, "grants");
+    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
     this.enabled = config.commandRunEnabled();
     this.allowMultiplayerControl = config.allowMultiplayerControl();
     this.configuredRoots = Set.copyOf(config.commandAllowlist());
@@ -79,7 +83,9 @@ public final class GameCommandPolicy {
                   + this.releasedCommands()
                   + "."));
     }
-    if (connectionMode == ConnectionMode.MULTIPLAYER && !this.allowMultiplayerControl) {
+    if (connectionMode == ConnectionMode.MULTIPLAYER
+        && !this.allowMultiplayerControl
+        && !this.coopControlGranted.getAsBoolean()) {
       return Optional.of(
           ApiError.policyDenied(
               "Game commands are denied on multiplayer servers, enable "

@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImage
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureWindowField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CompanionStateField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CooperationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsActionsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsEventsField;
@@ -101,6 +102,7 @@ public final class ContractShapes {
           CapabilityField.SHAPE,
           LimitsField.SHAPE,
           GrantedOriginField.SHAPE,
+          CooperationField.SHAPE,
           CaptureCropField.SHAPE,
           CaptureImageField.SHAPE,
           CaptureWindowField.SHAPE,

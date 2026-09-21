@@ -32,6 +32,7 @@ public enum ApiEvent {
   TARGET_CHANGED("target.changed"),
   WORLD_CHANGED("world.changed"),
   WORLD_TIME_CHANGED("world.time.changed"),
+  COOPERATION_GRANT_CHANGED("cooperation.grant.changed"),
   COMPANION_STATE("companion.state");
 
   private final String wireName;

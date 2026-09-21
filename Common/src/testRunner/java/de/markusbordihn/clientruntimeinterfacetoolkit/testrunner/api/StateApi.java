@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateI
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateProfileGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateScreenGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateServerPlayerGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateTargetGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateWorldGetResult;
 
@@ -40,6 +41,7 @@ public final class StateApi {
   public static final String COMMAND_PLAYER_GET = "state.player.get";
   public static final String COMMAND_PROFILE_GET = "state.profile.get";
   public static final String COMMAND_SCREEN_GET = "state.screen.get";
+  public static final String COMMAND_SERVER_PLAYER_GET = "state.server.player.get";
   public static final String COMMAND_TARGET_GET = "state.target.get";
   public static final String COMMAND_WORLD_GET = "state.world.get";
 
@@ -99,6 +101,14 @@ public final class StateApi {
 
   public StateScreenGetResult screenGet() {
     return this.screenGet(Parameters.of());
+  }
+
+  public StateServerPlayerGetResult serverPlayerGet(Parameters parameters) {
+    return StateServerPlayerGetResult.from(this.client.run(COMMAND_SERVER_PLAYER_GET, parameters));
+  }
+
+  public StateServerPlayerGetResult serverPlayerGet() {
+    return this.serverPlayerGet(Parameters.of());
   }
 
   public StateTargetGetResult targetGet(Parameters parameters) {

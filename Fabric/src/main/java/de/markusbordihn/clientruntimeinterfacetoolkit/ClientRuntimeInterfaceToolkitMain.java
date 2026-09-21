@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
@@ -46,5 +47,8 @@ public class ClientRuntimeInterfaceToolkitMain implements ModInitializer {
     Constants.LOADER_NAME = "fabric";
     Constants.MOD_VERSION = modVersion();
     Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().getName();
+
+    log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
+    CoopEventHandler.registerServerEvents();
   }
 }

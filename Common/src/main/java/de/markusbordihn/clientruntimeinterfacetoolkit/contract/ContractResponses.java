@@ -24,6 +24,7 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
@@ -90,9 +91,19 @@ public final class ContractResponses {
     described.addProperty("summary", contract.summary());
     described.addProperty("capability", descriptor.capability().id());
     described.addProperty("capabilityVersion", descriptor.capability().version());
+    described.add("availability", describeAvailability(contract));
     described.add("params", describeFields(contract.params()));
     described.add("result", describeFields(contract.result()));
     described.add("errors", describeCommandErrors(contract));
+    return described;
+  }
+
+  private static JsonArray describeAvailability(CommandContract contract) {
+    JsonArray described = new JsonArray();
+    for (CommandAvailability availability : contract.availability()) {
+      described.add(availability.wireName());
+    }
+
     return described;
   }
 
@@ -186,6 +197,7 @@ public final class ContractResponses {
       entry.addProperty("stability", capability.stability().wireName());
       entry.addProperty("environment", capability.environment().name());
       entry.addProperty("scope", capability.scope().name());
+      entry.addProperty("source", capability.source().wireName());
       described.add(entry);
     }
 

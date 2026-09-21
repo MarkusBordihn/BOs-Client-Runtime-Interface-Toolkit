@@ -54,6 +54,7 @@ public enum ToolkitCapability {
   SESSION(OBSERVE),
   BROWSER(OBSERVE),
   ASSERT(OBSERVE),
+  STATE_SERVER_PLAYER(OBSERVE, WORLD, STABLE, CapabilitySource.SERVER),
   INPUT_KEY(CONTROL),
   INPUT_TEXT(CONTROL),
   INPUT_MOUSE(CONTROL),
@@ -66,26 +67,41 @@ public enum ToolkitCapability {
   RENDER_PROFILE(CONTROL, ANY, EXPERIMENTAL),
   RUN(CONTROL),
   RECORDING(CONTROL),
-  CLIENT_LIFECYCLE(CONTROL);
+  CLIENT_LIFECYCLE(CONTROL),
+  COOP_CONTROL(CONTROL, WORLD, STABLE, CapabilitySource.SERVER),
+  WORLD_SETUP(CONTROL, WORLD, STABLE, CapabilitySource.SERVER);
 
   public static final List<Capability> OBSERVING = offeredFor(OBSERVE);
   public static final List<Capability> CONTROLLING = offeredFor(CONTROL);
   public static final List<Capability> ALL =
       Arrays.stream(values()).map(ToolkitCapability::capability).toList();
+  public static final List<String> SERVER_GRANTED =
+      ALL.stream()
+          .filter(capability -> capability.source() == CapabilitySource.SERVER)
+          .map(Capability::id)
+          .toList();
   private static final String VERSION = "1.0";
   private final CapabilityAccess access;
   private final Capability capability;
 
   ToolkitCapability(CapabilityAccess access) {
-    this(access, ANY, STABLE);
+    this(access, ANY, STABLE, CapabilitySource.CLIENT);
   }
 
   ToolkitCapability(CapabilityAccess access, RequiredEnvironment environment) {
-    this(access, environment, STABLE);
+    this(access, environment, STABLE, CapabilitySource.CLIENT);
   }
 
   ToolkitCapability(
       CapabilityAccess access, RequiredEnvironment environment, CapabilityStability stability) {
+    this(access, environment, stability, CapabilitySource.CLIENT);
+  }
+
+  ToolkitCapability(
+      CapabilityAccess access,
+      RequiredEnvironment environment,
+      CapabilityStability stability,
+      CapabilitySource source) {
     this.access = access;
     this.capability =
         new Capability(
@@ -93,16 +109,21 @@ public enum ToolkitCapability {
             VERSION,
             stability,
             environment,
-            SubjectScope.SELF);
+            SubjectScope.SELF,
+            source);
   }
 
   public static List<Capability> forConfig(
-      ControlAccess controlAccess, boolean diagnosticsEnabled, boolean evidenceEnabled) {
+      ControlAccess controlAccess,
+      boolean diagnosticsEnabled,
+      boolean evidenceEnabled,
+      boolean cooperationAccepted) {
     List<Capability> offered = controlAccess == ControlAccess.NONE ? OBSERVING : ALL;
 
     return offered.stream()
         .filter(capability -> diagnosticsEnabled || capability != DIAGNOSTICS.capability)
         .filter(capability -> evidenceEnabled || !recordsEvidence(capability))
+        .filter(capability -> cooperationAccepted || capability.source() == CapabilitySource.CLIENT)
         .toList();
   }
 

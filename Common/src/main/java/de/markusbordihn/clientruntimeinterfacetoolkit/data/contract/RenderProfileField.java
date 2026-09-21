@@ -32,6 +32,8 @@ public enum RenderProfileField implements ShapeField {
   PRESET(of(STRING).allowing(RenderProfilePreset.class)),
   PARTICLES_MINIMAL(of(BOOLEAN)),
   CLOUDS_OFF(of(BOOLEAN)),
+  TOASTS_OFF(of(BOOLEAN)),
+  FOG_OFF(of(BOOLEAN)),
   DAY_TIME(of(INTEGER).orNull()),
   WEATHER(of(STRING).orNull().allowing(WeatherKind.class)),
   WORLD_APPLIED(of(BOOLEAN)),

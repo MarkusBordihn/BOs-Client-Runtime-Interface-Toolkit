@@ -25,13 +25,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.GrantedOrigins;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public final class StatusHandler {
 
@@ -39,16 +42,20 @@ public final class StatusHandler {
   private final RuntimeStateService runtimeStateService;
   private final ToolkitConfig config;
   private final OriginGrantService grantService;
+  private final Supplier<CoopGrantState> cooperationGrantState;
 
   public StatusHandler(
       CapabilityRegistry capabilityRegistry,
       RuntimeStateService runtimeStateService,
       ToolkitConfig config,
-      OriginGrantService grantService) {
+      OriginGrantService grantService,
+      Supplier<CoopGrantState> cooperationGrantState) {
     this.capabilityRegistry = Objects.requireNonNull(capabilityRegistry, "capabilityRegistry");
     this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
     this.config = Objects.requireNonNull(config, "config");
     this.grantService = Objects.requireNonNull(grantService, "grantService");
+    this.cooperationGrantState =
+        Objects.requireNonNull(cooperationGrantState, "cooperationGrantState");
   }
 
   private static JsonObject describe(Capability capability) {
@@ -58,6 +65,7 @@ public final class StatusHandler {
     described.addProperty("stability", capability.stability().wireName());
     described.addProperty("environment", capability.environment().name());
     described.addProperty("scope", capability.scope().name());
+    described.addProperty("source", capability.source().wireName());
     return described;
   }
 
@@ -92,6 +100,7 @@ public final class StatusHandler {
     status.add("capabilities", capabilities);
     status.add("limits", this.describeLimits());
     status.add("grantedOrigins", GrantedOrigins.describe(this.grantService));
+    status.add("cooperation", CoopResponses.grantState(this.cooperationGrantState.get()));
     return status;
   }
 }

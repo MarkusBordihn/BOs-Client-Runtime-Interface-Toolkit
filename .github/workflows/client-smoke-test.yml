@@ -56,8 +56,8 @@ jobs:
         with:
           name: client-smoke-test-logs
           path: |
-            Fabric/run/logs/
-            Forge/run/client/logs/
+            Fabric/run/clienttest/logs/
+            Forge/run/clienttest/logs/
             Fabric/build/client*.log
             Forge/build/client*.log
           if-no-files-found: warn

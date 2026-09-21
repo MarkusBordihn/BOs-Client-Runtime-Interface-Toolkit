@@ -39,12 +39,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientSession;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPlayerStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -111,6 +119,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitService;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 public record ToolkitServices(
@@ -133,7 +142,8 @@ public record ToolkitServices(
     SessionSecretService sessionSecretService,
     OriginGrantService originGrantService,
     RunService runService,
-    RecordingRegistry recordingRegistry) {
+    RecordingRegistry recordingRegistry,
+    CoopClientSession coopClientSession) {
 
   private static final String LOG_FILE = "logs/latest.log";
 
@@ -206,14 +216,37 @@ public record ToolkitServices(
       RenderProfileController renderProfileController) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapability.forConfig(
-            config.controlAccess(), config.diagnosticsEnabled(), config.evidenceEnabled())
+            config.controlAccess(),
+            config.diagnosticsEnabled(),
+            config.evidenceEnabled(),
+            config.serverCooperation().accepted())
         .forEach(capabilityRegistry::register);
 
     RuntimeStateService runtimeStateService = new RuntimeStateService();
     LocalProfileService localProfileService = new LocalProfileService();
     OriginGrantService originGrantService = new OriginGrantService();
+    EventDispatcher eventDispatcher = new EventDispatcher(config.eventQueueCapacity());
+    CoopClientSession coopClientSession =
+        new CoopClientSession(
+            capabilityRegistry,
+            config.serverCooperation().accepted(),
+            grantState ->
+                eventDispatcher.publish(
+                    List.of(
+                        new ToolkitEvent(
+                            EventName.COOPERATION_GRANT_CHANGED,
+                            runtimeStateService.latest().sequence(),
+                            runtimeStateService.latest().gameTick(),
+                            CoopResponses.grantState(grantState),
+                            false))));
+    BooleanSupplier coopControlGranted = coopClientSession::controlGranted;
     StatusHandler statusHandler =
-        new StatusHandler(capabilityRegistry, runtimeStateService, config, originGrantService);
+        new StatusHandler(
+            capabilityRegistry,
+            runtimeStateService,
+            config,
+            originGrantService,
+            coopClientSession::grantState);
 
     EvidenceWriter evidenceWriter =
         new EvidenceWriter(
@@ -232,7 +265,6 @@ public record ToolkitServices(
             config, clientTaskExecutor, runtimeStateService, frameSource, captureFileSink);
     GuiInspectionService guiInspectionService =
         new GuiInspectionService(config, clientTaskExecutor, runtimeStateService, screenInspector);
-    EventDispatcher eventDispatcher = new EventDispatcher(config.eventQueueCapacity());
     CompanionFeedService companionFeedService =
         new CompanionFeedService(
             eventDispatcher, localProfileService::latest, config.companionFeedMaxRatePerSecond());
@@ -340,7 +372,7 @@ public record ToolkitServices(
     }
 
     Optional<ActionRuntime> actionRuntime =
-        createActionRuntime(config, screenInspector, inputGatewayFactory);
+        createActionRuntime(config, screenInspector, inputGatewayFactory, coopControlGranted);
     actionRuntime.ifPresent(runtime -> registerControlCommands(commandDispatcher, runtime));
     RenderProfileService renderProfileService =
         new RenderProfileService(clientTaskExecutor, renderProfileController);
@@ -349,7 +381,8 @@ public record ToolkitServices(
           CommandContracts.RENDER_PROFILE, new RenderProfileCommandHandler(renderProfileService));
       commandDispatcher.register(
           CommandContracts.CLIENT_QUIT,
-          new ClientQuitCommandHandler(config, clientTaskExecutor, clientShutdown));
+          new ClientQuitCommandHandler(
+              config, clientTaskExecutor, clientShutdown, coopControlGranted));
       commandDispatcher.register(
           CommandContracts.COMMAND_RUN,
           new GameCommandRunHandler(
@@ -358,7 +391,25 @@ public record ToolkitServices(
                   clientTaskExecutor,
                   runtimeStateService,
                   gameCommandSender,
-                  GameCommandGrants.INSTANCE)));
+                  GameCommandGrants.INSTANCE,
+                  coopControlGranted)));
+    }
+
+    if (config.serverCooperation().accepted()) {
+      CoopCommandService coopCommandService = new CoopCommandService(coopClientSession);
+      commandDispatcher.register(
+          CommandContracts.STATE_SERVER_PLAYER_GET,
+          new CoopPlayerStateCommandHandler(coopCommandService));
+      if (config.controlAccess() != ControlAccess.NONE) {
+        commandDispatcher.register(
+            CommandContracts.CONTROL_PLAYER_TELEPORT,
+            new CoopTeleportCommandHandler(coopCommandService));
+        commandDispatcher.register(
+            CommandContracts.CONTROL_INVENTORY_GIVE,
+            new CoopGiveCommandHandler(coopCommandService));
+        commandDispatcher.register(
+            CommandContracts.CONTROL_WORLD_TIME, new CoopTimeCommandHandler(coopCommandService));
+      }
     }
 
     Metrics metrics = new Metrics();
@@ -394,19 +445,22 @@ public record ToolkitServices(
         sessionSecretService,
         originGrantService,
         runService,
-        recordingRegistry);
+        recordingRegistry,
+        coopClientSession);
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
       ToolkitConfig config,
       ScreenInspector screenInspector,
-      Function<ToolkitConfig, InputGateway> inputGatewayFactory) {
+      Function<ToolkitConfig, InputGateway> inputGatewayFactory,
+      BooleanSupplier coopControlGranted) {
     if (config.controlAccess() == ControlAccess.NONE) {
       return Optional.empty();
     }
 
     return Optional.of(
-        new ActionRuntime(config, inputGatewayFactory.apply(config), screenInspector));
+        new ActionRuntime(
+            config, inputGatewayFactory.apply(config), screenInspector, coopControlGranted));
   }
 
   private static void registerControlCommands(

@@ -1,0 +1,142 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopMessage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRevocation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+class CoopPayloadCodecTest {
+
+  private static final ServerPlayerSnapshot SNAPSHOT =
+      new ServerPlayerSnapshot(
+          "minecraft:overworld",
+          1.5d,
+          64.0d,
+          -2.5d,
+          90.0f,
+          -12.5f,
+          true,
+          18.5f,
+          17,
+          3,
+          "survival",
+          4242L);
+
+  private static Stream<CoopMessage> messages() {
+    return Stream.of(
+        new CoopHello(CoopProtocol.VERSION),
+        CoopGrant.NOTHING,
+        new CoopGrant(CoopProtocol.VERSION, List.of("coop.control", "world.setup"), "secret"),
+        new CoopRevocation("secret", "The server is stopping."),
+        new CoopRequestEnvelope("secret", 7, new CoopTeleportRequest(1.5d, 64.0d, -2.5d)),
+        new CoopRequestEnvelope("secret", 8, new CoopGiveRequest("minecraft:stone", 64)),
+        new CoopRequestEnvelope("secret", 9, new CoopTimeRequest(6000L)),
+        new CoopRequestEnvelope("secret", 10, CoopPlayerStateRequest.INSTANCE),
+        new CoopResponseEnvelope(7, new CoopAcknowledgement(4242L)),
+        new CoopResponseEnvelope(8, new CoopRefusal("POLICY_DENIED", "Not granted.")),
+        new CoopResponseEnvelope(9, SNAPSHOT));
+  }
+
+  @ParameterizedTest
+  @MethodSource("messages")
+  @DisplayName("Every message survives a round trip through the wire codec")
+  void everyMessageSurvivesARoundTrip(CoopMessage message) throws CoopProtocolException {
+    Assertions.assertEquals(message, CoopPayloadCodec.decode(CoopPayloadCodec.encode(message)));
+  }
+
+  @Test
+  @DisplayName("An unknown message type is refused")
+  void unknownMessageTypeIsRefused() {
+    Assertions.assertThrows(
+        CoopProtocolException.class, () -> CoopPayloadCodec.decode(new byte[] {(byte) 0xFF}));
+  }
+
+  @Test
+  @DisplayName("A truncated message is refused")
+  void truncatedMessageIsRefused() {
+    byte[] payload = CoopPayloadCodec.encode(new CoopHello(CoopProtocol.VERSION));
+
+    Assertions.assertThrows(
+        CoopProtocolException.class,
+        () -> CoopPayloadCodec.decode(Arrays.copyOf(payload, payload.length - 1)));
+  }
+
+  @Test
+  @DisplayName("Trailing bytes after a message are refused")
+  void trailingBytesAreRefused() {
+    byte[] payload = CoopPayloadCodec.encode(new CoopHello(CoopProtocol.VERSION));
+
+    Assertions.assertThrows(
+        CoopProtocolException.class,
+        () -> CoopPayloadCodec.decode(Arrays.copyOf(payload, payload.length + 1)));
+  }
+
+  @Test
+  @DisplayName("A payload beyond the limit is refused before it is read")
+  void oversizedPayloadIsRefused() {
+    Assertions.assertThrows(
+        CoopProtocolException.class,
+        () -> CoopPayloadCodec.decode(new byte[CoopProtocol.MAX_PAYLOAD_BYTES + 1]));
+  }
+
+  @Test
+  @DisplayName("Text beyond the limit is refused before it is written")
+  void oversizedTextIsRefused() {
+    String tooLong = "a".repeat(CoopProtocol.MAX_STRING_BYTES + 1);
+
+    Assertions.assertThrows(
+        IllegalStateException.class,
+        () -> CoopPayloadCodec.encode(new CoopRevocation("secret", tooLong)));
+  }
+
+  @Test
+  @DisplayName("More capabilities than the limit are refused before they are written")
+  void oversizedCapabilityListIsRefused() {
+    List<String> tooMany =
+        IntStream.rangeClosed(0, CoopProtocol.MAX_CAPABILITIES)
+            .mapToObj(index -> "coop.capability." + index)
+            .collect(Collectors.toList());
+
+    Assertions.assertThrows(
+        IllegalStateException.class,
+        () -> CoopPayloadCodec.encode(new CoopGrant(CoopProtocol.VERSION, tooMany, "secret")));
+  }
+}

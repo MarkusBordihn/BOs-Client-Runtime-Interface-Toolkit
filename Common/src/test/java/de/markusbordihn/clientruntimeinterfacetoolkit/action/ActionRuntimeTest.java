@@ -145,7 +145,7 @@ class ActionRuntimeTest {
   @Test
   @DisplayName("Refuses every action while no input gateway is installed")
   void refusesWithoutAGateway() {
-    ActionRuntime runtime = new ActionRuntime(ToolkitConfig.DEFAULT, null, null);
+    ActionRuntime runtime = new ActionRuntime(ToolkitConfig.DEFAULT, null, null, () -> false);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
@@ -155,7 +155,8 @@ class ActionRuntimeTest {
   @Test
   @DisplayName("Refuses a GUI action while no screen inspector is installed")
   void refusesWithoutAnInspector() {
-    ActionRuntime runtime = new ActionRuntime(ToolkitConfig.DEFAULT, this.gateway, null);
+    ActionRuntime runtime =
+        new ActionRuntime(ToolkitConfig.DEFAULT, this.gateway, null, () -> false);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
@@ -545,7 +546,8 @@ class ActionRuntimeTest {
   }
 
   private ActionRuntime runtime(ToolkitConfig config) {
-    return new ActionRuntime(config, this.gateway, this.inspector, () -> this.nanoTime);
+    return new ActionRuntime(
+        config, this.gateway, this.inspector, () -> false, () -> this.nanoTime);
   }
 
   private ClientAction clickExpecting(String screen) {

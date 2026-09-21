@@ -24,6 +24,7 @@ import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -50,14 +51,16 @@ class CommandDispatcherTest {
           "1.0",
           CapabilityStability.STABLE,
           RequiredEnvironment.ANY,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
   private static final Capability NEEDS_WORLD =
       new Capability(
           "world.query",
           "1.0",
           CapabilityStability.EXPERIMENTAL,
           RequiredEnvironment.WORLD,
-          SubjectScope.SELF);
+          SubjectScope.SELF,
+          CapabilitySource.CLIENT);
 
   private static final CommandContract STATUS =
       CommandContract.of("status.get", "Reads the status.");

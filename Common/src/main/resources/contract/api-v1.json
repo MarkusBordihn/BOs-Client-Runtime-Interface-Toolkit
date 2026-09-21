@@ -7,6 +7,7 @@
       "summary": "Checks the conditions of wait.until once, without waiting. A failed check answers ASSERTION_FAILED and carries the expected and the actual value of every condition. eventReceived, ticksElapsed and settled watch a span of time and are rejected here; they belong to wait.until.",
       "capability": "assert",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "all", "type": "array", "itemType": "object", "shape": "waitCondition"},
         {"name": "any", "type": "array", "itemType": "object", "shape": "waitCondition"}
@@ -29,6 +30,7 @@
       "summary": "Pairs the browser origin of this session with the client. A request shows a short code on the client's own screen and answers only the pairing id; a confirm exchanges that code for an observing grant bound to the same origin. A session holding the session secret can allow a waiting pairing without the code and receives the same grant.",
       "capability": "browser",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {
           "name": "action", "type": "string", "required": true,
@@ -61,6 +63,7 @@
       "summary": "Ends the grant of a browser origin and closes every session opened under it.",
       "capability": "browser",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "origin", "type": "string", "required": true}
       ],
@@ -82,6 +85,7 @@
       "summary": "Turns the camera to or by the given angles. ticks spreads the turn over that many client ticks, one step per tick, and answers once the last step ran. A turn over several ticks takes the whole tick it starts in, a second camera.look of the same session replaces it, and it is dropped when the session closes or the world changes. lookAt with x, y and z turns towards the center of that block instead and rules out mode, yaw and pitch.",
       "capability": "camera.look",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "mode", "type": "string", "allowedValues": ["absolute", "relative"]},
         {"name": "yaw", "type": "number"},
@@ -105,6 +109,7 @@
       "summary": "Captures the current frame as an image. crop cuts a region out of the frame and is read in the space of the request, so GUI pixels unless space is window; maxWidth then scales the cut region. transfer=file stores the image in evidence/captures next to the run bundles, answers with its path below the game directory and a url for GET /api/v1/evidence, and needs evidence to be enabled. Such a file never joins the bundle of a running run and the newest 200 of them are kept.",
       "capability": "capture.screenshot",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "space", "type": "string", "allowedValues": ["gui", "window"]},
         {"name": "maxWidth", "type": "integer"},
@@ -130,6 +135,7 @@
       "summary": "Stops the client the way its quit button does, once this answer has left the client. The toolkit writes shutdown.json next to the discovery file while it stops, so a runner tells an ordinary quit from a client that crashed or was killed.",
       "capability": "client.lifecycle",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "stopping", "type": "boolean", "required": true}
@@ -144,6 +150,7 @@
       "summary": "Sends a game command as the local player. A true sent means the command left the client, never that the server accepted or executed it.",
       "capability": "command.run",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "command", "type": "string", "required": true}
       ],
@@ -164,6 +171,7 @@
       "summary": "Sends the companion.state event at a fixed rate for as long as the session lives. ratePerSecond is clamped to companionFeedMaxRatePerSecond of the status limits, the answer carries the rate the feed runs at. A frame equal to the one before is not sent, so a still client is silent.",
       "capability": "companion",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "ratePerSecond", "type": "integer"}
       ],
@@ -182,6 +190,7 @@
       "summary": "Stops the companion feed of this session and leaves an event subscription alone.",
       "capability": "companion",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "event", "type": "string", "required": true}
@@ -196,6 +205,7 @@
       "summary": "Describes every command, event, error code and capability this client exposes. The same description ships as contract/api-v1.json inside the mod jar, so a consumer can generate against it without a running client. A described field carries required and nullable only where they are true; an absent flag is false. Naming a capability keeps its commands and drops every other one, so a generator for one area reads one area.",
       "capability": "contract",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "capability", "type": "string"}
       ],
@@ -225,6 +235,7 @@
       "summary": "Selects a hotbar slot.",
       "capability": "control.hotbar",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "slot", "type": "integer", "required": true}
       ],
@@ -240,10 +251,30 @@
       ]
     },
     {
+      "command": "control.inventory.give",
+      "summary": "Asks the server to put an item stack into the inventory of the local player. What does not fit drops at the player. The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup.",
+      "capability": "world.setup",
+      "capabilityVersion": "1.0",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {"name": "item", "type": "string", "required": true},
+        {"name": "count", "type": "integer"}
+      ],
+      "result": [
+        {"name": "applied", "type": "boolean", "required": true},
+        {"name": "gameTick", "type": "integer", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
+        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
       "command": "control.player.move",
       "summary": "Holds movement input for a number of ticks.",
       "capability": "control.player",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "forward", "type": "number"},
         {"name": "strafe", "type": "number"},
@@ -264,10 +295,31 @@
       ]
     },
     {
+      "command": "control.player.teleport",
+      "summary": "Asks the server to move the local player to a position in its current dimension. The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup.",
+      "capability": "world.setup",
+      "capabilityVersion": "1.0",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {"name": "x", "type": "number", "required": true},
+        {"name": "y", "type": "number", "required": true},
+        {"name": "z", "type": "number", "required": true}
+      ],
+      "result": [
+        {"name": "applied", "type": "boolean", "required": true},
+        {"name": "gameTick", "type": "integer", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
+        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
       "command": "control.releaseAll",
       "summary": "Releases every key and button the toolkit holds and stops a running camera turn.",
       "capability": "control.release",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "actionId", "type": "string", "required": true},
@@ -281,10 +333,29 @@
       ]
     },
     {
+      "command": "control.world.time",
+      "summary": "Asks the server to set the day time of the dimension the local player is in. The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup.",
+      "capability": "world.setup",
+      "capabilityVersion": "1.0",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {"name": "dayTime", "type": "integer", "required": true}
+      ],
+      "result": [
+        {"name": "applied", "type": "boolean", "required": true},
+        {"name": "gameTick", "type": "integer", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED",
+        "TIMEOUT", "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
       "command": "diagnostics.get",
       "summary": "Reports uptime, queue depths, latency percentiles and drop counters.",
       "capability": "diagnostics",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "uptimeMillis", "type": "integer", "required": true},
@@ -305,18 +376,19 @@
       "summary": "Subscribes the session to event families or single event names. The companion family is not part of this selection, it is subscribed with companion.subscribe.",
       "capability": "events",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {
           "name": "families", "type": "array", "itemType": "string", "allowedValues": [
           "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world"
+          "target", "world", "cooperation"
         ]
         },
         {
           "name": "events", "type": "array", "itemType": "string", "allowedValues": [
           "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
           "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed"
+          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
         ]
         }
       ],
@@ -335,18 +407,19 @@
       "summary": "Removes event families or single event names from the subscription.",
       "capability": "events",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {
           "name": "families", "type": "array", "itemType": "string", "allowedValues": [
           "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world"
+          "target", "world", "cooperation"
         ]
         },
         {
           "name": "events", "type": "array", "itemType": "string", "allowedValues": [
           "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
           "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed"
+          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
         ]
         }
       ],
@@ -364,6 +437,7 @@
       "summary": "Clicks a widget or container slot of the open screen. The id from state.gui.get is the only target that stays unique when several widgets carry the same text; an ambiguous match answers with the ids it found. index picks one of them by their order in state.gui.get and needs text or translationKey. expectScreen names the screen the click has to lead to, none the closed screen; another screen answers ASSERTION_FAILED instead of a result.",
       "capability": "gui.interact",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "target", "type": "object"},
         {"name": "id", "type": "string"},
@@ -401,6 +475,7 @@
       "summary": "Closes the open screen.",
       "capability": "gui.interact",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "actionId", "type": "string", "required": true},
@@ -426,6 +501,7 @@
       "summary": "Moves the virtual cursor onto a widget or slot. index picks one of several widgets sharing the same text or translationKey.",
       "capability": "gui.interact",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "target", "type": "object"},
         {"name": "id", "type": "string"},
@@ -460,6 +536,7 @@
       "summary": "Types text into an edit box of the open screen. index picks one of several edit boxes sharing the same translationKey.",
       "capability": "gui.interact",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "text", "type": "string", "required": true},
         {"name": "target", "type": "object"},
@@ -496,6 +573,7 @@
       "summary": "Presses, releases or taps a key or a client key binding. Only a binding answers the key it resolved to and, in keySharedWith, every other binding on that key.",
       "capability": "input.key",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "key", "type": "string"},
         {"name": "binding", "type": "string"},
@@ -524,6 +602,7 @@
       "summary": "Presses, releases or clicks a mouse button. Without x and y in the world the button acts on whatever the crosshair points at, left attacking and right using the held item; x and y need an open screen.",
       "capability": "input.mouse",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "button", "type": "string", "allowedValues": ["left", "right", "middle"]},
         {"name": "action", "type": "string", "allowedValues": ["press", "release", "click"]},
@@ -546,6 +625,7 @@
       "summary": "Moves the virtual cursor in gui coordinates.",
       "capability": "input.mouse",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "mode", "type": "string", "allowedValues": ["absolute", "relative"]},
         {"name": "x", "type": "number"},
@@ -569,6 +649,7 @@
       "summary": "Scrolls the mouse wheel.",
       "capability": "input.mouse",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "delta", "type": "number", "required": true}
       ],
@@ -588,6 +669,7 @@
       "summary": "Types text into the focused edit box and, with submit, confirms it with an enter key press. Use gui.type to pick the edit box or to clear it first.",
       "capability": "input.text",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "text", "type": "string", "required": true},
         {"name": "submit", "type": "boolean"}
@@ -608,6 +690,7 @@
       "summary": "Sends a labelled marker to the running recording provider. The answer reports what the provider knew at the time of the call, never that the marker is stored.",
       "capability": "recording",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "label", "type": "string", "required": true}
       ],
@@ -631,6 +714,7 @@
       "summary": "Lists every installed recording provider with the state it reports right now. A provider whose tool is not running answers unavailable with a detail instead of disappearing. selected is null while recording.start falls back to builtIn.",
       "capability": "recording",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {
@@ -650,6 +734,7 @@
       "summary": "Picks the provider a later recording.start without provider uses. The answer is the state of the picked provider, which stays unavailable if its tool is not running.",
       "capability": "recording",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "provider", "type": "string", "required": true}
       ],
@@ -672,6 +757,7 @@
       "summary": "Starts the recording provider for the running test. Without provider the provider of recording.select records, and without a selection the built-in screenshot provider. The recording belongs to the session that started it and stops when that session closes.",
       "capability": "recording",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "provider", "type": "string"}
       ],
@@ -696,6 +782,7 @@
       "summary": "Stops the running recording provider.",
       "capability": "recording",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "provider", "type": "string", "required": true},
@@ -716,6 +803,7 @@
       "summary": "Pins the parts of the presentation that let two screenshots of the same scene differ: particles, clouds, day time and weather. deterministic also stops the daylight and the weather cycle, so a frame taken now and one taken a minute later match. Without dayTime the time freezes where it stands, without weather the sky clears. Time and weather need a single player world; on a server the answer carries a detail and worldApplied false while the client side still applies. vanilla puts every changed value back, and so does the end of the session that asked for the profile. A living entity in frame keeps moving: the profile pins the presentation, not the world, so a frame that has to repeat byte for byte points somewhere no mob walks through.",
       "capability": "render.profile",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "preset", "type": "string", "allowedValues": ["deterministic", "vanilla"]},
         {"name": "dayTime", "type": "integer"},
@@ -734,6 +822,7 @@
       "summary": "Starts a test run on this session and records actions, events and snapshots until run.end. A session that closes while its run is open ends the run as ABORTED and writes the evidence bundle, so a driver that dies leaves its evidence behind.",
       "capability": "run",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "name", "type": "string", "required": true},
         {"name": "tags", "type": "array", "itemType": "string"}
@@ -754,6 +843,7 @@
       "summary": "Marks a named point of the running test. With screenshot the client stores an image in the evidence folder of the run.",
       "capability": "run",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "name", "type": "string", "required": true},
         {"name": "screenshot", "type": "boolean"}
@@ -775,6 +865,7 @@
       "summary": "Ends the test run. Every status except PASS writes an evidence bundle, and keepEvidence writes one for a passing run as well. The answer names the bundle relative to the game directory; its last segment addresses the same bundle under GET /api/v1/evidence/, which reads a file of it without a shared file system.",
       "capability": "run",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "status", "type": "string", "allowedValues": ["PASS", "FAIL", "ABORTED"]},
         {"name": "reason", "type": "string"},
@@ -799,6 +890,7 @@
       "summary": "Replaces the session secret and rewrites the discovery file.",
       "capability": "session",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "secret", "type": "string", "required": true},
@@ -814,6 +906,7 @@
       "summary": "Reads several state sections in one request.",
       "capability": "state.bundle",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {
           "name": "include", "type": "array", "itemType": "string", "required": true,
@@ -842,6 +935,7 @@
       "summary": "Lists the widgets and container slots of the open screen. The id of a widget is its path in the screen and addresses it unambiguously, the className is fully qualified and therefore names the mod a widget comes from. textWidth is the width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry reports 0, its text is the narration and not a drawn label. clipped marks a widget outside an enclosing scroll list or outside the GUI area of the last drawn frame, which is listed but cannot be clicked; it catches neither a widget behind a modal overlay nor one a screen clips itself. frameObserved is false until the first screen was drawn, where clipped rests on the list alone.",
       "capability": "state.gui",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "includeInvisible", "type": "boolean"},
         {"name": "maxDepth", "type": "integer"},
@@ -873,6 +967,7 @@
       "summary": "Reads the nine hotbar slots and the selection.",
       "capability": "state.hotbar.self",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "sequence", "type": "integer", "required": true},
@@ -892,6 +987,7 @@
       "summary": "Reads all inventory slots and the carried stack.",
       "capability": "state.inventory.self",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "sequence", "type": "integer", "required": true},
@@ -914,6 +1010,7 @@
       "summary": "Reads position, rotation, vitals and movement.",
       "capability": "state.player.self.basic",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "sequence", "type": "integer", "required": true},
@@ -933,6 +1030,7 @@
       "summary": "Reads the local player profile with skin and cape textures.",
       "capability": "state.profile.self",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "available", "type": "boolean", "required": true},
@@ -952,6 +1050,7 @@
       "summary": "Reads the open screen together with window and cursor.",
       "capability": "state.screen",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "sequence", "type": "integer", "required": true},
@@ -969,10 +1068,34 @@
       ]
     },
     {
+      "command": "state.server.player.get",
+      "summary": "Reads the player state the server itself holds, not the one the client renders. The host of a singleplayer world reads it directly; on another server it needs a server that runs the toolkit and grants this client cooperation. Without either the capability is absent and the command answers CAPABILITY_UNAVAILABLE.",
+      "capability": "state.server.player",
+      "capabilityVersion": "1.0",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [],
+      "result": [
+        {"name": "dimension", "type": "string", "required": true},
+        {"name": "position", "type": "object", "shape": "position", "required": true},
+        {"name": "rotation", "type": "object", "shape": "rotation", "required": true},
+        {"name": "onGround", "type": "boolean", "required": true},
+        {"name": "health", "type": "number", "required": true},
+        {"name": "foodLevel", "type": "integer", "required": true},
+        {"name": "experienceLevel", "type": "integer", "required": true},
+        {"name": "gameMode", "type": "string", "required": true},
+        {"name": "gameTick", "type": "integer", "required": true}
+      ],
+      "errors": [
+        "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT",
+        "UNAUTHORIZED", "UNKNOWN_COMMAND"
+      ]
+    },
+    {
       "command": "state.target.get",
       "summary": "Reads the block or entity under the crosshair.",
       "capability": "state.target.self",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "sequence", "type": "integer", "required": true},
@@ -992,6 +1115,7 @@
       "summary": "Reads dimension, time, weather, difficulty and spawn point.",
       "capability": "state.world.basic",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "sequence", "type": "integer", "required": true},
@@ -1011,6 +1135,7 @@
       "summary": "Reports api version, loader, runtime profile and the capabilities active right now.",
       "capability": "state.client",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [],
       "result": [
         {"name": "apiVersion", "type": "string", "required": true},
@@ -1030,7 +1155,8 @@
         {
           "name": "grantedOrigins", "type": "array", "itemType": "object", "shape": "grantedOrigin",
           "required": true
-        }
+        },
+        {"name": "cooperation", "type": "object", "shape": "cooperation", "required": true}
       ],
       "errors": [
         "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
@@ -1042,6 +1168,7 @@
       "summary": "Waits until the given conditions hold or time runs out. Exactly one of all and any is required, and every entry names exactly one condition. With include the answer carries the state the wait matched on. ticksElapsed counts from the request, settled holds once the screen stopped changing for that many ticks and no injected action is still queued, dayTimeWithin takes day time ticks from 0 to 23999 and may wrap around midnight, and itemInSlot reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the inventory. timeoutMillis may not exceed maxWaitTimeoutMillis of the status limits and defaults to it; a longer wait is repeated by the caller.",
       "capability": "wait",
       "capabilityVersion": "1.0",
+      "availability": ["any"],
       "params": [
         {"name": "all", "type": "array", "itemType": "object", "shape": "waitCondition"},
         {"name": "any", "type": "array", "itemType": "object", "shape": "waitCondition"},
@@ -1079,6 +1206,7 @@
     {"name": "target.changed", "family": "target"},
     {"name": "world.changed", "family": "world"},
     {"name": "world.time.changed", "family": "world"},
+    {"name": "cooperation.grant.changed", "family": "cooperation"},
     {"name": "companion.state", "family": "companion"}
   ],
   "errors": [
@@ -1096,125 +1224,145 @@
   ],
   "capabilities": [
     {
-      "id": "assert", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF"
+      "id": "assert", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "browser", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "camera.look", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "capture.screenshot", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "client.lifecycle", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "command.run", "version": "1.0", "stability": "experimental", "environment": "WORLD",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "companion", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "contract", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "control.hotbar", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "control.player", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "control.release", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
+    },
+    {
+      "id": "coop.control", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "scope": "SELF", "source": "server"
     },
     {
       "id": "diagnostics", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
-      "id": "events", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF"
+      "id": "events", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "gui.interact", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "input.key", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "input.mouse", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "input.text", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "recording", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "render.profile", "version": "1.0", "stability": "experimental", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
-    {"id": "run", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF"},
+    {
+      "id": "run", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF",
+      "source": "client"
+    },
     {
       "id": "session", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.bundle", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.client", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.gui", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.hotbar.self", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.inventory.self", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.player.self.basic", "version": "1.0", "stability": "stable",
-      "environment": "ANY", "scope": "SELF"
+      "environment": "ANY", "scope": "SELF", "source": "client"
     },
     {
       "id": "state.profile.self", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.screen", "version": "1.0", "stability": "stable", "environment": "ANY",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
+    },
+    {
+      "id": "state.server.player", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "scope": "SELF", "source": "server"
     },
     {
       "id": "state.target.self", "version": "1.0", "stability": "stable", "environment": "WORLD",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
     {
       "id": "state.world.basic", "version": "1.0", "stability": "stable", "environment": "WORLD",
-      "scope": "SELF"
+      "scope": "SELF", "source": "client"
     },
-    {"id": "wait", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF"}
+    {
+      "id": "wait", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF",
+      "source": "client"
+    },
+    {
+      "id": "world.setup", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "scope": "SELF", "source": "server"
+    }
   ],
   "shapes": {
     "position": [
@@ -1406,7 +1554,8 @@
         "allowedValues": ["experimental", "stable"]
       },
       {"name": "environment", "type": "string", "required": true},
-      {"name": "scope", "type": "string", "required": true}
+      {"name": "scope", "type": "string", "required": true},
+      {"name": "source", "type": "string", "required": true, "allowedValues": ["client", "server"]}
     ],
     "limits": [
       {"name": "maxTextFrameBytes", "type": "integer", "required": true},
@@ -1417,6 +1566,14 @@
     "grantedOrigin": [
       {"name": "origin", "type": "string", "required": true},
       {"name": "expiresAt", "type": "string", "required": true}
+    ],
+    "cooperation": [
+      {"name": "accepted", "type": "boolean", "required": true},
+      {"name": "granted", "type": "boolean", "required": true},
+      {"name": "grantId", "type": "string", "required": true},
+      {"name": "grantNumber", "type": "integer", "required": true},
+      {"name": "capabilities", "type": "array", "itemType": "string", "required": true},
+      {"name": "revocationReason", "type": "string", "required": true}
     ],
     "captureCrop": [
       {"name": "x", "type": "integer", "required": true},
@@ -1503,10 +1660,10 @@
       {
         "name": "eventReceived", "type": "string", "allowedValues": [
         "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory", "target",
-        "world", "companion", "lifecycle.world.loaded", "lifecycle.world.unloaded",
+        "world", "cooperation", "companion", "lifecycle.world.loaded", "lifecycle.world.unloaded",
         "screen.changed", "player.movement.changed", "player.health.changed", "hotbar.changed",
         "inventory.changed", "target.changed", "world.changed", "world.time.changed",
-        "companion.state"
+        "cooperation.grant.changed", "companion.state"
       ]
       },
       {"name": "dimension", "type": "string"},
@@ -1548,6 +1705,8 @@
       },
       {"name": "particlesMinimal", "type": "boolean", "required": true},
       {"name": "cloudsOff", "type": "boolean", "required": true},
+      {"name": "toastsOff", "type": "boolean", "required": true},
+      {"name": "fogOff", "type": "boolean", "required": true},
       {"name": "dayTime", "type": "integer", "required": true, "nullable": true},
       {
         "name": "weather", "type": "string", "required": true, "nullable": true,

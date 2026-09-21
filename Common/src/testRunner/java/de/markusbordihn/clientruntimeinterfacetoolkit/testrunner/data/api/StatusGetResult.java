@@ -34,7 +34,8 @@ public record StatusGetResult(
     boolean playerAvailable,
     List<Capability> capabilities,
     Limits limits,
-    List<GrantedOrigin> grantedOrigins) {
+    List<GrantedOrigin> grantedOrigins,
+    Cooperation cooperation) {
 
   public static StatusGetResult from(JsonValue value) {
     return new StatusGetResult(
@@ -49,6 +50,7 @@ public record StatusGetResult(
         value.flag("playerAvailable"),
         value.list("capabilities").stream().map(Capability::from).toList(),
         Limits.from(value.get("limits")),
-        value.list("grantedOrigins").stream().map(GrantedOrigin::from).toList());
+        value.list("grantedOrigins").stream().map(GrantedOrigin::from).toList(),
+        Cooperation.from(value.get("cooperation")));
   }
 }
