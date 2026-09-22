@@ -41,7 +41,7 @@ configurations {
 }
 
 dependencies {
-  compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+  compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.7'
 
   // Minecraft bundles Netty without netty-codec-http, so the loader projects ship it and Common
   // only compiles against it.

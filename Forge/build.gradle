@@ -1,6 +1,6 @@
 plugins {
   id 'maven-publish'
-  id 'net.minecraftforge.gradle' version '6.+'
+  id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
@@ -21,10 +21,16 @@ println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getPro
 
 // -XX:+AllowEnhancedClassRedefinition only exists in the JetBrains Runtime. Any other JVM refuses to
 // start with it, which fails the CI runs on Temurin.
-def jetBrainsRuntime = (System.getProperty('java.vm.vendor', '')
-    + System.getProperty('java.vendor', '')).contains('JetBrains')
+// The run tasks use the toolchain launcher, not the JVM this build runs on, so the vendor of that
+// launcher decides.
+def jetBrainsRuntime = javaToolchains.launcherFor(java.toolchain)
+    .map { launcher -> launcher.metadata.vendor.contains('JetBrains') }
+    .getOrElse(false)
 minecraft {
   mappings channel: 'official', version: "${project.minecraft_version}"
+
+  reobf = false
+  copyIdeResources = true
 
   // Access Transformer
   accessTransformer = file("src/main/resources/META-INF/accesstransformer.cfg")
@@ -142,6 +148,9 @@ dependencies {
     jarJar.pin(it, netty_version)
     transitive = false
   }
+
+  // Mojang ships jopt-simple 5.0.4, some transitive dependencies ask for 6.0 and break the run.
+  implementation('net.sf.jopt-simple:jopt-simple:5.0.4') { version { strictly '5.0.4' } }
 }
 
 jarJar.enable()
@@ -162,8 +171,6 @@ tasks.jarJar {
     ])
   }
 }
-
-tasks.jarJar.finalizedBy('reobfJarJar')
 
 tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
@@ -197,13 +204,11 @@ jar {
   }
 }
 
-jar.finalizedBy('reobfJar')
-
 // The contract also ships inside the jar; this copy lets a code generator read it from a release
 // without downloading the mod.
 // A Copy task would claim all of build/libs as its output, and every task that reads a jar from
-// there - reobfJar, reobfJarJar, the publications - would then need an ordering rule against it.
-// Declaring the one file it writes keeps the destination and avoids all of them.
+// there - jarJar, the publications - would then need an ordering rule against it. Declaring the
+// one file it writes keeps the destination and avoids all of them.
 tasks.register('contractArtifact') {
   group = 'build'
   description = 'Copies the API contract next to the built jar.'
@@ -263,7 +268,6 @@ if (project.hasProperty('curseforge_project_id') && project.curseforge_project_i
     mainFile.releaseType = "${project.curseforge_release_type}"
     mainFile.addEnvironment("Client", "Server")
     mainFile.addModLoader('Forge')
-    mainFile.addModLoader('NeoForge')
     mainFile.addGameVersion("${project.minecraft_version}")
   }
 }
@@ -279,6 +283,14 @@ if (project.hasProperty('modrinth_project_id') && project.modrinth_project_id) {
     changelog = rootProject.file("CHANGELOG.md").text
     uploadFile = tasks.jarJar
     gameVersions = ["${project.minecraft_version}"]
-    loaders = ["forge", "neoforge"]
+    loaders = ["forge"]
   }
+}
+
+// Java expects a module in a single directory, so the classes and the resources of a source set
+// share one. Reading them from two directories would need the UnionFileSystem hacks instead.
+sourceSets.each {
+  def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
+  it.output.resourcesDir = dir
+  it.java.destinationDirectory = dir
 }

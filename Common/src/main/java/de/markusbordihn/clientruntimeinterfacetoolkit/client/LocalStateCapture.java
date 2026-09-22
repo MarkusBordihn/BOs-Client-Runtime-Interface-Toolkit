@@ -35,6 +35,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldCapture;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -57,9 +58,9 @@ public final class LocalStateCapture {
   private static final int MEASURED_TICKS = 100;
   private static final InventoryCapture inventoryCapture = new InventoryCapture();
 
+  private static final long[] measuredNanos = new long[MEASURED_TICKS];
+
   private static int capturedTicks;
-  private static long measuredNanos;
-  private static long slowestNanos;
 
   private LocalStateCapture() {}
 
@@ -173,7 +174,7 @@ public final class LocalStateCapture {
       return null;
     }
 
-    return textures.iterator().next().getValue();
+    return textures.iterator().next().value();
   }
 
   // The first captures of a demanded section load and compile its capture classes, which costs
@@ -189,17 +190,24 @@ public final class LocalStateCapture {
       return;
     }
 
-    measuredNanos += durationNanos;
-    slowestNanos = Math.max(slowestNanos, durationNanos);
+    measuredNanos[capturedTicks - WARMUP_TICKS - 1] = durationNanos;
 
     if (capturedTicks == WARMUP_TICKS + MEASURED_TICKS) {
+      long[] sorted = measuredNanos.clone();
+      Arrays.sort(sorted);
+      long total = 0;
+      for (long sample : sorted) {
+        total += sample;
+      }
+
       log.info(
-          "Captured the local player state over {} ticks after {} warm up ticks, {} ns on average"
-              + " and {} ns at worst.",
+          "Captured the local player state over {} ticks after {} warm up ticks, {} ns as median,"
+              + " {} ns on average and {} ns at worst.",
           MEASURED_TICKS,
           WARMUP_TICKS,
-          measuredNanos / MEASURED_TICKS,
-          slowestNanos);
+          sorted[MEASURED_TICKS / 2],
+          total / MEASURED_TICKS,
+          sorted[MEASURED_TICKS - 1]);
     }
   }
 }

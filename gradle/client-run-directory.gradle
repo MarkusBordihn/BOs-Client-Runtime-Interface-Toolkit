@@ -49,8 +49,8 @@ def pinRuntimeProfile = {
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }
 
-// Forge opens the game window itself for its early loading screen and hands the finished window to
-// Minecraft, so options.txt never reaches it and the FML keys have to carry the same size. Forge
+// FML opens the game window itself for its early loading screen and hands the finished window to
+// Minecraft, so options.txt never reaches it and the FML keys have to carry the same size. FML
 // writes the file on its first start, so it is created here for a run directory that has none yet.
 def pinEarlyWindowSize = { Map window ->
   def fmlConfigFile = new File(project.clientSmokeTestRunDirectory, 'config/fml.toml')
@@ -76,7 +76,7 @@ ext.prepareClientRunDirectory = { Map window ->
   writeClientOptions(window)
   pinRuntimeProfile()
 
-  if (project.name.equalsIgnoreCase('Forge')) {
+  if (project.name.equalsIgnoreCase('Forge') || project.name.equalsIgnoreCase('NeoForge')) {
     pinEarlyWindowSize(window)
   }
 }

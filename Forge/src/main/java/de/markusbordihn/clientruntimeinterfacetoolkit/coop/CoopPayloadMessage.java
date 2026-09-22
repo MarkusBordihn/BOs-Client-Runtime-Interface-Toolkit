@@ -19,24 +19,13 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import net.minecraft.network.FriendlyByteBuf;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public record CoopPayloadMessage(byte[] payload) {
 
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
-
-  private static final byte[] NOTHING = new byte[0];
-
+  // FriendlyByteBuf.readByteArray throws a DecoderException above the limit, failing the packet.
   public static CoopPayloadMessage decode(FriendlyByteBuf buffer) {
-    try {
-      return new CoopPayloadMessage(buffer.readByteArray(CoopProtocol.MAX_PAYLOAD_BYTES));
-    } catch (RuntimeException e) {
-      log.warn("Cooperation: refused an unreadable payload: {}", e.getMessage());
-      return new CoopPayloadMessage(NOTHING);
-    }
+    return new CoopPayloadMessage(buffer.readByteArray(CoopProtocol.MAX_PAYLOAD_BYTES));
   }
 
   public void encode(FriendlyByteBuf buffer) {

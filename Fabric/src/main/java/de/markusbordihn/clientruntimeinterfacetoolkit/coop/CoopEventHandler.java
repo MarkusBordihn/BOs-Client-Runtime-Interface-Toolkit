@@ -19,56 +19,30 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
-import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public final class CoopEventHandler {
-
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
-
-  private static final ResourceLocation CHANNEL =
-      new ResourceLocation(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
 
   private CoopEventHandler() {}
 
   public static void registerServerEvents() {
+    CoopPayload.register();
     ServerLifecycleEvents.SERVER_STARTED.register(
         server -> CoopServerEvents.serverStarted(server, channelOf(server)));
     ServerLifecycleEvents.SERVER_STOPPING.register(server -> CoopServerEvents.serverStopping());
     ServerPlayConnectionEvents.DISCONNECT.register(
         (listener, server) -> CoopServerEvents.playerLeft(listener.getPlayer().getUUID()));
-    ServerPlayNetworking.registerGlobalReceiver(CHANNEL, CoopEventHandler::receive);
+    ServerPlayNetworking.registerGlobalReceiver(CoopPayload.TYPE, CoopEventHandler::receive);
   }
 
-  private static void receive(
-      MinecraftServer server,
-      ServerPlayer player,
-      ServerGamePacketListenerImpl listener,
-      FriendlyByteBuf buffer,
-      PacketSender responseSender) {
-    String playerName = player.getGameProfile().getName();
-    byte[] payload;
-    try {
-      payload = buffer.readByteArray(CoopProtocol.MAX_PAYLOAD_BYTES);
-    } catch (RuntimeException e) {
-      log.warn("Cooperation: {} sent an unreadable payload: {}", playerName, e.getMessage());
-      return;
-    }
-
-    UUID playerId = player.getUUID();
-    server.execute(() -> CoopServerEvents.receive(playerId, playerName, payload));
+  private static void receive(CoopPayload message, ServerPlayNetworking.Context context) {
+    ServerPlayer player = context.player();
+    CoopServerEvents.receive(
+        player.getUUID(), player.getGameProfile().getName(), message.payload());
   }
 
   private static CoopServerChannel channelOf(MinecraftServer server) {
@@ -78,9 +52,7 @@ public final class CoopEventHandler {
         return;
       }
 
-      FriendlyByteBuf buffer = PacketByteBufs.create();
-      buffer.writeByteArray(payload);
-      ServerPlayNetworking.send(receiver, CHANNEL, buffer);
+      ServerPlayNetworking.send(receiver, new CoopPayload(payload));
     };
   }
 }

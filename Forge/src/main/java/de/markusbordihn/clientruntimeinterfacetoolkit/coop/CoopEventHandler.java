@@ -21,29 +21,28 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
-import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.network.CustomPayloadEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.network.SimpleChannel;
 
 public final class CoopEventHandler {
 
   private static final ResourceLocation CHANNEL_NAME =
-      new ResourceLocation(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
 
+  // Forge rejects a peer without a non-optional channel, so a vanilla server could not be joined.
   private static final SimpleChannel CHANNEL =
-      NetworkRegistry.ChannelBuilder.named(CHANNEL_NAME)
-          .networkProtocolVersion(() -> CoopProtocol.NETWORK_VERSION)
-          .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(CoopProtocol.NETWORK_VERSION))
-          .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(CoopProtocol.NETWORK_VERSION))
+      ChannelBuilder.named(CHANNEL_NAME)
+          .networkProtocolVersion(CoopProtocol.VERSION)
+          .optional()
           .simpleChannel();
 
   private CoopEventHandler() {}
@@ -62,12 +61,10 @@ public final class CoopEventHandler {
   }
 
   public static void sendToServer(byte[] payload) {
-    CHANNEL.sendToServer(new CoopPayloadMessage(payload));
+    CHANNEL.send(new CoopPayloadMessage(payload), PacketDistributor.SERVER.noArg());
   }
 
-  private static void handle(
-      CoopPayloadMessage message, Supplier<NetworkEvent.Context> contextSupplier) {
-    NetworkEvent.Context context = contextSupplier.get();
+  private static void handle(CoopPayloadMessage message, CustomPayloadEvent.Context context) {
     ServerPlayer sender = context.getSender();
     if (sender == null) {
       ClientRuntimeToolkitManager.coopReceived(message.payload());
@@ -98,7 +95,7 @@ public final class CoopEventHandler {
         return;
       }
 
-      CHANNEL.send(PacketDistributor.PLAYER.with(() -> receiver), new CoopPayloadMessage(payload));
+      CHANNEL.send(new CoopPayloadMessage(payload), PacketDistributor.PLAYER.with(receiver));
     };
   }
 }

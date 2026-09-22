@@ -20,5 +20,5 @@ pluginManagement {
   }
 }
 
-rootProject.name = 'Client Runtime Interface Toolkit 1.20.1'
-include("Common", "Fabric", "Forge")
+rootProject.name = 'Client Runtime Interface Toolkit 1.21.1'
+include("Common", "Fabric", "Forge", "NeoForge")

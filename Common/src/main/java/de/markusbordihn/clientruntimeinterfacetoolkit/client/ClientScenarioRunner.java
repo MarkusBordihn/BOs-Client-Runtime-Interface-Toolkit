@@ -115,7 +115,8 @@ public final class ClientScenarioRunner {
                     .registryOrThrow(Registries.WORLD_PRESET)
                     .getHolderOrThrow(WorldPresets.FLAT)
                     .value()
-                    .createWorldDimensions());
+                    .createWorldDimensions(),
+            minecraft.screen);
   }
 
   private static void deletePreviousScenarioLevel(Minecraft minecraft) {

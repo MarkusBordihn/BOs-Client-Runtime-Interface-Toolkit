@@ -28,7 +28,7 @@ toolkit and writes ordinary JUnit 5 tests - no external runner, no scenario form
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '1.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '1.0.0'
 ```
 
 ```java

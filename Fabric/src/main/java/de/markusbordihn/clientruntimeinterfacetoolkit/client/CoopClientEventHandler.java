@@ -19,31 +19,16 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientChannel;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocol;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPayload;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public final class CoopClientEventHandler {
 
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
-
-  private static final ResourceLocation CHANNEL =
-      new ResourceLocation(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
-
   private static final CoopClientChannel CLIENT_CHANNEL =
-      payload -> {
-        FriendlyByteBuf buffer = PacketByteBufs.create();
-        buffer.writeByteArray(payload);
-        ClientPlayNetworking.send(CHANNEL, buffer);
-      };
+      payload -> ClientPlayNetworking.send(new CoopPayload(payload));
 
   private CoopClientEventHandler() {}
 
@@ -53,17 +38,7 @@ public final class CoopClientEventHandler {
     ClientPlayConnectionEvents.DISCONNECT.register(
         (listener, client) -> ClientRuntimeToolkitManager.coopLeft());
     ClientPlayNetworking.registerGlobalReceiver(
-        CHANNEL,
-        (client, listener, buffer, responseSender) -> {
-          byte[] payload;
-          try {
-            payload = buffer.readByteArray(CoopProtocol.MAX_PAYLOAD_BYTES);
-          } catch (RuntimeException e) {
-            log.warn("Cooperation: the server sent an unreadable payload: {}", e.getMessage());
-            return;
-          }
-
-          client.execute(() -> ClientRuntimeToolkitManager.coopReceived(payload));
-        });
+        CoopPayload.TYPE,
+        (message, context) -> ClientRuntimeToolkitManager.coopReceived(message.payload()));
   }
 }

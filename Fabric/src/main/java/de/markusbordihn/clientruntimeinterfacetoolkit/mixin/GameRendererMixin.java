@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.mixin;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,9 +30,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
-  @Inject(method = "render(FJZ)V", at = @At("TAIL"))
+  @Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("TAIL"))
   private void clientruntimeinterfacetoolkit$onFrameEnd(
-      float partialTick, long nanoTime, boolean renderLevel, CallbackInfo callbackInfo) {
+      DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
     ClientEvents.handleRenderFrameEndEvent();
   }
 }

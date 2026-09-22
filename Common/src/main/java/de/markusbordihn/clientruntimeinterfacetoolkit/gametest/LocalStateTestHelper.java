@@ -32,12 +32,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 
 public final class LocalStateTestHelper {
 
@@ -52,11 +54,11 @@ public final class LocalStateTestHelper {
   private LocalStateTestHelper() {}
 
   private static Inventory seededHotbar(GameTestHelper helper) {
-    Player player = helper.makeMockPlayer();
+    Player player = helper.makeMockPlayer(GameType.SURVIVAL);
     Inventory inventory = player.getInventory();
 
     ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-    sword.setHoverName(Component.literal(SWORD_NAME));
+    sword.set(DataComponents.CUSTOM_NAME, Component.literal(SWORD_NAME));
     ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
     pickaxe.setDamageValue(PICKAXE_DAMAGE);
 

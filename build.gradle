@@ -1,3 +1,10 @@
+// ForgeGradle and NeoGradle each apply their own gradle-idea-ext copy to the root project, which
+// clashes over the "settings" extension unless the root project owns the plugin.
+plugins {
+  id 'idea'
+  id 'org.jetbrains.gradle.plugin.idea-ext' version '1.1.8'
+}
+
 apply from: rootProject.file('gradle/run-artifacts.gradle')
 
 tasks.register('allUnitTests') {
@@ -8,41 +15,44 @@ tasks.register('allUnitTests') {
 
 tasks.register('allGameTests') {
   group = 'verification'
-  description = 'Runs both Fabric and Forge game tests.'
-  dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer'
+  description = 'Runs the Fabric, Forge and NeoForge game tests.'
+  dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer', ':NeoForge:runGameTestServer'
 }
 
 tasks.register('allClientSmokeTests') {
   group = 'verification'
-  description = 'Runs the Fabric and Forge client smoke tests one after the other.'
-  dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest'
+  description = 'Runs the Fabric, Forge and NeoForge client smoke tests one after the other.'
+  dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest', ':NeoForge:clientSmokeTest'
 }
 
 tasks.register('allClientScenarioTests') {
   group = 'verification'
-  description = 'Runs the Fabric and Forge client scenario tests one after the other.'
-  dependsOn ':Fabric:clientScenarioTest', ':Forge:clientScenarioTest'
+  description = 'Runs the Fabric, Forge and NeoForge client scenario tests one after the other.'
+  dependsOn ':Fabric:clientScenarioTest', ':Forge:clientScenarioTest', ':NeoForge:clientScenarioTest'
 }
 
 tasks.register('allClientInputTests') {
   group = 'verification'
-  description = 'Runs the Fabric and Forge client input tests one after the other.'
-  dependsOn ':Fabric:clientInputTest', ':Forge:clientInputTest'
+  description = 'Runs the Fabric, Forge and NeoForge client input tests one after the other.'
+  dependsOn ':Fabric:clientInputTest', ':Forge:clientInputTest', ':NeoForge:clientInputTest'
 }
 
 tasks.register('allClientTests') {
   group = 'verification'
-  description = 'Runs every client smoke, scenario and input test on Fabric and Forge.'
+  description = 'Runs every client smoke, scenario and input test on Fabric, Forge and NeoForge.'
   dependsOn 'allClientSmokeTests', 'allClientScenarioTests', 'allClientInputTests'
 }
 
 def clientTestRuns = [
     [loader: 'Fabric', task: 'clientSmokeTest'],
     [loader: 'Forge', task: 'clientSmokeTest'],
+    [loader: 'NeoForge', task: 'clientSmokeTest'],
     [loader: 'Fabric', task: 'clientScenarioTest'],
     [loader: 'Forge', task: 'clientScenarioTest'],
+    [loader: 'NeoForge', task: 'clientScenarioTest'],
     [loader: 'Fabric', task: 'clientInputTest'],
-    [loader: 'Forge', task: 'clientInputTest']
+    [loader: 'Forge', task: 'clientInputTest'],
+    [loader: 'NeoForge', task: 'clientInputTest']
 ]
 
 def artifactRunName = { String loader, String task ->
@@ -53,6 +63,8 @@ def artifactCollectors = [
     [run: 'common-unitTest', project: ':Common', task: 'test'],
     [run: 'fabric-gameTest', project: ':Fabric', task: 'runGameTest', runDirectory: 'run'],
     [run: 'forge-gameTestServer', project: ':Forge', task: 'runGameTestServer',
+     runDirectory: 'run/gametestserver'],
+    [run: 'neoforge-gameTestServer', project: ':NeoForge', task: 'runGameTestServer',
      runDirectory: 'run/gametestserver']
 ]
 
@@ -157,17 +169,26 @@ gradle.projectsEvaluated {
   project(':Forge').tasks.named('clientSmokeTest') {
     mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
   }
-  project(':Fabric').tasks.named('clientScenarioTest') {
+  project(':NeoForge').tasks.named('clientSmokeTest') {
     mustRunAfter project(':Forge').tasks.named('clientSmokeTest')
+  }
+  project(':Fabric').tasks.named('clientScenarioTest') {
+    mustRunAfter project(':NeoForge').tasks.named('clientSmokeTest')
   }
   project(':Forge').tasks.named('clientScenarioTest') {
     mustRunAfter project(':Fabric').tasks.named('clientScenarioTest')
   }
-  project(':Fabric').tasks.named('clientInputTest') {
+  project(':NeoForge').tasks.named('clientScenarioTest') {
     mustRunAfter project(':Forge').tasks.named('clientScenarioTest')
+  }
+  project(':Fabric').tasks.named('clientInputTest') {
+    mustRunAfter project(':NeoForge').tasks.named('clientScenarioTest')
   }
   project(':Forge').tasks.named('clientInputTest') {
     mustRunAfter project(':Fabric').tasks.named('clientInputTest')
+  }
+  project(':NeoForge').tasks.named('clientInputTest') {
+    mustRunAfter project(':Forge').tasks.named('clientInputTest')
   }
 
   clientTestRuns.each { run ->
@@ -227,14 +248,14 @@ gradle.projectsEvaluated {
 tasks.register('fullCheck') {
   group = 'verification'
   description = 'Runs the standard checks and every unit, game and client test.'
-  dependsOn ':Common:check', ':Fabric:check', ':Forge:check'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', ':NeoForge:check'
   dependsOn 'allUnitTests', 'allGameTests', 'allClientTests'
 }
 
 tasks.register('publishModrinth') {
   group = 'publishing'
-  description = 'Publishes Forge and Fabric to Modrinth.'
-  dependsOn ':Forge:modrinth', ':Fabric:modrinth'
+  description = 'Publishes Forge, NeoForge and Fabric to Modrinth.'
+  dependsOn ':Forge:modrinth', ':NeoForge:modrinth', ':Fabric:modrinth'
   mustRunAfter 'fullCheck'
 }
 
@@ -249,8 +270,8 @@ tasks.register('publishDelay') {
 
 tasks.register('publishCurseForge') {
   group = 'publishing'
-  description = 'Publishes Forge and Fabric to CurseForge.'
-  dependsOn ':Forge:curseforge', ':Fabric:curseforge'
+  description = 'Publishes Forge, NeoForge and Fabric to CurseForge.'
+  dependsOn ':Forge:curseforge', ':NeoForge:curseforge', ':Fabric:curseforge'
   mustRunAfter 'publishDelay'
 }
 
@@ -264,7 +285,7 @@ subprojects {
 
   apply plugin: 'java'
 
-  java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+  java.toolchain.languageVersion = JavaLanguageVersion.of(21)
   java.withSourcesJar()
   java.withJavadocJar()
 
@@ -284,6 +305,13 @@ subprojects {
     }
   }
 
+  dependencies {
+    configurations.configureEach {
+      resolutionStrategy.force 'org.ow2.asm:asm-analysis:9.7'
+      resolutionStrategy.force 'org.ow2.asm:asm-util:9.7'
+    }
+  }
+
   tasks.register('wrapper', Wrapper) {
     gradleVersion = '8.14.5'
     distributionType = Wrapper.DistributionType.BIN
@@ -293,8 +321,8 @@ subprojects {
     options.encoding = 'UTF-8'
   }
 
-  // Minecraft 1.20.1 and Mixin fail on JDKs newer than 17, so the run and game test tasks must not
-  // inherit the Gradle JVM.
+  // The run tasks of all three loaders inherit the Gradle daemon JVM, which may be newer than the
+  // game supports; Mixin then fails to read the JDK classes ("Unsupported class file major version").
   tasks.withType(JavaExec).configureEach {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
   }

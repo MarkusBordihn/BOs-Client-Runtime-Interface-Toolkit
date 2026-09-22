@@ -8,25 +8,25 @@ long as the API version in `GET /api/v1/status` and `GET /api/v1/contract` stays
 
 | Minecraft | Loader   | Loader version | Java | Bundled Netty | `netty-codec-http`  |
 |-----------|----------|----------------|------|---------------|---------------------|
-| 1.20.1    | Fabric   | 0.16.9+        | 17   | 4.1.82.Final  | embedded in the jar |
-| 1.20.1    | Forge    | 47.3.11+       | 17   | 4.1.82.Final  | embedded in the jar |
-| 1.20.1    | NeoForge | —              | 17   | 4.1.82.Final  | use the Forge jar   |
+| 1.21.1    | Fabric   | 0.16.9+        | 21   | 4.1.97.Final  | embedded in the jar |
+| 1.21.1    | Forge    | 52.1.8+        | 21   | 4.1.97.Final  | embedded in the jar |
+| 1.21.1    | NeoForge | 21.1.92+       | 21   | 4.1.97.Final  | embedded in the jar |
 
-The Forge jar is published as NeoForge compatible, because 1.20.1 has no separate NeoForge build.
+Every loader has its own jar; the Forge jar is not a NeoForge jar.
 
 ## Why `netty-codec-http` is embedded
 
 Minecraft ships a Netty core but no HTTP or WebSocket codec. The toolkit therefore embeds
 `netty-codec-http` in exactly the version of the Netty core the game bundles, as a jar-in-jar
-(`META-INF/jars/` on Fabric, `META-INF/jarjar/` on Forge). No Netty core is embedded, so the game
-keeps using its own.
+(`META-INF/jars/` on Fabric, `META-INF/jarjar/` on Forge and NeoForge). No Netty core is embedded,
+so the game keeps using its own.
 
 A Minecraft version that already bundles the codec gets a build without the embedded jar. Pinning a
 different minor version would load a second Netty core on Forge and break the game's own networking.
 
 | Minecraft | Netty        | Codec bundled by the game | Toolkit embeds it |
 |-----------|--------------|---------------------------|-------------------|
-| 1.20.1    | 4.1.82.Final | no                        | yes               |
+| 1.21.1    | 4.1.97.Final | no                        | yes               |
 | 1.21.11   | 4.2.7.Final  | yes                       | no                |
 
 ## What a tool may rely on
@@ -88,7 +88,7 @@ tests.
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '1.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '1.0.0'
 ```
 
 - `GameClient` launches a prepared client or attaches to a running one, speaks the API and needs no

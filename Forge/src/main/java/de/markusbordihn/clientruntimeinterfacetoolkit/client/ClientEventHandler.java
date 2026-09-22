@@ -19,9 +19,11 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -37,6 +39,7 @@ public final class ClientEventHandler {
 
   public static void registerClientEvents(IEventBus modEventBus) {
     modEventBus.addListener(ClientEventHandler::onClientSetup);
+    modEventBus.addListener(ClientEventHandler::onAddGuiOverlayLayers);
     MinecraftForge.EVENT_BUS.register(ClientEventHandler.class);
   }
 
@@ -58,9 +61,13 @@ public final class ClientEventHandler {
     }
   }
 
-  @SubscribeEvent
-  public static void onRenderGui(RenderGuiEvent.Post event) {
-    ClientEvents.handleRenderHudEvent(event.getGuiGraphics());
+  // Forge 52 dropped RenderGuiEvent; a layer appended to ForgeLayeredDraw draws last instead.
+  private static void onAddGuiOverlayLayers(AddGuiOverlayLayersEvent event) {
+    event
+        .getLayeredDraw()
+        .add(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
+            (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent(guiGraphics));
   }
 
   @SubscribeEvent
