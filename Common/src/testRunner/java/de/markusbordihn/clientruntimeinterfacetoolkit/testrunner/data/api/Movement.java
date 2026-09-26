@@ -22,7 +22,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
 public record Movement(
-    boolean moving, boolean sprinting, boolean sneaking, boolean swimming, boolean onGround) {
+    boolean moving,
+    boolean sprinting,
+    boolean sneaking,
+    boolean swimming,
+    boolean onGround,
+    boolean flying,
+    String pose) {
 
   public static Movement from(JsonValue value) {
     return new Movement(
@@ -30,6 +36,8 @@ public record Movement(
         value.flag("sprinting"),
         value.flag("sneaking"),
         value.flag("swimming"),
-        value.flag("onGround"));
+        value.flag("onGround"),
+        value.flag("flying"),
+        value.string("pose"));
   }
 }

@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
@@ -51,6 +52,15 @@ public final class ActionResponses {
     JsonArray sharedWith = new JsonArray();
     keySharedWith.forEach(sharedWith::add);
     result.add("keySharedWith", sharedWith);
+    return result;
+  }
+
+  public static JsonObject cameraAccepted(
+      String actionId, Long executedAtTick, long sequenceAfter, CameraAim aim) {
+    JsonObject result = accepted(actionId, executedAtTick, sequenceAfter);
+    result.add("eye", StateResponses.describePosition(aim.eye()));
+    result.addProperty("yaw", aim.yawDegrees());
+    result.addProperty("pitch", aim.pitchDegrees());
     return result;
   }
 

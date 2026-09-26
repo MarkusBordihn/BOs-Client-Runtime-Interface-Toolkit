@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondit
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -157,6 +158,51 @@ class ConditionParserTest {
     Assertions.assertTrue(
         this.parse("{\"all\":[{\"widgetPresent\":{\"text\":\"Done\"}}]}")
             .requiresScreenInspection());
+  }
+
+  @Test
+  @DisplayName("Only a block condition asks for a block inspection")
+  void onlyBlockConditionAsksForBlockInspection() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":[{\"worldLoaded\":true},"
+                + "{\"blockState\":{\"position\":{\"x\":-4,\"y\":64,\"z\":7}}}]}");
+
+    Assertions.assertFalse(
+        this.parse("{\"all\":[{\"worldLoaded\":true}]}").requiresBlockInspection());
+    Assertions.assertTrue(conditions.requiresBlockInspection());
+    Assertions.assertEquals(
+        Set.of(new BlockPositionSnapshot(-4, 64, 7)), conditions.blockPositions());
+  }
+
+  @Test
+  @DisplayName("A block condition reads its position, id and properties as text")
+  void blockConditionReadsPositionIdAndProperties() {
+    StateCondition.BlockStateIs condition =
+        Assertions.assertInstanceOf(
+            StateCondition.BlockStateIs.class,
+            this.parse(
+                    "{\"all\":[{\"blockState\":{\"position\":{\"x\":-4,\"y\":64,\"z\":7},"
+                        + "\"id\":\"minecraft:lever\","
+                        + "\"properties\":{\"powered\":true,\"age\":3,\"face\":\"wall\"}}}]}")
+                .conditions()
+                .get(0));
+
+    Assertions.assertEquals(new BlockPositionSnapshot(-4, 64, 7), condition.position());
+    Assertions.assertEquals("minecraft:lever", condition.id());
+    Assertions.assertEquals(
+        Map.of("powered", "true", "age", "3", "face", "wall"), condition.properties());
+  }
+
+  @Test
+  @DisplayName("A block condition needs a whole-number position and plain property values")
+  void blockConditionNeedsPositionAndPlainPropertyValues() {
+    this.assertRefused("{\"all\":[{\"blockState\":{\"id\":\"minecraft:lever\"}}]}");
+    this.assertRefused(
+        "{\"all\":[{\"blockState\":{\"position\":{\"x\":-4.5,\"y\":64,\"z\":7}}}]}");
+    this.assertRefused(
+        "{\"all\":[{\"blockState\":{\"position\":{\"x\":-4,\"y\":64,\"z\":7},"
+            + "\"properties\":{\"powered\":{}}}}]}");
   }
 
   @Test

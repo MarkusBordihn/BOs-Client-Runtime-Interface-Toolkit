@@ -61,6 +61,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileContro
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunActionRecorder;
@@ -101,13 +102,14 @@ public record ToolkitServices(
   private static final String LOG_FILE = "logs/latest.log";
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
-    return create(config, frameSource, null, toolkitConfig -> null, null, null, null);
+    return create(config, frameSource, null, null, toolkitConfig -> null, null, null, null);
   }
 
   public static ToolkitServices create(
       ToolkitConfig config,
       FrameSource frameSource,
       ScreenInspector screenInspector,
+      BlockInspector blockInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
       ClientShutdown clientShutdown,
@@ -174,6 +176,7 @@ public record ToolkitServices(
             localProfileService,
             captureSchedule,
             screenInspector,
+            blockInspector,
             clientTaskExecutor);
 
     EvidenceScreenshotSource screenshotSource =
@@ -206,7 +209,9 @@ public record ToolkitServices(
         localProfileService,
         captureSchedule,
         accessPolicy,
-        guiInspectionService);
+        guiInspectionService,
+        clientTaskExecutor,
+        blockInspector);
     ToolkitCommands.registerObservation(
         commandDispatcher, screenshotService, eventDispatcher, companionFeedService);
     ToolkitCommands.registerVerification(
@@ -218,6 +223,7 @@ public record ToolkitServices(
         clientTaskExecutor,
         captureSchedule,
         screenInspector,
+        blockInspector,
         runService);
     if (config.evidenceEnabled() && config.controlAccess() != ControlAccess.NONE) {
       ToolkitCommands.registerEvidence(commandDispatcher, runService, recordingRegistry);

@@ -21,22 +21,28 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import java.util.Objects;
+import java.util.Optional;
 
 public final class AssertStateCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "assert.state";
 
   private final AssertionService assertionService;
+  private final AccessPolicy accessPolicy;
 
-  public AssertStateCommandHandler(AssertionService assertionService) {
+  public AssertStateCommandHandler(AssertionService assertionService, AccessPolicy accessPolicy) {
     this.assertionService = Objects.requireNonNull(assertionService, "assertionService");
+    this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy");
   }
 
   @Override
@@ -47,6 +53,11 @@ public final class AssertStateCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     ConditionSet conditions = ConditionParser.parse(params);
+    Optional<ApiError> refusal =
+        ConditionAccess.refusalFor(conditions, this.accessPolicy, context.connectionMode());
+    if (refusal.isPresent()) {
+      return CommandResult.failed(refusal.get());
+    }
 
     return this.assertionService.evaluate(context, conditions);
   }

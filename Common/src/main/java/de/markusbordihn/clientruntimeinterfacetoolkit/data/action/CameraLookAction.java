@@ -20,11 +20,11 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Objects;
 
 public record CameraLookAction(
-    MoveMode mode, double yawDegrees, double pitchDegrees, BlockPositionSnapshot lookAt, int ticks)
+    MoveMode mode, double yawDegrees, double pitchDegrees, PositionSnapshot lookAt, int ticks)
     implements ClientAction {
 
   public static final String COMMAND = "camera.look";
@@ -37,7 +37,7 @@ public record CameraLookAction(
     }
   }
 
-  public boolean looksAtBlock() {
+  public boolean looksAtPoint() {
     return this.lookAt != null;
   }
 

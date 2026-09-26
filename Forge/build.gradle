@@ -11,16 +11,14 @@ apply plugin: 'net.minecraftforge.gradle'
 archivesBaseName = "${mod_id}-forge-${minecraft_version}"
 
 configurations {
-  // A plain implementation dependency stays on the system class loader in a Forge dev run, where the
-  // transforming class loader of the mod never looks. Only the minecraft_classpath token reaches it.
+  // Forge dev runs load mods on the transforming class loader, which only sees minecraft_classpath.
   library
   implementation.extendsFrom library
 }
 
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
 
-// -XX:+AllowEnhancedClassRedefinition only exists in the JetBrains Runtime. Any other JVM refuses to
-// start with it, which fails the CI runs on Temurin.
+// JetBrains Runtime only; Temurin on CI refuses to start with it.
 def jetBrainsRuntime = (System.getProperty('java.vm.vendor', '')
     + System.getProperty('java.vendor', '')).contains('JetBrains')
 minecraft {
@@ -59,8 +57,7 @@ minecraft {
       args '--username', 'guest_player'
     }
 
-    // The client tests overwrite options.txt, the toolkit properties and the world list of their
-    // run directory, so they never share one with a client started by hand.
+    // The client tests rewrite their run directory, so it is never the one of a manual client.
     clientTest {
       parent minecraft.runs.client
       workingDirectory project.file('run/clienttest')
@@ -134,8 +131,6 @@ dependencies {
   // Include Common code
   compileOnly project(":Common")
 
-  // Dev runs load mods on the transforming class loader, which ignores the system class path, so
-  // the codec has to go through the library configuration to be visible to the mod.
   library("io.netty:netty-codec-http:${netty_version}") { transitive = false }
   // jarJar reads the version as a Maven range, so the pin has to be expressed as an exact range.
   jarJar("io.netty:netty-codec-http:[${netty_version}]") {
@@ -181,8 +176,7 @@ apply from: rootProject.file('gradle/client-smoke-test.gradle')
 jar {
   // The jarJar task produces the distributable artifact, it carries the embedded netty-codec-http.
   archiveClassifier = 'slim'
-  // The test runner is compiled in Common against a classpath without Minecraft, so only its output
-  // joins the jar; compiling it here would put the game back on its classpath.
+  // Compiled in Common without Minecraft; compiling it here would put the game on its classpath.
   from project(":Common").sourceSets.testRunner.output
   manifest {
     attributes([
@@ -199,11 +193,8 @@ jar {
 
 jar.finalizedBy('reobfJar')
 
-// The contract also ships inside the jar; this copy lets a code generator read it from a release
-// without downloading the mod.
-// A Copy task would claim all of build/libs as its output, and every task that reads a jar from
-// there - reobfJar, reobfJarJar, the publications - would then need an ordering rule against it.
-// Declaring the one file it writes keeps the destination and avoids all of them.
+// Lets a code generator read the contract without downloading the mod. A Copy task would own
+// all of build/libs and need an ordering rule against every task reading a jar from there.
 tasks.register('contractArtifact') {
   group = 'build'
   description = 'Copies the API contract next to the built jar.'
@@ -236,9 +227,7 @@ publishing {
         extension = 'json'
       }
 
-      // This publication lists artifacts instead of a component, so it carries no dependencies of
-      // its own. The game provides Gson, the test runner in the jar uses it, and a consuming test
-      // has to get it with the toolkit.
+      // Lists artifacts, not a component, so Gson for the bundled test runner is added by hand.
       pom.withXml {
         def dependency = asNode().appendNode('dependencies').appendNode('dependency')
         dependency.appendNode('groupId', 'com.google.code.gson')

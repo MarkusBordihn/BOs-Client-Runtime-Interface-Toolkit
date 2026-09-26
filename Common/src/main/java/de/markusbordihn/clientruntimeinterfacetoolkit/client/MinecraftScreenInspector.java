@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.VanillaClassNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.WidgetRoleMapper;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemStackCapture;
 import java.util.ArrayList;
@@ -125,7 +126,7 @@ public final class MinecraftScreenInspector {
       for (Class<?> type = element.getClass();
           type != null && type != Object.class;
           type = type.getSuperclass()) {
-        superclassNames.add(type.getSimpleName());
+        superclassNames.add(VanillaClassNames.officialSimpleNameOf(type.getName()));
       }
 
       return WidgetRoleMapper.roleOf(superclassNames, element instanceof ContainerEventHandler);
@@ -222,7 +223,7 @@ public final class MinecraftScreenInspector {
             new WidgetDescriptor(
                 id,
                 roleOf(widget),
-                widget.getClass().getName(),
+                VanillaClassNames.officialNameOf(widget.getClass().getName()),
                 message.getString(),
                 this.font.width(message),
                 ScreenStateCapture.translationKeyOf(message),
@@ -242,7 +243,7 @@ public final class MinecraftScreenInspector {
       return new WidgetDescriptor(
           id,
           roleOf(element),
-          element.getClass().getName(),
+          VanillaClassNames.officialNameOf(element.getClass().getName()),
           null,
           0,
           null,
@@ -321,7 +322,7 @@ public final class MinecraftScreenInspector {
           new WidgetDescriptor(
               id,
               WidgetRole.LIST_ENTRY,
-              entry.getClass().getName(),
+              VanillaClassNames.officialNameOf(entry.getClass().getName()),
               text,
               0,
               translationKey,
@@ -333,7 +334,7 @@ public final class MinecraftScreenInspector {
               entry.isFocused(),
               entry.isMouseOver(this.cursorX, this.cursorY),
               this.clipped(bounds),
-              null));
+              WorldListEntryCapture.folderNameOf(entry)));
 
       if (entry instanceof ContainerEventHandler container) {
         this.visitChildren(container.children(), id, depth + 1);

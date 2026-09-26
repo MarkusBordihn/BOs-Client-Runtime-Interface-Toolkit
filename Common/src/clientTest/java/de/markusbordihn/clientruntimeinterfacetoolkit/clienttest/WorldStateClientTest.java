@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
@@ -30,8 +31,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CommandRunResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateBlockGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateTargetGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateWorldGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Target;
@@ -39,6 +43,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Assertions;
@@ -64,6 +70,19 @@ class WorldStateClientTest {
   private static final String KILL_ANIMAL_COMMAND = "kill @e[tag=" + ANIMAL_TAG + "]";
   private static final long NIGHT_DAY_TIME = 13000L;
   private static final long DAY_TIME_TOLERANCE_TICKS = 5L * WorldSnapshot.TICKS_PER_SECOND;
+  private static final String AIR_BLOCK_ID = "minecraft:air";
+  private static final String AIMED_BLOCK_ID = "minecraft:gold_block";
+  private static final double NEGATIVE_STAND_X = -20.5d;
+  private static final double NEGATIVE_STAND_Z = -20.5d;
+  private static final int AIMED_BLOCK_X = -23;
+  private static final int AIMED_BLOCK_Z = -21;
+  private static final double AIMED_POINT_X = -22.3d;
+  private static final double AIMED_POINT_Z = -20.7d;
+  private static final double ARRIVAL_RADIUS_BLOCKS = 0.5d;
+  private static final double EYE_TOLERANCE_BLOCKS = 0.5d;
+  private static final String LEVER_BLOCK_ID = "minecraft:lever";
+  private static final String POWERED_PROPERTY = "powered";
+  private static final int LEVER_OFFSET_BLOCKS = 2;
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
@@ -136,6 +155,54 @@ class WorldStateClientTest {
     }
 
     return target;
+  }
+
+  private static void awaitTargetBlockAt(int x, int y, int z) {
+    Assertions.assertTrue(
+        CLIENT.await(OBSERVATION_TIMEOUT, Until.targetBlockAt(x, y, z)).flag("satisfied"),
+        "The client never targeted the block at " + blockCoordinates(x, y, z) + ".");
+  }
+
+  private static Position playerPosition() {
+    return CLIENT.state().playerGet().player().orElseThrow().position();
+  }
+
+  private static void teleport(double x, double y, double z) {
+    runGameCommand(String.format(Locale.ROOT, "tp @s %.3f %.3f %.3f", x, y, z));
+    Assertions.assertTrue(
+        CLIENT
+            .await(OBSERVATION_TIMEOUT, Until.positionWithin(x, y, z, ARRIVAL_RADIUS_BLOCKS))
+            .flag("satisfied"),
+        "The player never arrived at " + x + " " + y + " " + z + ".");
+  }
+
+  private static String blockCoordinates(int x, int y, int z) {
+    return x + " " + y + " " + z;
+  }
+
+  private static Parameters coordinates(double x, double y, double z) {
+    return Parameters.of().with("x", x).with("y", y).with("z", z);
+  }
+
+  private static Parameters blockCoordinateParameters(int x, int y, int z) {
+    return Parameters.of().with("x", x).with("y", y).with("z", z);
+  }
+
+  private static void awaitLeverPowered(int x, int y, int z, boolean powered) {
+    String value = Boolean.toString(powered);
+    Until leverPowered =
+        Until.blockState(x, y, z, LEVER_BLOCK_ID, Map.of(POWERED_PROPERTY, value));
+    Assertions.assertTrue(
+        CLIENT.await(OBSERVATION_TIMEOUT, leverPowered).flag("satisfied"),
+        "The lever never reported " + POWERED_PROPERTY + "=" + value + ".");
+
+    StateBlockGetResult result = CLIENT.state().blockGet(blockCoordinateParameters(x, y, z));
+    Assertions.assertTrue(result.available(), result.toString());
+
+    BlockState block = result.block();
+    Assertions.assertEquals(BlockAvailability.LOADED.wireName(), block.availability());
+    Assertions.assertEquals(Optional.of(LEVER_BLOCK_ID), block.id());
+    Assertions.assertEquals(value, block.properties().orElseThrow().string(POWERED_PROPERTY));
   }
 
   private static World worldState() {
@@ -214,6 +281,75 @@ class WorldStateClientTest {
       Assertions.assertFalse(reported.contains("health"), reported.toString());
     } finally {
       runGameCommand(KILL_ANIMAL_COMMAND);
+    }
+  }
+
+  @Test
+  @DisplayName("TC-012 Aiming at a point or a face at negative coordinates targets that block")
+  void aimAtNegativeCoordinatesTargetsTheIntendedBlock() throws InterruptedException {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    Position start = playerPosition();
+    int aimedY = (int) Math.floor(start.y()) + 1;
+    String aimedBlock = blockCoordinates(AIMED_BLOCK_X, aimedY, AIMED_BLOCK_Z);
+    teleport(NEGATIVE_STAND_X, start.y(), NEGATIVE_STAND_Z);
+    runGameCommand("setblock " + aimedBlock + " " + AIMED_BLOCK_ID);
+    try {
+      CameraLookResult pointed =
+          CLIENT
+              .camera()
+              .look(
+                  Parameters.of()
+                      .with(
+                          "lookAtPoint",
+                          coordinates(AIMED_POINT_X, aimedY + 0.5d, AIMED_POINT_Z)));
+
+      Assertions.assertTrue(pointed.accepted(), pointed.toString());
+      Position eye = pointed.eye().orElseThrow();
+      Assertions.assertEquals(NEGATIVE_STAND_X, eye.x(), EYE_TOLERANCE_BLOCKS, eye.toString());
+      Assertions.assertEquals(NEGATIVE_STAND_Z, eye.z(), EYE_TOLERANCE_BLOCKS, eye.toString());
+      awaitTargetBlockAt(AIMED_BLOCK_X, aimedY, AIMED_BLOCK_Z);
+
+      look(UPWARD_PITCH_DEGREES);
+      awaitTarget(TargetKind.MISS, "a miss");
+      CameraLookResult faced =
+          CLIENT
+              .camera()
+              .look(
+                  Parameters.of()
+                      .with(
+                          "lookAt",
+                          blockCoordinateParameters(AIMED_BLOCK_X, aimedY, AIMED_BLOCK_Z))
+                      .with("face", BlockSide.EAST.wireName()));
+
+      Assertions.assertTrue(faced.accepted(), faced.toString());
+      awaitTargetBlockAt(AIMED_BLOCK_X, aimedY, AIMED_BLOCK_Z);
+      Assertions.assertEquals(Optional.of(BlockSide.EAST.wireName()), targetState().side());
+    } finally {
+      runGameCommand("setblock " + aimedBlock + " " + AIR_BLOCK_ID);
+      teleport(start.x(), start.y(), start.z());
+    }
+  }
+
+  @Test
+  @DisplayName("A block state read reports the powered property of a lever before and after")
+  void blockStateReportsTheLeverPowerChange() {
+    assumeInputScenario();
+
+    Position standing = playerPosition();
+    int x = (int) Math.floor(standing.x()) + LEVER_OFFSET_BLOCKS;
+    int y = (int) Math.floor(standing.y());
+    int z = (int) Math.floor(standing.z()) + LEVER_OFFSET_BLOCKS;
+    String leverPosition = blockCoordinates(x, y, z);
+    String placeLever = "setblock " + leverPosition + " " + LEVER_BLOCK_ID;
+    runGameCommand(placeLever + "[face=floor,powered=false]");
+    try {
+      awaitLeverPowered(x, y, z, false);
+      runGameCommand(placeLever + "[face=floor,powered=true]");
+      awaitLeverPowered(x, y, z, true);
+    } finally {
+      runGameCommand("setblock " + leverPosition + " " + AIR_BLOCK_ID);
     }
   }
 

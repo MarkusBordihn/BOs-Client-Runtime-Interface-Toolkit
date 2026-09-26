@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerPose;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
@@ -330,6 +331,6 @@ class SnapshotDifferTest {
   }
 
   private MovementSnapshot movement(boolean moving) {
-    return new MovementSnapshot(moving, false, false, false, true);
+    return new MovementSnapshot(moving, false, false, false, true, false, PlayerPose.STANDING);
   }
 }

@@ -29,6 +29,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondit
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
@@ -38,6 +42,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
@@ -50,6 +55,8 @@ import org.junit.jupiter.api.io.TempDir;
 class AssertionServiceTest {
 
   private static final String SESSION_ID = "s1";
+  private static final BlockPositionSnapshot LEVER_POSITION = new BlockPositionSnapshot(-4, 64, 7);
+
   private final CommandContext context =
       CommandFixtures.context(SESSION_ID, ConnectionMode.SINGLEPLAYER);
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
@@ -80,6 +87,12 @@ class AssertionServiceTest {
             this.clientTaskExecutor,
             this.captureSchedule,
             null,
+            position ->
+                new BlockStateSnapshot(
+                    position,
+                    BlockAvailability.LOADED,
+                    "minecraft:lever",
+                    Map.of("face", "wall", "powered", "false")),
             this.runService);
   }
 
@@ -162,6 +175,32 @@ class AssertionServiceTest {
             .getAsJsonObject()
             .get("passed")
             .getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A block condition is checked against the block read on the client tick")
+  void blockConditionIsCheckedOnTheClientTick() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+
+    CompletableFuture<CommandResult> matching =
+        this.deferred(Map.of("face", "wall"), "minecraft:lever");
+    CompletableFuture<CommandResult> differing =
+        this.deferred(Map.of("powered", "true"), "minecraft:lever");
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+
+    Assertions.assertInstanceOf(CommandResult.Ok.class, matching.join());
+    CommandResult.Failed failed =
+        Assertions.assertInstanceOf(CommandResult.Failed.class, differing.join());
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, failed.error().code());
+  }
+
+  private CompletableFuture<CommandResult> deferred(Map<String, String> properties, String id) {
+    CommandResult result =
+        this.assertionService.evaluate(
+            this.context,
+            this.all(new StateCondition.BlockStateIs(LEVER_POSITION, id, properties)));
+
+    return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
   }
 
   private ConditionSet all(StateCondition condition) {

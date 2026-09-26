@@ -25,6 +25,8 @@ public record RenderProfile(
     RenderProfilePreset preset,
     Long dayTime,
     WeatherKind weather,
+    HudVisibility hud,
+    CameraPerspective perspective,
     boolean particlesMinimal,
     boolean cloudsOff,
     boolean toastsOff,
@@ -34,10 +36,19 @@ public record RenderProfile(
   public static final long MAXIMUM_DAY_TIME = 23999L;
 
   public static final RenderProfile VANILLA =
-      new RenderProfile(RenderProfilePreset.VANILLA, null, null, false, false, false, false);
+      new RenderProfile(
+          RenderProfilePreset.VANILLA, null, null, null, null, false, false, false, false);
   public static final RenderProfile DETERMINISTIC =
       new RenderProfile(
-          RenderProfilePreset.DETERMINISTIC, null, WeatherKind.CLEAR, true, true, true, true);
+          RenderProfilePreset.DETERMINISTIC,
+          null,
+          WeatherKind.CLEAR,
+          null,
+          null,
+          true,
+          true,
+          true,
+          true);
 
   public RenderProfile {
     Objects.requireNonNull(preset, "preset");
@@ -66,6 +77,8 @@ public record RenderProfile(
         this.preset,
         dayTime,
         this.weather,
+        this.hud,
+        this.perspective,
         this.particlesMinimal,
         this.cloudsOff,
         this.toastsOff,
@@ -77,6 +90,34 @@ public record RenderProfile(
         this.preset,
         this.dayTime,
         weather,
+        this.hud,
+        this.perspective,
+        this.particlesMinimal,
+        this.cloudsOff,
+        this.toastsOff,
+        this.fogOff);
+  }
+
+  public RenderProfile withHud(HudVisibility hud) {
+    return new RenderProfile(
+        this.preset,
+        this.dayTime,
+        this.weather,
+        hud,
+        this.perspective,
+        this.particlesMinimal,
+        this.cloudsOff,
+        this.toastsOff,
+        this.fogOff);
+  }
+
+  public RenderProfile withPerspective(CameraPerspective perspective) {
+    return new RenderProfile(
+        this.preset,
+        this.dayTime,
+        this.weather,
+        this.hud,
+        perspective,
         this.particlesMinimal,
         this.cloudsOff,
         this.toastsOff,

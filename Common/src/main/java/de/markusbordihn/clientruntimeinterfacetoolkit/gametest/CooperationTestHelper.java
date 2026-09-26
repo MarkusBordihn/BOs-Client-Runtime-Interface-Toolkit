@@ -48,6 +48,7 @@ public final class CooperationTestHelper {
   private static final String SETUP = ToolkitCapability.WORLD_SETUP.capability().id();
   private static final String PLAYER_STATE =
       ToolkitCapability.STATE_SERVER_PLAYER.capability().id();
+  private static final String BLOCK_STATE = ToolkitCapability.STATE_BLOCK.capability().id();
   private static final UUID PLAYER = UUID.fromString("00000000-0000-0000-0000-00000000c00b");
   private static final UUID UNLISTED = UUID.fromString("00000000-0000-0000-0000-00000000dead");
   private static final String PLAYER_NAME = "Tester";
@@ -63,7 +64,7 @@ public final class CooperationTestHelper {
     GameTestHelpers.assertEquals(
         helper,
         "The server granted the wrong capabilities!",
-        List.of(PLAYER_STATE, CONTROL, SETUP),
+        List.of(PLAYER_STATE, BLOCK_STATE, CONTROL, SETUP),
         grantOf(helper, sent).capabilities());
     GameTestHelpers.assertTrue(
         helper, "The server kept no grant for the player!", coordinator.hasGrant(PLAYER));
@@ -79,7 +80,7 @@ public final class CooperationTestHelper {
     GameTestHelpers.assertEquals(
         helper,
         "The server granted world setup although it is switched off!",
-        List.of(PLAYER_STATE, CONTROL),
+        List.of(PLAYER_STATE, BLOCK_STATE, CONTROL),
         grantOf(helper, sent).capabilities());
 
     helper.succeed();

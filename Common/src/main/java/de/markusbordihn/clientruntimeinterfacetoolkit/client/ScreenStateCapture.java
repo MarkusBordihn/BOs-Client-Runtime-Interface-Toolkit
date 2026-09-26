@@ -20,10 +20,15 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.blaze3d.platform.Window;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PresentationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.VanillaClassNames;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,7 +46,7 @@ public final class ScreenStateCapture {
       return ScreenSnapshot.CLOSED;
     }
 
-    String className = screen.getClass().getName();
+    String className = VanillaClassNames.officialNameOf(screen.getClass().getName());
     return new ScreenSnapshot(
         true,
         className,
@@ -76,6 +81,20 @@ public final class ScreenStateCapture {
         mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth(),
         mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight(),
         CoordinateSpace.GUI);
+  }
+
+  public static PresentationSnapshot capturePresentation(Minecraft minecraft) {
+    return new PresentationSnapshot(
+        HudVisibility.of(minecraft.options.hideGui),
+        perspectiveOf(minecraft.options.getCameraType()));
+  }
+
+  private static CameraPerspective perspectiveOf(CameraType cameraType) {
+    return switch (cameraType) {
+      case FIRST_PERSON -> CameraPerspective.FIRST;
+      case THIRD_PERSON_BACK -> CameraPerspective.BACK;
+      case THIRD_PERSON_FRONT -> CameraPerspective.FRONT;
+    };
   }
 
   static String translationKeyOf(Component title) {

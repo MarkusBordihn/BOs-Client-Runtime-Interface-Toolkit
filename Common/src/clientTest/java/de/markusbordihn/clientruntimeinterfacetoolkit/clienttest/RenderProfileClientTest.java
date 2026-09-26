@@ -22,6 +22,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
@@ -31,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Presentation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateWorldGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
@@ -60,6 +63,8 @@ class RenderProfileClientTest {
   private static final String PARAMETER_MODE = "mode";
   private static final String PARAMETER_YAW = "yaw";
   private static final String PARAMETER_PITCH = "pitch";
+  private static final String PARAMETER_HUD = "hud";
+  private static final String PARAMETER_PERSPECTIVE = "perspective";
   private static final double SKY_YAW_DEGREES = 0.0d;
   private static final double SKY_PITCH_DEGREES = -90.0d;
   private static final long NOON = 6000L;
@@ -138,6 +143,10 @@ class RenderProfileClientTest {
     Assertions.assertTrue(state.available(), state.toString());
 
     return state.world().orElseThrow();
+  }
+
+  private static Presentation presentation() {
+    return CLIENT.state().screenGet().presentation();
   }
 
   private static void waitTicks(long ticks) {
@@ -238,6 +247,28 @@ class RenderProfileClientTest {
     Assertions.assertTrue(
         runningDayTime > thawedDayTime,
         "The day time stayed at " + runningDayTime + " although the vanilla preset was applied.");
+  }
+
+  @Test
+  @DisplayName("A hidden HUD and a back perspective are reported and undone by the vanilla preset")
+  void hiddenHudAndBackPerspectiveAreReportedAndUndone() {
+    Presentation before = presentation();
+
+    RenderProfile profile =
+        applyProfile(
+            preset(RenderProfilePreset.DETERMINISTIC)
+                .with(PARAMETER_HUD, HudVisibility.HIDDEN.wireName())
+                .with(PARAMETER_PERSPECTIVE, CameraPerspective.BACK.wireName()));
+    Assertions.assertEquals(
+        Optional.of(HudVisibility.HIDDEN.wireName()), profile.hud(), profile.toString());
+    Assertions.assertEquals(
+        Optional.of(CameraPerspective.BACK.wireName()), profile.perspective(), profile.toString());
+    Assertions.assertEquals(
+        new Presentation(HudVisibility.HIDDEN.wireName(), CameraPerspective.BACK.wireName()),
+        presentation());
+
+    applyProfile(preset(RenderProfilePreset.VANILLA));
+    Assertions.assertEquals(before, presentation());
   }
 
   @Test

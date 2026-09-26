@@ -49,6 +49,7 @@ class CoopServerCoordinatorTest {
   private static final String SETUP = ToolkitCapability.WORLD_SETUP.capability().id();
   private static final String PLAYER_STATE =
       ToolkitCapability.STATE_SERVER_PLAYER.capability().id();
+  private static final String BLOCK_STATE = ToolkitCapability.STATE_BLOCK.capability().id();
   private static final UUID PLAYER = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
   private static final UUID OTHER_PLAYER = UUID.fromString("00000000-0000-0000-0000-0000000000b2");
   private static final CooperationConfig ENABLED =
@@ -59,13 +60,13 @@ class CoopServerCoordinatorTest {
   private final RecordingBridge bridge = new RecordingBridge();
 
   @Test
-  @DisplayName("A listed player is granted the player state and control")
+  @DisplayName("A listed player is granted the player and block state and control")
   void listedPlayerIsGranted() {
     CoopServerCoordinator coordinator = this.coordinator(ENABLED);
 
     this.hello(coordinator, PLAYER);
 
-    Assertions.assertEquals(List.of(PLAYER_STATE, CONTROL, SETUP), this.grant().capabilities());
+    Assertions.assertEquals(List.of(PLAYER_STATE, BLOCK_STATE, CONTROL, SETUP), this.grant().capabilities());
     Assertions.assertTrue(coordinator.hasGrant(PLAYER));
   }
 
@@ -76,7 +77,7 @@ class CoopServerCoordinatorTest {
         this.coordinator(new CooperationConfig(true, List.of(PLAYER), List.of(), false, false)),
         PLAYER);
 
-    Assertions.assertEquals(List.of(PLAYER_STATE, CONTROL), this.grant().capabilities());
+    Assertions.assertEquals(List.of(PLAYER_STATE, BLOCK_STATE, CONTROL), this.grant().capabilities());
   }
 
   @Test
@@ -98,7 +99,7 @@ class CoopServerCoordinatorTest {
 
     this.hello(coordinator, PLAYER);
 
-    Assertions.assertEquals(List.of(PLAYER_STATE, CONTROL, SETUP), this.grant().capabilities());
+    Assertions.assertEquals(List.of(PLAYER_STATE, BLOCK_STATE, CONTROL, SETUP), this.grant().capabilities());
     Assertions.assertTrue(coordinator.hasGrant(PLAYER));
   }
 
@@ -128,7 +129,7 @@ class CoopServerCoordinatorTest {
 
     this.hello(this.coordinator(byName), OTHER_PLAYER, "Tester");
 
-    Assertions.assertEquals(List.of(PLAYER_STATE, CONTROL, SETUP), this.grant().capabilities());
+    Assertions.assertEquals(List.of(PLAYER_STATE, BLOCK_STATE, CONTROL, SETUP), this.grant().capabilities());
   }
 
   @Test

@@ -34,7 +34,8 @@ public record RuntimeSnapshot(
     WorldSnapshot world,
     ScreenSnapshot screen,
     WindowSnapshot window,
-    CursorSnapshot cursor) {
+    CursorSnapshot cursor,
+    PresentationSnapshot presentation) {
 
   public static final RuntimeSnapshot EMPTY =
       new RuntimeSnapshot(
@@ -49,7 +50,8 @@ public record RuntimeSnapshot(
           null,
           ScreenSnapshot.CLOSED,
           WindowSnapshot.EMPTY,
-          CursorSnapshot.ORIGIN);
+          CursorSnapshot.ORIGIN,
+          PresentationSnapshot.DEFAULT);
 
   public static RuntimeSnapshot captured(
       ConnectionMode connectionMode,
@@ -71,7 +73,8 @@ public record RuntimeSnapshot(
         null,
         screen,
         window,
-        cursor);
+        cursor,
+        PresentationSnapshot.DEFAULT);
   }
 
   public RuntimeSnapshot withPublication(long sequence, Instant capturedAt) {
@@ -87,7 +90,8 @@ public record RuntimeSnapshot(
         this.world,
         this.screen,
         this.window,
-        this.cursor);
+        this.cursor,
+        this.presentation);
   }
 
   public RuntimeSnapshot withCursor(CursorSnapshot cursor) {
@@ -103,7 +107,25 @@ public record RuntimeSnapshot(
         this.world,
         this.screen,
         this.window,
-        cursor);
+        cursor,
+        this.presentation);
+  }
+
+  public RuntimeSnapshot withPresentation(PresentationSnapshot presentation) {
+    return new RuntimeSnapshot(
+        this.sequence,
+        this.capturedAt,
+        this.gameTick,
+        this.connectionMode,
+        this.player,
+        this.hotbar,
+        this.inventory,
+        this.target,
+        this.world,
+        this.screen,
+        this.window,
+        this.cursor,
+        presentation);
   }
 
   public RuntimeSnapshot withWorldState(
@@ -120,7 +142,8 @@ public record RuntimeSnapshot(
         world,
         this.screen,
         this.window,
-        this.cursor);
+        this.cursor,
+        this.presentation);
   }
 
   public boolean playerAvailable() {

@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.AssertOutcomeField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.AssertionFailureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureCropField;
@@ -52,6 +53,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ObjectShape;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PlayerField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PointField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PresentationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
@@ -62,6 +64,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.StateBundleF
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.TargetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.VitalsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
@@ -87,10 +90,12 @@ public final class ContractShapes {
           HotbarField.SHAPE,
           InventoryField.SHAPE,
           TargetField.SHAPE,
+          BlockStateField.SHAPE,
           WorldField.SHAPE,
           ScreenField.SHAPE,
           WindowField.SHAPE,
           CursorField.SHAPE,
+          PresentationField.SHAPE,
           SkinTextureField.SHAPE,
           CapeTextureField.SHAPE,
           ProfileField.SHAPE,
@@ -112,6 +117,7 @@ public final class ContractShapes {
           WaitAreaField.SHAPE,
           WaitWidgetField.SHAPE,
           WaitTargetBlockField.SHAPE,
+          WaitBlockStateField.SHAPE,
           WaitDayTimeField.SHAPE,
           WaitItemSlotField.SHAPE,
           WaitSettleField.SHAPE,

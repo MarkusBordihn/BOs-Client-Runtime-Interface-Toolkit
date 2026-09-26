@@ -22,8 +22,7 @@ def announcedSession = {
   return clientSessionFile.isFile() ? (new JsonSlurper().parse(clientSessionFile) as Map) : null
 }
 
-// Every run drives the same client installation and binds the same loopback port, so the tasks of
-// one test and the tasks of the other must never overlap. The root project orders them.
+// All runs share one run directory, so the root project keeps their tasks apart.
 def registerClientRun = {
   String testTaskName, String scenario, Map runWindow, String testDescription ->
   def suffix = testTaskName.capitalize()
@@ -39,8 +38,7 @@ def registerClientRun = {
     doLast {
       clientSessionFile.delete()
 
-      // -Pclientruntime.windowWidth, -Pclientruntime.windowHeight and -Pclientruntime.guiScale drive
-      // a single run at another resolution by hand.
+      // -Pclientruntime.windowWidth, windowHeight and guiScale override the window of one run.
       def window = project.requestedWindow(runWindow)
       rootProject.beginRunArtifacts(runName, [
           loader: project.name,
@@ -90,8 +88,7 @@ def registerClientRun = {
     outputs.upToDateWhen { false }
 
     doLast {
-      // The detached Gradle build hands the client to its own daemon, so the client is not a child
-      // of the launcher and has to be addressed by the process id from the session file.
+      // The detached build hands the client to its own daemon, so it is no child of the launcher.
       def session = announcedSession()
       project.ext.clientSmokeTestSecret = session?.secret
       project.ext.clientSmokeTestStoppedCleanly = false
@@ -137,9 +134,7 @@ def registerClientRun = {
     }
   }
 
-  // A run whose shutdown verification throws is the run whose log is worth reading most, so this is
-  // a finalizer and never asserts anything itself. It also finalizes the start, because a client
-  // that never came up leaves its reason in the console log and in no test report.
+  // Never asserts: a run that fails its shutdown check is the one whose log matters most.
   def collectArtifacts = tasks.register("collect${suffix}Artifacts") {
     group = 'verification'
     description = "Collects the artifacts of ${testTaskName} into ${artifactDirectory}."
@@ -160,8 +155,6 @@ def registerClientRun = {
             + (shutdownFailure.cause?.message ?: shutdownFailure.message))
       }
 
-      // A client that never came up leaves a test task that never ran, and a run without a result
-      // must not be reported as one.
       def status = null
       if (!testTask.state.executed) {
         notes << 'The client did not start, so no test ran.'
@@ -189,8 +182,10 @@ def registerClientRun = {
     }
   }
 
+  // Test task finalizers skip a test task that never ran, which would leave the client running.
   startClient.configure {
-    finalizedBy collectArtifacts
+    dependsOn project(':Common').tasks.named('clientTestClasses')
+    finalizedBy stopClient, collectArtifacts
   }
 
   tasks.register(testTaskName, Test) {
@@ -222,8 +217,7 @@ def registerClientRun = {
   }
 }
 
-// The smoke test is the only run that asserts a capture outgrows the 1 MiB text frame limit, and a
-// small window never reaches that, so it is the only run that pays for a desktop resolution.
+// Only the smoke test asserts a capture above the 1 MiB frame limit, which needs a large window.
 registerClientRun('clientSmokeTest', '', desktopWindow,
     "Starts the ${project.name} client, runs the client tests against it and stops it again.")
 

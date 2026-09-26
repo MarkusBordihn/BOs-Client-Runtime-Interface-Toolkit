@@ -39,7 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
@@ -290,7 +290,7 @@ class ActionParserTest {
     Assertions.assertEquals(MoveMode.RELATIVE, action.mode());
     Assertions.assertEquals(30.0d, action.yawDegrees(), TOLERANCE);
     Assertions.assertEquals(0.0d, action.pitchDegrees(), TOLERANCE);
-    Assertions.assertFalse(action.looksAtBlock());
+    Assertions.assertFalse(action.looksAtPoint());
     Assertions.assertEquals(1, action.ticks());
   }
 
@@ -302,7 +302,7 @@ class ActionParserTest {
             ActionParser.cameraLook(
                 params("{\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3},\"ticks\":20}"));
 
-    Assertions.assertTrue(action.looksAtBlock());
+    Assertions.assertTrue(action.looksAtPoint());
     Assertions.assertEquals(20, action.ticks());
   }
 
@@ -317,14 +317,64 @@ class ActionParserTest {
   }
 
   @Test
-  @DisplayName("Reads the block position a camera look aims at")
-  void readsTheBlockPositionOfACameraLook() {
+  @DisplayName("Aims a camera look at the center of the block")
+  void aimsACameraLookAtTheBlockCenter() {
     CameraLookAction action =
         (CameraLookAction)
             ActionParser.cameraLook(params("{\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3}}"));
 
-    Assertions.assertTrue(action.looksAtBlock());
-    Assertions.assertEquals(new BlockPositionSnapshot(10, 64, -3), action.lookAt());
+    Assertions.assertTrue(action.looksAtPoint());
+    Assertions.assertEquals(new PositionSnapshot(10.5d, 64.5d, -2.5d), action.lookAt());
+  }
+
+  @Test
+  @DisplayName("Aims a camera look at the center of a block face")
+  void aimsACameraLookAtABlockFace() {
+    CameraLookAction action =
+        (CameraLookAction)
+            ActionParser.cameraLook(
+                params("{\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3},\"face\":\"up\"}"));
+
+    Assertions.assertEquals(new PositionSnapshot(10.5d, 65.0d, -2.5d), action.lookAt());
+  }
+
+  @Test
+  @DisplayName("Keeps the fractions of a camera look point")
+  void keepsTheFractionsOfACameraLookPoint() {
+    CameraLookAction action =
+        (CameraLookAction)
+            ActionParser.cameraLook(
+                params("{\"lookAtPoint\":{\"x\":-3.7,\"y\":64.25,\"z\":0.5}}"));
+
+    Assertions.assertEquals(new PositionSnapshot(-3.7d, 64.25d, 0.5d), action.lookAt());
+  }
+
+  @Test
+  @DisplayName("Refuses a fractional block position instead of truncating it")
+  void refusesAFractionalBlockPosition() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.cameraLook(params("{\"lookAt\":{\"x\":-3.7,\"y\":64,\"z\":0}}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a face without a block position")
+  void refusesAFaceWithoutABlockPosition() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.cameraLook(params("{\"yaw\":30,\"face\":\"up\"}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a block position combined with a point")
+  void refusesABlockPositionCombinedWithAPoint() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.cameraLook(
+                params(
+                    "{\"lookAt\":{\"x\":1,\"y\":2,\"z\":3},"
+                        + "\"lookAtPoint\":{\"x\":1,\"y\":2,\"z\":3}}")));
   }
 
   @Test

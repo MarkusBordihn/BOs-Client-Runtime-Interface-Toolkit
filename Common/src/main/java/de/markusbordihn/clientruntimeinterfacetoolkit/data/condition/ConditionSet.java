@@ -19,7 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public record ConditionSet(List<StateCondition> conditions, boolean requireAll) {
 
@@ -37,5 +40,16 @@ public record ConditionSet(List<StateCondition> conditions, boolean requireAll) 
 
   public boolean requiresObservation() {
     return this.conditions.stream().anyMatch(StateCondition::requiresObservation);
+  }
+
+  public boolean requiresBlockInspection() {
+    return this.conditions.stream().anyMatch(StateCondition::requiresBlockInspection);
+  }
+
+  public Set<BlockPositionSnapshot> blockPositions() {
+    return this.conditions.stream()
+        .filter(StateCondition.BlockStateIs.class::isInstance)
+        .map(condition -> ((StateCondition.BlockStateIs) condition).position())
+        .collect(Collectors.toUnmodifiableSet());
   }
 }

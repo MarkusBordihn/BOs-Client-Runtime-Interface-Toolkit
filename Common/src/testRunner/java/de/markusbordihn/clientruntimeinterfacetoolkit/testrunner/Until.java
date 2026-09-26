@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import java.util.Map;
 
 public record Until(Parameters condition) {
 
@@ -36,6 +37,7 @@ public record Until(Parameters condition) {
   private static final String DIMENSION = "dimension";
   private static final String HOTBAR_SLOT = "hotbarSlot";
   private static final String TARGET_BLOCK = "targetBlock";
+  private static final String BLOCK_STATE = "blockState";
   private static final String DAY_TIME_WITHIN = "dayTimeWithin";
   private static final String ITEM_IN_SLOT = "itemInSlot";
   private static final String TICKS_ELAPSED = "ticksElapsed";
@@ -111,6 +113,27 @@ public record Until(Parameters condition) {
                 TARGET_BLOCK,
                 Parameters.of()
                     .with("position", Parameters.of().with("x", x).with("y", y).with("z", z))));
+  }
+
+  public static Until blockState(int x, int y, int z, String blockId) {
+    return blockState(x, y, z, blockId, Map.of());
+  }
+
+  public static Until blockState(
+      int x, int y, int z, String blockId, Map<String, String> properties) {
+    Parameters expectedProperties = Parameters.of();
+    for (Map.Entry<String, String> property : properties.entrySet()) {
+      expectedProperties = expectedProperties.with(property.getKey(), property.getValue());
+    }
+    Parameters block =
+        Parameters.of()
+            .with("position", Parameters.of().with("x", x).with("y", y).with("z", z))
+            .with("id", blockId);
+    if (!expectedProperties.isEmpty()) {
+      block = block.with("properties", expectedProperties);
+    }
+
+    return new Until(Parameters.of().with(BLOCK_STATE, block));
   }
 
   public static Until dayTimeWithin(long fromTick, long toTick) {

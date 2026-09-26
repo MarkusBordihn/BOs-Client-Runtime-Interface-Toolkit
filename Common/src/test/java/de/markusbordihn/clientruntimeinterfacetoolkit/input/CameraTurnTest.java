@@ -19,6 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,5 +82,28 @@ class CameraTurnTest {
     Assertions.assertEquals(
         CameraTurn.MINIMUM_PITCH_DEGREES, CameraTurn.clampedPitchDegrees(-120.0d), TOLERANCE);
     Assertions.assertEquals(30.0d, CameraTurn.clampedPitchDegrees(30.0d), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Aims at the block center without a face and at the face center with one")
+  void aimsAtTheBlockOrFaceCenter() {
+    BlockPositionSnapshot block = new BlockPositionSnapshot(-4, 64, 2);
+    Assertions.assertEquals(
+        new PositionSnapshot(-3.5d, 64.5d, 2.5d), CameraTurn.aimPoint(block, null));
+    Assertions.assertEquals(
+        new PositionSnapshot(-3.5d, 64.5d, 2.0d), CameraTurn.aimPoint(block, BlockSide.NORTH));
+    Assertions.assertEquals(
+        new PositionSnapshot(-4.0d, 64.5d, 2.5d), CameraTurn.aimPoint(block, BlockSide.WEST));
+    Assertions.assertEquals(
+        new PositionSnapshot(-3.5d, 64.0d, 2.5d), CameraTurn.aimPoint(block, BlockSide.DOWN));
+  }
+
+  @Test
+  @DisplayName("Turns towards a point with a negative fractional coordinate")
+  void turnsTowardsANegativeFractionalPoint() {
+    PositionSnapshot eye = new PositionSnapshot(0.0d, 64.0d, 0.0d);
+    PositionSnapshot point = new PositionSnapshot(-3.7d, 64.0d, 0.0d);
+    Assertions.assertEquals(90.0d, CameraTurn.yawDegreesTowards(eye, point), TOLERANCE);
+    Assertions.assertEquals(0.0d, CameraTurn.pitchDegreesTowards(eye, point), TOLERANCE);
   }
 }

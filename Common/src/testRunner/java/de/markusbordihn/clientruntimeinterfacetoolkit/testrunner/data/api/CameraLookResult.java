@@ -23,13 +23,22 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record CameraLookResult(
-    String actionId, boolean accepted, Optional<Long> executedAtTick, long sequenceAfter) {
+    String actionId,
+    boolean accepted,
+    Optional<Long> executedAtTick,
+    long sequenceAfter,
+    Optional<Position> eye,
+    Optional<Double> yaw,
+    Optional<Double> pitch) {
 
   public static CameraLookResult from(JsonValue value) {
     return new CameraLookResult(
         value.string("actionId"),
         value.flag("accepted"),
         value.find("executedAtTick").map(JsonValue::asLong),
-        value.integer("sequenceAfter"));
+        value.integer("sequenceAfter"),
+        value.find("eye").map(Position::from),
+        value.find("yaw").map(JsonValue::asDouble),
+        value.find("pitch").map(JsonValue::asDouble));
   }
 }

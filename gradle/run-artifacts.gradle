@@ -3,12 +3,10 @@ import groovy.json.JsonSlurper
 import groovy.xml.XmlSlurper
 import java.time.Instant
 
-// A run writes into build/ and run/, which nobody reads by hand. This collects the few files worth
-// reading into one directory per task, reachable by a fixed path.
+// build/ and run/ are unreadable for tools, so every run copies its useful files here.
 def artifactsRoot = new File(rootProject.projectDir, '.client_runtime_interface_toolkit')
 
-// A scenario that loops writes a log until the disk is full, and the copy has to stay small enough
-// to be read in one piece.
+// A looping scenario can write a log until the disk is full.
 def maximumCopyBytes = 5 * 1024 * 1024
 def maximumErrorLines = 2000
 
@@ -84,8 +82,7 @@ def copyBinary = { File source, File target ->
   return true
 }
 
-// An evidence bundle is written by the client itself and its log excerpt can name the session
-// secret, so every text file of a bundle goes through the same redaction the logs do.
+// The log excerpt of an evidence bundle can name the session secret.
 def copyEvidence = { File source, File target, String secret ->
   if (source == null || !source.isDirectory()) {
     return 0
@@ -123,8 +120,7 @@ def writeErrorExtract = { File source, File target ->
   return lines.size()
 }
 
-// The same numbers clientTestReport prints, read from the same files, so a summary on disk and a
-// summary in the console can never disagree.
+// Same files and numbers as clientTestReport, so disk and console never disagree.
 def junitResults = { File resultDirectory ->
   def results =
       [tests: 0, passed: 0, skipped: 0, failed: 0, failedTests: [], failures: [], files: []]
@@ -250,8 +246,7 @@ def writeIndex = {
       lines.join(System.lineSeparator()) + System.lineSeparator()
 }
 
-// A directory that still holds the previous result while the current run is in flight is worse than
-// no directory at all, so a run starts by throwing its own away.
+// A previous result must never pass for the run still in flight.
 ext.beginRunArtifacts = { String runName, Map facts ->
   try {
     def runDirectory = directoryOf(runName)
@@ -270,8 +265,7 @@ ext.beginRunArtifacts = { String runName, Map facts ->
   }
 }
 
-// Collecting artifacts must never decide whether a build passes. A collector that throws would
-// either hide a test result or invent a failure that no test reported.
+// Collecting artifacts must never decide whether a build passes.
 ext.finishRunArtifacts = { String runName, Map options ->
   def runDirectory = directoryOf(runName)
   def facts = readRun(runDirectory) ?: [run: runName, status: 'incomplete']

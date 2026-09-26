@@ -44,6 +44,12 @@ public enum WaitConditionField implements ShapeField {
   DIMENSION(of(STRING).optional()),
   HOTBAR_SLOT(of(INTEGER).optional()),
   TARGET_BLOCK(object(ShapeName.WAIT_TARGET_BLOCK).optional()),
+  BLOCK_STATE(
+      object(ShapeName.WAIT_BLOCK_STATE)
+          .optional()
+          .noting(
+              "Reads the block like state.block.get and needs its capability; an unloaded or"
+                  + " distant block never matches.")),
   DAY_TIME_WITHIN(
       object(ShapeName.WAIT_DAY_TIME)
           .optional()

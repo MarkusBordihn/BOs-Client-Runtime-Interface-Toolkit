@@ -50,7 +50,8 @@ public final class SnapshotFixtures {
         world(),
         containerScreen(),
         window(),
-        cursor());
+        cursor(),
+        PresentationSnapshot.DEFAULT);
   }
 
   public static RuntimeSnapshot inWorldLookingAt(TargetSnapshot target) {
@@ -70,7 +71,8 @@ public final class SnapshotFixtures {
         null,
         titleScreen(),
         window(),
-        cursor());
+        cursor(),
+        PresentationSnapshot.DEFAULT);
   }
 
   public static RuntimeSnapshot snapshot(
@@ -91,7 +93,8 @@ public final class SnapshotFixtures {
         null,
         screen,
         window(),
-        cursor());
+        cursor(),
+        PresentationSnapshot.DEFAULT);
   }
 
   public static PlayerSnapshot player(
@@ -140,7 +143,7 @@ public final class SnapshotFixtures {
         new PositionSnapshot(12.5, 64.0, -7.25),
         new RotationSnapshot(90.0f, -12.5f),
         new VitalsSnapshot(18.0f, 20.0f, 0.0f, 17, 4),
-        new MovementSnapshot(true, false, false, false, true),
+        new MovementSnapshot(true, false, false, false, true, false, PlayerPose.STANDING),
         "minecraft:overworld",
         GameMode.SURVIVAL);
   }

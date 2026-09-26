@@ -21,12 +21,10 @@ dependencies {
   implementation("io.netty:netty-codec-http:${netty_version}") { transitive = false }
   include("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 
-  // The game provides Gson, the test runner in this jar uses it, and the publication passes it on so
-  // a consuming test gets it with the toolkit.
+  // The game provides Gson; the publication passes it on for the bundled test runner.
   implementation("com.google.code.gson:gson:${gson_version}") { transitive = false }
 
-  // ReplayMod is the only way to exercise the reflective bridge; it ships for Fabric only, so Forge
-  // cannot load it on 1.20.1. modLocalRuntime keeps it out of the published metadata.
+  // ReplayMod ships for Fabric only on 1.20.1; modLocalRuntime keeps it out of the metadata.
   if (project.hasProperty('replaymod_version')) {
     modLocalRuntime "maven.modrinth:replaymod:${project.property('replaymod_version')}"
   }
@@ -49,8 +47,7 @@ loom {
       ideConfigGenerated(true)
       runDir("run")
     }
-    // The client tests overwrite options.txt, the toolkit properties and the world list of their
-    // run directory, so they never share one with a client started by hand.
+    // The client tests rewrite their run directory, so it is never the one of a manual client.
     clientTest {
       client()
       setConfigName("Fabric Client Test")
@@ -80,6 +77,8 @@ loom {
   }
 }
 
+apply from: rootProject.file('gradle/fabric-gui-class-names.gradle')
+
 processResources {
   from project(":Common").sourceSets.main.resources
   inputs.property "version", project.version
@@ -93,8 +92,7 @@ tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
 
-// The test runner is compiled in Common against a classpath without Minecraft, so only its output
-// joins this jar; compiling it here would put the game back on its classpath.
+// Compiled in Common without Minecraft; compiling it here would put the game on its classpath.
 jar {
   from project(":Common").sourceSets.testRunner.output
 }
@@ -104,11 +102,8 @@ ext.clientSmokeTestRunTask = 'runClientTest'
 ext.clientSmokeTestRunDirectory = file('run/clienttest')
 apply from: rootProject.file('gradle/client-smoke-test.gradle')
 
-// The contract also ships inside the jar; this copy lets a code generator read it from a release
-// without downloading the mod.
-// A Copy task would claim all of build/libs as its output, and every task that reads a jar from
-// there - remapJar, the publications - would then need an ordering rule against it. Declaring the
-// one file it writes keeps the destination and avoids all of them.
+// Lets a code generator read the contract without downloading the mod. A Copy task would own
+// all of build/libs and need an ordering rule against every task reading a jar from there.
 tasks.register('contractArtifact') {
   group = 'build'
   description = 'Copies the API contract next to the built jar.'
@@ -141,8 +136,7 @@ publishing {
         extension = 'json'
       }
 
-      // Common is compiled into this jar and never published on its own, so a consumer would only
-      // fail to resolve the project dependency.
+      // Common is never published, so a consumer could not resolve the project dependency.
       pom.withXml {
         asNode().dependencies.dependency.findAll {
           it.artifactId.text() == project(':Common').name

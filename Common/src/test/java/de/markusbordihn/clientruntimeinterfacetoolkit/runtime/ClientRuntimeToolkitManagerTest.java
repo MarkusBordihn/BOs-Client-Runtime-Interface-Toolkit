@@ -22,8 +22,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mockito;
 
 class ClientRuntimeToolkitManagerTest {
 
@@ -74,6 +79,9 @@ class ClientRuntimeToolkitManagerTest {
             query -> {
               throw new AssertionError("A disabled runtime interface inspected a screen.");
             },
+            position -> {
+              throw new AssertionError("A disabled runtime interface inspected a block.");
+            },
             config -> {
               throw new AssertionError("A disabled runtime interface built an input gateway.");
             },
@@ -87,5 +95,44 @@ class ClientRuntimeToolkitManagerTest {
 
     Assertions.assertFalse(started);
     Assertions.assertEquals(MouseGrabPolicy.VANILLA, ClientRuntimeToolkitManager.mouseGrabPolicy());
+  }
+
+  @Test
+  @DisplayName("A port another program holds leaves the toolkit off instead of failing the client")
+  void aHeldPortLeavesTheToolkitOff() throws IOException {
+    try (ServerSocket heldPort =
+        new ServerSocket(0, 1, InetAddress.getByName(ToolkitConfig.LOOPBACK_ADDRESS))) {
+      Files.writeString(
+          this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME),
+          """
+          runtime_profile=test
+          port=%d
+          """
+              .formatted(heldPort.getLocalPort()),
+          StandardCharsets.UTF_8);
+
+      boolean started =
+          ClientRuntimeToolkitManager.start(
+              () -> {
+                throw new AssertionError("An unbound runtime interface captured a frame.");
+              },
+              query -> {
+                throw new AssertionError("An unbound runtime interface inspected a screen.");
+              },
+              position -> {
+                throw new AssertionError("An unbound runtime interface inspected a block.");
+              },
+              config -> Mockito.mock(InputGateway.class),
+              command -> {
+                throw new AssertionError("An unbound runtime interface sent a game command.");
+              },
+              () -> {
+                throw new AssertionError("An unbound runtime interface stopped the client.");
+              },
+              null);
+
+      Assertions.assertFalse(started);
+      Assertions.assertFalse(Files.exists(this.toolkitDirectory.resolve("session.json")));
+    }
   }
 }

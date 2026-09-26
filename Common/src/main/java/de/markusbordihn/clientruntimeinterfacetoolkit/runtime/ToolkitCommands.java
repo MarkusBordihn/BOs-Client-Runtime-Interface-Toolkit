@@ -72,6 +72,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileServic
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
@@ -177,7 +179,9 @@ final class ToolkitCommands {
       LocalProfileService localProfileService,
       CaptureSchedule captureSchedule,
       AccessPolicy accessPolicy,
-      GuiInspectionService guiInspectionService) {
+      GuiInspectionService guiInspectionService,
+      ClientTaskExecutor clientTaskExecutor,
+      BlockInspector blockInspector) {
     commandDispatcher.register(
         CommandContracts.STATE_BUNDLE,
         new BundledStateCommandHandler(
@@ -193,6 +197,9 @@ final class ToolkitCommands {
         CommandContracts.STATE_TARGET, new TargetStateCommandHandler(runtimeStateService));
     commandDispatcher.register(
         CommandContracts.STATE_WORLD, new WorldStateCommandHandler(runtimeStateService));
+    commandDispatcher.register(
+        CommandContracts.STATE_BLOCK,
+        new BlockStateCommandHandler(runtimeStateService, clientTaskExecutor, blockInspector));
     commandDispatcher.register(
         CommandContracts.STATE_PROFILE, new ProfileStateCommandHandler(localProfileService));
     commandDispatcher.register(
@@ -229,6 +236,7 @@ final class ToolkitCommands {
       ClientTaskExecutor clientTaskExecutor,
       CaptureSchedule captureSchedule,
       ScreenInspector screenInspector,
+      BlockInspector blockInspector,
       RunService runService) {
     commandDispatcher.register(
         CommandContracts.WAIT_UNTIL, new WaitCommandHandler(waitService, accessPolicy));
@@ -241,7 +249,9 @@ final class ToolkitCommands {
                 clientTaskExecutor,
                 captureSchedule,
                 screenInspector,
-                runService)));
+                blockInspector,
+                runService),
+            accessPolicy));
   }
 
   static void registerEvidence(

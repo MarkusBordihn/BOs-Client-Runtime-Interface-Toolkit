@@ -34,7 +34,12 @@ public enum GuiWidgetField implements ShapeField {
           .orNull()
           .noting("The path of the widget in the screen, which addresses it unambiguously.")),
   ROLE(of(STRING).allowing(WidgetRole.class)),
-  CLASS_NAME(of(STRING).noting("Fully qualified, so it names the mod a widget comes from.")),
+  CLASS_NAME(
+      of(STRING)
+          .noting(
+              "Fully qualified, so it names the mod a widget comes from; a vanilla GUI class is"
+                  + " reported under its official name on every loader, never under the obfuscated"
+                  + " name a release runs against.")),
   TEXT(of(STRING).orNull()),
   TEXT_WIDTH(
       of(INTEGER)
@@ -56,7 +61,13 @@ public enum GuiWidgetField implements ShapeField {
               "Marks a widget outside an enclosing scroll list or outside the GUI area of the last"
                   + " drawn frame, which is listed but cannot be clicked; it catches neither a"
                   + " widget behind a modal overlay nor one a screen clips itself.")),
-  VALUE(of(STRING).orNull());
+  VALUE(
+      of(STRING)
+          .orNull()
+          .noting(
+              "The text of an edit box, the state of a checkbox, the option of a cycle button, and"
+                  + " the world folder name of an entry in the world list, which tells two worlds"
+                  + " with the same display name apart."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.GUI_WIDGET, values());
 

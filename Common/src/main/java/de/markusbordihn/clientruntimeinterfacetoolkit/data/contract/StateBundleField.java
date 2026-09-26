@@ -32,6 +32,7 @@ public enum StateBundleField implements ShapeField {
   SCREEN(object(ShapeName.SCREEN).optional().orNull()),
   WINDOW(object(ShapeName.WINDOW).optional().orNull()),
   CURSOR(object(ShapeName.CURSOR).optional().orNull()),
+  PRESENTATION(object(ShapeName.PRESENTATION).optional().orNull()),
   PROFILE(object(ShapeName.PROFILE).optional().orNull());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.STATE_BUNDLE, values());

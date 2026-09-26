@@ -40,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Cursor
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Hotbar;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Presentation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateHotbarGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
@@ -533,6 +534,21 @@ class InputClientTest {
     CommandFailedException denied = refusedCommand(InputApi.COMMAND_TEXT, textParameters("hello"));
     Assertions.assertEquals(
         Optional.of(ApiErrorCode.POLICY_DENIED), denied.errorCode(), denied.getMessage());
+  }
+
+  @Test
+  @DisplayName("A key only the keyboard handler reads is denied without a screen and hides nothing")
+  void keyboardHandlerKeyIsDeniedWithoutAScreen() {
+    assumeInputScenario();
+    closeOpenScreen();
+    Presentation before = CLIENT.state().screenGet().presentation();
+
+    CommandFailedException denied =
+        refusedCommand(InputApi.COMMAND_KEY, keyParameters(KeyNames.KEY_HIDE_GUI));
+
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.POLICY_DENIED), denied.errorCode(), denied.getMessage());
+    Assertions.assertEquals(before, CLIENT.state().screenGet().presentation());
   }
 
   @Test

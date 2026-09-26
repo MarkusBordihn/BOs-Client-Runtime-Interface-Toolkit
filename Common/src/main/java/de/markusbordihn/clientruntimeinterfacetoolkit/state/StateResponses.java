@@ -21,9 +21,11 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.HotbarField;
@@ -32,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemStackFie
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.MovementField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PlayerField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PresentationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RotationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ScreenField;
@@ -42,6 +45,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WindowField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WorldField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
@@ -49,6 +53,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapsh
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PresentationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
@@ -96,11 +101,18 @@ public final class StateResponses {
     return result;
   }
 
+  public static JsonObject block(RuntimeSnapshot snapshot, BlockStateSnapshot block) {
+    JsonObject result = envelope(snapshot, block.loaded());
+    add(result, StateResultKey.BLOCK, describeBlockState(block));
+    return result;
+  }
+
   public static JsonObject screen(RuntimeSnapshot snapshot) {
     JsonObject result = envelope(snapshot, snapshot.sequence() > 0);
     add(result, StateResultKey.SCREEN, describeScreen(snapshot.screen()));
     add(result, StateResultKey.WINDOW, describeWindow(snapshot.window()));
     add(result, StateResultKey.CURSOR, describeCursor(snapshot.cursor()));
+    add(result, StateResultKey.PRESENTATION, describePresentation(snapshot.presentation()));
     return result;
   }
 
@@ -171,6 +183,7 @@ public final class StateResponses {
         add(state, StateResultKey.SCREEN, describeScreen(snapshot.screen()));
         add(state, StateResultKey.WINDOW, describeWindow(snapshot.window()));
         add(state, StateResultKey.CURSOR, describeCursor(snapshot.cursor()));
+        add(state, StateResultKey.PRESENTATION, describePresentation(snapshot.presentation()));
       }
       case PROFILE -> add(state, StateResultKey.PROFILE, describeProfile(profile));
     }
@@ -252,6 +265,8 @@ public final class StateResponses {
     described.addProperty(MovementField.SNEAKING.wireName(), movement.sneaking());
     described.addProperty(MovementField.SWIMMING.wireName(), movement.swimming());
     described.addProperty(MovementField.ON_GROUND.wireName(), movement.onGround());
+    described.addProperty(MovementField.FLYING.wireName(), movement.flying());
+    described.addProperty(MovementField.POSE.wireName(), movement.pose().wireName());
     return described;
   }
 
@@ -339,6 +354,24 @@ public final class StateResponses {
     return described;
   }
 
+  private static JsonObject describeBlockState(BlockStateSnapshot block) {
+    JsonObject described = new JsonObject();
+    described.add(
+        BlockStateField.POSITION.wireName(), describeBlockPosition(block.position()));
+    described.addProperty(
+        BlockStateField.AVAILABILITY.wireName(), block.availability().wireName());
+    described.addProperty(BlockStateField.ID.wireName(), block.id());
+    if (!block.loaded()) {
+      described.add(BlockStateField.PROPERTIES.wireName(), JsonNull.INSTANCE);
+      return described;
+    }
+
+    JsonObject properties = new JsonObject();
+    block.properties().forEach(properties::addProperty);
+    described.add(BlockStateField.PROPERTIES.wireName(), properties);
+    return described;
+  }
+
   public static JsonObject describeItemStack(ItemStackSnapshot slot) {
     JsonObject described = new JsonObject();
     described.addProperty(ItemStackField.SLOT.wireName(), slot.slot());
@@ -384,6 +417,14 @@ public final class StateResponses {
     described.addProperty(CursorField.X.wireName(), cursor.x());
     described.addProperty(CursorField.Y.wireName(), cursor.y());
     described.addProperty(CursorField.SPACE.wireName(), cursor.space().wireName());
+    return described;
+  }
+
+  private static JsonObject describePresentation(PresentationSnapshot presentation) {
+    JsonObject described = new JsonObject();
+    described.addProperty(PresentationField.HUD.wireName(), presentation.hud().wireName());
+    described.addProperty(
+        PresentationField.PERSPECTIVE.wireName(), presentation.perspective().wireName());
     return described;
   }
 

@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfileStatus;
@@ -110,6 +112,64 @@ class RenderProfileCommandHandlerTest {
         this.controller.applied.get(0));
     Assertions.assertEquals(NOON, profile.get("dayTime").getAsLong());
     Assertions.assertEquals(WeatherKind.RAIN.wireName(), profile.get("weather").getAsString());
+  }
+
+  @Test
+  @DisplayName("A HUD and a perspective reach the controller and the answer")
+  void hudAndPerspectiveReachTheControllerAndTheAnswer() throws Exception {
+    JsonObject params =
+        params(RenderProfileCommandHandler.PARAM_HUD, HudVisibility.HIDDEN.wireName());
+    params.addProperty(
+        RenderProfileCommandHandler.PARAM_PERSPECTIVE, CameraPerspective.BACK.wireName());
+    JsonObject profile = this.awaitProfile(this.handle(params));
+
+    Assertions.assertEquals(
+        RenderProfile.DETERMINISTIC
+            .withHud(HudVisibility.HIDDEN)
+            .withPerspective(CameraPerspective.BACK),
+        this.controller.applied.get(0));
+    Assertions.assertEquals(HudVisibility.HIDDEN.wireName(), profile.get("hud").getAsString());
+    Assertions.assertEquals(
+        CameraPerspective.BACK.wireName(), profile.get("perspective").getAsString());
+  }
+
+  @Test
+  @DisplayName("Without a HUD and a perspective both stay as they are")
+  void withoutHudAndPerspectiveBothStayAsTheyAre() throws Exception {
+    JsonObject profile = this.awaitProfile(this.handle(new JsonObject()));
+
+    Assertions.assertNull(this.controller.applied.get(0).hud());
+    Assertions.assertNull(this.controller.applied.get(0).perspective());
+    Assertions.assertTrue(profile.get("hud").isJsonNull());
+    Assertions.assertTrue(profile.get("perspective").isJsonNull());
+  }
+
+  @Test
+  @DisplayName("The vanilla preset takes neither a HUD nor a perspective")
+  void vanillaPresetTakesNoHudOrPerspective() {
+    JsonObject withHud =
+        params(RenderProfileCommandHandler.PARAM_PRESET, RenderProfilePreset.VANILLA.wireName());
+    withHud.addProperty(RenderProfileCommandHandler.PARAM_HUD, HudVisibility.SHOWN.wireName());
+    JsonObject withPerspective =
+        params(RenderProfileCommandHandler.PARAM_PRESET, RenderProfilePreset.VANILLA.wireName());
+    withPerspective.addProperty(
+        RenderProfileCommandHandler.PARAM_PERSPECTIVE, CameraPerspective.FIRST.wireName());
+
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, errorCodeOf(this.handle(withHud)));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS, errorCodeOf(this.handle(withPerspective)));
+    Assertions.assertTrue(this.controller.applied.isEmpty());
+  }
+
+  @Test
+  @DisplayName("An unknown HUD and an unknown perspective are refused")
+  void unknownHudAndPerspectiveAreRefused() {
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(this.handle(params(RenderProfileCommandHandler.PARAM_HUD, "off"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(this.handle(params(RenderProfileCommandHandler.PARAM_PERSPECTIVE, "top"))));
   }
 
   @Test

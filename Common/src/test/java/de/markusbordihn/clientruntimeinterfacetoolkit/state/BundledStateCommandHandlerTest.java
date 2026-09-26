@@ -103,7 +103,7 @@ class BundledStateCommandHandlerTest {
     this.runtimeStateService.publish(SnapshotFixtures.inWorld());
 
     Assertions.assertEquals(
-        Set.of("screen", "window", "cursor"),
+        Set.of("screen", "window", "cursor", "presentation"),
         this.result("{\"include\":[\"screen\"]}").getAsJsonObject("state").keySet());
   }
 

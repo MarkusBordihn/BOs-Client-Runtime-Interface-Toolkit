@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 
 public final class CameraTurn {
@@ -51,23 +52,35 @@ public final class CameraTurn {
     return Math.max(MINIMUM_PITCH_DEGREES, Math.min(MAXIMUM_PITCH_DEGREES, degrees));
   }
 
-  public static double yawDegreesTowards(
-      PositionSnapshot eyePosition, BlockPositionSnapshot block) {
-    double deltaX = blockCenter(block.x()) - eyePosition.x();
-    double deltaZ = blockCenter(block.z()) - eyePosition.z();
+  public static double yawDegreesTowards(PositionSnapshot eyePosition, PositionSnapshot point) {
+    double deltaX = point.x() - eyePosition.x();
+    double deltaZ = point.z() - eyePosition.z();
     return Math.toDegrees(Math.atan2(deltaZ, deltaX)) - 90.0d;
   }
 
-  public static double pitchDegreesTowards(
-      PositionSnapshot eyePosition, BlockPositionSnapshot block) {
-    double deltaX = blockCenter(block.x()) - eyePosition.x();
-    double deltaY = blockCenter(block.y()) - eyePosition.y();
-    double deltaZ = blockCenter(block.z()) - eyePosition.z();
+  public static double pitchDegreesTowards(PositionSnapshot eyePosition, PositionSnapshot point) {
+    double deltaX = point.x() - eyePosition.x();
+    double deltaY = point.y() - eyePosition.y();
+    double deltaZ = point.z() - eyePosition.z();
     double horizontalDistance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
     return -Math.toDegrees(Math.atan2(deltaY, horizontalDistance));
   }
 
-  private static double blockCenter(int coordinate) {
-    return coordinate + 0.5d;
+  public static PositionSnapshot aimPoint(BlockPositionSnapshot block, BlockSide face) {
+    double x = block.x() + 0.5d;
+    double y = block.y() + 0.5d;
+    double z = block.z() + 0.5d;
+    if (face == null) {
+      return new PositionSnapshot(x, y, z);
+    }
+
+    return switch (face) {
+      case DOWN -> new PositionSnapshot(x, y - 0.5d, z);
+      case UP -> new PositionSnapshot(x, y + 0.5d, z);
+      case NORTH -> new PositionSnapshot(x, y, z - 0.5d);
+      case SOUTH -> new PositionSnapshot(x, y, z + 0.5d);
+      case WEST -> new PositionSnapshot(x - 0.5d, y, z);
+      case EAST -> new PositionSnapshot(x + 0.5d, y, z);
+    };
   }
 }

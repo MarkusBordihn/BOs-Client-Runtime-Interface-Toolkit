@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerPose;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
@@ -44,6 +45,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -92,7 +94,8 @@ public final class LocalStateCapture {
           null,
           ScreenStateCapture.captureScreen(minecraft),
           ScreenStateCapture.captureWindow(minecraft),
-          ScreenStateCapture.captureCursor(minecraft));
+          ScreenStateCapture.captureCursor(minecraft))
+          .withPresentation(ScreenStateCapture.capturePresentation(minecraft));
     }
 
     return RuntimeSnapshot.captured(
@@ -103,6 +106,7 @@ public final class LocalStateCapture {
             ScreenStateCapture.captureScreen(minecraft),
             ScreenStateCapture.captureWindow(minecraft),
             ScreenStateCapture.captureCursor(minecraft))
+        .withPresentation(ScreenStateCapture.capturePresentation(minecraft))
         .withWorldState(
             captureInventory(demand, player),
             TargetCapture.capture(level, minecraft.hitResult, player.getEyePosition()),
@@ -134,9 +138,23 @@ public final class LocalStateCapture {
             player.isSprinting(),
             player.isShiftKeyDown(),
             player.isSwimming(),
-            player.onGround()),
+            player.onGround(),
+            player.getAbilities().flying,
+            pose(player.getPose())),
         level.dimension().location().toString(),
         gameMode(gameMode));
+  }
+
+  private static PlayerPose pose(Pose pose) {
+    return switch (pose) {
+      case CROUCHING -> PlayerPose.CROUCHING;
+      case SWIMMING -> PlayerPose.SWIMMING;
+      case FALL_FLYING -> PlayerPose.FALL_FLYING;
+      case SPIN_ATTACK -> PlayerPose.SPIN_ATTACK;
+      case SLEEPING -> PlayerPose.SLEEPING;
+      case DYING -> PlayerPose.DYING;
+      default -> PlayerPose.STANDING;
+    };
   }
 
   private static GameMode gameMode(MultiPlayerGameMode gameMode) {

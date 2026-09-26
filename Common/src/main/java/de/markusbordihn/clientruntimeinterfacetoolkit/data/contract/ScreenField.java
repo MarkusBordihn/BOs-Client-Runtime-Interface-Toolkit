@@ -27,8 +27,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
 public enum ScreenField implements ShapeField {
   OPEN(of(BOOLEAN)),
-  CLASS_NAME(of(STRING).optional().orNull()),
-  ID(of(STRING).optional().orNull()),
+  CLASS_NAME(
+      of(STRING)
+          .optional()
+          .orNull()
+          .noting(
+              "A vanilla screen is reported under its official name on every loader, never under"
+                  + " the obfuscated name a release runs against.")),
+  ID(
+      of(STRING)
+          .optional()
+          .orNull()
+          .noting(
+              "Derived from the official class name, so the title screen is minecraft:title on"
+                  + " every loader.")),
   TITLE(of(STRING).optional().orNull()),
   TITLE_KEY(of(STRING).optional().orNull()),
   IS_PAUSE_SCREEN(of(BOOLEAN).optional()),

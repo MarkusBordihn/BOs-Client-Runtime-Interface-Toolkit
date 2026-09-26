@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSe
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
@@ -42,6 +43,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapsh
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,6 +58,10 @@ public final class ConditionParser {
   private static final String FIELD_RADIUS = WaitAreaField.RADIUS.wireName();
   private static final String FIELD_BLOCK_ID = WaitTargetBlockField.ID.wireName();
   private static final String FIELD_BLOCK_POSITION = WaitTargetBlockField.POSITION.wireName();
+  private static final String FIELD_BLOCK_STATE_POSITION =
+      WaitBlockStateField.POSITION.wireName();
+  private static final String FIELD_BLOCK_STATE_ID = WaitBlockStateField.ID.wireName();
+  private static final String FIELD_PROPERTIES = WaitBlockStateField.PROPERTIES.wireName();
   private static final String FIELD_SLOT = WaitItemSlotField.SLOT.wireName();
   private static final String FIELD_ITEM = WaitItemSlotField.ITEM.wireName();
   private static final String FIELD_COUNT = WaitItemSlotField.COUNT.wireName();
@@ -105,7 +111,7 @@ public final class ConditionParser {
     }
 
     return switch (field) {
-      case SEQUENCE_ABOVE -> new StateCondition.SequenceAbove(number(name, value).longValue());
+      case SEQUENCE_ABOVE -> new StateCondition.SequenceAbove(wholeNumber(name, value));
       case SCREEN -> new StateCondition.ScreenIs(string(name, value));
       case WORLD_LOADED -> new StateCondition.WorldLoaded(bool(name, value));
       case PLAYER_AVAILABLE -> new StateCondition.PlayerAvailable(bool(name, value));
@@ -116,10 +122,11 @@ public final class ConditionParser {
       case DIMENSION -> new StateCondition.DimensionIs(string(name, value));
       case HOTBAR_SLOT -> hotbarSlot(name, value);
       case TARGET_BLOCK -> targetBlock(name, value);
+      case BLOCK_STATE -> blockState(name, value);
       case DAY_TIME_WITHIN -> dayTimeWithin(name, value);
       case ITEM_IN_SLOT -> itemInSlot(name, value);
       case TICKS_ELAPSED ->
-          new StateCondition.TicksElapsed(positiveTicks(name, number(name, value).longValue()));
+          new StateCondition.TicksElapsed(positiveTicks(name, wholeNumber(name, value)));
       case SETTLED -> settled(name, value);
     };
   }
@@ -184,7 +191,7 @@ public final class ConditionParser {
   }
 
   private static StateCondition hotbarSlot(String name, JsonElement value) {
-    long slot = number(name, value).longValue();
+    long slot = wholeNumber(name, value);
     if (slot < 0 || slot >= HotbarSnapshot.SLOT_COUNT) {
       throw new InvalidParameterException(
           "Condition "
@@ -208,6 +215,42 @@ public final class ConditionParser {
 
     return new StateCondition.TargetBlockIs(
         id, blockPosition(name + "." + FIELD_BLOCK_POSITION, position));
+  }
+
+  private static StateCondition blockState(String name, JsonElement value) {
+    JsonObject target = object(name, value);
+    JsonElement position = target.get(FIELD_BLOCK_STATE_POSITION);
+    if (position == null || position.isJsonNull()) {
+      throw new InvalidParameterException(
+          "Condition " + name + " needs the field " + FIELD_BLOCK_STATE_POSITION + ".");
+    }
+
+    return new StateCondition.BlockStateIs(
+        blockPosition(name + "." + FIELD_BLOCK_STATE_POSITION, position),
+        optionalString(name, target, FIELD_BLOCK_STATE_ID),
+        properties(name + "." + FIELD_PROPERTIES, target.get(FIELD_PROPERTIES)));
+  }
+
+  private static Map<String, String> properties(String name, JsonElement value) {
+    if (value == null || value.isJsonNull()) {
+      return Map.of();
+    }
+    Map<String, String> properties = new HashMap<>();
+    for (Map.Entry<String, JsonElement> property : object(name, value).entrySet()) {
+      String field = name + "." + property.getKey();
+      properties.put(property.getKey(), propertyValue(field, property.getValue()));
+    }
+
+    return properties;
+  }
+
+  private static String propertyValue(String name, JsonElement value) {
+    if (!value.isJsonPrimitive()) {
+      throw new InvalidParameterException(
+          "Condition " + name + " must be a string, a boolean or a whole number.");
+    }
+
+    return value.getAsString();
   }
 
   private static BlockPositionSnapshot blockPosition(String name, JsonElement value) {
@@ -270,7 +313,7 @@ public final class ConditionParser {
     if (count == null || count.isJsonNull()) {
       return new StateCondition.ItemInSlot((int) slot, item, null);
     }
-    long expectedCount = number(name + "." + FIELD_COUNT, count).longValue();
+    long expectedCount = wholeNumber(name + "." + FIELD_COUNT, count);
     if (expectedCount < 0) {
       throw new InvalidParameterException(
           "Condition " + name + " needs a " + FIELD_COUNT + " of zero or more.");
@@ -326,6 +369,16 @@ public final class ConditionParser {
     return value.getAsNumber();
   }
 
+  private static long wholeNumber(String name, JsonElement value) {
+    double number = number(name, value).doubleValue();
+    long whole = (long) number;
+    if (whole != number) {
+      throw new InvalidParameterException("Condition " + name + " must be a whole number.");
+    }
+
+    return whole;
+  }
+
   private static double coordinate(String name, JsonObject center, String field) {
     JsonElement value = center.get(field);
     if (value == null) {
@@ -341,7 +394,7 @@ public final class ConditionParser {
       throw new InvalidParameterException("Condition " + name + " needs the field " + field + ".");
     }
 
-    return number(name + "." + field, value).longValue();
+    return wholeNumber(name + "." + field, value);
   }
 
   private static String optionalString(String name, JsonObject target, String field) {

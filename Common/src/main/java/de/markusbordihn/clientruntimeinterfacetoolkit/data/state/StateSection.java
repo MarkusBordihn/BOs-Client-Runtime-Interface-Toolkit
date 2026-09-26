@@ -31,7 +31,7 @@ public enum StateSection implements WireNamed {
   INVENTORY,
   TARGET,
   WORLD,
-  SCREEN(StateResultKey.WINDOW, StateResultKey.CURSOR),
+  SCREEN(StateResultKey.WINDOW, StateResultKey.CURSOR, StateResultKey.PRESENTATION),
   PROFILE;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);

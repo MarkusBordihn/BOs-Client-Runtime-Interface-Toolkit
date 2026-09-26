@@ -19,7 +19,26 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
-public record ConditionContext(long screenStableSince, int clientQueueDepth) {
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import java.util.Map;
+
+public record ConditionContext(
+    long screenStableSince,
+    int clientQueueDepth,
+    Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {
 
   public static final ConditionContext EMPTY = new ConditionContext(0L, 0);
+
+  public ConditionContext {
+    blocks = Map.copyOf(blocks);
+  }
+
+  public ConditionContext(long screenStableSince, int clientQueueDepth) {
+    this(screenStableSince, clientQueueDepth, Map.of());
+  }
+
+  public ConditionContext withBlocks(Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {
+    return new ConditionContext(this.screenStableSince, this.clientQueueDepth, blocks);
+  }
 }

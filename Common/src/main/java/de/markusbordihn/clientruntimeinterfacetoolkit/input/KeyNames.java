@@ -32,6 +32,8 @@ public final class KeyNames {
   public static final String KEY_ENTER = "enter";
   public static final String KEY_END = "end";
   public static final String KEY_BACKSPACE = "backspace";
+  public static final String KEY_HIDE_GUI = "f1";
+  public static final String KEY_SCREENSHOT = "f2";
   public static final String KEY_FULLSCREEN = "f11";
   public static final String KEY_DEBUG = "f3";
   public static final String KEY_DEBUG_QUICK_ACTION = "f4";

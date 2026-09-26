@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
@@ -69,9 +70,15 @@ public final class SessionDiscoveryFile {
     this.paths.asAbsoluteStrings().forEach(directories::addProperty);
     discovery.add("paths", directories);
 
+    Path pendingFile = this.file.resolveSibling(FILE_NAME + ".tmp");
     try {
-      OwnerOnlyFile.createEmpty(this.file);
-      Files.writeString(this.file, MessageCodec.toJson(discovery), StandardCharsets.UTF_8);
+      OwnerOnlyFile.createEmpty(pendingFile);
+      Files.writeString(pendingFile, MessageCodec.toJson(discovery), StandardCharsets.UTF_8);
+      Files.move(
+          pendingFile,
+          this.file,
+          StandardCopyOption.REPLACE_EXISTING,
+          StandardCopyOption.ATOMIC_MOVE);
       log.info("Session discovery file written to {}.", this.file);
     } catch (IOException e) {
       log.error("Unable to write {}: {}", this.file, e.getMessage());
