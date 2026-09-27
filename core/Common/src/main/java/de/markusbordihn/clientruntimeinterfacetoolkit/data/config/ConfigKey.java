@@ -59,10 +59,6 @@ public enum ConfigKey implements WireNamed {
   EVIDENCE_ENABLED,
   EVIDENCE_KEEP_RUNS,
   EVIDENCE_SNAPSHOT_RING_SIZE,
-  OBS_WEBSOCKET_URL,
-  OBS_WEBSOCKET_PASSWORD_FILE,
-  OBS_SCENE,
-  OBS_MARKER_TEXT_SOURCE,
   COMPANION_FEED_MAX_RATE_PER_SECOND;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);

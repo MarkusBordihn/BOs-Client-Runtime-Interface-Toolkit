@@ -504,57 +504,34 @@ class ToolkitConfigLoaderTest {
   }
 
   @Test
-  @DisplayName("A loopback OBS endpoint and its companion rate are read as written")
-  void obsAndCompanionValuesAreRead() throws IOException {
+  @DisplayName("A companion rate is read as written")
+  void companionRateIsRead() throws IOException {
+    this.writeConfiguration(
+        """
+        companion_feed_max_rate_per_second=12
+        """);
+
+    Assertions.assertEquals(12, ToolkitConfigLoader.INSTANCE.load().companionFeedMaxRatePerSecond());
+  }
+
+  @Test
+  @DisplayName("A setting the toolkit does not know survives the rewrite for an add-on")
+  void unknownSettingSurvivesRewrite() throws IOException {
     this.writeConfiguration(
         """
         obs_websocket_url=ws://127.0.0.1:4455
-        obs_websocket_password_file=obs-password.txt
-        obs_scene=Recording
-        obs_marker_text_source=Marker
-        companion_feed_max_rate_per_second=12
         """);
 
     ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
 
-    Assertions.assertEquals("ws://127.0.0.1:4455", config.obsWebSocketUrl());
-    Assertions.assertEquals("obs-password.txt", config.obsWebSocketPasswordFile());
-    Assertions.assertEquals("Recording", config.obsScene());
-    Assertions.assertEquals("Marker", config.obsMarkerTextSource());
-    Assertions.assertEquals(12, config.companionFeedMaxRatePerSecond());
-  }
-
-  @Test
-  @DisplayName("OBS is not reached over the network")
-  void remoteObsEndpointIsRefused() throws IOException {
-    this.writeConfiguration(
-        """
-        obs_websocket_url=ws://192.168.1.5:4455
-        """);
-
-    Assertions.assertEquals("", ToolkitConfigLoader.INSTANCE.load().obsWebSocketUrl());
-  }
-
-  @Test
-  @DisplayName("A malformed OBS endpoint is refused instead of guessed")
-  void malformedObsEndpointIsRefused() throws IOException {
-    this.writeConfiguration(
-        """
-        obs_websocket_url=wss://127.0.0.1:4455/ws
-        """);
-
-    Assertions.assertEquals("", ToolkitConfigLoader.INSTANCE.load().obsWebSocketUrl());
-  }
-
-  @Test
-  @DisplayName("The OBS password file stays inside the configuration directory")
-  void obsPasswordFilePathIsRefused() throws IOException {
-    this.writeConfiguration(
-        """
-        obs_websocket_password_file=../../secrets/obs.txt
-        """);
-
-    Assertions.assertEquals("", ToolkitConfigLoader.INSTANCE.load().obsWebSocketPasswordFile());
+    Assertions.assertEquals("ws://127.0.0.1:4455", config.property("obs_websocket_url"));
+    String written =
+        Files.readString(
+            this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME), StandardCharsets.UTF_8);
+    Assertions.assertTrue(written.contains("obs_websocket_url="), written);
+    Assertions.assertEquals(
+        "ws://127.0.0.1:4455",
+        ToolkitConfigLoader.INSTANCE.load().property("obs_websocket_url"));
   }
 
   @Test

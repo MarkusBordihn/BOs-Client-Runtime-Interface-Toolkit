@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.extension.RunLifecycleListener;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceScreenshotSource;
@@ -46,6 +47,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.logging.log4j.LogManager;
@@ -68,6 +70,7 @@ public final class RunService {
   private final RuntimeStateService runtimeStateService;
   private final EvidenceWriter evidenceWriter;
   private final EvidenceScreenshotSource screenshotSource;
+  private final RunLifecycleListener runLifecycleListener;
   private final boolean enabled;
   private final int ringSize;
 
@@ -76,9 +79,20 @@ public final class RunService {
       RuntimeStateService runtimeStateService,
       EvidenceWriter evidenceWriter,
       EvidenceScreenshotSource screenshotSource) {
+    this(config, runtimeStateService, evidenceWriter, screenshotSource, RunLifecycleListener.NONE);
+  }
+
+  public RunService(
+      ToolkitConfig config,
+      RuntimeStateService runtimeStateService,
+      EvidenceWriter evidenceWriter,
+      EvidenceScreenshotSource screenshotSource,
+      RunLifecycleListener runLifecycleListener) {
     this.runtimeStateService = runtimeStateService;
     this.evidenceWriter = evidenceWriter;
     this.screenshotSource = screenshotSource;
+    this.runLifecycleListener =
+        Objects.requireNonNull(runLifecycleListener, "runLifecycleListener");
     this.enabled = config.evidenceEnabled();
     this.ringSize = config.evidenceSnapshotRingSize();
   }
@@ -109,6 +123,7 @@ public final class RunService {
     if (this.runs.putIfAbsent(sessionId, new RunContext(descriptor, this.ringSize)) != null) {
       return CommandResult.failed(ApiError.policyDenied("The session already runs a test."));
     }
+    this.runLifecycleListener.runBegun(descriptor);
 
     return CommandResult.ok(RunResponses.begun(descriptor));
   }
@@ -123,7 +138,7 @@ public final class RunService {
     RunCheckpoint checkpoint =
         new RunCheckpoint(name, Instant.now(), snapshot.sequence(), snapshot.gameTick(), null);
     if (!screenshot || this.screenshotSource == null) {
-      run.recordCheckpoint(checkpoint);
+      this.recordCheckpoint(run, checkpoint);
 
       return CommandResult.ok(RunResponses.checkpoint(run.descriptor(), checkpoint));
     }
@@ -135,7 +150,8 @@ public final class RunService {
             .captureEvidenceImage()
             .thenCompose(
                 image -> this.evidenceWriter.writeScreenshot(run.descriptor(), fileName, image))
-            .handle((path, throwable) -> completeCheckpoint(run, checkpoint, fileName, throwable));
+            .handle(
+                (path, throwable) -> this.completeCheckpoint(run, checkpoint, fileName, throwable));
 
     return CommandResult.deferred(result);
   }
@@ -146,6 +162,7 @@ public final class RunService {
     if (run == null) {
       return CommandResult.failed(noActiveRun());
     }
+    this.runLifecycleListener.runEnded(run.descriptor(), status);
 
     Instant endedAt = Instant.now();
     if (status.keepsEvidence() && reason != null) {
@@ -214,6 +231,7 @@ public final class RunService {
     if (run == null) {
       return;
     }
+    this.runLifecycleListener.runEnded(run.descriptor(), RunStatus.ABORTED);
 
     Instant endedAt = Instant.now();
     run.recordFailure(
@@ -271,16 +289,21 @@ public final class RunService {
       RunContext run, RunCheckpoint checkpoint, String fileName, Throwable throwable) {
     if (throwable != null) {
       log.warn("Could not store the screenshot of checkpoint {}.", checkpoint.name(), throwable);
-      run.recordCheckpoint(checkpoint);
+      this.recordCheckpoint(run, checkpoint);
 
       return CommandResult.ok(RunResponses.checkpoint(run.descriptor(), checkpoint));
     }
 
     RunCheckpoint stored = checkpoint.withScreenshotFile(fileName);
-    run.recordCheckpoint(stored);
+    this.recordCheckpoint(run, stored);
     run.markEvidenceOnDisk();
 
     return CommandResult.ok(RunResponses.checkpoint(run.descriptor(), stored));
+  }
+
+  private void recordCheckpoint(RunContext run, RunCheckpoint checkpoint) {
+    run.recordCheckpoint(checkpoint);
+    this.runLifecycleListener.checkpointRecorded(run.descriptor(), checkpoint);
   }
 
   private CommandResult completeEnd(

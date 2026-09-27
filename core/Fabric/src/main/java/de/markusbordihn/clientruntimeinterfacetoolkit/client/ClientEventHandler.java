@@ -21,14 +21,17 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 
 public final class ClientEventHandler {
 
   private ClientEventHandler() {}
 
   public static void registerClientEvents() {
+    KeyBindingHelper.registerKeyBinding(ClientEvents.disconnectKeyMapping());
     ClientLifecycleEvents.CLIENT_STARTED.register(ClientEvents::handleClientStartedEvent);
     ClientTickEvents.END_CLIENT_TICK.register(client -> ClientEvents.handleClientTickEvent());
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
@@ -36,10 +39,13 @@ public final class ClientEventHandler {
     HudRenderCallback.EVENT.register(
         (guiGraphics, tickDelta) -> ClientEvents.handleRenderHudEvent(guiGraphics));
     ScreenEvents.AFTER_INIT.register(
-        (client, screen, scaledWidth, scaledHeight) ->
-            ScreenEvents.afterRender(screen)
-                .register(
-                    (renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
-                        ClientEvents.handleRenderScreenEvent(guiGraphics)));
+        (client, screen, scaledWidth, scaledHeight) -> {
+          ClientEvents.pauseScreenDisconnectButton(screen)
+              .ifPresent(button -> Screens.getButtons(screen).add(button));
+          ScreenEvents.afterRender(screen)
+              .register(
+                  (renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
+                      ClientEvents.handleRenderScreenEvent(guiGraphics));
+        });
   }
 }

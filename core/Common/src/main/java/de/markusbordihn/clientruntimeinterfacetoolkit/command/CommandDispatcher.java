@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContex
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import java.util.Collections;
@@ -68,10 +69,16 @@ public final class CommandDispatcher {
   }
 
   public void register(CommandContract contract, CommandHandler handler) {
+    this.register(contract, handler, Contributor.CORE);
+  }
+
+  public void register(CommandContract contract, CommandHandler handler, Contributor contributor) {
     Objects.requireNonNull(contract, "contract");
     Objects.requireNonNull(handler, "handler");
+    Objects.requireNonNull(contributor, "contributor");
     Registration previous =
-        this.registrations.putIfAbsent(contract.command(), new Registration(contract, handler));
+        this.registrations.putIfAbsent(
+            contract.command(), new Registration(contract, handler, contributor));
     if (previous != null) {
       throw new IllegalStateException("Command is already registered: " + contract.command());
     }
@@ -92,7 +99,9 @@ public final class CommandDispatcher {
             .map(
                 registration ->
                     new CommandDescriptor(
-                        registration.contract(), registration.handler().capability()))
+                        registration.contract(),
+                        registration.handler().capability(),
+                        registration.contributor()))
             .toList();
   }
 
@@ -125,10 +134,15 @@ public final class CommandDispatcher {
     try {
       return resultOf(handler, context, request.params());
     } catch (RuntimeException e) {
-      log.error("Command {} failed unexpectedly.", request.command(), e);
+      log.error(
+          "Command {} of {} failed unexpectedly.",
+          request.command(),
+          registration.contributor().wireName(),
+          e);
       return CommandResult.failed(ApiError.internal());
     }
   }
 
-  private record Registration(CommandContract contract, CommandHandler handler) {}
+  private record Registration(
+      CommandContract contract, CommandHandler handler, Contributor contributor) {}
 }

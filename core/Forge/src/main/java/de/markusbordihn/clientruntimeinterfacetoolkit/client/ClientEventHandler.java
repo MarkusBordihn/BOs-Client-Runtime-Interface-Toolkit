@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -40,11 +41,21 @@ public final class ClientEventHandler {
   public static void registerClientEvents(IEventBus modEventBus) {
     modEventBus.addListener(ClientEventHandler::onClientSetup);
     modEventBus.addListener(ClientEventHandler::onAddGuiOverlayLayers);
+    modEventBus.addListener(ClientEventHandler::onRegisterKeyMappings);
     MinecraftForge.EVENT_BUS.register(ClientEventHandler.class);
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
     event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
+  }
+
+  private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+    event.register(ClientEvents.disconnectKeyMapping());
+  }
+
+  @SubscribeEvent
+  public static void onScreenInit(ScreenEvent.Init.Post event) {
+    ClientEvents.pauseScreenDisconnectButton(event.getScreen()).ifPresent(event::addListener);
   }
 
   @SubscribeEvent

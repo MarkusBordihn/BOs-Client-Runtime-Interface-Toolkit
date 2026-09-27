@@ -29,6 +29,10 @@ runs {
 dependencies {
   implementation "net.neoforged:neoforge:${project.neoforge_version}"
 
+  implementation("${core_group}:${core_mod_id}-neoforge-${minecraft_version}:${core_version}") {
+    changing = true
+  }
+
   // Include Common code
   compileOnly project(":Common")
 }

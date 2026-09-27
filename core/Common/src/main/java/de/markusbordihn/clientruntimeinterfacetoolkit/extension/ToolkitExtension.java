@@ -17,22 +17,42 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.obs;
+package de.markusbordihn.clientruntimeinterfacetoolkit.extension;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvider;
+import java.util.List;
+import java.util.Set;
 
-public enum ObsConnectionState implements WireNamed {
-  DISCONNECTED,
-  CONNECTING,
-  IDENTIFYING,
-  READY,
-  REFUSED;
+public interface ToolkitExtension {
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
+  String modId();
 
-  @Override
-  public String wireName() {
-    return this.wireName;
+  default String commandPrefix() {
+    return this.modId();
+  }
+
+  default Set<String> claimedConfigKeys() {
+    return Set.of();
+  }
+
+  default List<Capability> capabilities(ExtensionContext context) {
+    return List.of();
+  }
+
+  default List<ExtensionCommand> commands(ExtensionContext context) {
+    return List.of();
+  }
+
+  default List<RecordingProvider> recordingProviders(ExtensionContext context) {
+    return List.of();
+  }
+
+  default RunLifecycleListener runLifecycleListener(ExtensionContext context) {
+    return RunLifecycleListener.NONE;
+  }
+
+  default ClientTickHook clientTickHook(ExtensionContext context) {
+    return ClientTickHook.NONE;
   }
 }

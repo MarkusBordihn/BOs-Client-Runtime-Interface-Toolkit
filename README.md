@@ -69,5 +69,7 @@ whatever the server offers. Every command names in `contract.get` where it runs,
 
 ## Documentation
 
+- [core/README.md](core/README.md) - the toolkit mod itself.
+- [addon/README.md](addon/README.md) - the optional add-on, attached through the extension API.
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) - what is stable, what is not, and the test runner.
 - `contract.get` - the authoritative description of every command, field and error code.

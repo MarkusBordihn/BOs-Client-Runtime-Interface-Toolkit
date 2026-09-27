@@ -25,13 +25,18 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescr
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 public final class RecordingRegistry {
+
+  static final long ANSWER_TIMEOUT_SECONDS = 10;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
@@ -45,9 +50,6 @@ public final class RecordingRegistry {
   public RecordingRegistry(RecordingProvider builtInProvider) {
     this.builtInProviderId = builtInProvider.id();
     this.providers.put(this.builtInProviderId, builtInProvider);
-    for (RecordingProvider provider : ServiceLoader.load(RecordingProvider.class)) {
-      this.register(provider);
-    }
   }
 
   public void register(RecordingProvider provider) {
@@ -57,8 +59,11 @@ public final class RecordingRegistry {
       return;
     }
 
-    if (this.providers.put(providerId, provider) != null) {
-      log.warn("Recording provider {} replaced {}.", provider.getClass().getName(), providerId);
+    if (this.providers.putIfAbsent(providerId, provider) != null) {
+      log.warn(
+          "Ignored recording provider {} of {}, the id is already taken.",
+          providerId,
+          provider.getClass().getName());
     }
   }
 
@@ -85,7 +90,7 @@ public final class RecordingRegistry {
     }
     this.selectedProviderId = providerId;
 
-    return this.call(provider, RecordingProvider::status);
+    return this.statusOf(provider);
   }
 
   public boolean isRecording() {
@@ -101,45 +106,47 @@ public final class RecordingRegistry {
       return RecordingStatus.unavailable(this.preferredProviderId(), "No provider is installed.");
     }
 
-    return this.call(provider, RecordingProvider::status);
+    return this.statusOf(provider);
   }
 
   public List<RecordingStatus> statuses() {
-    return this.providers.values().stream()
-        .map(provider -> this.call(provider, RecordingProvider::status))
-        .toList();
+    return this.providers.values().stream().map(this::statusOf).toList();
   }
 
-  public RecordingStatus start(String providerId, RunDescriptor descriptor) {
+  public CompletableFuture<RecordingStatus> start(String providerId, RunDescriptor descriptor) {
     String requestedId = providerId == null ? this.preferredProviderId() : providerId;
     RecordingProvider provider = this.providers.get(requestedId);
     if (provider == null) {
-      return RecordingStatus.unavailable(requestedId, "The provider is not installed.");
+      return CompletableFuture.completedFuture(
+          RecordingStatus.unavailable(requestedId, "The provider is not installed."));
     }
 
+    CompletableFuture<RecordingStatus> previousStopped = CompletableFuture.completedFuture(null);
     RecordingProvider running = this.activeProvider;
     if (running != null && running != provider) {
-      this.call(running, RecordingProvider::stop);
+      previousStopped = this.call(running, RecordingProvider::stop);
     }
     this.activeProvider = provider;
     this.ownerSessionId = descriptor.sessionId();
 
-    return this.call(provider, startingProvider -> startingProvider.start(descriptor));
+    return previousStopped.thenCompose(
+        stoppedStatus ->
+            this.call(provider, startingProvider -> startingProvider.start(descriptor)));
   }
 
-  public RecordingStatus marker(String label) {
+  public CompletableFuture<RecordingStatus> marker(String label) {
     RecordingProvider provider = this.activeProvider;
     if (provider == null) {
-      return RecordingStatus.idle(this.preferredProviderId());
+      return CompletableFuture.completedFuture(RecordingStatus.idle(this.preferredProviderId()));
     }
 
     return this.call(provider, markingProvider -> markingProvider.marker(label));
   }
 
-  public RecordingStatus stop() {
+  public CompletableFuture<RecordingStatus> stop() {
     RecordingProvider provider = this.activeProvider;
     if (provider == null) {
-      return RecordingStatus.idle(this.preferredProviderId());
+      return CompletableFuture.completedFuture(RecordingStatus.idle(this.preferredProviderId()));
     }
     this.activeProvider = null;
     this.ownerSessionId = null;
@@ -176,23 +183,71 @@ public final class RecordingRegistry {
     return selected == null ? this.builtInProviderId : selected;
   }
 
-  private RecordingStatus call(
-      RecordingProvider provider, Function<RecordingProvider, RecordingStatus> call) {
+  private RecordingStatus statusOf(RecordingProvider provider) {
     try {
-      RecordingStatus status = call.apply(provider);
+      RecordingStatus status = provider.status();
 
       return status == null ? RecordingStatus.idle(provider.id()) : status;
     } catch (RuntimeException e) {
-      log.error("Recording provider {} failed and was removed.", provider.id(), e);
-      this.providers.remove(provider.id(), provider);
-      if (this.activeProvider == provider) {
-        this.activeProvider = null;
-      }
-      if (provider.id().equals(this.selectedProviderId)) {
-        this.selectedProviderId = null;
-      }
-
-      return RecordingStatus.unavailable(provider.id(), e.getMessage());
+      return this.remove(provider, e);
     }
+  }
+
+  private CompletableFuture<RecordingStatus> call(
+      RecordingProvider provider,
+      Function<RecordingProvider, CompletableFuture<RecordingStatus>> call) {
+    CompletableFuture<RecordingStatus> answer;
+    try {
+      answer = call.apply(provider);
+    } catch (RuntimeException e) {
+      return CompletableFuture.completedFuture(this.remove(provider, e));
+    }
+    if (answer == null) {
+      return CompletableFuture.completedFuture(RecordingStatus.idle(provider.id()));
+    }
+
+    return answer
+        .copy()
+        .orTimeout(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .handle(
+            (status, throwable) -> {
+              if (throwable != null) {
+                return this.failed(provider, throwable);
+              }
+
+              return status == null ? RecordingStatus.idle(provider.id()) : status;
+            });
+  }
+
+  private RecordingStatus failed(RecordingProvider provider, Throwable throwable) {
+    Throwable cause = throwable;
+    if (cause instanceof CompletionException && cause.getCause() != null) {
+      cause = cause.getCause();
+    }
+    log.warn("Recording provider {} did not complete its call.", provider.id(), cause);
+    if (this.activeProvider == provider) {
+      this.activeProvider = null;
+      this.ownerSessionId = null;
+    }
+    if (cause instanceof TimeoutException) {
+      return RecordingStatus.unavailable(
+          provider.id(),
+          "The provider did not answer within " + ANSWER_TIMEOUT_SECONDS + " seconds.");
+    }
+
+    return RecordingStatus.unavailable(provider.id(), cause.getMessage());
+  }
+
+  private RecordingStatus remove(RecordingProvider provider, RuntimeException e) {
+    log.error("Recording provider {} failed and was removed.", provider.id(), e);
+    this.providers.remove(provider.id(), provider);
+    if (this.activeProvider == provider) {
+      this.activeProvider = null;
+    }
+    if (provider.id().equals(this.selectedProviderId)) {
+      this.selectedProviderId = null;
+    }
+
+    return RecordingStatus.unavailable(provider.id(), e.getMessage());
   }
 }

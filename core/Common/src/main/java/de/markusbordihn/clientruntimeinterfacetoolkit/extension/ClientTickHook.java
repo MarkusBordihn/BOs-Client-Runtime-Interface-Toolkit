@@ -17,37 +17,12 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.network.obs;
+package de.markusbordihn.clientruntimeinterfacetoolkit.extension;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Base64;
+@FunctionalInterface
+public interface ClientTickHook {
 
-public final class ObsAuthentication {
+  ClientTickHook NONE = () -> {};
 
-  private static final String DIGEST_ALGORITHM = "SHA-256";
-
-  private ObsAuthentication() {}
-
-  public static String authenticationString(String password, String salt, String challenge) {
-    if (password == null || password.isEmpty() || salt == null || challenge == null) {
-      return "";
-    }
-
-    String secret = base64Digest(password + salt);
-
-    return base64Digest(secret + challenge);
-  }
-
-  private static String base64Digest(String input) {
-    try {
-      MessageDigest digest = MessageDigest.getInstance(DIGEST_ALGORITHM);
-
-      return Base64.getEncoder()
-          .encodeToString(digest.digest(input.getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 is missing from this runtime.", e);
-    }
-  }
+  void clientTick();
 }

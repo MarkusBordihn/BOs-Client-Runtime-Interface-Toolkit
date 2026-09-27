@@ -1,4 +1,5 @@
 plugins {
+  id 'maven-publish'
   id 'org.spongepowered.gradle.vanilla' version '0.2.1-SNAPSHOT'
 }
 
@@ -114,6 +115,17 @@ tasks.register('clientTest', Test) {
 // The client tests never run under check, so only their compilation guards them there.
 tasks.named('check') {
   dependsOn tasks.named('compileClientTestJava')
+}
+
+publishing {
+  publications {
+    mavenJava(MavenPublication) {
+      groupId project.group
+      artifactId "${mod_id}-common-${minecraft_version}"
+      version project.version
+      artifact jar
+    }
+  }
 }
 
 processResources {

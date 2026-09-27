@@ -24,9 +24,11 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ObjectShape;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
@@ -53,7 +55,7 @@ public final class ContractResponses {
   private ContractResponses() {}
 
   public static JsonObject contract(
-      List<CommandDescriptor> commands, Collection<Capability> capabilities) {
+      List<CommandDescriptor> commands, List<CapabilityDescriptor> capabilities) {
     JsonObject contract = new JsonObject();
     contract.addProperty("apiVersion", ApiVersion.CURRENT);
     contract.addProperty("stability", ApiVersion.DOCUMENT_STABILITY.wireName());
@@ -73,6 +75,7 @@ public final class ContractResponses {
     described.add("commandAvailability", describeAvailability(DEFAULT_AVAILABILITY));
     described.addProperty("fieldOptional", false);
     described.addProperty("fieldNullable", false);
+    described.addProperty("contributedBy", Contributor.CORE.wireName());
     return described;
   }
 
@@ -129,8 +132,15 @@ public final class ContractResponses {
     if (!contract.errors().isEmpty()) {
       described.add("errors", describeCodes(contract.errors()));
     }
+    addContributor(described, descriptor.contributor());
 
     return described;
+  }
+
+  private static void addContributor(JsonObject described, Contributor contributor) {
+    if (!contributor.equals(Contributor.CORE)) {
+      described.addProperty("contributedBy", contributor.wireName());
+    }
   }
 
   private static JsonArray describeAvailability(List<CommandAvailability> availability) {
@@ -211,9 +221,10 @@ public final class ContractResponses {
     return described;
   }
 
-  private static JsonArray describeCapabilities(Collection<Capability> capabilities) {
+  private static JsonArray describeCapabilities(List<CapabilityDescriptor> capabilities) {
     JsonArray described = new JsonArray();
-    for (Capability capability : capabilities) {
+    for (CapabilityDescriptor descriptor : capabilities) {
+      Capability capability = descriptor.capability();
       JsonObject entry = new JsonObject();
       entry.addProperty("id", capability.id());
       entry.addProperty("version", capability.version());
@@ -221,6 +232,7 @@ public final class ContractResponses {
       entry.addProperty("environment", capability.environment().name());
       entry.addProperty("scope", capability.scope().name());
       entry.addProperty("source", capability.source().wireName());
+      addContributor(entry, descriptor.contributor());
       described.add(entry);
     }
 

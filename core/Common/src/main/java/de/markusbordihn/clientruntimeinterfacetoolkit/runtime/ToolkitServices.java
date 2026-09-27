@@ -46,17 +46,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.SnapshotDiffer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionHost;
+import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.HttpEndpointHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ObsWebSocketProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ReplayModProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.replaymod.ReplayModBridge;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
@@ -97,12 +97,14 @@ public record ToolkitServices(
     OriginGrantService originGrantService,
     RunService runService,
     RecordingRegistry recordingRegistry,
-    CoopClientSession coopClientSession) {
+    CoopClientSession coopClientSession,
+    ExtensionHost extensionHost) {
 
   private static final String LOG_FILE = "logs/latest.log";
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
-    return create(config, frameSource, null, null, toolkitConfig -> null, null, null, null);
+    return create(
+        config, frameSource, null, null, toolkitConfig -> null, null, null, null, List.of());
   }
 
   public static ToolkitServices create(
@@ -113,7 +115,8 @@ public record ToolkitServices(
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
       ClientShutdown clientShutdown,
-      RenderProfileController renderProfileController) {
+      RenderProfileController renderProfileController,
+      List<ToolkitExtension> extensions) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapability.forConfig(
             config.controlAccess(),
@@ -160,6 +163,9 @@ public record ToolkitServices(
             : null;
 
     ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
+    ExtensionHost extensionHost =
+        new ExtensionHost(extensions, new ExtensionContext(config, clientTaskExecutor));
+    extensionHost.warnAboutUnclaimedSettings(config);
     ScreenshotService screenshotService =
         new ScreenshotService(
             config, clientTaskExecutor, runtimeStateService, frameSource, captureFileSink);
@@ -182,15 +188,11 @@ public record ToolkitServices(
     EvidenceScreenshotSource screenshotSource =
         screenshotService.hasFrameSource() ? screenshotService::captureEvidenceImage : null;
     RunService runService =
-        new RunService(config, runtimeStateService, evidenceWriter, screenshotSource);
+        new RunService(
+            config, runtimeStateService, evidenceWriter, screenshotSource, extensionHost);
     RecordingRegistry recordingRegistry =
         new RecordingRegistry(new ScreenshotOnlyProvider(screenshotSource, evidenceWriter));
-    recordingRegistry.register(
-        new ReplayModProvider(ReplayModBridge.discover(), clientTaskExecutor));
-    ObsWebSocketProvider obsWebSocketProvider = ObsWebSocketProvider.createIfConfigured(config);
-    if (obsWebSocketProvider != null) {
-      recordingRegistry.register(obsWebSocketProvider);
-    }
+    extensionHost.installRecordingProviders(recordingRegistry);
 
     AccessPolicy accessPolicy = new AccessPolicy(capabilityRegistry);
     CommandDispatcher commandDispatcher =
@@ -261,6 +263,7 @@ public record ToolkitServices(
           eventDispatcher,
           actionRuntime);
     }
+    extensionHost.installCommands(commandDispatcher, capabilityRegistry);
 
     return new ToolkitServices(
         capabilityRegistry,
@@ -283,7 +286,8 @@ public record ToolkitServices(
         originGrantService,
         runService,
         recordingRegistry,
-        coopClientSession);
+        coopClientSession,
+        extensionHost);
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
@@ -355,6 +359,7 @@ public record ToolkitServices(
     this.originGrantService.expireOverdue();
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
     this.clientTaskExecutor.expireOverdue();
+    this.extensionHost.runClientTickHooks();
   }
 
   public void drainRenderFrame() {

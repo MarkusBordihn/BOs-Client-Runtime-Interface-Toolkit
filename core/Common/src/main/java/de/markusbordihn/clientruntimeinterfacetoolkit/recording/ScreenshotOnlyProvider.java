@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescr
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceScreenshotSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -70,21 +71,22 @@ public final class ScreenshotOnlyProvider implements RecordingProvider {
   }
 
   @Override
-  public RecordingStatus start(RunDescriptor runDescriptor) {
+  public CompletableFuture<RecordingStatus> start(RunDescriptor runDescriptor) {
     if (this.screenshotSource == null) {
-      return RecordingStatus.unavailable(PROVIDER_ID, "No screenshot source is installed.");
+      return CompletableFuture.completedFuture(
+          RecordingStatus.unavailable(PROVIDER_ID, "No screenshot source is installed."));
     }
     this.markerCounter.set(0);
     this.descriptor = runDescriptor;
 
-    return this.status();
+    return CompletableFuture.completedFuture(this.status());
   }
 
   @Override
-  public RecordingStatus marker(String label) {
+  public CompletableFuture<RecordingStatus> marker(String label) {
     RunDescriptor active = this.descriptor;
     if (active == null) {
-      return this.status();
+      return CompletableFuture.completedFuture(this.status());
     }
 
     String fileName =
@@ -98,13 +100,13 @@ public final class ScreenshotOnlyProvider implements RecordingProvider {
               return null;
             });
 
-    return this.status();
+    return CompletableFuture.completedFuture(this.status());
   }
 
   @Override
-  public RecordingStatus stop() {
+  public CompletableFuture<RecordingStatus> stop() {
     this.descriptor = null;
 
-    return this.status();
+    return CompletableFuture.completedFuture(this.status());
   }
 }

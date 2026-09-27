@@ -23,11 +23,6 @@ dependencies {
 
   // The game provides Gson; the publication passes it on for the bundled test runner.
   implementation("com.google.code.gson:gson:${gson_version}") { transitive = false }
-
-  // ReplayMod ships for Fabric only on 1.21.1; modLocalRuntime keeps it out of the metadata.
-  if (project.hasProperty('replaymod_version')) {
-    modLocalRuntime "maven.modrinth:replaymod:${project.property('replaymod_version')}"
-  }
 }
 
 loom {
@@ -136,10 +131,10 @@ publishing {
         extension = 'json'
       }
 
-      // Common is never published, so a consumer could not resolve the project dependency.
+      // Common is compiled into this jar, a consumer would otherwise get its classes twice.
       pom.withXml {
         asNode().dependencies.dependency.findAll {
-          it.artifactId.text() == project(':Common').name
+          it.artifactId.text() == "${mod_id}-common-${minecraft_version}"
         }.each {
           it.parent().remove(it)
         }

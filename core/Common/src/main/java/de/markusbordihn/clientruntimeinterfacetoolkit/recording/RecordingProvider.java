@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
+import java.util.concurrent.CompletableFuture;
 
 public interface RecordingProvider {
 
@@ -28,11 +29,11 @@ public interface RecordingProvider {
 
   RecordingStatus status();
 
-  RecordingStatus start(RunDescriptor descriptor);
+  CompletableFuture<RecordingStatus> start(RunDescriptor descriptor);
 
-  RecordingStatus marker(String label);
+  CompletableFuture<RecordingStatus> marker(String label);
 
-  RecordingStatus stop();
+  CompletableFuture<RecordingStatus> stop();
 
   default void close() {}
 }

@@ -23,8 +23,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
+import java.util.Optional;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -53,6 +59,9 @@ public final class ClientEvents {
   }
 
   public static void handleClientTickEvent() {
+    if (DisconnectKeyMapping.consumePhysicalPress()) {
+      disconnectByPlayer();
+    }
     MouseGrabGuard.apply(
         ClientRuntimeToolkitManager.mouseGrabPolicy(),
         ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive());
@@ -101,10 +110,39 @@ public final class ClientEvents {
 
   public static void handleClientStoppingEvent(Minecraft client) {
     log.info("Stopping {} ...", Constants.MOD_NAME);
+    releaseClient();
+    ClientRuntimeToolkitManager.stop();
+  }
+
+  public static KeyMapping disconnectKeyMapping() {
+    return DisconnectKeyMapping.KEY_MAPPING;
+  }
+
+  public static Optional<Button> pauseScreenDisconnectButton(Screen screen) {
+    return DisconnectButton.forScreen(screen);
+  }
+
+  static void disconnectByPlayer() {
+    if (!ClientRuntimeToolkitManager.isRunning()) {
+      return;
+    }
+
+    releaseClient();
+    if (!ClientRuntimeToolkitManager.disconnectByPlayer()) {
+      return;
+    }
+
+    SystemToast.add(
+        Minecraft.getInstance().getToasts(),
+        SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+        Component.translatable(Constants.TEXT_PREFIX + "disconnect.toast.title"),
+        Component.translatable(Constants.TEXT_PREFIX + "disconnect.toast.description"));
+  }
+
+  private static void releaseClient() {
     ClientScenarioRunner.stop();
     MouseGrabGuard.restore();
     FocusPauseGuard.restore();
     RenderProfileGuard.restore();
-    ClientRuntimeToolkitManager.stop();
   }
 }

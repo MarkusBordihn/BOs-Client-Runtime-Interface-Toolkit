@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.TreeMap;
 
 public final class ToolkitConfig {
 
@@ -107,10 +108,6 @@ public final class ToolkitConfig {
     values.put(ConfigKey.EVIDENCE_ENABLED, "true");
     values.put(ConfigKey.EVIDENCE_KEEP_RUNS, "20");
     values.put(ConfigKey.EVIDENCE_SNAPSHOT_RING_SIZE, "200");
-    values.put(ConfigKey.OBS_WEBSOCKET_URL, "");
-    values.put(ConfigKey.OBS_WEBSOCKET_PASSWORD_FILE, "");
-    values.put(ConfigKey.OBS_SCENE, "");
-    values.put(ConfigKey.OBS_MARKER_TEXT_SOURCE, "");
     values.put(ConfigKey.COMPANION_FEED_MAX_RATE_PER_SECOND, "5");
     return Collections.unmodifiableMap(values);
   }
@@ -265,22 +262,6 @@ public final class ToolkitConfig {
     return this.intValue(ConfigKey.EVIDENCE_SNAPSHOT_RING_SIZE);
   }
 
-  public String obsWebSocketUrl() {
-    return this.value(ConfigKey.OBS_WEBSOCKET_URL);
-  }
-
-  public String obsWebSocketPasswordFile() {
-    return this.value(ConfigKey.OBS_WEBSOCKET_PASSWORD_FILE);
-  }
-
-  public String obsScene() {
-    return this.value(ConfigKey.OBS_SCENE);
-  }
-
-  public String obsMarkerTextSource() {
-    return this.value(ConfigKey.OBS_MARKER_TEXT_SOURCE);
-  }
-
   public int companionFeedMaxRatePerSecond() {
     return this.intValue(ConfigKey.COMPANION_FEED_MAX_RATE_PER_SECOND);
   }
@@ -315,10 +296,25 @@ public final class ToolkitConfig {
     return this.properties.getProperty(key.wireName(), DEFAULT_VALUES.get(key));
   }
 
+  public String property(String key) {
+    return this.properties.getProperty(key, "");
+  }
+
   public Map<String, String> values() {
     Map<String, String> values = new LinkedHashMap<>();
     DEFAULT_VALUES.keySet().forEach(key -> values.put(key.wireName(), this.value(key)));
     return values;
+  }
+
+  public Map<String, String> unknownValues() {
+    Map<String, String> unknown = new TreeMap<>();
+    for (String key : this.properties.stringPropertyNames()) {
+      if (WireNamed.fromWireName(ConfigKey.class, key) == null) {
+        unknown.put(key, this.properties.getProperty(key));
+      }
+    }
+
+    return unknown;
   }
 
   private <E extends Enum<E> & WireNamed> E enumValue(ConfigKey key, Class<E> type) {

@@ -32,6 +32,7 @@ public record SessionShutdown(
   public static final String FILE_NAME = "shutdown.json";
   public static final String REASON_CLIENT_QUIT = "clientQuit";
   public static final String REASON_GAME_STOP = "gameStop";
+  public static final String REASON_PLAYER_DISCONNECT = "playerDisconnect";
 
   public static SessionShutdown parse(String json) {
     JsonValue shutdown = JsonValue.parse(json);

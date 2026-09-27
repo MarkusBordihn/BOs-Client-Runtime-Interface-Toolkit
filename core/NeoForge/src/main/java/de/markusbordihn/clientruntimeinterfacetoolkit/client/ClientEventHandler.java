@@ -28,6 +28,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
@@ -41,11 +42,21 @@ public final class ClientEventHandler {
   public static void registerClientEvents(IEventBus modEventBus) {
     modEventBus.addListener(ClientEventHandler::onClientSetup);
     modEventBus.addListener(ClientEventHandler::onRegisterGuiLayers);
+    modEventBus.addListener(ClientEventHandler::onRegisterKeyMappings);
     NeoForge.EVENT_BUS.register(ClientEventHandler.class);
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
     event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
+  }
+
+  private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+    event.register(ClientEvents.disconnectKeyMapping());
+  }
+
+  @SubscribeEvent
+  public static void onScreenInit(ScreenEvent.Init.Post event) {
+    ClientEvents.pauseScreenDisconnectButton(event.getScreen()).ifPresent(event::addListener);
   }
 
   @SubscribeEvent

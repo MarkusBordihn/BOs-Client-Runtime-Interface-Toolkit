@@ -17,13 +17,19 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.recording.replaymod;
+package de.markusbordihn.clientruntimeinterfacetoolkit.extension;
 
-public interface ReplayModRecorder {
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheckpoint;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 
-  boolean isRecording();
+public interface RunLifecycleListener {
 
-  boolean addMarker(String label);
+  RunLifecycleListener NONE = new RunLifecycleListener() {};
 
-  String detail();
+  default void runBegun(RunDescriptor descriptor) {}
+
+  default void checkpointRecorded(RunDescriptor descriptor, RunCheckpoint checkpoint) {}
+
+  default void runEnded(RunDescriptor descriptor, RunStatus status) {}
 }

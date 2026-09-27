@@ -36,6 +36,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionShutd
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
@@ -117,7 +118,8 @@ public final class ClientRuntimeToolkitManager {
             inputGatewayFactory,
             gameCommandSender,
             recordingQuit(clientShutdown),
-            renderProfileController);
+            renderProfileController,
+            ToolkitExtensions.INSTANCE.freeze());
     SessionSecretService sessionSecretService = startedServices.sessionSecretService();
     services = startedServices;
 
@@ -185,6 +187,10 @@ public final class ClientRuntimeToolkitManager {
 
   public static boolean shouldSuppressPauseOnLostFocus() {
     return pauseOnLostFocusDisabled && hasAttachedSession();
+  }
+
+  public static boolean isRunning() {
+    return transport != null;
   }
 
   public static boolean hasAttachedSession() {
@@ -259,6 +265,19 @@ public final class ClientRuntimeToolkitManager {
     shutdownFile.write(shutdownReason);
     shutdownFile = null;
     removeShutdownHook();
+  }
+
+  public static synchronized boolean disconnectByPlayer() {
+    if (transport == null) {
+      return false;
+    }
+
+    log.warn(
+        "The player disconnected {}, it accepts no connection until Minecraft restarts.",
+        Constants.MOD_NAME);
+    shutdownReason = SessionShutdownReason.PLAYER_DISCONNECT;
+    stop();
+    return true;
   }
 
   public static void sessionClosed(String sessionId) {

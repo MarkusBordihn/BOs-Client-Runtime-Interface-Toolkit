@@ -22,10 +22,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import java.util.Objects;
 
-public record CommandDescriptor(CommandContract contract, Capability capability) {
+public record CommandDescriptor(
+    CommandContract contract, Capability capability, Contributor contributor) {
 
   public CommandDescriptor {
     Objects.requireNonNull(contract, "contract");
     Objects.requireNonNull(capability, "capability");
+    Objects.requireNonNull(contributor, "contributor");
   }
 }

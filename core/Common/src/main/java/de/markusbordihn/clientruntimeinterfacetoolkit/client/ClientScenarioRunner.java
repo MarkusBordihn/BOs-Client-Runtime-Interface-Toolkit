@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ScenarioSlot
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import java.io.IOException;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -89,6 +90,12 @@ public final class ClientScenarioRunner {
 
   private static void createScenarioLevel() {
     Minecraft minecraft = Minecraft.getInstance();
+    if (minecraft.screen instanceof AccessibilityOnboardingScreen onboardingScreen) {
+      log.info("Skipping the accessibility onboarding screen of a fresh client ...");
+      onboardingScreen.onClose();
+      return;
+    }
+
     if (!(minecraft.screen instanceof TitleScreen)) {
       return;
     }

@@ -38,13 +38,20 @@ different minor version would load a second Netty core on Forge and break the ga
   `paths` section names the run, config and evidence directory, so a tool reads them instead of
   rebuilding them from the game directory.
 - `shutdown.json` next to the session file is written when the client stops and says why. A missing
-  file after the process ended means the client crashed, never that it quit normally.
+  file after the process ended means the client crashed, never that it quit normally. The reason
+  `playerDisconnect` means the player disconnected the toolkit while the client keeps running; it
+  accepts no connection until Minecraft restarts, so do not reconnect or wait for a new session.
 - `contract.get` lists every command, parameter, result field, error code, event and capability the
   running client offers. It answers the same document on every loader, so a tool can be written
   against the contract instead of against a loader.
 - `contract.get` answers `stability`, which is `stable` from 1.0.0 on: within `api/v1` a command,
   field or error code is added but never renamed, retyped or removed. A single capability can still
   answer `experimental` for itself, `command.run` does.
+- A command or capability that another mod adds through the extension API carries
+  `contributedBy: "extension:<modId>"`; the toolkit's own entries leave the field out and fall back
+  to `conventions.contributedBy`, which is `core`. `source` on a capability still says whether it
+  runs on the client or the server. Without an add-on, `recording.providers` lists only
+  `screenshot`.
 - The same document ships inside the mod jar as `contract/api-v1.json`. A build that generates
   client code reads it from the jar and needs no running client.
 - `GET /api/v1/evidence/<file>` reads a file a run wrote, so a tool on another machine needs no

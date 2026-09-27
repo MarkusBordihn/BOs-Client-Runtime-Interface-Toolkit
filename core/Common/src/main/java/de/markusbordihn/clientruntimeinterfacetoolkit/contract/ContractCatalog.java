@@ -23,7 +23,7 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
 import java.util.List;
 import java.util.Objects;
@@ -48,7 +48,7 @@ public final class ContractCatalog {
         if (current == null) {
           current =
               ContractResponses.contract(
-                  this.commandDispatcher.describe(), this.capabilityRegistry.all().values());
+                  this.commandDispatcher.describe(), this.capabilityRegistry.describe());
           this.documentAfterRegistration = current;
         }
       }
@@ -62,15 +62,18 @@ public final class ContractCatalog {
       return this.document();
     }
 
-    Capability capability = this.capabilityRegistry.all().get(capabilityId);
-    if (capability == null) {
-      throw new InvalidParameterException(
-          "This client does not offer the capability " + capabilityId + ".");
-    }
+    CapabilityDescriptor capability =
+        this.capabilityRegistry.describe().stream()
+            .filter(descriptor -> descriptor.capability().id().equals(capabilityId))
+            .findFirst()
+            .orElseThrow(
+                () ->
+                    new InvalidParameterException(
+                        "This client does not offer the capability " + capabilityId + "."));
 
     List<CommandDescriptor> commands =
         this.commandDispatcher.describe().stream()
-            .filter(descriptor -> capability.equals(descriptor.capability()))
+            .filter(descriptor -> capability.capability().equals(descriptor.capability()))
             .toList();
 
     return ContractResponses.contract(commands, List.of(capability));

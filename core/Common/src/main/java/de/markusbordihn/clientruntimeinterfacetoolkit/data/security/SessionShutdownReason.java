@@ -23,7 +23,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
 public enum SessionShutdownReason implements WireNamed {
   CLIENT_QUIT,
-  GAME_STOP;
+  GAME_STOP,
+  PLAYER_DISCONNECT;
 
   private final String wireName = WireNamed.camelCaseOf(this.name());
 
