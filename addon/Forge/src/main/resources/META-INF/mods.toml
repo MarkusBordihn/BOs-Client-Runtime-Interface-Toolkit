@@ -1,0 +1,35 @@
+modLoader = "javafml"
+loaderVersion = "[52,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/issues"
+
+[[mods]]
+modId = "client_runtime_interface_toolkit_addon"
+version = "${file.jarVersion}"
+displayName = "Client Runtime Interface Toolkit Add-on"
+displayURL = "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit"
+credits = ""
+authors = "Markus Bordihn"
+description = '''Optional extensions for the Client Runtime Interface Toolkit, such as recorder integrations
+and camera control for observing test sessions.'''
+
+[[dependencies.client_runtime_interface_toolkit_addon]]
+modId = "forge"
+mandatory = true
+versionRange = "[52,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.client_runtime_interface_toolkit_addon]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.client_runtime_interface_toolkit_addon]]
+modId = "client_runtime_interface_toolkit"
+mandatory = true
+versionRange = "[1.0.0,)"
+ordering = "AFTER"
+side = "BOTH"

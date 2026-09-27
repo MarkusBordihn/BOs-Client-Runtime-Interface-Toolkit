@@ -1,0 +1,112 @@
+plugins {
+  id 'maven-publish'
+  id 'net.neoforged.gradle.userdev' version '7.0.145'
+  id 'net.darkhax.curseforgegradle' version '1.1.28'
+  id 'nu.studer.credentials' version '3.0'
+  id "com.modrinth.minotaur" version "2.+"
+}
+
+base {
+  archivesName = "${mod_id}-neoforge-${minecraft_version}"
+}
+
+runs {
+  configureEach {
+    systemProperty 'forge.logging.console.level', 'debug'
+    modSource project.sourceSets.main
+  }
+
+  client {
+    workingDirectory project.file('run/client')
+  }
+
+  server {
+    workingDirectory project.file('run/server')
+    programArgument '--nogui'
+  }
+}
+
+dependencies {
+  implementation "net.neoforged:neoforge:${project.neoforge_version}"
+
+  // Include Common code
+  compileOnly project(":Common")
+}
+
+// NeoGradle boots the game for the test task even without test sources, and the game refuses to
+// start without the core mod this add-on requires.
+tasks.named('test') {
+  onlyIf { !sourceSets.test.allSource.isEmpty() }
+}
+
+// NeoGradle compiles the game itself, and the Common sources must not join that compilation.
+Spec<Task> notNeoTask = { Task task -> !task.name.startsWith("neo") } as Spec<Task>
+
+tasks.withType(JavaCompile).matching(notNeoTask).configureEach {
+  source(project(":Common").sourceSets.main.allSource)
+}
+
+tasks.withType(ProcessResources).matching(notNeoTask).configureEach {
+  from project(":Common").sourceSets.main.resources
+}
+
+jar {
+  manifest {
+    attributes([
+        "Specification-Title"     : "${project.mod_name}",
+        "Specification-Vendor"    : "${project.vendor_name}",
+        "Specification-Version"   : "1",
+        "Implementation-Title"    : project.name,
+        "Implementation-Version"  : "${project.version}",
+        "Implementation-Vendor"   : "${project.mod_id}",
+        "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+    ])
+  }
+}
+
+publishing {
+  publications {
+    mavenJava(MavenPublication) {
+      groupId project.group
+      artifactId base.archivesName.get()
+      version project.version
+      artifact jar
+    }
+  }
+}
+
+// CurseForge Publishing
+if (project.hasProperty('curseforge_project_id') && project.curseforge_project_id) {
+  tasks.register('curseforge', net.darkhax.curseforgegradle.TaskPublishCurseForge) {
+    group = 'publishing'
+    description = 'Uploads to CurseForge'
+    apiToken = "${credentials.forKey('curseforge_api_token')}"
+
+    def mainFile = upload(project.curseforge_project_id, jar)
+    mainFile.changelogType = 'markdown'
+    mainFile.changelog = rootProject.file("../CHANGELOG.md").text
+    mainFile.releaseType = "${project.curseforge_release_type}"
+    mainFile.addEnvironment("Client", "Server")
+    mainFile.addModLoader('NeoForge')
+    mainFile.addRequirement('client-runtime-interface-toolkit')
+    mainFile.addGameVersion("${project.minecraft_version}")
+  }
+}
+
+// Modrinth Publishing
+if (project.hasProperty('modrinth_project_id') && project.modrinth_project_id) {
+  modrinth {
+    token = "${credentials.forKey('modrinth_api_token')}"
+    projectId = "${project.modrinth_project_id}"
+    versionNumber = "${project.version}"
+    versionType = "${project.modrinth_release_type}"
+    versionName = "${project.mod_name} ${project.version}"
+    changelog = rootProject.file("../CHANGELOG.md").text
+    uploadFile = jar
+    gameVersions = ["${project.minecraft_version}"]
+    loaders = ["neoforge"]
+    dependencies {
+      required.project "client-runtime-interface-toolkit"
+    }
+  }
+}

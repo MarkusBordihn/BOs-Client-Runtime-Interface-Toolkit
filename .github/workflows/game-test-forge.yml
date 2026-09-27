@@ -28,12 +28,12 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run GameTests (Forge)
-        run: ./gradlew :Forge:runGameTestServer
+        run: ./gradlew -p core :Forge:runGameTestServer
 
       - name: Upload run artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: forge-game-test-run-artifacts
-          path: .client_runtime_interface_toolkit/
+          path: core/.client_runtime_interface_toolkit/
           if-no-files-found: warn

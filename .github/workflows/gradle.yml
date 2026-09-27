@@ -28,12 +28,15 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build with Gradle
-        run: ./gradlew build
+        run: ./gradlew -p core build
+
+      - name: Build add-on with Gradle
+        run: ./gradlew -p addon build
 
       - name: Upload run artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-run-artifacts
-          path: .client_runtime_interface_toolkit/
+          path: core/.client_runtime_interface_toolkit/
           if-no-files-found: warn

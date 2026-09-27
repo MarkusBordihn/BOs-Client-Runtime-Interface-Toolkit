@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "client_runtime_interface_toolkit_addon",
+  "version": "${version}",
+  "name": "Client Runtime Interface Toolkit Add-on",
+  "description": "Optional extensions for the Client Runtime Interface Toolkit, such as recorder integrations\nand camera control for observing test sessions.",
+  "authors": [
+    "Markus Bordihn"
+  ],
+  "contact": {
+    "homepage": "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit",
+    "issues": "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/issues"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.addon.ClientRuntimeInterfaceToolkitAddonMain"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15",
+    "fabric": "*",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "client_runtime_interface_toolkit": ">=1.0.0"
+  }
+}
