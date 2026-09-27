@@ -20,8 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.FmlConfiguration;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ToolkitProperties;
@@ -30,6 +32,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -152,6 +155,59 @@ class GameClientBuilderTest {
     Assertions.assertEquals("854", written.get(ToolkitProperties.KEY_WINDOW_WIDTH));
     Assertions.assertEquals("480", written.get(ToolkitProperties.KEY_WINDOW_HEIGHT));
     Assertions.assertEquals("2", written.get(ToolkitProperties.KEY_GUI_SCALE));
+  }
+
+  @Test
+  @DisplayName("A Forge launch pins the early window size into fml.toml")
+  void forgeLaunchPinsTheEarlyWindowSize() {
+    GameClientBuilder builder =
+        GameClient.launch()
+            .withGameDirectory(this.gameDirectory)
+            .withLoader(Loader.FORGE)
+            .withWindowSize(854, 480)
+            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+
+    Assertions.assertThrows(SessionUnavailableException.class, builder::start);
+
+    Assertions.assertTrue(
+        Files.exists(this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+  }
+
+  @Test
+  @DisplayName("A Fabric launch leaves fml.toml alone")
+  void fabricLaunchWritesNoFmlConfiguration() {
+    GameClientBuilder builder =
+        GameClient.launch()
+            .withGameDirectory(this.gameDirectory)
+            .withLoader(Loader.FABRIC)
+            .withWindowSize(854, 480)
+            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+
+    Assertions.assertThrows(SessionUnavailableException.class, builder::start);
+
+    Assertions.assertFalse(
+        Files.exists(this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+  }
+
+  @Test
+  @DisplayName("A development run points the discovery below its game directory")
+  void developmentRunDrivesDiscovery() {
+    Path gameDirectory = this.gameDirectory.resolve("run");
+
+    SessionDiscovery discovery =
+        GameClient.launch()
+            .withDevelopmentRun(this.gameDirectory, ":Fabric:runClient", gameDirectory)
+            .discovery();
+
+    Assertions.assertEquals(
+        gameDirectory.resolve("config").resolve(SessionDiscovery.TOOLKIT_DIRECTORY_NAME),
+        discovery.toolkitDirectory());
+  }
+
+  @Test
+  @DisplayName("Without a run task property no development run is configured")
+  void noRunTaskPropertyMeansNoDevelopmentRun() {
+    Assertions.assertEquals(Optional.empty(), GameClientBuilder.fromSystemProperties());
   }
 
   @Test

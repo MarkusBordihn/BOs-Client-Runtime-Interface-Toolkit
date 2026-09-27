@@ -96,11 +96,11 @@ public final class InputFixtures {
   }
 
   public static InputEnvironment screen(
-      ConnectionMode connectionMode, boolean chatScreenOpen, double cursorX, double cursorY) {
+      ConnectionMode connectionMode, boolean publicTextScreenOpen, double cursorX, double cursorY) {
     return new InputEnvironment(
         connectionMode,
         true,
-        chatScreenOpen,
+        publicTextScreenOpen,
         true,
         GUI_WIDTH,
         GUI_HEIGHT,

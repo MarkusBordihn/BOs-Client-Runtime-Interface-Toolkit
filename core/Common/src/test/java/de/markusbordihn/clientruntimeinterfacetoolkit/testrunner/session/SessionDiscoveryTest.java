@@ -26,8 +26,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
-import java.util.function.LongPredicate;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,8 +37,9 @@ import org.junit.jupiter.api.io.TempDir;
 class SessionDiscoveryTest {
 
   private static final long CLIENT_PROCESS_ID = 4242L;
-  private static final LongPredicate ALIVE = processId -> true;
-  private static final LongPredicate DEAD = processId -> false;
+  private static final String STARTED_AT = "2026-09-18T10:00:00Z";
+  private static final Predicate<SessionFile> ALIVE = session -> true;
+  private static final Predicate<SessionFile> DEAD = session -> false;
 
   @TempDir Path toolkitDirectory;
 
@@ -47,7 +49,9 @@ class SessionDiscoveryTest {
         + port
         + ",\"secret\":\"s3cret\",\"pid\":"
         + processId
-        + ",\"startedAt\":\"2026-09-18T10:00:00Z\","
+        + ",\"startedAt\":\""
+        + STARTED_AT
+        + "\","
         + "\"paths\":{\"game\":\"run\",\"config\":\"run/config\","
         + "\"evidence\":\"run/config/client_runtime_interface_toolkit/evidence\"}}";
   }
@@ -180,6 +184,31 @@ class SessionDiscoveryTest {
     Assertions.assertFalse(Files.exists(discovery.sessionFile()));
     Assertions.assertFalse(Files.exists(discovery.shutdownFile()));
     Assertions.assertEquals(Optional.empty(), discovery.shutdown());
+  }
+
+  @Test
+  @DisplayName("A process started before the session was announced is the announcing client")
+  void earlierProcessStartIsTheClient() {
+    Instant processStart = Instant.parse(STARTED_AT).minusSeconds(40);
+
+    Assertions.assertTrue(SessionDiscovery.startedBeforeAnnouncing(processStart, STARTED_AT));
+  }
+
+  @Test
+  @DisplayName("A process started after the session was announced reuses the pid of a dead client")
+  void laterProcessStartIsAnotherProcess() {
+    Instant processStart = Instant.parse(STARTED_AT).plusSeconds(60);
+
+    Assertions.assertFalse(SessionDiscovery.startedBeforeAnnouncing(processStart, STARTED_AT));
+  }
+
+  @Test
+  @DisplayName("A session without a readable start time keeps its process")
+  void unknownStartTimeKeepsTheProcess() {
+    Instant processStart = Instant.parse(STARTED_AT).plusSeconds(60);
+
+    Assertions.assertTrue(SessionDiscovery.startedBeforeAnnouncing(processStart, null));
+    Assertions.assertTrue(SessionDiscovery.startedBeforeAnnouncing(processStart, "yesterday"));
   }
 
   @Test

@@ -30,6 +30,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
+  @Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("HEAD"))
+  private void clientruntimeinterfacetoolkit$onFrameStart(
+      DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
+    ClientEvents.handleRenderFrameStartEvent(deltaTracker.getGameTimeDeltaPartialTick(true));
+  }
+
   @Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("TAIL"))
   private void clientruntimeinterfacetoolkit$onFrameEnd(
       DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {

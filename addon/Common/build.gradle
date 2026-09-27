@@ -16,8 +16,45 @@ minecraft {
   }
 }
 
+sourceSets {
+  clientTest {
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.main.output
+  }
+}
+
+configurations {
+  clientTestImplementation.extendsFrom testImplementation
+  clientTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
 dependencies {
   compileOnly("${core_group}:${core_mod_id}-common-${minecraft_version}:${core_version}") {
     changing = true
   }
+  compileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
+
+  testImplementation("${core_group}:${core_mod_id}-common-${minecraft_version}:${core_version}") {
+    changing = true
+  }
+  testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+  testImplementation "com.google.code.gson:gson:${gson_version}"
+  testImplementation "io.netty:netty-codec-http:${netty_version}"
+  testImplementation 'org.apache.logging.log4j:log4j-api:2.19.0'
+  testRuntimeOnly 'org.apache.logging.log4j:log4j-core:2.19.0'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+  clientTestImplementation(
+      "${core_group}:${core_mod_id}-common-${minecraft_version}:${core_version}:testrunner") {
+    changing = true
+  }
+}
+
+test {
+  useJUnitPlatform()
+}
+
+// The client tests never run under check, so only their compilation guards them there.
+tasks.named('check') {
+  dependsOn tasks.named('compileClientTestJava')
 }

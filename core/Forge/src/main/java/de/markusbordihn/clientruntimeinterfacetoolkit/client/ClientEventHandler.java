@@ -67,7 +67,9 @@ public final class ClientEventHandler {
 
   @SubscribeEvent
   public static void onRenderTick(TickEvent.RenderTickEvent event) {
-    if (event.phase == TickEvent.Phase.END) {
+    if (event.phase == TickEvent.Phase.START) {
+      ClientEvents.handleRenderFrameStartEvent(event.getTimer().getGameTimeDeltaPartialTick(true));
+    } else {
       ClientEvents.handleRenderFrameEndEvent();
     }
   }

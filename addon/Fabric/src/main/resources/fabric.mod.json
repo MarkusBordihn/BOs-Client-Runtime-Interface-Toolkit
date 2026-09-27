@@ -16,6 +16,9 @@
   "entrypoints": {
     "main": [
       "de.markusbordihn.clientruntimeinterfacetoolkit.addon.ClientRuntimeInterfaceToolkitAddonMain"
+    ],
+    "client": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.addon.ClientRuntimeInterfaceToolkitAddonClient"
     ]
   },
   "depends": {

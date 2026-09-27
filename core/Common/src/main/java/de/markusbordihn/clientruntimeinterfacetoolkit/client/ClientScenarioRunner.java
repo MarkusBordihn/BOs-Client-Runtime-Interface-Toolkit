@@ -20,24 +20,21 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldCreation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ClientScenario;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.scenario.ScenarioSlot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import java.io.IOException;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.WorldDataConfiguration;
-import net.minecraft.world.level.levelgen.WorldOptions;
-import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -104,26 +101,17 @@ public final class ClientScenarioRunner {
     deletePreviousScenarioLevel(minecraft);
 
     log.info("Creating the scenario level {} ...", scenario.levelName());
-    minecraft
-        .createWorldOpenFlows()
-        .createFreshLevel(
+    MinecraftWorldCreator.createFresh(
+        minecraft,
+        scenario.levelName(),
+        new WorldCreation(
             scenario.levelName(),
-            new LevelSettings(
-                scenario.levelName(),
-                GameType.SURVIVAL,
-                false,
-                Difficulty.PEACEFUL,
-                true,
-                new GameRules(),
-                WorldDataConfiguration.DEFAULT),
-            new WorldOptions(scenario.levelSeed(), false, false),
-            registryAccess ->
-                registryAccess
-                    .registryOrThrow(Registries.WORLD_PRESET)
-                    .getHolderOrThrow(WorldPresets.FLAT)
-                    .value()
-                    .createWorldDimensions(),
-            minecraft.screen);
+            WorldType.FLAT,
+            GameMode.SURVIVAL,
+            Difficulty.PEACEFUL,
+            scenario.levelSeed(),
+            true,
+            Map.of()));
   }
 
   private static void deletePreviousScenarioLevel(Minecraft minecraft) {

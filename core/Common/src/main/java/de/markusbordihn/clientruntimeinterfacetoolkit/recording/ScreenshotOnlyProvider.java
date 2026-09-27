@@ -67,7 +67,7 @@ public final class ScreenshotOnlyProvider implements RecordingProvider {
     }
 
     return new RecordingStatus(
-        PROVIDER_ID, RecordingState.ACTIVE, this.markerCounter.get(), active.runId());
+        PROVIDER_ID, RecordingState.ACTIVE, this.markerCounter.get(), active.runId(), null, null);
   }
 
   @Override

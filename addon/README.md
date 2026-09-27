@@ -12,8 +12,8 @@
 [![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-!?labelColor=black&style=flat&logo=ko-fi)][ko-fi]
 
 The **Client Runtime Interface Toolkit Add-on** records client test sessions, so they can be
-reviewed and evaluated later. It extends the [Client Runtime Interface Toolkit][core], a testing
-tool that lets tests, scripts and AI workflows drive a real Minecraft client.
+reviewed and evaluated later. It extends the [Client Runtime Interface Toolkit][core], a
+client-side test kit that lets automated tests drive a real Minecraft client.
 
 A failed test is easier to understand when you can watch it: what the client showed, from a view
 that is not tied to the player's head, with every checkpoint marked in the recording. None of this

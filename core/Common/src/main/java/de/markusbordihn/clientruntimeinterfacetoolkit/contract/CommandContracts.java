@@ -71,6 +71,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
@@ -82,6 +83,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
@@ -90,6 +93,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeComm
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
@@ -546,13 +551,24 @@ public final class CommandContracts {
                   of("label", STRING)
                       .noting(
                           "The answer reports what the provider knew at the time of the call, never"
-                              + " that the marker is stored.")))
+                              + " that the marker is stored."),
+                  of("timecode", STRING)
+                      .orNull()
+                      .noting(
+                          "The position in the recording at the marker, as the provider reports"
+                              + " it. Null when the provider keeps no timecode.")))
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
 
   public static final CommandContract RECORDING_STOP =
       CommandContract.of(
               RecordingStopCommandHandler.COMMAND, "Stops the running recording provider.")
-          .withResult(recordingResult());
+          .withResult(
+              recordingResult(
+                  of("outputPath", STRING)
+                      .orNull()
+                      .noting(
+                          "The file the provider wrote, as the provider reports it. Null when the"
+                              + " provider writes no single file or does not report one.")));
 
   public static final CommandContract COMMAND_RUN =
       CommandContract.of(
@@ -580,6 +596,70 @@ public final class CommandContracts {
                           + " so a runner tells an ordinary quit from a client that crashed or was"
                           + " killed."))
           .withErrors(POLICY_DENIED, QUEUE_FULL);
+
+  public static final CommandContract WORLD_CREATE =
+      CommandContract.of(
+              WorldCreateCommandHandler.COMMAND,
+              "Creates a new singleplayer world from the menu and starts loading it; wait for"
+                  + " worldLoaded before the next step.")
+          .withParams(
+              of(WorldCreateCommandHandler.PARAM_NAME, STRING)
+                  .optional()
+                  .noting(
+                      "The world name shown in the world list, at most "
+                          + WorldCreateCommandHandler.MAXIMUM_NAME_LENGTH
+                          + " characters. Defaults to "
+                          + WorldCreateCommandHandler.DEFAULT_NAME
+                          + "."),
+              of(WorldCreateCommandHandler.PARAM_TYPE, STRING)
+                  .optional()
+                  .allowing(WorldType.class)
+                  .noting(
+                      "Defaults to flat. void leaves a single platform to stand on, and only normal"
+                          + " generates structures."),
+              of(WorldCreateCommandHandler.PARAM_GAME_MODE, STRING)
+                  .optional()
+                  .allowing(GameMode.class)
+                  .noting("Defaults to creative."),
+              of(WorldCreateCommandHandler.PARAM_DIFFICULTY, STRING)
+                  .optional()
+                  .allowing(Difficulty.class)
+                  .noting("Defaults to peaceful."),
+              of(WorldCreateCommandHandler.PARAM_SEED, INTEGER)
+                  .optional()
+                  .noting("Without it the client picks one and reports it back."),
+              of(WorldCreateCommandHandler.PARAM_CHEATS, BOOLEAN)
+                  .optional()
+                  .noting("Defaults to true, so the session can run game commands."),
+              of(WorldCreateCommandHandler.PARAM_GAME_RULES, OBJECT)
+                  .optional()
+                  .noting(
+                      "Maps a game rule id such as doDaylightCycle to a boolean or a whole number,"
+                          + " at most "
+                          + WorldCreateCommandHandler.MAXIMUM_GAME_RULES
+                          + " rules. An unknown rule is rejected."))
+          .withResult(
+              of(WorldCreateCommandHandler.FIELD_CREATING, BOOLEAN)
+                  .noting("True means loading started, never that the world is ready."),
+              of(WorldCreateCommandHandler.FIELD_LEVEL_NAME, STRING),
+              of(WorldCreateCommandHandler.FIELD_LEVEL_ID, STRING)
+                  .noting(
+                      "The save folder. An existing save is never replaced, a taken name gets a"
+                          + " numbered folder instead."),
+              of(WorldCreateCommandHandler.FIELD_SEED, INTEGER))
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract WORLD_LEAVE =
+      CommandContract.of(
+              WorldLeaveCommandHandler.COMMAND,
+              "Leaves the loaded world or server the way the pause menu does and opens the title"
+                  + " screen; wait for worldLoaded false before the next world.create.")
+          .withResult(
+              of(WorldLeaveCommandHandler.FIELD_LEFT, BOOLEAN)
+                  .noting(
+                      "False when no world was loaded, so a test teardown may call it every time."
+                          + " A world that is still loading counts as not loaded."))
+          .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract RENDER_PROFILE =
       CommandContract.of(
@@ -767,6 +847,7 @@ public final class CommandContracts {
               of(ActionParam.Y, NUMBER).optional(),
               of(ActionParam.BUTTON, STRING).optional().allowing(MouseButton.class),
               of(ActionParam.WAIT_TICKS, INTEGER).optional(),
+              onScreenParam(),
               of(ActionParam.EXPECT_SCREEN, STRING)
                   .optional()
                   .noting(
@@ -790,11 +871,13 @@ public final class CommandContracts {
                   .noting("Picks one of several widgets sharing the same text or translationKey."),
               of(ActionParam.SLOT, INTEGER).optional(),
               of(ActionParam.X, NUMBER).optional(),
-              of(ActionParam.Y, NUMBER).optional())
+              of(ActionParam.Y, NUMBER).optional(),
+              onScreenParam())
           .withResult(
               actionResult(
                   object("target", ShapeName.GUI_TARGET).orNull(),
-                  object("screenAfter", ShapeName.SCREEN).orNull()));
+                  object("screenAfter", ShapeName.SCREEN).orNull()))
+          .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract GUI_TYPE =
       action(GuiTypeAction.COMMAND, "Types text into an edit box of the open screen.")
@@ -810,11 +893,13 @@ public final class CommandContracts {
               of(ActionParam.X, NUMBER).optional(),
               of(ActionParam.Y, NUMBER).optional(),
               of(ActionParam.CLEAR, BOOLEAN).optional(),
-              of(ActionParam.SUBMIT, BOOLEAN).optional())
+              of(ActionParam.SUBMIT, BOOLEAN).optional(),
+              onScreenParam())
           .withResult(
               actionResult(
                   object("target", ShapeName.GUI_TARGET).orNull(),
-                  object("screenAfter", ShapeName.SCREEN).orNull()));
+                  object("screenAfter", ShapeName.SCREEN).orNull()))
+          .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract GUI_CLOSE =
       action(GuiCloseAction.COMMAND, "Closes the open screen.")
@@ -893,6 +978,14 @@ public final class CommandContracts {
 
   private static CommandContract action(String command, String summary) {
     return CommandContract.of(command, summary).withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+  }
+
+  private static FieldContract onScreenParam() {
+    return of(ActionParam.ON_SCREEN, STRING)
+        .optional()
+        .noting(
+            "Names the screen the target was found on, none the closed screen; another screen"
+                + " answers ASSERTION_FAILED before any input reaches the client.");
   }
 
   private static FieldContract[] stateResult(FieldContract... sections) {

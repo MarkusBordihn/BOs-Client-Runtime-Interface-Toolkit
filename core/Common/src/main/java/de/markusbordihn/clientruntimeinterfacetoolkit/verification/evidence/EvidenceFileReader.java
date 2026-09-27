@@ -68,6 +68,10 @@ public final class EvidenceFileReader {
       throw new EvidenceReadException(
           ApiError.invalidParams("No file " + relativePath + " below the evidence directory."));
     }
+    if (!file.toRealPath().startsWith(this.evidenceDirectory.toRealPath())) {
+      throw new EvidenceReadException(
+          ApiError.invalidParams("Path " + relativePath + " leaves the evidence directory."));
+    }
 
     long size = Files.size(file);
     if (size > this.maximumBytes) {

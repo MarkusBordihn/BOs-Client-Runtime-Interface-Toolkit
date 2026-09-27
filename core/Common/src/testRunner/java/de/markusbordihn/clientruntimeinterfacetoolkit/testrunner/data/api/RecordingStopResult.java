@@ -23,13 +23,18 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record RecordingStopResult(
-    String provider, String state, long markers, Optional<String> detail) {
+    String provider,
+    String state,
+    long markers,
+    Optional<String> detail,
+    Optional<String> outputPath) {
 
   public static RecordingStopResult from(JsonValue value) {
     return new RecordingStopResult(
         value.string("provider"),
         value.string("state"),
         value.integer("markers"),
-        value.optionalString("detail"));
+        value.optionalString("detail"),
+        value.optionalString("outputPath"));
   }
 }

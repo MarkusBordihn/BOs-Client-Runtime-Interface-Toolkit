@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.BrowserAccess
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.SoundLimit;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.StartupWindow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionPaths;
@@ -41,6 +42,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSen
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileController;
@@ -72,6 +75,8 @@ public final class ClientRuntimeToolkitManager {
   private static volatile boolean pauseOnLostFocusDisabled;
   private static volatile MouseGrabPolicy mouseGrabPolicy = MouseGrabPolicy.VANILLA;
   private static volatile StartupWindow startupWindow = StartupWindow.NONE;
+  private static volatile SoundLimit soundLimit = SoundLimit.NONE;
+  private static volatile boolean skipFirstLaunchHints;
 
   private ClientRuntimeToolkitManager() {}
 
@@ -82,6 +87,8 @@ public final class ClientRuntimeToolkitManager {
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
       ClientShutdown clientShutdown,
+      WorldCreator worldCreator,
+      WorldLeaver worldLeaver,
       RenderProfileController renderProfileController) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
@@ -106,6 +113,8 @@ public final class ClientRuntimeToolkitManager {
 
     pauseOnLostFocusDisabled = config.disablePauseOnLostFocus();
     startupWindow = StartupWindow.of(config);
+    soundLimit = SoundLimit.of(config);
+    skipFirstLaunchHints = config.skipFirstLaunchHints();
     controlOverlayState.start(
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
 
@@ -118,6 +127,8 @@ public final class ClientRuntimeToolkitManager {
             inputGatewayFactory,
             gameCommandSender,
             recordingQuit(clientShutdown),
+            worldCreator,
+            worldLeaver,
             renderProfileController,
             ToolkitExtensions.INSTANCE.freeze());
     SessionSecretService sessionSecretService = startedServices.sessionSecretService();
@@ -206,6 +217,14 @@ public final class ClientRuntimeToolkitManager {
     return startupWindow;
   }
 
+  public static SoundLimit soundLimit() {
+    return soundLimit;
+  }
+
+  public static boolean skipFirstLaunchHints() {
+    return skipFirstLaunchHints;
+  }
+
   public static ControlOverlayFrame controlOverlayFrame(
       boolean toolkitDrivesClient, boolean toolkitHoldsMouse) {
     ToolkitServices runningServices = services;
@@ -236,6 +255,24 @@ public final class ClientRuntimeToolkitManager {
     currentServices.drainClientTick();
   }
 
+  public static void renderFrameStarting(float partialTick) {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.renderFrameStarting(partialTick);
+  }
+
+  public static void renderFrameEnded() {
+    ToolkitServices currentServices = services;
+    if (currentServices == null) {
+      return;
+    }
+
+    currentServices.renderFrameEnded();
+  }
+
   public static void drainRenderFrame() {
     ToolkitServices currentServices = services;
     if (currentServices == null) {
@@ -248,6 +285,8 @@ public final class ClientRuntimeToolkitManager {
   public static synchronized void stop() {
     mouseGrabPolicy = MouseGrabPolicy.VANILLA;
     startupWindow = StartupWindow.NONE;
+    soundLimit = SoundLimit.NONE;
+    skipFirstLaunchHints = false;
     controlOverlayState.stop();
     if (transport == null) {
       return;

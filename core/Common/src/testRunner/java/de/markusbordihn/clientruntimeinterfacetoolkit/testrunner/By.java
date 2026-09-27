@@ -36,6 +36,10 @@ public sealed interface By {
   String FIELD_INDEX = "index";
   String FIELD_X = "x";
   String FIELD_Y = "y";
+  String FIELD_CLASS_NAME = "className";
+  String FIELD_BOUNDS = "bounds";
+  String FIELD_WIDTH = "width";
+  String FIELD_HEIGHT = "height";
 
   static By id(String id) {
     return new ById(id);
@@ -65,16 +69,47 @@ public sealed interface By {
     return new ByPosition(x, y);
   }
 
+  static By fromPackage(String packageName) {
+    return new ByPackage(packageName);
+  }
+
   private static boolean fieldEquals(JsonValue candidate, String field, String expected) {
     return candidate.optionalString(field).filter(expected::equals).isPresent();
+  }
+
+  private static Parameters centerOf(JsonValue widget) {
+    JsonValue bounds = widget.get(FIELD_BOUNDS);
+
+    return Parameters.of()
+        .with(FIELD_X, bounds.number(FIELD_X) + bounds.number(FIELD_WIDTH) / 2)
+        .with(FIELD_Y, bounds.number(FIELD_Y) + bounds.number(FIELD_HEIGHT) / 2);
+  }
+
+  private static UnsupportedOperationException clientSideOnly(By locator) {
+    return new UnsupportedOperationException(
+        locator
+            + " matches in the test only and has no target the client understands, wait for it"
+            + " with GameClient.widget(By) instead.");
   }
 
   Parameters asTarget();
 
   boolean matches(JsonValue candidate);
 
+  default Parameters targetOf(JsonValue widget) {
+    return this.asTarget();
+  }
+
+  default By and(By other) {
+    return new ByAll(this, other);
+  }
+
   default int index() {
     return NO_INDEX;
+  }
+
+  default boolean acceptsSeveralMatches() {
+    return this.index() != NO_INDEX;
   }
 
   default Optional<JsonValue> selectFrom(List<JsonValue> candidates) {
@@ -167,8 +202,13 @@ public sealed interface By {
     }
 
     @Override
+    public boolean acceptsSeveralMatches() {
+      return true;
+    }
+
+    @Override
     public boolean matches(JsonValue candidate) {
-      return candidate.find("bounds").filter(this::contains).isPresent();
+      return candidate.find(FIELD_BOUNDS).filter(this::contains).isPresent();
     }
 
     private boolean contains(JsonValue bounds) {
@@ -177,8 +217,56 @@ public sealed interface By {
 
       return this.x >= left
           && this.y >= top
-          && this.x < left + bounds.number("width")
-          && this.y < top + bounds.number("height");
+          && this.x < left + bounds.number(FIELD_WIDTH)
+          && this.y < top + bounds.number(FIELD_HEIGHT);
+    }
+  }
+
+  record ByPackage(String packageName) implements By {
+
+    public ByPackage {
+      Objects.requireNonNull(packageName, "packageName");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      throw clientSideOnly(this);
+    }
+
+    @Override
+    public Parameters targetOf(JsonValue widget) {
+      return centerOf(widget);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return candidate
+          .optionalString(FIELD_CLASS_NAME)
+          .filter(className -> className.startsWith(this.packageName + "."))
+          .isPresent();
+    }
+  }
+
+  record ByAll(By first, By second) implements By {
+
+    public ByAll {
+      Objects.requireNonNull(first, "first");
+      Objects.requireNonNull(second, "second");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      throw clientSideOnly(this);
+    }
+
+    @Override
+    public Parameters targetOf(JsonValue widget) {
+      return centerOf(widget);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return this.first.matches(candidate) && this.second.matches(candidate);
     }
   }
 }

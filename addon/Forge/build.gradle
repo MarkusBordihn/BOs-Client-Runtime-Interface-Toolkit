@@ -18,12 +18,20 @@ minecraft {
     client {
       workingDirectory project.file('run/client')
       property 'forge.logging.console.level', 'debug'
+      property 'clientruntime.testScenario',
+          (project.findProperty('clientruntime.testScenario') ?: '').toString()
 
       mods {
         "${project.mod_id}" {
           source sourceSets.main
         }
       }
+    }
+
+    // The client tests rewrite their run directory, so it is never the one of a manual client.
+    clientTest {
+      parent minecraft.runs.client
+      workingDirectory project.file('run/clienttest')
     }
 
     server {
@@ -48,6 +56,10 @@ dependencies {
 
   // Include Common code
   compileOnly project(":Common")
+
+  // Compile only: the core jar embeds it, and a second copy fails Forge's module resolution.
+  compileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
+  testCompileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -57,6 +69,12 @@ tasks.withType(JavaCompile).configureEach {
 processResources {
   from project(":Common").sourceSets.main.resources
 }
+
+ext.clientManualRunDirectory = file('run/client')
+ext.clientSmokeTestRunTask = 'runClientTest'
+ext.clientSmokeTestRunDirectory = file('run/clienttest')
+apply from: rootProject.file('../core/gradle/client-smoke-test.gradle')
+apply from: rootProject.file('gradle/client-test-runs.gradle')
 
 jar {
   manifest {

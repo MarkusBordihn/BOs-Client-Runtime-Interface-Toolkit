@@ -53,6 +53,7 @@ public enum ActionParam implements WireNamed {
   LOOK_AT_POINT,
   FACE,
   WAIT_TICKS,
+  ON_SCREEN,
   EXPECT_SCREEN,
   CLEAR,
   SUBMIT;

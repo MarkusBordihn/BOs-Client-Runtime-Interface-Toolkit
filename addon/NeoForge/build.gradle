@@ -13,11 +13,19 @@ base {
 runs {
   configureEach {
     systemProperty 'forge.logging.console.level', 'debug'
+    systemProperty 'clientruntime.testScenario',
+        (project.findProperty('clientruntime.testScenario') ?: '').toString()
     modSource project.sourceSets.main
   }
 
   client {
     workingDirectory project.file('run/client')
+  }
+
+  // The client tests rewrite their run directory, so it is never the one of a manual client.
+  clientTest {
+    configure('client')
+    workingDirectory project.file('run/clienttest')
   }
 
   server {
@@ -35,6 +43,10 @@ dependencies {
 
   // Include Common code
   compileOnly project(":Common")
+
+  // Compile only: the core jar embeds it, and a second copy fails the module resolution.
+  compileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
+  testCompileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 }
 
 // NeoGradle boots the game for the test task even without test sources, and the game refuses to
@@ -53,6 +65,12 @@ tasks.withType(JavaCompile).matching(notNeoTask).configureEach {
 tasks.withType(ProcessResources).matching(notNeoTask).configureEach {
   from project(":Common").sourceSets.main.resources
 }
+
+ext.clientManualRunDirectory = file('run/client')
+ext.clientSmokeTestRunTask = 'runClientTest'
+ext.clientSmokeTestRunDirectory = file('run/clienttest')
+apply from: rootProject.file('../core/gradle/client-smoke-test.gradle')
+apply from: rootProject.file('gradle/client-test-runs.gradle')
 
 jar {
   manifest {

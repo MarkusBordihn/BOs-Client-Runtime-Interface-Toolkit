@@ -61,6 +61,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
@@ -296,6 +300,8 @@ final class ToolkitCommands {
       RenderProfileService renderProfileService,
       ClientTaskExecutor clientTaskExecutor,
       ClientShutdown clientShutdown,
+      WorldCreator worldCreator,
+      WorldLeaver worldLeaver,
       RuntimeStateService runtimeStateService,
       GameCommandSender gameCommandSender,
       BooleanSupplier coopControlGranted) {
@@ -305,6 +311,13 @@ final class ToolkitCommands {
         CommandContracts.CLIENT_QUIT,
         new ClientQuitCommandHandler(
             config, clientTaskExecutor, clientShutdown, coopControlGranted));
+    commandDispatcher.register(
+        CommandContracts.WORLD_CREATE,
+        new WorldCreateCommandHandler(clientTaskExecutor, worldCreator));
+    commandDispatcher.register(
+        CommandContracts.WORLD_LEAVE,
+        new WorldLeaveCommandHandler(
+            config, clientTaskExecutor, worldLeaver, coopControlGranted));
     commandDispatcher.register(
         CommandContracts.COMMAND_RUN,
         new GameCommandRunCommandHandler(

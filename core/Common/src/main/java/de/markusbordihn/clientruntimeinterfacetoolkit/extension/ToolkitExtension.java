@@ -52,7 +52,15 @@ public interface ToolkitExtension {
     return RunLifecycleListener.NONE;
   }
 
+  default ToolkitLifecycleListener toolkitLifecycleListener(ExtensionContext context) {
+    return ToolkitLifecycleListener.NONE;
+  }
+
   default ClientTickHook clientTickHook(ExtensionContext context) {
     return ClientTickHook.NONE;
+  }
+
+  default RenderFrameHook renderFrameHook(ExtensionContext context) {
+    return RenderFrameHook.NONE;
   }
 }

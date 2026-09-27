@@ -12,7 +12,8 @@ ext.requestedWindow = { Map window ->
       guiScale: (project.findProperty('clientruntime.guiScale') ?: window.guiScale) as int]
 }
 
-// Skips the onboarding screen and heals a pauseOnLostFocus left behind by a killed run.
+// Keeps the title screen quiet before a session attaches, which the sound limit of the test profile
+// cannot, and heals a pauseOnLostFocus left behind by a killed run.
 def writeClientOptions = { Map window ->
   def optionsFile = project.clientOptionsFile
   def options = optionsFile.isFile()
@@ -22,7 +23,8 @@ def writeClientOptions = { Map window ->
       : [:]
 
   options.putAll(
-      onboardAccessibility: 'false',
+      soundCategory_master: '0.1',
+      soundCategory_music: '0.0',
       pauseOnLostFocus: project.vanillaPauseOnLostFocus,
       overrideWidth: Integer.toString(window.width),
       overrideHeight: Integer.toString(window.height),

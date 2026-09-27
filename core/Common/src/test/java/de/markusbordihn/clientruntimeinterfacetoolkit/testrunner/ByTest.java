@@ -84,6 +84,16 @@ class ByTest {
   }
 
   @Test
+  @DisplayName("Only an index or a position accepts several matches")
+  void onlyAnIndexOrAPositionAcceptsSeveralMatches() {
+    Assertions.assertFalse(By.text("Done").acceptsSeveralMatches());
+    Assertions.assertFalse(By.translationKey("gui.done").acceptsSeveralMatches());
+    Assertions.assertFalse(By.fromPackage("net.minecraft").acceptsSeveralMatches());
+    Assertions.assertTrue(By.text("Done", 0).acceptsSeveralMatches());
+    Assertions.assertTrue(By.position(20, 70).acceptsSeveralMatches());
+  }
+
+  @Test
   @DisplayName("An index beyond the matches finds nothing")
   void indexBeyondMatchesFindsNothing() {
     Assertions.assertTrue(By.text("Done", 2).selectFrom(WIDGETS).isEmpty());
@@ -132,5 +142,50 @@ class ByTest {
         "{\"translationKey\":\"gui.done\"}", By.translationKey("gui.done").asTarget().toJson());
     Assertions.assertEquals("{\"slot\":4}", By.slot(4).asTarget().toJson());
     Assertions.assertEquals("{\"x\":1.5,\"y\":2.5}", By.position(1.5, 2.5).asTarget().toJson());
+  }
+
+  @Test
+  @DisplayName("A package locator matches widgets of that package and its subpackages only")
+  void packageMatchesClassesBelowThePackage() {
+    List<JsonValue> widgets =
+        List.of(
+            JsonValue.parse("{\"id\":\"a\",\"className\":\"net.minecraft.client.gui.Button\"}"),
+            JsonValue.parse("{\"id\":\"b\",\"className\":\"com.example.mod.gui.ModButton\"}"),
+            JsonValue.parse("{\"id\":\"c\",\"className\":\"com.example.modextra.Button\"}"));
+
+    Assertions.assertEquals(
+        "b", By.fromPackage("com.example.mod").selectFrom(widgets).orElseThrow().string("id"));
+    Assertions.assertEquals(
+        1, widgets.stream().filter(By.fromPackage("com.example.mod")::matches).count());
+  }
+
+  @Test
+  @DisplayName("Combined locators match only where both match")
+  void combinedLocatorsNeedBothMatches() {
+    List<JsonValue> widgets =
+        List.of(
+            JsonValue.parse("{\"id\":\"a\",\"text\":\"Done\",\"className\":\"net.minecraft.B\"}"),
+            JsonValue.parse("{\"id\":\"b\",\"text\":\"Done\",\"className\":\"com.example.B\"}"));
+
+    Assertions.assertEquals(
+        "b",
+        By.text("Done")
+            .and(By.fromPackage("com.example"))
+            .selectFrom(widgets)
+            .orElseThrow()
+            .string("id"));
+  }
+
+  @Test
+  @DisplayName("A test-side locator targets the widget center and has no target of its own")
+  void testSideLocatorsTargetTheWidgetCenter() {
+    By locator = By.fromPackage("com.example");
+    JsonValue target = JsonValue.parse(locator.targetOf(WIDGETS.get(0)).toJson());
+
+    Assertions.assertEquals(60.0, target.number("x"));
+    Assertions.assertEquals(30.0, target.number("y"));
+    Assertions.assertThrows(UnsupportedOperationException.class, locator::asTarget);
+    Assertions.assertThrows(
+        UnsupportedOperationException.class, () -> By.id("a").and(locator).asTarget());
   }
 }

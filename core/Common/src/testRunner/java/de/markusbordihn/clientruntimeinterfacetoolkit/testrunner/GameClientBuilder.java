@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ClientProcess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.FmlConfiguration;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ToolkitProperties;
@@ -32,11 +33,18 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 public final class GameClientBuilder {
 
+  public static final String PROJECT_DIRECTORY_PROPERTY = "clientruntime.projectDirectory";
+  public static final String RUN_TASK_PROPERTY = "clientruntime.runTask";
+  public static final String GAME_DIRECTORY_PROPERTY = "clientruntime.gameDirectory";
+  public static final String LOADER_PROPERTY = "clientruntime.loader";
+  public static final String LAUNCH_LOG_FILE_NAME = "launch.log";
   public static final int EPHEMERAL_PORT = 0;
   public static final Duration DEFAULT_STARTUP_TIMEOUT = Duration.ofMinutes(3);
   public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
@@ -75,6 +83,61 @@ public final class GameClientBuilder {
     }
 
     return timeout;
+  }
+
+  static Optional<GameClientBuilder> fromSystemProperties() {
+    String runTask = System.getProperty(RUN_TASK_PROPERTY, "").trim();
+    if (runTask.isEmpty()) {
+      return Optional.empty();
+    }
+
+    GameClientBuilder builder =
+        new GameClientBuilder(true)
+            .withDevelopmentRun(
+                requiredPathProperty(PROJECT_DIRECTORY_PROPERTY),
+                runTask,
+                requiredPathProperty(GAME_DIRECTORY_PROPERTY));
+    String loaderName = System.getProperty(LOADER_PROPERTY, "").trim();
+    if (!loaderName.isEmpty()) {
+      builder.withLoader(Loader.valueOf(loaderName.toUpperCase(Locale.ROOT)));
+    }
+
+    return Optional.of(builder);
+  }
+
+  private static Path requiredPathProperty(String name) {
+    String value = System.getProperty(name, "").trim();
+    if (value.isEmpty()) {
+      throw new IllegalStateException(
+          "The system property " + RUN_TASK_PROPERTY + " also needs " + name + ".");
+    }
+
+    return Path.of(value).toAbsolutePath();
+  }
+
+  private static String gradleWrapperName() {
+    return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows")
+        ? "gradlew.bat"
+        : "gradlew";
+  }
+
+  public GameClientBuilder withDevelopmentRun(
+      Path projectDirectory, String runTask, Path gameDirectory) {
+    Path absoluteProjectDirectory =
+        Objects.requireNonNull(projectDirectory, "projectDirectory").toAbsolutePath();
+    Path absoluteGameDirectory =
+        Objects.requireNonNull(gameDirectory, "gameDirectory").toAbsolutePath();
+
+    return this.withLaunchCommand(
+            absoluteProjectDirectory.resolve(gradleWrapperName()).toString(),
+            "--console=plain",
+            Objects.requireNonNull(runTask, "runTask"))
+        .withWorkingDirectory(absoluteProjectDirectory)
+        .withGameDirectory(absoluteGameDirectory)
+        .withLogFile(
+            SessionDiscovery.ofGameDirectory(absoluteGameDirectory)
+                .toolkitDirectory()
+                .resolve(LAUNCH_LOG_FILE_NAME));
   }
 
   public GameClientBuilder withGameDirectory(Path gameDirectory) {
@@ -251,7 +314,13 @@ public final class GameClientBuilder {
     }
 
     this.validateLaunch();
+    discovery
+        .find()
+        .ifPresent(
+            leftoverSession ->
+                ClientProcess.stop(leftoverSession.processId(), this.shutdownTimeout));
     new ToolkitProperties(discovery.toolkitDirectory()).merge(this.configuration);
+    this.pinEarlyWindowSize(discovery);
     discovery.clear();
     ClientProcess process =
         ClientProcess.start(
@@ -267,10 +336,26 @@ public final class GameClientBuilder {
 
   private void attach(GameClient client, SessionDiscovery discovery, ClientProcess process) {
     SessionFile session = discovery.await(this.startupTimeout);
+    if (process != null) {
+      process.trackGame(session.processId());
+    }
     this.verifyLoader(session);
 
     client.connect(
         session, discovery, RuntimeConnection.open(session, this.startupTimeout), process);
+  }
+
+  private void pinEarlyWindowSize(SessionDiscovery discovery) {
+    String width = this.configuration.get(ToolkitProperties.KEY_WINDOW_WIDTH);
+    String height = this.configuration.get(ToolkitProperties.KEY_WINDOW_HEIGHT);
+    if ((this.loader != Loader.FORGE && this.loader != Loader.NEOFORGE)
+        || width == null
+        || height == null) {
+      return;
+    }
+
+    new FmlConfiguration(discovery.toolkitDirectory().getParent())
+        .pinEarlyWindowSize(Integer.parseInt(width), Integer.parseInt(height));
   }
 
   private void verifyLoader(SessionFile session) {

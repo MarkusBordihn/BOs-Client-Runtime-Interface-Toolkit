@@ -50,6 +50,8 @@ public final class ClientEvents {
         config -> new MinecraftInputGateway(),
         MinecraftGameCommandSender::send,
         MinecraftClientShutdown::stop,
+        MinecraftWorldCreator::startCreatingInFreeFolder,
+        MinecraftWorldLeaver::leaveToTitleScreen,
         new MinecraftRenderProfileController())) {
       return;
     }
@@ -76,6 +78,10 @@ public final class ClientEvents {
         ClientRuntimeToolkitManager.shouldSuppressPauseOnLostFocus()
             || ClientScenarioRunner.isActive()
             || MouseGrabGuard.isSuppressing());
+    SoundLevelGuard.apply(
+        ClientRuntimeToolkitManager.soundLimit(),
+        ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive());
+    FirstLaunchHintGuard.apply(ClientRuntimeToolkitManager.skipFirstLaunchHints());
 
     CaptureDemand demand = ClientRuntimeToolkitManager.captureDemand();
     if (!demand.due()) {
@@ -103,8 +109,13 @@ public final class ClientEvents {
     return RenderProfileGuard.fogOverride();
   }
 
+  public static void handleRenderFrameStartEvent(float partialTick) {
+    ClientRuntimeToolkitManager.renderFrameStarting(partialTick);
+  }
+
   public static void handleRenderFrameEndEvent() {
     drainedInRenderPass = true;
+    ClientRuntimeToolkitManager.renderFrameEnded();
     ClientRuntimeToolkitManager.drainRenderFrame();
   }
 
@@ -143,6 +154,7 @@ public final class ClientEvents {
     ClientScenarioRunner.stop();
     MouseGrabGuard.restore();
     FocusPauseGuard.restore();
+    SoundLevelGuard.restore();
     RenderProfileGuard.restore();
   }
 }

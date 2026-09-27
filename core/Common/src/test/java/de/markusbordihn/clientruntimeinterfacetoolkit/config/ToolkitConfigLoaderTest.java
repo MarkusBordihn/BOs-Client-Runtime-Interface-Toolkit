@@ -79,7 +79,7 @@ class ToolkitConfigLoaderTest {
     this.writeConfiguration(
         """
         enabled=false
-        bind_address=localhost
+        bind_address=::1
         port=25700
         rate_limit_per_second=5
         rate_limit_burst=9
@@ -89,12 +89,21 @@ class ToolkitConfigLoaderTest {
     ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
 
     Assertions.assertFalse(config.enabled());
-    Assertions.assertEquals("localhost", config.bindAddress());
+    Assertions.assertEquals("::1", config.bindAddress());
     Assertions.assertEquals(25700, config.port());
     Assertions.assertEquals(5, config.rateLimitPerSecond());
     Assertions.assertEquals(9, config.rateLimitBurst());
     Assertions.assertEquals(
         List.of("http://localhost:3000", "http://127.0.0.1:3000"), config.allowedOrigins());
+  }
+
+  @Test
+  @DisplayName("localhost binds to 127.0.0.1 instead of whatever the hosts file resolves")
+  void localhostBindsToTheLoopbackAddress() throws IOException {
+    this.writeConfiguration("bind_address=LocalHost\n");
+
+    Assertions.assertEquals(
+        ToolkitConfig.LOOPBACK_ADDRESS, ToolkitConfigLoader.INSTANCE.load().bindAddress());
   }
 
   @Test
@@ -197,6 +206,68 @@ class ToolkitConfigLoaderTest {
             this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME), StandardCharsets.UTF_8);
     Assertions.assertTrue(written.contains("mouse_grab_policy=never"));
     Assertions.assertTrue(written.contains("disable_pause_on_lost_focus=true"));
+  }
+
+  @Test
+  @DisplayName("The test profile lowers the volume and mutes the music")
+  void testProfileLowersTheSound() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=test
+        master_volume_limit_percent=100
+        mute_music=false
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(10, config.masterVolumeLimitPercent());
+    Assertions.assertTrue(config.muteMusic());
+  }
+
+  @Test
+  @DisplayName("Only the test profile skips the first launch hints")
+  void onlyTheTestProfileSkipsTheFirstLaunchHints() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      if (profile == RuntimeProfile.CUSTOM) {
+        continue;
+      }
+
+      Assertions.assertEquals(
+          Boolean.toString(profile == RuntimeProfile.TEST),
+          profile.pinnedValues().get(ConfigKey.SKIP_FIRST_LAUNCH_HINTS),
+          profile.wireName());
+    }
+  }
+
+  @Test
+  @DisplayName("The movie profile keeps the volume and mutes the music")
+  void movieProfileOnlyMutesTheMusic() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=movie
+        master_volume_limit_percent=10
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(
+        ToolkitConfig.MAXIMUM_VOLUME_PERCENT, config.masterVolumeLimitPercent());
+    Assertions.assertTrue(config.muteMusic());
+  }
+
+  @Test
+  @DisplayName("A volume limit outside 0 to 100 falls back to the default")
+  void volumeLimitOutOfRangeFallsBackToDefault() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        master_volume_limit_percent=150
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(
+        ToolkitConfig.DEFAULT.masterVolumeLimitPercent(), config.masterVolumeLimitPercent());
   }
 
   @Test
@@ -385,7 +456,10 @@ class ToolkitConfigLoaderTest {
         Set.of(
             ConfigKey.MOUSE_GRAB_POLICY,
             ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS,
-            ConfigKey.CONTROL_OVERLAY);
+            ConfigKey.CONTROL_OVERLAY,
+            ConfigKey.MASTER_VOLUME_LIMIT_PERCENT,
+            ConfigKey.MUTE_MUSIC,
+            ConfigKey.SKIP_FIRST_LAUNCH_HINTS);
 
     for (RuntimeProfile profile : RuntimeProfile.values()) {
       Assertions.assertTrue(

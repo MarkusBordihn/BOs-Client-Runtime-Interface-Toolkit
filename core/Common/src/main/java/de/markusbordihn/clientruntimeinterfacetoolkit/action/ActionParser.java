@@ -252,18 +252,19 @@ public final class ActionParser {
         enumParam(params, ActionParam.BUTTON, MouseButton.LEFT),
         modifiers(params),
         waitTicks(params),
-        expectedScreen(params));
+        screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN),
+        screenOf(params, ActionParam.EXPECT_SCREEN, GuiClickAction.NO_EXPECTED_SCREEN));
   }
 
-  private static String expectedScreen(JsonObject params) {
-    if (isAbsent(params, ActionParam.EXPECT_SCREEN)) {
-      return GuiClickAction.NO_EXPECTED_SCREEN;
+  private static String screenOf(JsonObject params, ActionParam param, String absentScreen) {
+    if (isAbsent(params, param)) {
+      return absentScreen;
     }
-    String screen = requiredString(params, ActionParam.EXPECT_SCREEN).trim();
+    String screen = requiredString(params, param).trim();
     if (screen.isEmpty()) {
       throw new InvalidParameterException(
           "Parameter "
-              + ActionParam.EXPECT_SCREEN
+              + param
               + " must name a screen or "
               + StateCondition.NO_SCREEN
               + ".");
@@ -273,7 +274,10 @@ public final class ActionParser {
   }
 
   public static ClientAction guiHover(JsonObject params) {
-    return new GuiHoverAction(clickTarget(params), waitTicks(params));
+    return new GuiHoverAction(
+        clickTarget(params),
+        waitTicks(params),
+        screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN));
   }
 
   public static ClientAction guiType(JsonObject params) {
@@ -290,7 +294,8 @@ public final class ActionParser {
         text,
         optionalBoolean(params, ActionParam.CLEAR),
         optionalBoolean(params, ActionParam.SUBMIT),
-        waitTicks(params));
+        waitTicks(params),
+        screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN));
   }
 
   public static ClientAction guiClose(JsonObject params) {

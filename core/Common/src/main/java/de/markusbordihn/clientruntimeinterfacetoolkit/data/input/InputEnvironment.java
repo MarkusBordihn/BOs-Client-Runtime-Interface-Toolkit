@@ -27,7 +27,7 @@ import java.util.Objects;
 public record InputEnvironment(
     ConnectionMode connectionMode,
     boolean screenOpen,
-    boolean chatScreenOpen,
+    boolean publicTextScreenOpen,
     boolean playerAvailable,
     int guiWidth,
     int guiHeight,

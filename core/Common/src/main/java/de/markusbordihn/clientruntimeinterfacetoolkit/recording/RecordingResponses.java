@@ -42,12 +42,16 @@ public final class RecordingResponses {
   public static JsonObject marked(RecordingStatus status, String label) {
     JsonObject result = status(status);
     result.addProperty("label", label);
+    result.addProperty("timecode", status.timecode());
 
     return result;
   }
 
   public static JsonObject stopped(RecordingStatus status) {
-    return status(status);
+    JsonObject result = status(status);
+    result.addProperty("outputPath", status.outputPath());
+
+    return result;
   }
 
   public static JsonObject selected(RecordingStatus status) {
@@ -67,6 +71,10 @@ public final class RecordingResponses {
     result.addProperty("builtIn", builtInProviderId);
 
     return result;
+  }
+
+  public static JsonObject stateChanged(RecordingStatus status) {
+    return status(status);
   }
 
   private static JsonObject status(RecordingStatus status) {

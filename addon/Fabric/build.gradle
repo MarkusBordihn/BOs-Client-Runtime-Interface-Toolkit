@@ -20,6 +20,9 @@ dependencies {
 
   // Include Common code
   implementation project(":Common")
+
+  compileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
+  testCompileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 }
 
 loom {
@@ -31,6 +34,15 @@ loom {
       property("fabric.log.level", "debug")
       ideConfigGenerated(true)
       runDir("run")
+    }
+    // The client tests rewrite their run directory, so it is never the one of a manual client.
+    clientTest {
+      client()
+      setConfigName("Fabric Client Test (addon)")
+      property("fabric.log.level", "debug")
+      property("clientruntime.testScenario", project.findProperty("clientruntime.testScenario") ?: "")
+      ideConfigGenerated(true)
+      runDir("run/clienttest")
     }
     server {
       server()
@@ -54,6 +66,12 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
+
+ext.clientManualRunDirectory = file('run')
+ext.clientSmokeTestRunTask = 'runClientTest'
+ext.clientSmokeTestRunDirectory = file('run/clienttest')
+apply from: rootProject.file('../core/gradle/client-smoke-test.gradle')
+apply from: rootProject.file('gradle/client-test-runs.gradle')
 
 publishing {
   publications {

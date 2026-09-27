@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
@@ -30,6 +31,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunBundl
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheckpoint;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunNote;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecret;
 import java.io.IOException;
@@ -105,6 +107,29 @@ class EvidenceWriterTest {
             EvidenceWriter.FILE_RUN,
             EvidenceWriter.FILE_SNAPSHOTS),
         fileNames(directory));
+  }
+
+  @Test
+  @DisplayName("Run notes are written one per line and name their contributor")
+  void runNotesAreWrittenOnePerLine() throws Exception {
+    JsonObject data = new JsonObject();
+    data.addProperty("frames", 3);
+    RunNote note = new RunNote(ENDED_AT, Contributor.extension("sample_addon"), "stats", data);
+    Path directory =
+        this.write(
+            this.bundle(
+                RunStatus.PASS, null, "101112-abcd", SnapshotFixtures.inWorld(), List.of(note)));
+
+    List<String> lines = Files.readAllLines(directory.resolve(EvidenceWriter.FILE_NOTES));
+    JsonObject written = JsonParser.parseString(lines.get(0)).getAsJsonObject();
+    JsonObject counts =
+        readJson(directory.resolve(EvidenceWriter.FILE_RUN)).getAsJsonObject("counts");
+
+    Assertions.assertEquals(1, lines.size());
+    Assertions.assertEquals("extension:sample_addon", written.get("contributedBy").getAsString());
+    Assertions.assertEquals("stats", written.get("name").getAsString());
+    Assertions.assertEquals(3, written.getAsJsonObject("data").get("frames").getAsInt());
+    Assertions.assertEquals(1, counts.get("notes").getAsInt());
   }
 
   @Test
@@ -300,6 +325,15 @@ class EvidenceWriterTest {
 
   private RunBundle bundle(
       RunStatus status, RunFailure failure, String runId, RuntimeSnapshot snapshot) {
+    return this.bundle(status, failure, runId, snapshot, List.of());
+  }
+
+  private RunBundle bundle(
+      RunStatus status,
+      RunFailure failure,
+      String runId,
+      RuntimeSnapshot snapshot,
+      List<RunNote> notes) {
     return new RunBundle(
         this.descriptor(runId),
         status,
@@ -311,10 +345,12 @@ class EvidenceWriterTest {
             new RecordedAction(STARTED_AT, "2", "gui.click", RecordedAction.OUTCOME_PENDING)),
         List.of(new RecordedEvent(STARTED_AT, "screen.changed", 13L, 101L)),
         List.of(snapshot),
+        notes,
         failure,
         0L,
         0L,
-        7L);
+        7L,
+        0L);
   }
 
   private RunDescriptor descriptor(String runId) {

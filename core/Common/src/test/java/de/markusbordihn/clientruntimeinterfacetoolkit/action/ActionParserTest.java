@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
@@ -550,6 +551,37 @@ class ActionParserTest {
     Assertions.assertThrows(
         IllegalArgumentException.class,
         () -> ActionParser.guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"  \"}")));
+  }
+
+  @Test
+  @DisplayName("A gui action without onScreen runs on any screen")
+  void readsAGuiActionWithoutARequiredScreen() {
+    Assertions.assertEquals(
+        GuiAction.ANY_SCREEN,
+        ((GuiAction) ActionParser.guiHover(params("{\"id\":\"w:1\"}"))).requiredScreen());
+  }
+
+  @Test
+  @DisplayName("Reads the screen click, hover and type require before any input")
+  void readsTheRequiredScreenOfEveryGuiAction() {
+    JsonObject request = params("{\"id\":\"w:1\",\"onScreen\":\"minecraft:pause\"}");
+    JsonObject typeRequest =
+        params("{\"id\":\"w:1\",\"text\":\"a\",\"onScreen\":\"minecraft:pause\"}");
+
+    Assertions.assertEquals(
+        "minecraft:pause", ((GuiAction) ActionParser.guiClick(request)).requiredScreen());
+    Assertions.assertEquals(
+        "minecraft:pause", ((GuiAction) ActionParser.guiHover(request)).requiredScreen());
+    Assertions.assertEquals(
+        "minecraft:pause", ((GuiAction) ActionParser.guiType(typeRequest)).requiredScreen());
+  }
+
+  @Test
+  @DisplayName("Rejects an onScreen without a screen name")
+  void rejectsABlankRequiredScreen() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiHover(params("{\"id\":\"w:1\",\"onScreen\":\" \"}")));
   }
 
   @Test

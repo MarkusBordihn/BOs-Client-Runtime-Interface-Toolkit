@@ -23,13 +23,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import java.util.Objects;
 
 public record GuiTypeAction(
-    WidgetTarget target, String text, boolean clear, boolean submit, int waitTicks)
+    WidgetTarget target,
+    String text,
+    boolean clear,
+    boolean submit,
+    int waitTicks,
+    String requiredScreen)
     implements GuiAction {
 
   public static final String COMMAND = "gui.type";
 
   public GuiTypeAction {
     Objects.requireNonNull(text, "text");
+    Objects.requireNonNull(requiredScreen, "requiredScreen");
   }
 
   @Override

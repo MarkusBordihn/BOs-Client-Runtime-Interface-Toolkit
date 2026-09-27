@@ -117,6 +117,11 @@ tasks.named('check') {
   dependsOn tasks.named('compileClientTestJava')
 }
 
+tasks.register('testRunnerJar', Jar) {
+  archiveClassifier = 'testrunner'
+  from sourceSets.testRunner.output
+}
+
 publishing {
   publications {
     mavenJava(MavenPublication) {
@@ -124,6 +129,7 @@ publishing {
       artifactId "${mod_id}-common-${minecraft_version}"
       version project.version
       artifact jar
+      artifact testRunnerJar
     }
   }
 }

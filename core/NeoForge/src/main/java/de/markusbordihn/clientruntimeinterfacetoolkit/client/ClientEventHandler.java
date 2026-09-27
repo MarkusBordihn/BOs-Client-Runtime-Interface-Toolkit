@@ -65,7 +65,13 @@ public final class ClientEventHandler {
   }
 
   @SubscribeEvent
-  public static void onRenderFrame(RenderFrameEvent.Post event) {
+  public static void onRenderFrameStart(RenderFrameEvent.Pre event) {
+    ClientEvents.handleRenderFrameStartEvent(
+        event.getPartialTick().getGameTimeDeltaPartialTick(true));
+  }
+
+  @SubscribeEvent
+  public static void onRenderFrameEnd(RenderFrameEvent.Post event) {
     ClientEvents.handleRenderFrameEndEvent();
   }
 

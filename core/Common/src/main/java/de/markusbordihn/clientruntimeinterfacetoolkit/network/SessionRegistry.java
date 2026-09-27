@@ -29,9 +29,14 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class SessionRegistry {
 
   public static final int MAX_SESSIONS = 8;
+  public static final int MAX_UNAUTHENTICATED_BROWSER_SESSIONS = 2;
 
   private final Map<String, Session> sessions = new ConcurrentHashMap<>();
   private final AtomicLong sessionCounter = new AtomicLong();
+
+  private static boolean isUnauthenticatedBrowserSession(Session session) {
+    return session.origin() != null && !session.isAuthenticated();
+  }
 
   public String nextSessionId() {
     return "s" + this.sessionCounter.incrementAndGet();
@@ -40,6 +45,13 @@ public final class SessionRegistry {
   public boolean register(Session session) {
     synchronized (this.sessions) {
       if (this.sessions.size() >= MAX_SESSIONS) {
+        return false;
+      }
+      if (isUnauthenticatedBrowserSession(session)
+          && this.sessions.values().stream()
+                  .filter(SessionRegistry::isUnauthenticatedBrowserSession)
+                  .count()
+              >= MAX_UNAUTHENTICATED_BROWSER_SESSIONS) {
         return false;
       }
 

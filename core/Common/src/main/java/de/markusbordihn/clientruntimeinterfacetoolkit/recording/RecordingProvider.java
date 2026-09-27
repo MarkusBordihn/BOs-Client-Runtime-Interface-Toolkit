@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 public interface RecordingProvider {
 
@@ -34,6 +35,12 @@ public interface RecordingProvider {
   CompletableFuture<RecordingStatus> marker(String label);
 
   CompletableFuture<RecordingStatus> stop();
+
+  /**
+   * Called once on registration. The toolkit already reports the answers to its own calls; report
+   * here what happens without a call, such as a recorder that stopped or lost its connection.
+   */
+  default void setStatusListener(Consumer<RecordingStatus> statusListener) {}
 
   default void close() {}
 }

@@ -45,6 +45,9 @@ public final class EventContracts {
           Map.entry(EventName.WORLD_TIME_CHANGED, "The world time advanced by a second."),
           Map.entry(
               EventName.COOPERATION_GRANT_CHANGED, "A server cooperation grant changed or ended."),
+          Map.entry(
+              EventName.RECORDING_STATE_CHANGED,
+              "A recorder became active, idle or unavailable, also without a request."),
           Map.entry(EventName.COMPANION_STATE, "The state feed of an active companion.subscribe."));
 
   private EventContracts() {}

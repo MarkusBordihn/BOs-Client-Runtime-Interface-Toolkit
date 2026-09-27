@@ -91,6 +91,12 @@ class ClientRuntimeToolkitManagerTest {
             () -> {
               throw new AssertionError("A disabled runtime interface stopped the client.");
             },
+            creation -> {
+              throw new AssertionError("A disabled runtime interface created a world.");
+            },
+            () -> {
+              throw new AssertionError("A disabled runtime interface left a world.");
+            },
             null);
 
     Assertions.assertFalse(started);
@@ -128,6 +134,12 @@ class ClientRuntimeToolkitManagerTest {
               },
               () -> {
                 throw new AssertionError("An unbound runtime interface stopped the client.");
+              },
+              creation -> {
+                throw new AssertionError("An unbound runtime interface created a world.");
+              },
+              () -> {
+                throw new AssertionError("An unbound runtime interface left a world.");
               },
               null);
 

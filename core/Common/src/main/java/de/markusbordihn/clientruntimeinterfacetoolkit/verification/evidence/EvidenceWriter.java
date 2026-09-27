@@ -31,6 +31,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunBundl
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheckpoint;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunNote;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -59,6 +60,7 @@ public final class EvidenceWriter {
   public static final String FILE_ACTIONS = "actions.ndjson";
   public static final String FILE_EVENTS = "events.ndjson";
   public static final String FILE_SNAPSHOTS = "snapshots.ndjson";
+  public static final String FILE_NOTES = "notes.ndjson";
   public static final String FILE_FAILURE = "failure.json";
   public static final String FILE_SCREENSHOT = "screenshot.png";
   public static final String FILE_LOG_EXCERPT = "client-log-excerpt.txt";
@@ -139,9 +141,11 @@ public final class EvidenceWriter {
     counted.addProperty("actions", bundle.actions().size());
     counted.addProperty("events", bundle.events().size());
     counted.addProperty("snapshots", bundle.snapshots().size());
+    counted.addProperty("notes", bundle.notes().size());
     counted.addProperty("droppedActions", bundle.droppedActions());
     counted.addProperty("droppedEvents", bundle.droppedEvents());
     counted.addProperty("droppedSnapshots", bundle.droppedSnapshots());
+    counted.addProperty("droppedNotes", bundle.droppedNotes());
 
     return counted;
   }
@@ -204,6 +208,20 @@ public final class EvidenceWriter {
       entry.addProperty("event", event.event());
       entry.addProperty("sequence", event.sequence());
       entry.addProperty("gameTick", event.gameTick());
+      lines.add(entry);
+    }
+
+    return join(lines);
+  }
+
+  private static String notes(List<RunNote> notes) {
+    List<JsonObject> lines = new ArrayList<>(notes.size());
+    for (RunNote note : notes) {
+      JsonObject entry = new JsonObject();
+      entry.addProperty("at", note.at().toString());
+      entry.addProperty("contributedBy", note.contributor().wireName());
+      entry.addProperty("name", note.name());
+      entry.add("data", note.data());
       lines.add(entry);
     }
 
@@ -303,6 +321,9 @@ public final class EvidenceWriter {
       writeText(directory.resolve(FILE_ACTIONS), actions(bundle.actions()));
       writeText(directory.resolve(FILE_EVENTS), events(bundle.events()));
       writeText(directory.resolve(FILE_SNAPSHOTS), snapshots(bundle.snapshots()));
+      if (!bundle.notes().isEmpty()) {
+        writeText(directory.resolve(FILE_NOTES), notes(bundle.notes()));
+      }
       if (bundle.failure() != null) {
         writeText(directory.resolve(FILE_FAILURE), describeFailure(bundle.failure()).toString());
       }

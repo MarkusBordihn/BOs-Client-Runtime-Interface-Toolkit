@@ -348,14 +348,15 @@
         {
           "name": "families", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
           "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation"
+          "target", "world", "cooperation", "recording"
         ],"notes": "The companion family is not part of this selection, it is subscribed with companion.subscribe."
         },
         {
           "name": "events", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
           "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
           "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
+          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
+          "recording.state.changed"
         ]
         }
       ],
@@ -374,14 +375,15 @@
         {
           "name": "families", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
           "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation"
+          "target", "world", "cooperation", "recording"
         ]
         },
         {
           "name": "events", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
           "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
           "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed"
+          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
+          "recording.state.changed"
         ]
         }
       ],
@@ -413,6 +415,9 @@
           "allowedValues": ["left", "right", "middle"]
         },
         {"name": "waitTicks", "type": "integer", "optional": true},
+        {
+          "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
+        },
         {
           "name": "expectScreen", "type": "string", "optional": true, "notes": "Names the screen the click has to lead to, none the closed screen; another screen answers ASSERTION_FAILED instead of a result."
         }
@@ -457,7 +462,10 @@
         },
         {"name": "slot", "type": "integer", "optional": true},
         {"name": "x", "type": "number", "optional": true},
-        {"name": "y", "type": "number", "optional": true}
+        {"name": "y", "type": "number", "optional": true},
+        {
+          "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
+        }
       ],
       "result": [
         {"name": "actionId", "type": "string"},
@@ -467,7 +475,7 @@
         {"name": "target", "type": "object", "shape": "guiTarget", "nullable": true},
         {"name": "screenAfter", "type": "object", "shape": "screen", "nullable": true}
       ],
-      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+      "errors": ["ASSERTION_FAILED", "INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "gui.type",
@@ -486,7 +494,10 @@
         {"name": "x", "type": "number", "optional": true},
         {"name": "y", "type": "number", "optional": true},
         {"name": "clear", "type": "boolean", "optional": true},
-        {"name": "submit", "type": "boolean", "optional": true}
+        {"name": "submit", "type": "boolean", "optional": true},
+        {
+          "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
+        }
       ],
       "result": [
         {"name": "actionId", "type": "string"},
@@ -496,7 +507,7 @@
         {"name": "target", "type": "object", "shape": "guiTarget", "nullable": true},
         {"name": "screenAfter", "type": "object", "shape": "screen", "nullable": true}
       ],
-      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+      "errors": ["ASSERTION_FAILED", "INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "input.key",
@@ -625,6 +636,9 @@
         {"name": "detail", "type": "string", "nullable": true},
         {
           "name": "label", "type": "string", "notes": "The answer reports what the provider knew at the time of the call, never that the marker is stored."
+        },
+        {
+          "name": "timecode", "type": "string", "nullable": true, "notes": "The position in the recording at the marker, as the provider reports it. Null when the provider keeps no timecode."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
@@ -692,7 +706,10 @@
         {"name": "provider", "type": "string"},
         {"name": "state", "type": "string", "allowedValues": ["idle", "active", "unavailable"]},
         {"name": "markers", "type": "integer"},
-        {"name": "detail", "type": "string", "nullable": true}
+        {"name": "detail", "type": "string", "nullable": true},
+        {
+          "name": "outputPath", "type": "string", "nullable": true, "notes": "The file the provider wrote, as the provider reports it. Null when the provider writes no single file or does not report one."
+        }
       ]
     },
     {
@@ -1052,6 +1069,64 @@
         }
       ],
       "errors": ["INVALID_PARAMS", "TIMEOUT"]
+    },
+    {
+      "command": "world.create",
+      "summary": "Creates a new singleplayer world from the menu and starts loading it; wait for worldLoaded before the next step.",
+      "capability": "client.lifecycle",
+      "params": [
+        {
+          "name": "name", "type": "string", "optional": true, "notes": "The world name shown in the world list, at most 64 characters. Defaults to Toolkit World."
+        },
+        {
+          "name": "type", "type": "string", "optional": true,
+          "allowedValues": ["flat", "void", "normal"], "notes": "Defaults to flat. void leaves a single platform to stand on, and only normal generates structures."
+        },
+        {
+          "name": "gameMode", "type": "string", "optional": true,
+          "allowedValues": ["survival", "creative", "adventure", "spectator"],
+          "notes": "Defaults to creative."
+        },
+        {
+          "name": "difficulty", "type": "string", "optional": true,
+          "allowedValues": ["peaceful", "easy", "normal", "hard"], "notes": "Defaults to peaceful."
+        },
+        {
+          "name": "seed", "type": "integer", "optional": true,
+          "notes": "Without it the client picks one and reports it back."
+        },
+        {
+          "name": "cheats", "type": "boolean", "optional": true,
+          "notes": "Defaults to true, so the session can run game commands."
+        },
+        {
+          "name": "gameRules", "type": "object", "optional": true, "notes": "Maps a game rule id such as doDaylightCycle to a boolean or a whole number, at most 64 rules. An unknown rule is rejected."
+        }
+      ],
+      "result": [
+        {
+          "name": "creating", "type": "boolean",
+          "notes": "True means loading started, never that the world is ready."
+        },
+        {"name": "levelName", "type": "string"},
+        {
+          "name": "levelId", "type": "string", "notes": "The save folder. An existing save is never replaced, a taken name gets a numbered folder instead."
+        },
+        {"name": "seed", "type": "integer"}
+      ],
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "world.leave",
+      "summary": "Leaves the loaded world or server the way the pause menu does and opens the title screen; wait for worldLoaded false before the next world.create.",
+      "capability": "client.lifecycle",
+      "params": [],
+      "result": [
+        {
+          "name": "left", "type": "boolean", "notes": "False when no world was loaded, so a test teardown may call it every time. A world that is still loading counts as not loaded."
+        }
+      ],
+      "errors": ["POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
     }
   ],
   "events": [
@@ -1099,6 +1174,11 @@
     {
       "name": "cooperation.grant.changed",
       "summary": "A server cooperation grant changed or ended.", "family": "cooperation"
+    },
+    {
+      "name": "recording.state.changed",
+      "summary": "A recorder became active, idle or unavailable, also without a request.",
+      "family": "recording"
     },
     {
       "name": "companion.state", "summary": "The state feed of an active companion.subscribe.",
@@ -1628,10 +1708,11 @@
       {
         "name": "eventReceived", "type": "string", "optional": true, "allowedValues": [
         "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory", "target",
-        "world", "cooperation", "companion", "lifecycle.world.loaded", "lifecycle.world.unloaded",
-        "screen.changed", "player.movement.changed", "player.health.changed", "hotbar.changed",
-        "inventory.changed", "target.changed", "world.changed", "world.time.changed",
-        "cooperation.grant.changed", "companion.state"
+        "world", "cooperation", "recording", "companion", "lifecycle.world.loaded",
+        "lifecycle.world.unloaded", "screen.changed", "player.movement.changed",
+        "player.health.changed", "hotbar.changed", "inventory.changed", "target.changed",
+        "world.changed", "world.time.changed", "cooperation.grant.changed",
+        "recording.state.changed", "companion.state"
       ],"notes": "Rejected by assert.state, which checks once instead of watching a span of time."
       },
       {"name": "dimension", "type": "string", "optional": true},

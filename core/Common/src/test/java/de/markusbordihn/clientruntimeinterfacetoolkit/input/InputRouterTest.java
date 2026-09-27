@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
@@ -86,7 +87,17 @@ class InputRouterTest {
 
   private static GuiClickAction click(WidgetTarget target, List<KeyModifier> modifiers) {
     return new GuiClickAction(
-        target, MouseButton.LEFT, modifiers, 0, GuiClickAction.NO_EXPECTED_SCREEN);
+        target,
+        MouseButton.LEFT,
+        modifiers,
+        0,
+        GuiAction.ANY_SCREEN,
+        GuiClickAction.NO_EXPECTED_SCREEN);
+  }
+
+  private static GuiTypeAction typeAction(
+      WidgetTarget target, String text, boolean clear, boolean submit) {
+    return new GuiTypeAction(target, text, clear, submit, 0, GuiAction.ANY_SCREEN);
   }
 
   private static CameraLookAction look(MoveMode mode, double yawDegrees, double pitchDegrees) {
@@ -737,7 +748,8 @@ class InputRouterTest {
   @Test
   @DisplayName("Hovers a widget by moving the cursor onto it")
   void hoversAWidgetByMovingTheCursor() {
-    InputPlan plan = routeGui(new GuiHoverAction(DONE_BUTTON, 0), GuiFixtures.screen());
+    InputPlan plan =
+        routeGui(new GuiHoverAction(DONE_BUTTON, 0, GuiAction.ANY_SCREEN), GuiFixtures.screen());
     Assertions.assertEquals(
         List.of(new InputDelivery.ScreenMouseMove(BUTTON_CENTER_X, BUTTON_CENTER_Y)),
         plan.deliveries());
@@ -747,14 +759,16 @@ class InputRouterTest {
   @Test
   @DisplayName("Refuses to hover a container slot because it has no screen bounds")
   void refusesToHoverAContainerSlot() {
-    InputPlan plan = routeGui(new GuiHoverAction(FILLED_SLOT, 0), GuiFixtures.container());
+    InputPlan plan =
+        routeGui(
+            new GuiHoverAction(FILLED_SLOT, 0, GuiAction.ANY_SCREEN), GuiFixtures.container());
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
   }
 
   @Test
   @DisplayName("Types into the focused edit box when no target is given")
   void typesIntoTheFocusedEditBox() {
-    InputPlan plan = routeGui(new GuiTypeAction(null, "hi", false, false, 0), GuiFixtures.screen());
+    InputPlan plan = routeGui(typeAction(null, "hi", false, false), GuiFixtures.screen());
     Assertions.assertEquals(
         List.of(
             new InputDelivery.ScreenCharacter('h', 0), new InputDelivery.ScreenCharacter('i', 0)),
@@ -766,7 +780,7 @@ class InputRouterTest {
   @DisplayName("Clears an edit box with end and one backspace per character")
   void clearsAnEditBoxBeforeTyping() {
     WidgetTarget target = new WidgetTarget.ById(GuiFixtures.FOCUSED_EDIT_BOX_ID);
-    InputPlan plan = routeGui(new GuiTypeAction(target, "", true, false, 0), GuiFixtures.screen());
+    InputPlan plan = routeGui(typeAction(target, "", true, false), GuiFixtures.screen());
     List<InputDelivery> expected = new ArrayList<>();
     expected.add(new InputDelivery.ScreenKey(END, 0, 0, true));
     expected.add(new InputDelivery.ScreenKey(END, 0, 0, false));
@@ -783,8 +797,7 @@ class InputRouterTest {
     WidgetTarget target = new WidgetTarget.ById(GuiFixtures.EDIT_BOX_ID);
     double x = GuiFixtures.EDIT_BOX_BOUNDS.centerX();
     double y = GuiFixtures.EDIT_BOX_BOUNDS.centerY();
-    InputPlan plan =
-        routeGui(new GuiTypeAction(target, "a", false, false, 0), GuiFixtures.screen());
+    InputPlan plan = routeGui(typeAction(target, "a", false, false), GuiFixtures.screen());
     Assertions.assertEquals(
         List.of(
             new InputDelivery.ScreenMouseMove(x, y),
@@ -798,7 +811,7 @@ class InputRouterTest {
   @Test
   @DisplayName("Presses enter after the text when the action asks to submit")
   void submitsWithEnterAfterTyping() {
-    InputPlan plan = routeGui(new GuiTypeAction(null, "a", false, true, 0), GuiFixtures.screen());
+    InputPlan plan = routeGui(typeAction(null, "a", false, true), GuiFixtures.screen());
     Assertions.assertEquals(
         List.of(
             new InputDelivery.ScreenCharacter('a', 0),
@@ -810,8 +823,7 @@ class InputRouterTest {
   @Test
   @DisplayName("Refuses to type into a widget that is not a text field")
   void refusesToTypeIntoANonTextWidget() {
-    InputPlan plan =
-        routeGui(new GuiTypeAction(DONE_BUTTON, "a", false, false, 0), GuiFixtures.screen());
+    InputPlan plan = routeGui(typeAction(DONE_BUTTON, "a", false, false), GuiFixtures.screen());
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
   }
 }

@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
@@ -79,7 +80,12 @@ class ActionRuntimeTest {
   private static final WidgetTarget DONE_BUTTON = new WidgetTarget.ById(GuiFixtures.BUTTON_ID);
   private static final ClientAction CLICK_DONE =
       new GuiClickAction(
-          DONE_BUTTON, MouseButton.LEFT, List.of(), 0, GuiClickAction.NO_EXPECTED_SCREEN);
+          DONE_BUTTON,
+          MouseButton.LEFT,
+          List.of(),
+          0,
+          GuiAction.ANY_SCREEN,
+          GuiClickAction.NO_EXPECTED_SCREEN);
   private static final String CHAT_BINDING_NAME = "key.chat";
   private static final String CHAT_KEY_NAME = "t";
   private static final ClientAction PRESS_CHAT_BINDING =
@@ -235,6 +241,60 @@ class ActionRuntimeTest {
   }
 
   @Test
+  @DisplayName("Clicks when the required screen is the open one")
+  void clicksOnTheRequiredScreen() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, this.clickOn("minecraft:title")));
+
+    runtime.drain();
+    runtime.completePublished(published(5L));
+
+    Assertions.assertTrue(CommandFixtures.resultOf(answer.join()).get("accepted").getAsBoolean());
+    Assertions.assertNotEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("Fails a click on another screen than the required one without any input")
+  void failsAClickOnAnotherScreenWithoutInput() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, this.clickOn("minecraft:inventory")));
+
+    runtime.drain();
+    Assertions.assertFalse(answer.isDone());
+    runtime.completePublished(published(5L));
+
+    ApiError error = Assertions.assertInstanceOf(CommandResult.Failed.class, answer.join()).error();
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, error.code());
+    Assertions.assertEquals(5L, error.data().get("sequence").getAsLong());
+    JsonObject condition = error.data().getAsJsonArray("conditions").get(0).getAsJsonObject();
+    Assertions.assertEquals("minecraft:inventory", condition.get("expected").getAsString());
+    Assertions.assertEquals("minecraft:title", condition.get("actual").getAsString());
+    Assertions.assertEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("Fails a click that requires the closed screen while a screen is open")
+  void failsAClickThatRequiresTheClosedScreen() {
+    this.gateway.environment(InputFixtures.screen());
+    this.gui = GuiFixtures.screen();
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(this.submit(runtime, this.clickOn(StateCondition.NO_SCREEN)));
+
+    runtime.drain();
+    runtime.completePublished(published(5L));
+
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, this.failure(answer.join()));
+    Assertions.assertEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
   @DisplayName("Answers a key binding with the key the client has bound to it")
   void answersAKeyBindingWithTheBoundKey() {
     this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.glfwCodeOf(CHAT_KEY_NAME));
@@ -296,6 +356,7 @@ class ActionRuntimeTest {
                     MouseButton.LEFT,
                     List.of(),
                     1,
+                    GuiAction.ANY_SCREEN,
                     GuiClickAction.NO_EXPECTED_SCREEN)));
 
     runtime.drain();
@@ -553,7 +614,13 @@ class ActionRuntimeTest {
   }
 
   private ClientAction clickExpecting(String screen) {
-    return new GuiClickAction(DONE_BUTTON, MouseButton.LEFT, List.of(), 0, screen);
+    return new GuiClickAction(
+        DONE_BUTTON, MouseButton.LEFT, List.of(), 0, GuiAction.ANY_SCREEN, screen);
+  }
+
+  private ClientAction clickOn(String screen) {
+    return new GuiClickAction(
+        DONE_BUTTON, MouseButton.LEFT, List.of(), 0, screen, GuiClickAction.NO_EXPECTED_SCREEN);
   }
 
   private CommandResult submit(ActionRuntime runtime, ClientAction action) {
