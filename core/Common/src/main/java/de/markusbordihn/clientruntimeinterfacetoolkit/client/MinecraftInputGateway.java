@@ -35,13 +35,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractCommandBlockEditScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
+import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.ClickType;
 
 public final class MinecraftInputGateway implements InputGateway {
 
   private static final String KEY_BINDING_NAME_PREFIX = "key.";
+
+  private static boolean isPublicTextScreen(Screen screen) {
+    return screen instanceof ChatScreen
+        || screen instanceof AbstractSignEditScreen
+        || screen instanceof BookEditScreen
+        || screen instanceof AbstractCommandBlockEditScreen;
+  }
 
   private static boolean onClientThread(Minecraft minecraft) {
     return minecraft != null && minecraft.isSameThread();
@@ -204,7 +214,7 @@ public final class MinecraftInputGateway implements InputGateway {
     return new InputEnvironment(
         ClientConnectionMode.current(),
         screen != null,
-        screen instanceof ChatScreen,
+        isPublicTextScreen(screen),
         player != null,
         window.getGuiScaledWidth(),
         window.getGuiScaledHeight(),

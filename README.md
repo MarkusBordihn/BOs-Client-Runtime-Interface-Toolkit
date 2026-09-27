@@ -53,6 +53,66 @@ extends. The runner in a shipped jar is inert: it binds no socket and starts no 
 test constructs a `GameClient`.
 See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the full description.
 
+### Starting your development client from the tests
+
+`GameClientExtension.shared()` starts one client for the whole test run and hands it to every test
+class. It reads the run task from system properties, so the test task names it once:
+
+```groovy
+// Fabric Loom
+dependencies {
+  modImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
+      name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '1.0.0'
+}
+
+// ForgeGradle (the Forge jar also serves NeoForge on 1.20.1)
+dependencies {
+  implementation fg.deobf('de.markusbordihn.clientruntimeinterfacetoolkit:'
+      + 'client_runtime_interface_toolkit-forge-1.20.1:1.0.0')
+}
+
+test {
+  useJUnitPlatform()
+  systemProperty 'clientruntime.projectDirectory', rootProject.projectDir.absolutePath
+  systemProperty 'clientruntime.runTask', 'runClient'
+  systemProperty 'clientruntime.gameDirectory', file('run').absolutePath
+  systemProperty 'clientruntime.loader', 'fabric' // or 'forge', 'neoforge'
+}
+```
+
+```java
+class MyModScreenTest {
+
+  @RegisterExtension
+  static final GameClientExtension CLIENT = GameClientExtension.shared();
+
+  @Test
+  void configScreenOpensInAFreshWorld() {
+    CLIENT.api().world().create(Parameters.of("type", "void"));
+    CLIENT.await(Duration.ofMinutes(2), Until.worldLoaded(true));
+    CLIENT.click(By.fromPackage("com.example.mymod").and(By.text("Settings")));
+  }
+
+  @AfterEach
+  void leaveTheWorld() {
+    CLIENT.api().world().leave();
+    CLIENT.await(Duration.ofMinutes(1), Until.worldLoaded(false));
+  }
+}
+```
+
+The runner starts `gradlew --console=plain <runTask>` itself. A client still running in the same
+game directory is stopped first, and closing stops the whole process tree, Gradle included. Without
+`clientruntime.runTask` the extension attaches to a client you started by hand, and skips the tests
+when there is none. `world.create` makes a creative, peaceful flat world by default (`type`
+`flat`, `void` or `normal`, plus `gameMode`, `difficulty`, `seed`, `cheats` and `gameRules`) and
+never replaces an existing save. It refuses while a world is loaded, so every test leaves its world
+with `world.leave`, which answers `left: false` when there was none. `By.fromPackage` matches widgets by their class, so it only works
+with `click`, `hover` and `widget`, not inside a raw `target`.
+
+A launch with `withLoader(Loader.FORGE)` or `Loader.NEOFORGE` and `withWindowSize(...)` also
+writes the size into `config/fml.toml`, because the early loading window ignores `options.txt`.
+
 ## Configuration
 
 Every toolkit file lives in `config/client_runtime_interface_toolkit/`. `runtime_profile` decides

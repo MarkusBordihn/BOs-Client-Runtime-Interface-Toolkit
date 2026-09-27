@@ -21,7 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.recording;
 
 import java.util.Objects;
 
-public record RecordingStatus(String provider, RecordingState state, int markers, String detail) {
+public record RecordingStatus(
+    String provider,
+    RecordingState state,
+    int markers,
+    String detail,
+    String outputPath,
+    String timecode) {
 
   public RecordingStatus {
     Objects.requireNonNull(provider, "provider");
@@ -29,10 +35,20 @@ public record RecordingStatus(String provider, RecordingState state, int markers
   }
 
   public static RecordingStatus idle(String provider) {
-    return new RecordingStatus(provider, RecordingState.IDLE, 0, null);
+    return new RecordingStatus(provider, RecordingState.IDLE, 0, null, null, null);
   }
 
   public static RecordingStatus unavailable(String provider, String detail) {
-    return new RecordingStatus(provider, RecordingState.UNAVAILABLE, 0, detail);
+    return new RecordingStatus(provider, RecordingState.UNAVAILABLE, 0, detail, null, null);
+  }
+
+  public RecordingStatus withOutputPath(String outputPath) {
+    return new RecordingStatus(
+        this.provider, this.state, this.markers, this.detail, outputPath, this.timecode);
+  }
+
+  public RecordingStatus withTimecode(String timecode) {
+    return new RecordingStatus(
+        this.provider, this.state, this.markers, this.detail, this.outputPath, timecode);
   }
 }

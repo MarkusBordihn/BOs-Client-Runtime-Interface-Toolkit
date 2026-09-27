@@ -1,3 +1,53 @@
+apply from: rootProject.file('../core/gradle/run-artifacts.gradle')
+
+tasks.register('allClientSmokeTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge client smoke tests of the add-on one after the other.'
+  dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest'
+}
+
+tasks.register('allClientCameraTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge camera client tests of the add-on one after the other.'
+  dependsOn ':Fabric:clientCameraTest', ':Forge:clientCameraTest'
+}
+
+tasks.register('allClientObsTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge OBS client tests of the add-on one after the other.'
+  dependsOn ':Fabric:clientObsTest', ':Forge:clientObsTest'
+}
+
+def clientTestEntryPoints = [
+    'allClientSmokeTests', 'allClientCameraTests', 'allClientObsTests',
+    'clientSmokeTest', 'clientCameraTest', 'clientObsTest']
+
+// The execution plan reads this before taskGraph.whenReady, so only task names can decide it.
+if (gradle.startParameter.taskNames.any { taskName ->
+  clientTestEntryPoints.contains(taskName.tokenize(':').last())
+}) {
+  gradle.startParameter.continueOnFailure = true
+}
+
+// Client runs share a run directory and the window focus, so they never overlap under --parallel.
+gradle.projectsEvaluated {
+  project(':Forge').tasks.named('clientSmokeTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
+  }
+  project(':Fabric').tasks.named('clientCameraTest') {
+    mustRunAfter project(':Forge').tasks.named('clientSmokeTest')
+  }
+  project(':Forge').tasks.named('clientCameraTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientCameraTest')
+  }
+  project(':Fabric').tasks.named('clientObsTest') {
+    mustRunAfter project(':Forge').tasks.named('clientCameraTest')
+  }
+  project(':Forge').tasks.named('clientObsTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientObsTest')
+  }
+}
+
 subprojects {
 
   apply plugin: 'java'

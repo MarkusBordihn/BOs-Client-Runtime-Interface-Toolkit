@@ -30,16 +30,25 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.EmptyBlockGetter;
 
 public final class MinecraftCoopServerBridge implements CoopServerBridge {
+
+  private static final int OPERATOR_PERMISSION_LEVEL = 2;
+  private static final Set<Item> OPERATOR_ITEMS =
+      Set.of(Items.DEBUG_STICK, Items.COMMAND_BLOCK_MINECART, Items.STRUCTURE_VOID);
 
   private final MinecraftServer server;
 
@@ -61,6 +70,16 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
         player.experienceLevel,
         player.gameMode.getGameModeForPlayer().getName(),
         level.getGameTime());
+  }
+
+  private static boolean isOperatorItem(Item item) {
+    return OPERATOR_ITEMS.contains(item)
+        || (item instanceof BlockItem blockItem
+            && blockItem
+                    .getBlock()
+                    .defaultBlockState()
+                    .getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
+                < 0);
   }
 
   private static CoopRefusal refusal(ApiErrorCode code, String message) {
@@ -105,6 +124,10 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
   private CoopResponse teleport(
       ServerPlayer player, ServerLevel level, CoopTeleportRequest request) {
+    if (!level.getWorldBorder().isWithinBounds(request.x(), request.z())) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "The target lies outside the world border.");
+    }
+
     player.connection.teleport(
         request.x(), request.y(), request.z(), player.getYRot(), player.getXRot());
     return new CoopAcknowledgement(level.getGameTime());
@@ -116,6 +139,12 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
         itemId == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(itemId);
     if (item.isEmpty()) {
       return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown item " + request.itemId() + ".");
+    }
+    if (isOperatorItem(item.get())
+        && !player.hasPermissions(OPERATOR_PERMISSION_LEVEL)
+        && !this.server.isSingleplayerOwner(player.getGameProfile())) {
+      return refusal(
+          ApiErrorCode.POLICY_DENIED, "Item " + request.itemId() + " is reserved for operators.");
     }
 
     ItemStack stack = new ItemStack(item.get(), request.count());

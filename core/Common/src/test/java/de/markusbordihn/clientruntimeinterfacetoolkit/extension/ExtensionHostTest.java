@@ -25,11 +25,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegis
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDescriptor;
@@ -38,15 +40,18 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescr
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunNote;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -59,9 +64,6 @@ class ExtensionHostTest {
   private static final Capability EXTENSION_CAPABILITY = capability("sample_addon.ping");
   private static final RunDescriptor RUN =
       new RunDescriptor("run-1", "sample run", List.of(), "session-1", Instant.EPOCH);
-
-  private final ExtensionContext context =
-      new ExtensionContext(ToolkitConfig.DEFAULT, new ClientTaskExecutor());
 
   private CapabilityRegistry capabilityRegistry;
   private CommandDispatcher commandDispatcher;
@@ -93,6 +95,11 @@ class ExtensionHostTest {
         return allowsUnauthenticatedSession;
       }
     };
+  }
+
+  private static ExtensionHost host(ToolkitExtension... extensions) {
+    return new ExtensionHost(
+        List.of(extensions), ToolkitConfig.DEFAULT, new ClientTaskExecutor(), Path.of("config"));
   }
 
   private static ExtensionCommand command(String id) {
@@ -171,13 +178,13 @@ class ExtensionHostTest {
         };
 
     Assertions.assertTrue(
-        new ExtensionHost(List.of(), this.context)
+        host()
             .isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
     Assertions.assertFalse(
-        new ExtensionHost(List.of(claiming), this.context)
+        host(claiming)
             .isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
     Assertions.assertFalse(
-        new ExtensionHost(List.of(), this.context)
+        host()
             .isUnclaimed(ToolkitConfig.DEFAULT, ExtensionHost.OBS_WEBSOCKET_URL));
   }
 
@@ -264,7 +271,7 @@ class ExtensionHostTest {
             };
           }
         };
-    ExtensionHost host = new ExtensionHost(List.of(failing, recording), this.context);
+    ExtensionHost host = host(failing, recording);
 
     Assertions.assertDoesNotThrow(() -> host.runEnded(RUN, RunStatus.PASS));
     Assertions.assertEquals(List.of(RunStatus.PASS), endings);
@@ -284,12 +291,177 @@ class ExtensionHostTest {
             };
           }
         };
-    ExtensionHost host = new ExtensionHost(List.of(extension), this.context);
+    ExtensionHost host = host(extension);
 
     host.runClientTickHooks();
     host.runClientTickHooks();
 
     Assertions.assertEquals(1, calls.get());
+  }
+
+  @Test
+  @DisplayName("A render frame hook receives the partial tick and is turned off when it throws")
+  void renderFrameHookReceivesThePartialTick() {
+    List<Float> partialTicks = new ArrayList<>();
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public RenderFrameHook renderFrameHook(ExtensionContext context) {
+            return partialTick -> {
+              partialTicks.add(partialTick);
+              throw new IllegalStateException("broken");
+            };
+          }
+        };
+    ExtensionHost host = host(extension);
+
+    host.runRenderFrameHooks(0.25F);
+    host.runRenderFrameHooks(0.5F);
+
+    Assertions.assertEquals(List.of(0.25F), partialTicks);
+  }
+
+  @Test
+  @DisplayName("A render frame hook hears the frame end, even after a start that threw")
+  void renderFrameHookHearsTheFrameEnd() {
+    List<String> heard = new ArrayList<>();
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public RenderFrameHook renderFrameHook(ExtensionContext context) {
+            return new RenderFrameHook() {
+              @Override
+              public void renderFrameStarting(float partialTick) {
+                heard.add("start");
+                if (partialTick > 0.5F) {
+                  throw new IllegalStateException("broken");
+                }
+              }
+
+              @Override
+              public void renderFrameEnded() {
+                heard.add("end");
+              }
+            };
+          }
+        };
+    ExtensionHost host = host(extension);
+
+    host.runRenderFrameHooks(0.25F);
+    host.runRenderFrameEndHooks();
+    host.runRenderFrameHooks(0.75F);
+    host.runRenderFrameEndHooks();
+
+    Assertions.assertEquals(List.of("start", "end", "start", "end"), heard);
+  }
+
+  @Test
+  @DisplayName("A render frame hook whose frame end throws is turned off")
+  void failingFrameEndIsTurnedOff() {
+    AtomicInteger starts = new AtomicInteger();
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public RenderFrameHook renderFrameHook(ExtensionContext context) {
+            return new RenderFrameHook() {
+              @Override
+              public void renderFrameStarting(float partialTick) {
+                starts.incrementAndGet();
+              }
+
+              @Override
+              public void renderFrameEnded() {
+                throw new IllegalStateException("broken");
+              }
+            };
+          }
+        };
+    ExtensionHost host = host(extension);
+
+    host.runRenderFrameHooks(0.25F);
+    host.runRenderFrameEndHooks();
+    host.runRenderFrameHooks(0.5F);
+
+    Assertions.assertEquals(1, starts.get());
+  }
+
+  @Test
+  @DisplayName("A toolkit lifecycle listener hears of closed sessions and of the stop")
+  void toolkitLifecycleListenerHearsSessionEndAndStop() {
+    List<String> heard = new ArrayList<>();
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public ToolkitLifecycleListener toolkitLifecycleListener(ExtensionContext context) {
+            return new ToolkitLifecycleListener() {
+              @Override
+              public void sessionClosed(String sessionId) {
+                heard.add(sessionId);
+              }
+
+              @Override
+              public void toolkitStopping() {
+                heard.add("stopping");
+              }
+            };
+          }
+        };
+    ExtensionHost host = host(extension);
+
+    host.sessionClosed("session-1");
+    host.toolkitStopping();
+
+    Assertions.assertEquals(List.of("session-1", "stopping"), heard);
+  }
+
+  @Test
+  @DisplayName("An extension runs commands through the dispatcher once the host is connected")
+  void commandRunnerUsesTheDispatcher() {
+    AtomicReference<ExtensionContext> captured = new AtomicReference<>();
+    ExtensionHost host = host(new ContextCapturingExtension(captured));
+    CommandContext commandContext = CommandFixtures.context();
+    commandContext.session().markAuthenticated();
+
+    CommandResult beforeConnect =
+        captured.get().commandRunner().run(commandContext, "status.get", null);
+    host.connect(this.commandDispatcher, (run, note) -> true);
+    CommandResult unknown =
+        captured.get().commandRunner().run(commandContext, "missing.command", null);
+
+    Assertions.assertEquals(
+        ApiErrorCode.INTERNAL,
+        Assertions.assertInstanceOf(CommandResult.Failed.class, beforeConnect).error().code());
+    Assertions.assertInstanceOf(
+        CommandResult.Ok.class,
+        captured.get().commandRunner().run(commandContext, "status.get", null));
+    Assertions.assertNotEquals(
+        ApiErrorCode.INTERNAL,
+        Assertions.assertInstanceOf(CommandResult.Failed.class, unknown).error().code());
+  }
+
+  @Test
+  @DisplayName("A run note names the extension and refuses a note without a name")
+  void runNoteNamesTheExtension() {
+    AtomicReference<ExtensionContext> captured = new AtomicReference<>();
+    ExtensionHost host = host(new ContextCapturingExtension(captured));
+    List<RunNote> notes = new ArrayList<>();
+    host.connect(
+        this.commandDispatcher,
+        (run, note) -> {
+          notes.add(note);
+          return run.equals(RUN);
+        });
+    JsonObject data = new JsonObject();
+    data.addProperty("frames", 3);
+
+    Assertions.assertTrue(captured.get().runNotes().add(RUN, "stats", data));
+    Assertions.assertFalse(captured.get().runNotes().add(RUN, " ", data));
+    data.addProperty("frames", 4);
+
+    Assertions.assertEquals(1, notes.size());
+    Assertions.assertEquals(Contributor.extension(MOD_ID), notes.get(0).contributor());
+    Assertions.assertEquals("stats", notes.get(0).name());
+    Assertions.assertEquals(3, notes.get(0).data().get("frames").getAsInt());
   }
 
   private JsonObject describedCommand(JsonObject contract, String command) {
@@ -302,8 +474,7 @@ class ExtensionHostTest {
   }
 
   private void install(ToolkitExtension... extensions) {
-    new ExtensionHost(List.of(extensions), this.context)
-        .installCommands(this.commandDispatcher, this.capabilityRegistry);
+    host(extensions).installCommands(this.commandDispatcher, this.capabilityRegistry);
   }
 
   private static class SampleExtension implements ToolkitExtension {
@@ -317,6 +488,22 @@ class ExtensionHostTest {
     @Override
     public String modId() {
       return this.modId;
+    }
+  }
+
+  private static final class ContextCapturingExtension extends SampleExtension {
+
+    private final AtomicReference<ExtensionContext> captured;
+
+    ContextCapturingExtension(AtomicReference<ExtensionContext> captured) {
+      super(MOD_ID);
+      this.captured = captured;
+    }
+
+    @Override
+    public ClientTickHook clientTickHook(ExtensionContext context) {
+      this.captured.set(context);
+      return ClientTickHook.NONE;
     }
   }
 

@@ -64,6 +64,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeComm
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
@@ -135,6 +137,8 @@ class ToolkitServicesTest {
           GameCommandRunCommandHandler.COMMAND,
           RenderProfileCommandHandler.COMMAND,
           ClientQuitCommandHandler.COMMAND,
+          WorldCreateCommandHandler.COMMAND,
+          WorldLeaveCommandHandler.COMMAND,
           CoopTeleportCommandHandler.COMMAND,
           CoopGiveCommandHandler.COMMAND,
           CoopTimeCommandHandler.COMMAND);
@@ -216,6 +220,8 @@ class ToolkitServicesTest {
             GameCommandRunCommandHandler.COMMAND,
             RenderProfileCommandHandler.COMMAND,
             ClientQuitCommandHandler.COMMAND,
+            WorldCreateCommandHandler.COMMAND,
+            WorldLeaveCommandHandler.COMMAND,
             ContractCommandHandler.COMMAND,
             DiagnosticsCommandHandler.COMMAND,
             SessionRotateCommandHandler.COMMAND,

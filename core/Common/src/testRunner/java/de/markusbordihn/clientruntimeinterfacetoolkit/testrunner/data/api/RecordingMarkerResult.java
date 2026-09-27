@@ -23,7 +23,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
 public record RecordingMarkerResult(
-    String provider, String state, long markers, Optional<String> detail, String label) {
+    String provider,
+    String state,
+    long markers,
+    Optional<String> detail,
+    String label,
+    Optional<String> timecode) {
 
   public static RecordingMarkerResult from(JsonValue value) {
     return new RecordingMarkerResult(
@@ -31,6 +36,7 @@ public record RecordingMarkerResult(
         value.string("state"),
         value.integer("markers"),
         value.optionalString("detail"),
-        value.string("label"));
+        value.string("label"),
+        value.optionalString("timecode"));
   }
 }

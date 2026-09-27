@@ -96,9 +96,14 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     this.metrics = metrics;
   }
 
-  private static boolean pairingOnly(Channel channel) {
-    return channel.attr(ChannelSessionAttributes.ORIGIN_ADMISSION).get()
-        == OriginAdmission.PAIRING_ONLY;
+  private boolean acceptsSecret(Channel channel) {
+    if (channel.attr(ChannelSessionAttributes.ORIGIN_ADMISSION).get()
+        == OriginAdmission.PAIRING_ONLY) {
+      return false;
+    }
+
+    String origin = channel.attr(ChannelSessionAttributes.ORIGIN).get();
+    return origin == null || this.config.originAllowed(origin);
   }
 
   @Override
@@ -159,7 +164,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
 
     if (message instanceof AuthenticationMessage authenticationMessage) {
       this.handleAuthentication(
-          session, authenticationMessage, pairingOnly(context.channel()), startedAtNanos);
+          session, authenticationMessage, this.acceptsSecret(context.channel()), startedAtNanos);
       return;
     }
 
@@ -206,7 +211,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     channel.attr(ChannelSessionAttributes.SESSION).set(session);
     this.metrics.sessionOpened();
 
-    if (!pairingOnly(channel)
+    if (this.acceptsSecret(channel)
         && Boolean.TRUE.equals(channel.attr(ChannelSessionAttributes.HEADER_AUTHENTICATED).get())) {
       session.markAuthenticated();
       session.send(
@@ -217,21 +222,21 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     channel
         .eventLoop()
         .schedule(
-            () -> this.closeUnauthenticated(channel, session),
+            () -> this.closeUnauthenticated(channel, session, false),
             AUTHENTICATION_DEADLINE_SECONDS,
             TimeUnit.SECONDS);
   }
 
-  private void closeUnauthenticated(Channel channel, Session session) {
+  private void closeUnauthenticated(Channel channel, Session session, boolean pairingExtended) {
     if (session.isAuthenticated() || !channel.isActive()) {
       return;
     }
 
-    if (this.grantService.awaitsPairing(session.origin())) {
+    if (!pairingExtended && this.grantService.awaitsPairing(session.origin())) {
       channel
           .eventLoop()
           .schedule(
-              () -> this.closeUnauthenticated(channel, session),
+              () -> this.closeUnauthenticated(channel, session, true),
               PAIRING_DEADLINE_SECONDS,
               TimeUnit.SECONDS);
       return;
@@ -245,9 +250,9 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
   private void handleAuthentication(
       Session session,
       AuthenticationMessage authenticationMessage,
-      boolean pairingOnly,
+      boolean acceptsSecret,
       long startedAtNanos) {
-    if (!pairingOnly && this.authenticationHandler.matchesSecret(authenticationMessage.secret())) {
+    if (acceptsSecret && this.authenticationHandler.matchesSecret(authenticationMessage.secret())) {
       this.acceptAuthentication(session, SessionAccessScope.FULL, startedAtNanos);
       return;
     }

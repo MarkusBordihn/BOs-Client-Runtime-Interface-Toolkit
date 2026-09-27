@@ -1,0 +1,121 @@
+// Kept outside the repository, so the connection and the password of a local OBS never reach it.
+def obsTestSettingsFile = project.hasProperty('clientruntime.obsTestSettings')
+    ? file(project.property('clientruntime.obsTestSettings'))
+    : new File(System.getProperty('user.home'),
+        '.client_runtime_interface_toolkit/obs-client-test.properties')
+def obsPasswordFileName = 'obs.password'
+def obsRunKeys = [
+    'obs_websocket_url', 'obs_websocket_password_file', 'obs_scene', 'obs_marker_text_source']
+
+// Nothing listens on port 1, so the client loads the OBS transport and only its connect fails.
+def unreachableObsUrl = 'ws://127.0.0.1:1'
+
+def writeObsRunSettings = { Map<String, String> obsSettings ->
+  def toolkitPropertiesFile = project.clientToolkitPropertiesFile
+  def properties = new Properties()
+  if (toolkitPropertiesFile.isFile()) {
+    toolkitPropertiesFile.withInputStream { stream -> properties.load(stream) }
+  } else if (obsSettings.isEmpty()) {
+    return
+  }
+
+  obsRunKeys.each { key -> properties.remove(key) }
+  obsSettings.each { key, value -> properties.setProperty(key, value) }
+  toolkitPropertiesFile.parentFile.mkdirs()
+  toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
+}
+
+// Also runs before every start, since a killed run never reaches its stop task.
+def removeObsRunSettings = {
+  new File(project.clientToolkitConfigDirectory, obsPasswordFileName).delete()
+  writeObsRunSettings([:])
+}
+
+def readObsTestSettings = {
+  if (!obsTestSettingsFile.isFile()) {
+    throw new GradleException(
+        "clientObsTest reads the OBS connection from ${obsTestSettingsFile}, which does not exist."
+            + ' It needs obs_websocket_url and may set obs_websocket_password, obs_scene and'
+            + ' obs_marker_text_source; -Pclientruntime.obsTestSettings=<file> points elsewhere.')
+  }
+
+  def settings = new Properties()
+  obsTestSettingsFile.withInputStream { stream -> settings.load(stream) }
+  def url = settings.getProperty('obs_websocket_url', '').trim()
+  if (url.isEmpty()) {
+    throw new GradleException("${obsTestSettingsFile} sets no obs_websocket_url.")
+  }
+
+  def runSettings = [obs_websocket_url: url]
+  ['obs_scene', 'obs_marker_text_source'].each { key ->
+    def value = settings.getProperty(key, '').trim()
+    if (!value.isEmpty()) {
+      runSettings[key] = value
+    }
+  }
+
+  return [
+      runSettings: runSettings,
+      password: settings.getProperty('obs_websocket_password', '').trim()]
+}
+
+registerClientRun('clientSmokeTest', '', developmentWindow,
+    "Starts the ${project.name} client with the add-on, runs the add-on client tests against it" +
+        ' and stops it again.')
+
+tasks.named('startClientSmokeTest') {
+  doFirst {
+    removeObsRunSettings()
+    writeObsRunSettings([obs_websocket_url: unreachableObsUrl])
+  }
+}
+
+tasks.named('clientSmokeTest') {
+  systemProperty 'clientruntime.obs', 'unreachable'
+}
+
+tasks.named('stopClientSmokeTest') {
+  doLast {
+    removeObsRunSettings()
+  }
+}
+
+registerClientRun('clientCameraTest', 'input', developmentWindow,
+    "Starts the ${project.name} client with the add-on, lets it create a world that changes" +
+        ' nothing on its own, moves the view away from the player and back and stops it again.')
+
+tasks.named('startClientCameraTest') {
+  doFirst {
+    removeObsRunSettings()
+  }
+}
+
+registerClientRun('clientObsTest', '', developmentWindow,
+    "Starts the ${project.name} client with the add-on, records through the OBS set up in" +
+        ' ~/.client_runtime_interface_toolkit/obs-client-test.properties and stops it again.')
+
+tasks.named('startClientObsTest') {
+  doFirst {
+    removeObsRunSettings()
+    def obsTestSettings = readObsTestSettings()
+    def runSettings = obsTestSettings.runSettings
+    if (!obsTestSettings.password.isEmpty()) {
+      project.clientRunSecrets << obsTestSettings.password
+      def passwordFile = new File(project.clientToolkitConfigDirectory, obsPasswordFileName)
+      passwordFile.parentFile.mkdirs()
+      passwordFile.text = obsTestSettings.password
+      runSettings.obs_websocket_password_file = obsPasswordFileName
+    }
+    writeObsRunSettings(runSettings)
+  }
+}
+
+tasks.named('clientObsTest') {
+  systemProperty 'clientruntime.obs', 'reachable'
+}
+
+tasks.named('stopClientObsTest') {
+  doLast {
+    removeObsRunSettings()
+  }
+}

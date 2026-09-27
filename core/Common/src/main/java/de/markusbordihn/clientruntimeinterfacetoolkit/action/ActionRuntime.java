@@ -45,6 +45,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputRouter;
@@ -132,7 +133,34 @@ public final class ActionRuntime {
     return GuiClickAction.NO_EXPECTED_SCREEN;
   }
 
+  private static Optional<ConditionOutcome> missedScreen(ClientAction action, GuiSnapshot gui) {
+    if (!(action instanceof GuiAction guiAction)
+        || guiAction.requiredScreen().isEmpty()
+        || gui == null) {
+      return Optional.empty();
+    }
+
+    StateCondition.ScreenIs requirement = new StateCondition.ScreenIs(guiAction.requiredScreen());
+    if (requirement.matches(gui.screen())) {
+      return Optional.empty();
+    }
+
+    return Optional.of(screenOutcome(requirement, gui.screen()));
+  }
+
+  private static ConditionOutcome screenOutcome(
+      StateCondition.ScreenIs condition, ScreenSnapshot observed) {
+    return new ConditionOutcome(
+        WaitConditionField.SCREEN.wireName(),
+        condition.id(),
+        StateCondition.ScreenIs.describe(observed),
+        false);
+  }
+
   private static CommandResult result(ExecutedAction executed, RuntimeSnapshot published) {
+    if (executed.missedScreen() != null) {
+      return screenMissed(published, executed.missedScreen());
+    }
     if (executed.expectedScreen().isEmpty()) {
       return CommandResult.ok(response(executed, published));
     }
@@ -142,16 +170,12 @@ public final class ActionRuntime {
       return CommandResult.ok(response(executed, published));
     }
 
+    return screenMissed(published, screenOutcome(expectation, published.screen()));
+  }
+
+  private static CommandResult screenMissed(RuntimeSnapshot published, ConditionOutcome outcome) {
     return CommandResult.failed(
-        AssertionResponses.failed(
-            published.sequence(),
-            true,
-            List.of(
-                new ConditionOutcome(
-                    WaitConditionField.SCREEN.wireName(),
-                    expectation.id(),
-                    StateCondition.ScreenIs.describe(published.screen()),
-                    false))));
+        AssertionResponses.failed(published.sequence(), true, List.of(outcome)));
   }
 
   private static JsonObject response(ExecutedAction executed, RuntimeSnapshot published) {
@@ -294,6 +318,14 @@ public final class ActionRuntime {
     }
     KeyBindingResolution keyBinding = this.resolveKeyBinding(pending.action());
     ClientAction action = withResolvedKeyCode(pending.action(), keyBinding);
+    GuiSnapshot gui = this.inspectedGui(action);
+    Optional<ConditionOutcome> missedScreen = missedScreen(action, gui);
+    if (missedScreen.isPresent()) {
+      this.awaitingPublication.add(
+          ExecutedAction.missed(pending, this.toolkitTick, missedScreen.get()));
+      return;
+    }
+
     InputPlan plan =
         InputRouter.route(
             action,
@@ -301,7 +333,7 @@ public final class ActionRuntime {
                 environment,
                 this.virtualCursor.resolve(environment),
                 this.heldInputs.heldKeys(),
-                this.inspectedGui(action)));
+                gui));
     if (plan.isRefused()) {
       pending.fail(plan.refusal());
       return;
@@ -329,6 +361,7 @@ public final class ActionRuntime {
             resolvedKeyName(action),
             keyBinding == null ? List.of() : keyBinding.sharedWith(),
             expectedScreen(action),
+            null,
             plan.aim(),
             pending.future()));
   }
@@ -390,6 +423,25 @@ public final class ActionRuntime {
       String resolvedKeyName,
       List<String> keySharedWith,
       String expectedScreen,
+      ConditionOutcome missedScreen,
       CameraAim aim,
-      CompletableFuture<CommandResult> future) {}
+      CompletableFuture<CommandResult> future) {
+
+    // Answered with the next publication like expectScreen, so both failures carry its sequence.
+    static ExecutedAction missed(
+        PendingAction pending, long toolkitTick, ConditionOutcome missedScreen) {
+      return new ExecutedAction(
+          pending.actionId(),
+          null,
+          toolkitTick,
+          true,
+          null,
+          null,
+          List.of(),
+          GuiClickAction.NO_EXPECTED_SCREEN,
+          missedScreen,
+          null,
+          pending.future());
+    }
+  }
 }

@@ -22,12 +22,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import java.util.Objects;
 
-public record GuiHoverAction(WidgetTarget target, int waitTicks) implements GuiAction {
+public record GuiHoverAction(WidgetTarget target, int waitTicks, String requiredScreen)
+    implements GuiAction {
 
   public static final String COMMAND = "gui.hover";
 
   public GuiHoverAction {
     Objects.requireNonNull(target, "target");
+    Objects.requireNonNull(requiredScreen, "requiredScreen");
   }
 
   @Override

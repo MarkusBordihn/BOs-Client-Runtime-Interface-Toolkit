@@ -26,10 +26,15 @@ public sealed interface GuiAction extends ClientAction
 
   int MAX_WAIT_TICKS = 40;
   int DEFAULT_WAIT_TICKS = 2;
+  String ANY_SCREEN = "";
 
   WidgetTarget target();
 
   int waitTicks();
+
+  default String requiredScreen() {
+    return ANY_SCREEN;
+  }
 
   @Override
   default boolean batchable() {

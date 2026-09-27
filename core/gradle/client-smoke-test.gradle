@@ -2,18 +2,22 @@ import groovy.json.JsonSlurper
 
 evaluationDependsOn(':Common')
 
-ext.clientSessionFile =
-    new File(clientSmokeTestRunDirectory, "config/${project.mod_id}/session.json")
-ext.clientToolkitPropertiesFile =
-    new File(clientSmokeTestRunDirectory, "config/${project.mod_id}/toolkit.properties")
-ext.clientEvidenceDirectory =
-    new File(clientSmokeTestRunDirectory, "config/${project.mod_id}/evidence")
+// An add-on build applies these scripts too, and its client still runs the toolkit's session.
+ext.toolkitModId = project.findProperty('core_mod_id') ?: project.mod_id
+ext.toolkitModName = project.findProperty('core_mod_name') ?: project.mod_name
+ext.clientToolkitConfigDirectory =
+    new File(clientSmokeTestRunDirectory, "config/${project.toolkitModId}")
+ext.clientSessionFile = new File(clientToolkitConfigDirectory, 'session.json')
+ext.clientToolkitPropertiesFile = new File(clientToolkitConfigDirectory, 'toolkit.properties')
+ext.clientEvidenceDirectory = new File(clientToolkitConfigDirectory, 'evidence')
 ext.clientOptionsFile = new File(clientSmokeTestRunDirectory, 'options.txt')
 ext.clientGameLogFile = new File(clientSmokeTestRunDirectory, 'logs/latest.log')
 
-apply from: rootProject.file('gradle/client-process.gradle')
-apply from: rootProject.file('gradle/client-run-directory.gradle')
-apply from: rootProject.file('gradle/client-log-checks.gradle')
+ext.clientRunSecrets = []
+
+apply from: new File(buildscript.sourceFile.parentFile, 'client-process.gradle')
+apply from: new File(buildscript.sourceFile.parentFile, 'client-run-directory.gradle')
+apply from: new File(buildscript.sourceFile.parentFile, 'client-log-checks.gradle')
 
 def startupTimeoutSeconds = 300
 def shutdownTimeoutSeconds = 60
@@ -164,7 +168,7 @@ def registerClientRun = {
       }
 
       rootProject.finishRunArtifacts(runName, [
-          secret: project.findProperty('clientSmokeTestSecret'),
+          secrets: [project.findProperty('clientSmokeTestSecret')] + project.clientRunSecrets,
           status: status,
           facts: [
               port: project.findProperty('clientSmokeTestPort'),
@@ -215,6 +219,12 @@ def registerClientRun = {
           new File(artifactDirectory, 'golden').absolutePath
     }
   }
+}
+
+ext.registerClientRun = registerClientRun
+
+if (project.toolkitModId != project.mod_id) {
+  return
 }
 
 // Only the smoke test asserts a capture above the 1 MiB frame limit, which needs a large window.

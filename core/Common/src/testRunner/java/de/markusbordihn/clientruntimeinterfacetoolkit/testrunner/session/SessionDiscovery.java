@@ -26,9 +26,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.LongPredicate;
+import java.util.function.Predicate;
 
 public final class SessionDiscovery {
 
@@ -37,17 +39,21 @@ public final class SessionDiscovery {
 
   private static final Duration POLL_INTERVAL = Duration.ofMillis(250);
 
+  // Linux derives a process start from the boot time, which it only knows in whole seconds.
+  private static final Duration PROCESS_START_TOLERANCE = Duration.ofSeconds(5);
+
   private final Path toolkitDirectory;
-  private final LongPredicate processAlive;
+  private final Predicate<SessionFile> announcingProcessAlive;
 
   public SessionDiscovery(Path toolkitDirectory) {
-    this(toolkitDirectory, SessionDiscovery::isProcessAlive);
+    this(toolkitDirectory, SessionDiscovery::isAnnouncingProcessAlive);
   }
 
-  public SessionDiscovery(Path toolkitDirectory, LongPredicate processAlive) {
+  public SessionDiscovery(Path toolkitDirectory, Predicate<SessionFile> announcingProcessAlive) {
     this.toolkitDirectory =
         Objects.requireNonNull(toolkitDirectory, "toolkitDirectory").toAbsolutePath().normalize();
-    this.processAlive = Objects.requireNonNull(processAlive, "processAlive");
+    this.announcingProcessAlive =
+        Objects.requireNonNull(announcingProcessAlive, "announcingProcessAlive");
   }
 
   public static SessionDiscovery ofGameDirectory(Path gameDirectory) {
@@ -63,8 +69,31 @@ public final class SessionDiscovery {
     return Optional.of(new SessionDiscovery(Path.of(configuredPath).toAbsolutePath().getParent()));
   }
 
-  private static boolean isProcessAlive(long processId) {
-    return ProcessHandle.of(processId).filter(ProcessHandle::isAlive).isPresent();
+  private static boolean isAnnouncingProcessAlive(SessionFile session) {
+    return ProcessHandle.of(session.processId())
+        .filter(ProcessHandle::isAlive)
+        .filter(
+            handle ->
+                handle
+                    .info()
+                    .startInstant()
+                    .map(processStart -> startedBeforeAnnouncing(processStart, session.startedAt()))
+                    .orElse(true))
+        .isPresent();
+  }
+
+  // A client that died without removing session.json leaves its pid free for any later process;
+  // the client itself started before it announced the session.
+  static boolean startedBeforeAnnouncing(Instant processStart, String startedAt) {
+    if (startedAt == null) {
+      return true;
+    }
+
+    try {
+      return !processStart.isAfter(Instant.parse(startedAt).plus(PROCESS_START_TOLERANCE));
+    } catch (DateTimeParseException e) {
+      return true;
+    }
   }
 
   public Path toolkitDirectory() {
@@ -90,7 +119,7 @@ public final class SessionDiscovery {
   }
 
   public boolean isStale(SessionFile session) {
-    if (!this.processAlive.test(session.processId())) {
+    if (!this.announcingProcessAlive.test(session)) {
       return true;
     }
 

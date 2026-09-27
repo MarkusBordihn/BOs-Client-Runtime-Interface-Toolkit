@@ -112,6 +112,12 @@ public final class CooperationConfigLoader extends ConfigLoader<CooperationConfi
           CooperationConfigKey.COOPERATION_ENABLED,
           CooperationConfigKey.COOPERATION_ALLOWED_PLAYERS);
     }
+    if (config.enabled() && config.allowOfflineMode()) {
+      log.warn(
+          "{}=true: on an offline server anyone joining under a listed name or its offline UUID is"
+              + " granted cooperation, keep it only behind a proxy that authenticates players.",
+          CooperationConfigKey.COOPERATION_ALLOW_OFFLINE_MODE);
+    }
     if (config.worldSetup() && !config.enabled()) {
       return new CooperationConfig(
           config.enabled(),

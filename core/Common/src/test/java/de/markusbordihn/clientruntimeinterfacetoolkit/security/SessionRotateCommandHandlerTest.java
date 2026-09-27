@@ -20,8 +20,12 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -55,6 +59,20 @@ class SessionRotateCommandHandlerTest {
     this.rotate();
 
     Assertions.assertFalse(this.secretService.matches("first"));
+  }
+
+  @Test
+  @DisplayName("A granted browser page is refused and never sees a secret")
+  void aGrantedBrowserPageIsRefused() {
+    CommandContext context = CommandFixtures.context();
+    context.session().markAuthenticated(SessionAccessScope.OBSERVING);
+
+    CommandResult.Failed result =
+        Assertions.assertInstanceOf(
+            CommandResult.Failed.class, this.handler.handle(context, new JsonObject()));
+
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, result.error().code());
+    Assertions.assertTrue(this.secretService.matches("first"));
   }
 
   @Test

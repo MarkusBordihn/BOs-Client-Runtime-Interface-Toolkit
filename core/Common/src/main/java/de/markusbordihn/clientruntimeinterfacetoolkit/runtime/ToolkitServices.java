@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
+import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionRuntime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
@@ -46,7 +47,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.SnapshotDiffer;
-import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionHost;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
@@ -54,8 +54,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.HttpEndpointHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileService;
@@ -104,7 +107,17 @@ public record ToolkitServices(
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
     return create(
-        config, frameSource, null, null, toolkitConfig -> null, null, null, null, List.of());
+        config,
+        frameSource,
+        null,
+        null,
+        toolkitConfig -> null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        List.of());
   }
 
   public static ToolkitServices create(
@@ -115,6 +128,8 @@ public record ToolkitServices(
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
       ClientShutdown clientShutdown,
+      WorldCreator worldCreator,
+      WorldLeaver worldLeaver,
       RenderProfileController renderProfileController,
       List<ToolkitExtension> extensions) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
@@ -134,14 +149,11 @@ public record ToolkitServices(
             capabilityRegistry,
             config.serverCooperation().accepted(),
             grantState ->
-                eventDispatcher.publish(
-                    List.of(
-                        new ToolkitEvent(
-                            EventName.COOPERATION_GRANT_CHANGED,
-                            runtimeStateService.latest().sequence(),
-                            runtimeStateService.latest().gameTick(),
-                            CoopResponses.grantState(grantState),
-                            false))));
+                publishNow(
+                    eventDispatcher,
+                    runtimeStateService,
+                    EventName.COOPERATION_GRANT_CHANGED,
+                    CoopResponses.grantState(grantState)));
     BooleanSupplier coopControlGranted = coopClientSession::controlGranted;
     StatusService statusHandler =
         new StatusService(
@@ -164,7 +176,8 @@ public record ToolkitServices(
 
     ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
     ExtensionHost extensionHost =
-        new ExtensionHost(extensions, new ExtensionContext(config, clientTaskExecutor));
+        new ExtensionHost(
+            extensions, config, clientTaskExecutor, ConfigLoader.configDirectory());
     extensionHost.warnAboutUnclaimedSettings(config);
     ScreenshotService screenshotService =
         new ScreenshotService(
@@ -191,7 +204,14 @@ public record ToolkitServices(
         new RunService(
             config, runtimeStateService, evidenceWriter, screenshotSource, extensionHost);
     RecordingRegistry recordingRegistry =
-        new RecordingRegistry(new ScreenshotOnlyProvider(screenshotSource, evidenceWriter));
+        new RecordingRegistry(
+            new ScreenshotOnlyProvider(screenshotSource, evidenceWriter),
+            status ->
+                publishNow(
+                    eventDispatcher,
+                    runtimeStateService,
+                    EventName.RECORDING_STATE_CHANGED,
+                    RecordingResponses.stateChanged(status)));
     extensionHost.installRecordingProviders(recordingRegistry);
 
     AccessPolicy accessPolicy = new AccessPolicy(capabilityRegistry);
@@ -243,6 +263,8 @@ public record ToolkitServices(
           renderProfileService,
           clientTaskExecutor,
           clientShutdown,
+          worldCreator,
+          worldLeaver,
           runtimeStateService,
           gameCommandSender,
           coopControlGranted);
@@ -263,6 +285,7 @@ public record ToolkitServices(
           eventDispatcher,
           actionRuntime);
     }
+    extensionHost.connect(commandDispatcher, runService::addNote);
     extensionHost.installCommands(commandDispatcher, capabilityRegistry);
 
     return new ToolkitServices(
@@ -288,6 +311,16 @@ public record ToolkitServices(
         recordingRegistry,
         coopClientSession,
         extensionHost);
+  }
+
+  private static void publishNow(
+      EventDispatcher eventDispatcher,
+      RuntimeStateService runtimeStateService,
+      EventName name,
+      JsonObject data) {
+    RuntimeSnapshot latest = runtimeStateService.latest();
+    eventDispatcher.publish(
+        List.of(new ToolkitEvent(name, latest.sequence(), latest.gameTick(), data, false)));
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
@@ -351,6 +384,7 @@ public record ToolkitServices(
     this.waitService.sessionClosed(sessionId);
     this.recordingRegistry.sessionClosed(sessionId);
     this.runService.sessionClosed(sessionId);
+    this.extensionHost.sessionClosed(sessionId);
   }
 
   public void drainClientTick() {
@@ -362,6 +396,14 @@ public record ToolkitServices(
     this.extensionHost.runClientTickHooks();
   }
 
+  public void renderFrameStarting(float partialTick) {
+    this.extensionHost.runRenderFrameHooks(partialTick);
+  }
+
+  public void renderFrameEnded() {
+    this.extensionHost.runRenderFrameEndHooks();
+  }
+
   public void drainRenderFrame() {
     this.clientTaskExecutor.drain(ThreadAffinity.RENDER_FRAME);
   }
@@ -371,6 +413,7 @@ public record ToolkitServices(
   }
 
   public void stop() {
+    this.extensionHost.toolkitStopping();
     this.actionRuntime.ifPresent(ActionRuntime::stop);
     this.renderProfileService.stop();
     this.waitService.stop();

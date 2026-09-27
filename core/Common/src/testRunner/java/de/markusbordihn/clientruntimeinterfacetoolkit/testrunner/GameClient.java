@@ -77,11 +77,13 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_TARGET = "target";
   private static final String PARAM_TIMEOUT_MILLIS = "timeoutMillis";
   private static final String PARAM_EXPECT_SCREEN = "expectScreen";
+  private static final String PARAM_ON_SCREEN = "onScreen";
   private static final String PARAM_EVENTS = "events";
   private static final String PARAM_TEXT = "text";
   private static final String RESULT_WIDGETS = "widgets";
   private static final String RESULT_SLOTS = "slots";
   private static final String RESULT_SCREEN = "screen";
+  private static final String RESULT_SCREEN_OPEN = "open";
   private static final String RESULT_SATISFIED = "satisfied";
   private static final Duration LOCATOR_POLL_INTERVAL = Duration.ofMillis(100);
   private static final Duration RATE_LIMIT_BACKOFF = Duration.ofMillis(100);
@@ -137,6 +139,10 @@ public class GameClient implements AutoCloseable {
     return new GameClientBuilder(false);
   }
 
+  public static Optional<GameClientBuilder> launchFromSystemProperties() {
+    return GameClientBuilder.fromSystemProperties();
+  }
+
   private static <T> T requireConnected(T part) {
     if (part == null) {
       throw new IllegalStateException(NOT_CONNECTED);
@@ -164,6 +170,18 @@ public class GameClient implements AutoCloseable {
     }
 
     this.builder.startInto(this);
+  }
+
+  void openSessionOf(GameClient owner) {
+    if (this.connection != null) {
+      throw new IllegalStateException("The client is already connected.");
+    }
+
+    this.connect(
+        owner.session(),
+        owner.discovery(),
+        RuntimeConnection.open(owner.session(), this.requestTimeout),
+        null);
   }
 
   void connect(
@@ -354,18 +372,26 @@ public class GameClient implements AutoCloseable {
     return this.selectFrom(this.guiState(), locator);
   }
 
+  public List<JsonValue> findWidgets(By locator) {
+    return this.widgets().stream().filter(locator::matches).toList();
+  }
+
   public JsonValue widget(By locator) {
     return this.widget(locator, this.waitTimeout);
   }
 
   public JsonValue widget(By locator, Duration timeout) {
+    return this.locate(locator, timeout).widget();
+  }
+
+  private LocatedWidget locate(By locator, Duration timeout) {
     long deadline = System.nanoTime() + timeout.toNanos();
     JsonValue gui = JsonValue.EMPTY;
     do {
       gui = this.guiState();
       Optional<JsonValue> widget = this.selectFrom(gui, locator);
       if (widget.isPresent()) {
-        return widget.orElseThrow();
+        return new LocatedWidget(gui, widget.get());
       }
 
       this.sleep(LOCATOR_POLL_INTERVAL);
@@ -517,17 +543,43 @@ public class GameClient implements AutoCloseable {
         .or(() -> locator.selectFrom(gui.list(RESULT_SLOTS)));
   }
 
-  private Parameters targetOf(By locator) {
-    return Parameters.of().with(PARAM_TARGET, this.resolve(locator));
+  private List<JsonValue> matchesOf(JsonValue gui, By locator) {
+    List<JsonValue> widgets = gui.list(RESULT_WIDGETS).stream().filter(locator::matches).toList();
+    if (!widgets.isEmpty()) {
+      return widgets;
+    }
+
+    return gui.list(RESULT_SLOTS).stream().filter(locator::matches).toList();
   }
 
-  private Parameters resolve(By locator) {
-    JsonValue widget = this.widget(locator);
+  private Parameters targetOf(By locator) {
+    LocatedWidget located = this.locate(locator, this.waitTimeout);
+    JsonValue screen = located.gui().find(RESULT_SCREEN).orElse(JsonValue.EMPTY);
+    if (!locator.acceptsSeveralMatches()) {
+      List<JsonValue> matches = this.matchesOf(located.gui(), locator);
+      if (matches.size() > 1) {
+        throw new AmbiguousWidgetException(locator, screen, matches);
+      }
+    }
 
+    Parameters parameters =
+        Parameters.of().with(PARAM_TARGET, resolve(locator, located.widget()));
+    boolean screenOpen = screen.find(RESULT_SCREEN_OPEN).map(JsonValue::asBoolean).orElse(false);
+    if (!screenOpen) {
+      return parameters;
+    }
+
+    return screen
+        .optionalString(By.FIELD_ID)
+        .map(screenId -> parameters.with(PARAM_ON_SCREEN, screenId))
+        .orElse(parameters);
+  }
+
+  private static Parameters resolve(By locator, JsonValue widget) {
     return widget
         .optionalString(By.FIELD_ID)
         .map(id -> Parameters.of(By.FIELD_ID, id))
-        .orElseGet(locator::asTarget);
+        .orElseGet(() -> locator.targetOf(widget));
   }
 
   private AssertStateResult assertState(String mode, Until... conditions) {
@@ -615,4 +667,6 @@ public class GameClient implements AutoCloseable {
       throw new IllegalStateException("Interrupted while waiting for the client.", e);
     }
   }
+
+  private record LocatedWidget(JsonValue gui, JsonValue widget) {}
 }

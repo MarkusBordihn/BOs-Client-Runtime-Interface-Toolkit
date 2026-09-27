@@ -1,28 +1,28 @@
 # 🧪 Client Runtime Interface Toolkit (1.20.1)
 
-[![Client Runtime Interface Toolkit Versions](http://cf.way2muchnoise.eu/versions/Minecraft_CURSEFORGE_PROJECT_ID_all.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
+[![Client Runtime Interface Toolkit Versions](http://cf.way2muchnoise.eu/versions/Minecraft_1715018_all.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
 
-[![Download on CurseForge](http://cf.way2muchnoise.eu/title/CURSEFORGE_PROJECT_ID.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
-[![CurseForge Downloads](http://cf.way2muchnoise.eu/full_CURSEFORGE_PROJECT_ID_downloads.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
+[![Download on CurseForge](http://cf.way2muchnoise.eu/title/1715018.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
+[![CurseForge Downloads](http://cf.way2muchnoise.eu/full_1715018_downloads.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
 
-[![Download on Modrinth](https://img.shields.io/badge/dynamic/json?labelColor=black&color=grey&label=&query=title&url=https://api.modrinth.com/v2/project/MODRINTH_PROJECT_ID&style=flat&logo=modrinth)](https://modrinth.com/mod/client-runtime-interface-toolkit)
-[![Modrinth Downloads](https://img.shields.io/badge/dynamic/json?labelColor=black&color=grey&label=&suffix=%20downloads&query=downloads&url=https://api.modrinth.com/v2/project/MODRINTH_PROJECT_ID&style=flat&logo=modrinth)](https://modrinth.com/mod/client-runtime-interface-toolkit)
+[![Download on Modrinth](https://img.shields.io/badge/dynamic/json?labelColor=black&color=grey&label=&query=title&url=https://api.modrinth.com/v2/project/iTsy2zuT&style=flat&logo=modrinth)](https://modrinth.com/mod/client-runtime-interface-toolkit)
+[![Modrinth Downloads](https://img.shields.io/badge/dynamic/json?labelColor=black&color=grey&label=&suffix=%20downloads&query=downloads&url=https://api.modrinth.com/v2/project/iTsy2zuT&style=flat&logo=modrinth)](https://modrinth.com/mod/client-runtime-interface-toolkit)
 
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue_%2F_Bug_%2F_Crash_%2F_Feature_Request-!?labelColor=black&color=grey&style=flat&logo=github)][issues]
 [![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-!?labelColor=black&style=flat&logo=ko-fi)][ko-fi]
 
-**Client Runtime Interface Toolkit** is a **testing tool** for Minecraft. It lets a test, a script
-or an AI workflow drive a real Minecraft client and check what happens: open screens, click
-buttons, press keys, place blocks, take screenshots and compare the client's state with what was
-expected.
+**Client Runtime Interface Toolkit** is a **client-side test kit** for Minecraft. Automated tests
+drive a real Minecraft client and check what happens: open screens, click buttons, press keys,
+place blocks, take screenshots and compare the client's state with what was expected.
 
-Some things can only be tested in a real client: a GUI, a key binding, a client-server round trip,
-what a player actually sees after placing a block. Game tests run on the server and cannot see any
-of that. This toolkit closes that gap.
+Some things can only be tested in a real client: clicking through a menu, using an item and
+checking that it is displayed correctly, a key binding, a client-server round trip, or a UI
+workflow that combines several of these. Unit tests and game tests run without a client and cannot
+see any of that. This toolkit closes that gap for mod developers.
 
 ⚠️ **This is not a cheat or bot mod** ⚠️
 
-The toolkit is built for **client tests**: of mods, modpacks, UIs, workflows, tools and AI agents.
+The toolkit is built for **automated client tests** of mods, modpacks, UIs and tools.
 It is **not** meant for automated farming, AFK bots or gaining an advantage on other people's
 servers, and its defaults are chosen to make that hard:
 
@@ -106,8 +106,8 @@ The overlay names the key, so it is always clear how to get out.
 | Server with the toolkit, you granted | ✅ allowed                               | ✅ only with `cooperation_world_setup`                |
 | Any other multiplayer server         | ❌ refused                               | ❌ not available                                      |
 
-Typing into the chat screen by synthetic input is refused on every multiplayer server, granted or
-not. The only way around the input rule is `allow_multiplayer_control=true` on your own client,
+Typing into chat, signs, books and command blocks by synthetic input is refused on every
+multiplayer server, granted or not. The only way around the input rule is `allow_multiplayer_control=true` on your own client,
 which is off by default and logged as a warning on every start.
 
 A multiplayer server only cooperates when **the toolkit is installed on the server** and the
@@ -115,10 +115,12 @@ operator enables it in `config/client_runtime_interface_toolkit/cooperation.prop
 
 - `cooperation_enabled`: turns cooperation on. Off by default.
 - `cooperation_allowed_players`: the player names or UUIDs that may be granted control.
-- `cooperation_world_setup`: a second opt-in for teleport, give and time changes.
+- `cooperation_world_setup`: a second opt-in for teleport, give and time changes. Teleports stay
+  inside the world border, and operator-only or unbreakable items go only to operators and the
+  host.
 - `cooperation_allow_offline_mode`: a server without authentication (`online-mode=false`) is
-  refused, because a player name proves nothing there. A local test server has to opt in
-  explicitly.
+  refused, because neither a player name nor an offline UUID proves anything there. A local test
+  server or a backend behind an authenticating proxy has to opt in explicitly.
 
 Every grant is checked by the server, bound to a random grant id, rate-limited and can be revoked.
 A player who does not want any of this sets `server_cooperation=reject` on the client, and every
@@ -145,8 +147,8 @@ Every file lives in `config/client_runtime_interface_toolkit/`. The most importa
 | Profile    | Use case                                                                 |
 |------------|--------------------------------------------------------------------------|
 | `attended` | Someone sits in front of the client; a click takes control back          |
-| `test`     | Unattended test runs; the toolkit never grabs the mouse                  |
-| `movie`    | Like `test`, for runs that are meant to be watched                       |
+| `test`     | Unattended test runs; never grabs the mouse, volume at 10 %, no music    |
+| `movie`    | Like `test`, for runs that are meant to be watched, at full volume       |
 | `observer` | Reading only; the client behaves like vanilla                            |
 | `custom`   | Every option is taken from the file                                      |
 

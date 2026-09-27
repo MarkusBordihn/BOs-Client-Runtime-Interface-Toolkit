@@ -28,10 +28,10 @@ import java.util.Locale;
 import java.util.Map;
 
 public enum RuntimeProfile implements WireNamed {
-  ATTENDED(MouseGrabPolicy.ATTENDED, true, ControlOverlayMode.HINT),
-  TEST(MouseGrabPolicy.NEVER, true, ControlOverlayMode.INTRO),
-  MOVIE(MouseGrabPolicy.NEVER, true, ControlOverlayMode.INTRO),
-  OBSERVER(MouseGrabPolicy.VANILLA, false, ControlOverlayMode.OFF),
+  ATTENDED(MouseGrabPolicy.ATTENDED, true, ControlOverlayMode.HINT, 100, false, false),
+  TEST(MouseGrabPolicy.NEVER, true, ControlOverlayMode.INTRO, 10, true, true),
+  MOVIE(MouseGrabPolicy.NEVER, true, ControlOverlayMode.INTRO, 100, true, false),
+  OBSERVER(MouseGrabPolicy.VANILLA, false, ControlOverlayMode.OFF, 100, false, false),
   CUSTOM;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
@@ -44,11 +44,17 @@ public enum RuntimeProfile implements WireNamed {
   RuntimeProfile(
       MouseGrabPolicy mouseGrabPolicy,
       boolean disablePauseOnLostFocus,
-      ControlOverlayMode controlOverlay) {
+      ControlOverlayMode controlOverlay,
+      int masterVolumeLimitPercent,
+      boolean muteMusic,
+      boolean skipFirstLaunchHints) {
     Map<ConfigKey, String> values = new EnumMap<>(ConfigKey.class);
     values.put(ConfigKey.MOUSE_GRAB_POLICY, mouseGrabPolicy.wireName());
     values.put(ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS, Boolean.toString(disablePauseOnLostFocus));
     values.put(ConfigKey.CONTROL_OVERLAY, controlOverlay.wireName());
+    values.put(ConfigKey.MASTER_VOLUME_LIMIT_PERCENT, Integer.toString(masterVolumeLimitPercent));
+    values.put(ConfigKey.MUTE_MUSIC, Boolean.toString(muteMusic));
+    values.put(ConfigKey.SKIP_FIRST_LAUNCH_HINTS, Boolean.toString(skipFirstLaunchHints));
     this.pinnedValues = Collections.unmodifiableMap(values);
   }
 

@@ -20,16 +20,20 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -41,15 +45,24 @@ public final class RecordingRegistry {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final Map<String, RecordingProvider> providers = new ConcurrentSkipListMap<>();
+  private final Map<String, RecordingState> announcedStates = new ConcurrentHashMap<>();
   private final String builtInProviderId;
+  private final Consumer<RecordingStatus> stateChanged;
 
   private volatile RecordingProvider activeProvider;
   private volatile String selectedProviderId;
   private volatile String ownerSessionId;
 
   public RecordingRegistry(RecordingProvider builtInProvider) {
+    this(builtInProvider, status -> {});
+  }
+
+  public RecordingRegistry(
+      RecordingProvider builtInProvider, Consumer<RecordingStatus> stateChanged) {
     this.builtInProviderId = builtInProvider.id();
+    this.stateChanged = Objects.requireNonNull(stateChanged, "stateChanged");
     this.providers.put(this.builtInProviderId, builtInProvider);
+    this.listenTo(builtInProvider);
   }
 
   public void register(RecordingProvider provider) {
@@ -64,7 +77,45 @@ public final class RecordingRegistry {
           "Ignored recording provider {} of {}, the id is already taken.",
           providerId,
           provider.getClass().getName());
+      return;
     }
+
+    this.listenTo(provider);
+  }
+
+  private void listenTo(RecordingProvider provider) {
+    try {
+      provider.setStatusListener(status -> this.reported(provider, status));
+    } catch (RuntimeException e) {
+      log.warn("Recording provider {} refused its status listener.", provider.id(), e);
+    }
+  }
+
+  private void reported(RecordingProvider provider, RecordingStatus status) {
+    if (status == null || this.providers.get(provider.id()) != provider) {
+      return;
+    }
+
+    if (status.state() != RecordingState.ACTIVE && this.activeProvider == provider) {
+      log.warn(
+          "Recording provider {} stopped without a request: {}", provider.id(), status.detail());
+      this.activeProvider = null;
+      this.ownerSessionId = null;
+    }
+    this.announce(provider, status);
+  }
+
+  private RecordingStatus announce(RecordingProvider provider, RecordingStatus status) {
+    if (this.announcedStates.put(provider.id(), status.state()) == status.state()) {
+      return status;
+    }
+
+    try {
+      this.stateChanged.accept(status);
+    } catch (RuntimeException e) {
+      log.warn("Could not announce the state of recording provider {}.", provider.id(), e);
+    }
+    return status;
   }
 
   public Collection<String> providerIds() {
@@ -200,10 +251,11 @@ public final class RecordingRegistry {
     try {
       answer = call.apply(provider);
     } catch (RuntimeException e) {
-      return CompletableFuture.completedFuture(this.remove(provider, e));
+      return CompletableFuture.completedFuture(this.announce(provider, this.remove(provider, e)));
     }
     if (answer == null) {
-      return CompletableFuture.completedFuture(RecordingStatus.idle(provider.id()));
+      return CompletableFuture.completedFuture(
+          this.announce(provider, RecordingStatus.idle(provider.id())));
     }
 
     return answer
@@ -216,7 +268,8 @@ public final class RecordingRegistry {
               }
 
               return status == null ? RecordingStatus.idle(provider.id()) : status;
-            });
+            })
+        .thenApply(status -> this.announce(provider, status));
   }
 
   private RecordingStatus failed(RecordingProvider provider, Throwable throwable) {

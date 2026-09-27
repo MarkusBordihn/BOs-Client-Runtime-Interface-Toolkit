@@ -30,6 +30,7 @@ public record GuiClickAction(
     MouseButton button,
     List<KeyModifier> modifiers,
     int waitTicks,
+    String requiredScreen,
     String expectedScreen)
     implements GuiAction {
 
@@ -39,6 +40,7 @@ public record GuiClickAction(
   public GuiClickAction {
     Objects.requireNonNull(target, "target");
     Objects.requireNonNull(button, "button");
+    Objects.requireNonNull(requiredScreen, "requiredScreen");
     Objects.requireNonNull(expectedScreen, "expectedScreen");
     modifiers = List.copyOf(modifiers);
   }

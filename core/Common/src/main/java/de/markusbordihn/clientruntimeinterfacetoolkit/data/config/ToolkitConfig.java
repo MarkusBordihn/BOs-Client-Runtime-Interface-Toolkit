@@ -42,6 +42,7 @@ public final class ToolkitConfig {
   public static final int WINDOW_SIZE_UNCHANGED = 0;
   public static final int GUI_SCALE_UNCHANGED = -1;
   public static final int GUI_SCALE_AUTOMATIC = 0;
+  public static final int MAXIMUM_VOLUME_PERCENT = 100;
 
   public static final List<String> DEFAULT_COMMAND_BLOCKLIST =
       List.of(
@@ -91,6 +92,9 @@ public final class ToolkitConfig {
     values.put(ConfigKey.SERVER_COOPERATION, ServerCooperation.ACCEPT.wireName());
     values.put(ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.ATTENDED.wireName());
     values.put(ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.HINT.wireName());
+    values.put(ConfigKey.MASTER_VOLUME_LIMIT_PERCENT, Integer.toString(MAXIMUM_VOLUME_PERCENT));
+    values.put(ConfigKey.MUTE_MUSIC, "false");
+    values.put(ConfigKey.SKIP_FIRST_LAUNCH_HINTS, "false");
     values.put(ConfigKey.WINDOW_WIDTH, Integer.toString(WINDOW_SIZE_UNCHANGED));
     values.put(ConfigKey.WINDOW_HEIGHT, Integer.toString(WINDOW_SIZE_UNCHANGED));
     values.put(ConfigKey.GUI_SCALE, Integer.toString(GUI_SCALE_UNCHANGED));
@@ -187,6 +191,18 @@ public final class ToolkitConfig {
 
   public ControlOverlayMode controlOverlay() {
     return this.enumValue(ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.class);
+  }
+
+  public int masterVolumeLimitPercent() {
+    return this.intValue(ConfigKey.MASTER_VOLUME_LIMIT_PERCENT);
+  }
+
+  public boolean muteMusic() {
+    return Boolean.parseBoolean(this.value(ConfigKey.MUTE_MUSIC));
+  }
+
+  public boolean skipFirstLaunchHints() {
+    return Boolean.parseBoolean(this.value(ConfigKey.SKIP_FIRST_LAUNCH_HINTS));
   }
 
   public int windowWidth() {

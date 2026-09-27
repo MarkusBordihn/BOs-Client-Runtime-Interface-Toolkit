@@ -43,6 +43,7 @@ public final class Api {
   private final StateApi state;
   private final StatusApi status;
   private final WaitApi waits;
+  private final WorldApi world;
 
   public Api(GameClient gameClient) {
     this.assertions = new AssertApi(gameClient);
@@ -65,6 +66,7 @@ public final class Api {
     this.state = new StateApi(gameClient);
     this.status = new StatusApi(gameClient);
     this.waits = new WaitApi(gameClient);
+    this.world = new WorldApi(gameClient);
   }
 
   public AssertApi assertions() {
@@ -145,5 +147,9 @@ public final class Api {
 
   public WaitApi waits() {
     return this.waits;
+  }
+
+  public WorldApi world() {
+    return this.world;
   }
 }

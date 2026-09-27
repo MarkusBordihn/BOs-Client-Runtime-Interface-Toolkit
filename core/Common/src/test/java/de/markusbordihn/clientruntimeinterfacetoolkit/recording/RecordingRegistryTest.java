@@ -23,8 +23,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingSt
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,8 +36,10 @@ class RecordingRegistryTest {
   private static final RunDescriptor DESCRIPTOR =
       new RunDescriptor("101112-abcd", "hotbar", List.of(), "s1", Instant.EPOCH);
 
+  private final List<RecordingStatus> announced = new ArrayList<>();
   private final RecordingProvider builtIn = new FakeProvider("built-in");
-  private final RecordingRegistry registry = new RecordingRegistry(this.builtIn);
+  private final RecordingRegistry registry =
+      new RecordingRegistry(this.builtIn, this.announced::add);
 
   @Test
   @DisplayName("The built-in provider is registered and records without a name")
@@ -266,6 +270,33 @@ class RecordingRegistryTest {
     Assertions.assertEquals(RecordingState.IDLE, started.join().state());
   }
 
+  @Test
+  @DisplayName("A change of the recording state is announced once")
+  void stateChangeIsAnnouncedOnce() {
+    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.marker("first").join();
+    this.registry.stop().join();
+    this.registry.stop().join();
+
+    Assertions.assertEquals(
+        List.of(RecordingState.ACTIVE, RecordingState.IDLE),
+        this.announced.stream().map(RecordingStatus::state).toList());
+  }
+
+  @Test
+  @DisplayName("A provider that stops on its own frees the recording and is announced")
+  void unrequestedStopFreesTheRecording() {
+    FakeProvider other = new FakeProvider("other");
+    this.registry.register(other);
+    this.registry.start("other", DESCRIPTOR).join();
+
+    other.recording = false;
+    other.statusListener.accept(RecordingStatus.unavailable("other", "The recorder closed."));
+
+    Assertions.assertFalse(this.registry.isRecording());
+    Assertions.assertEquals(RecordingState.UNAVAILABLE, this.announced.get(1).state());
+  }
+
   private static final class FakeProvider implements RecordingProvider {
 
     private final String id;
@@ -278,6 +309,7 @@ class RecordingRegistryTest {
     private boolean closed;
     private int markers;
     private CompletableFuture<RecordingStatus> answer;
+    private Consumer<RecordingStatus> statusListener = status -> {};
 
     private FakeProvider(String id) {
       this.id = id;
@@ -294,7 +326,7 @@ class RecordingRegistryTest {
         return RecordingStatus.idle(this.id);
       }
 
-      return new RecordingStatus(this.id, RecordingState.ACTIVE, this.markers, null);
+      return new RecordingStatus(this.id, RecordingState.ACTIVE, this.markers, null, null, null);
     }
 
     @Override
@@ -329,6 +361,11 @@ class RecordingRegistryTest {
       this.recording = false;
 
       return CompletableFuture.completedFuture(this.status());
+    }
+
+    @Override
+    public void setStatusListener(Consumer<RecordingStatus> statusListener) {
+      this.statusListener = statusListener;
     }
 
     @Override

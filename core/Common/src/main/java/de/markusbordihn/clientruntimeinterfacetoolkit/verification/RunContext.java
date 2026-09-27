@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunBundl
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheckpoint;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunNote;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import java.time.Instant;
 import java.util.List;
@@ -39,6 +40,7 @@ public final class RunContext {
   private final RingBuffer<RecordedEvent> events;
   private final RingBuffer<RuntimeSnapshot> snapshots;
   private final RingBuffer<RunCheckpoint> checkpoints;
+  private final RingBuffer<RunNote> notes;
   private final AtomicInteger checkpointCounter = new AtomicInteger();
 
   private RunFailure failure;
@@ -50,6 +52,7 @@ public final class RunContext {
     this.events = new RingBuffer<>(ringSize);
     this.snapshots = new RingBuffer<>(ringSize);
     this.checkpoints = new RingBuffer<>(ringSize);
+    this.notes = new RingBuffer<>(ringSize);
   }
 
   public RunDescriptor descriptor() {
@@ -78,6 +81,10 @@ public final class RunContext {
 
   public void recordCheckpoint(RunCheckpoint checkpoint) {
     this.checkpoints.add(checkpoint);
+  }
+
+  public void recordNote(RunNote note) {
+    this.notes.add(note);
   }
 
   public synchronized void recordFailure(RunFailure runFailure) {
@@ -114,6 +121,10 @@ public final class RunContext {
     return this.checkpoints.entries();
   }
 
+  public List<RunNote> notes() {
+    return this.notes.entries();
+  }
+
   public long droppedSnapshots() {
     return this.snapshots.dropped();
   }
@@ -136,9 +147,11 @@ public final class RunContext {
         this.actions(),
         this.events(),
         this.snapshots(),
+        this.notes(),
         this.failure(),
         this.droppedActions(),
         this.droppedEvents(),
-        this.droppedSnapshots());
+        this.droppedSnapshots(),
+        this.notes.dropped());
   }
 }

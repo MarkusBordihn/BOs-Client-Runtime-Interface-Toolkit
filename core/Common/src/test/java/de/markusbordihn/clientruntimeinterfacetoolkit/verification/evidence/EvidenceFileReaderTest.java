@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -38,6 +39,7 @@ class EvidenceFileReaderTest {
   private static final String CONTENT = "{\"runId\":\"run-1\"}";
 
   @TempDir private Path evidenceDirectory;
+  @TempDir private Path outsideDirectory;
 
   private static ApiErrorCode errorCodeOf(Executable read) {
     return Assertions.assertThrows(EvidenceReadException.class, read).error().code();
@@ -73,6 +75,22 @@ class EvidenceFileReaderTest {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(() -> reader.read(this.evidenceDirectory.getRoot().toString())));
+  }
+
+  @Test
+  @DisplayName("Refuses a symbolic link pointing out of the evidence directory")
+  void refusesASymbolicLinkLeavingTheDirectory() throws IOException {
+    EvidenceFileReader reader = this.reader();
+    Path outsideFile = Files.writeString(this.outsideDirectory.resolve("secret.txt"), CONTENT);
+    Path link = this.evidenceDirectory.resolve(RUN_DIRECTORY).resolve("link.txt");
+    try {
+      Files.createSymbolicLink(link, outsideFile);
+    } catch (IOException | UnsupportedOperationException e) {
+      Assumptions.abort("This file system refuses symbolic links: " + e.getMessage());
+    }
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS, errorCodeOf(() -> reader.read(RUN_DIRECTORY + "/link.txt")));
   }
 
   @Test

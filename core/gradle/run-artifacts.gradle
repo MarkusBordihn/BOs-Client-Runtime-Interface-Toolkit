@@ -33,7 +33,7 @@ def writeRun = { File runDirectory, Map facts ->
       JsonOutput.prettyPrint(JsonOutput.toJson(facts)) + System.lineSeparator()
 }
 
-def readTail = { File source, String secret ->
+def readTail = { File source, List<String> secrets ->
   def length = source.length()
   def truncated = length > maximumCopyBytes
   def text = null
@@ -51,19 +51,19 @@ def readTail = { File source, String secret ->
     text = stream.getText('UTF-8')
   }
 
-  if (secret != null && !secret.isEmpty()) {
+  secrets.findAll { secret -> secret != null && !secret.isEmpty() }.each { String secret ->
     text = text.replace(secret, '<redacted>')
   }
 
   return [text: text, truncated: truncated]
 }
 
-def copyText = { File source, File target, String secret ->
+def copyText = { File source, File target, List<String> secrets ->
   if (source == null || !source.isFile()) {
     return [copied: false, truncated: false]
   }
 
-  def tail = readTail(source, secret)
+  def tail = readTail(source, secrets)
   target.parentFile.mkdirs()
   target.text = (tail.truncated
       ? "... the first ${source.length() - maximumCopyBytes} bytes were dropped ..." +
@@ -83,7 +83,7 @@ def copyBinary = { File source, File target ->
 }
 
 // The log excerpt of an evidence bundle can name the session secret.
-def copyEvidence = { File source, File target, String secret ->
+def copyEvidence = { File source, File target, List<String> secrets ->
   if (source == null || !source.isDirectory()) {
     return 0
   }
@@ -98,7 +98,7 @@ def copyEvidence = { File source, File target, String secret ->
         if (file.name.endsWith('.png')) {
           copyBinary(file, copy)
         } else {
-          copyText(file, copy, secret)
+          copyText(file, copy, secrets)
         }
     }
   }
@@ -273,11 +273,11 @@ ext.finishRunArtifacts = { String runName, Map options ->
 
   try {
     runDirectory.mkdirs()
-    def secret = options.secret
+    def secrets = (options.secrets ?: []) as List<String>
     def truncated = []
 
     (options.texts ?: [:]).each { String targetName, File source ->
-      def outcome = copyText(source, new File(runDirectory, targetName), secret)
+      def outcome = copyText(source, new File(runDirectory, targetName), secrets)
       if (outcome.truncated) {
         truncated << targetName
       }
@@ -290,7 +290,7 @@ ext.finishRunArtifacts = { String runName, Map options ->
     }
 
     def evidenceBundles =
-        copyEvidence(options.evidenceFrom as File, new File(runDirectory, 'evidence'), secret)
+        copyEvidence(options.evidenceFrom as File, new File(runDirectory, 'evidence'), secrets)
 
     results = junitResults(options.resultsDirectory as File)
     if (!results.files.isEmpty()) {
@@ -298,7 +298,7 @@ ext.finishRunArtifacts = { String runName, Map options ->
       resultsDirectory.deleteDir()
       resultsDirectory.mkdirs()
       results.files.each { File resultFile ->
-        copyText(resultFile, new File(resultsDirectory, resultFile.name), secret)
+        copyText(resultFile, new File(resultsDirectory, resultFile.name), secrets)
       }
     }
 
@@ -357,16 +357,17 @@ tasks.register('collectRunArtifacts') {
     def loaderProject = project(":${loader}")
     def runDirectory = loaderProject.clientManualRunDirectory
     def runName = "${loader.toString().toLowerCase(Locale.ROOT)}-manual"
+    def toolkitConfigDirectory = new File(
+        runDirectory, "config/${project.findProperty('core_mod_id') ?: project.mod_id}")
 
     beginRunArtifacts(runName, [loader: loader, task: 'runClient'])
     finishRunArtifacts(runName, [
         status: 'incomplete',
         texts: [
             'game.log': new File(runDirectory, 'logs/latest.log'),
-            'toolkit.properties':
-                new File(runDirectory, "config/${project.mod_id}/toolkit.properties")],
+            'toolkit.properties': new File(toolkitConfigDirectory, 'toolkit.properties')],
         errorExtractFrom: 'game.log',
-        evidenceFrom: new File(runDirectory, "config/${project.mod_id}/evidence"),
+        evidenceFrom: new File(toolkitConfigDirectory, 'evidence'),
         notes: ['Collected by hand from a client this build did not start or stop.']])
   }
 }

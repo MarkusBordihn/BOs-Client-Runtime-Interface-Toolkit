@@ -33,10 +33,12 @@ public record RunBundle(
     List<RecordedAction> actions,
     List<RecordedEvent> events,
     List<RuntimeSnapshot> snapshots,
+    List<RunNote> notes,
     RunFailure failure,
     long droppedActions,
     long droppedEvents,
-    long droppedSnapshots) {
+    long droppedSnapshots,
+    long droppedNotes) {
 
   public RunBundle {
     Objects.requireNonNull(descriptor, "descriptor");
@@ -46,5 +48,6 @@ public record RunBundle(
     actions = List.copyOf(actions);
     events = List.copyOf(events);
     snapshots = List.copyOf(snapshots);
+    notes = List.copyOf(notes);
   }
 }

@@ -74,8 +74,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  whole run, observer leaves the client to the player, custom
       #                                  leaves every option below to this file. Every profile
       #                                  except custom sets mouse_grab_policy,
-      #                                  disable_pause_on_lost_focus and control_overlay itself and
-      #                                  writes its values back here. No profile ever changes a
+      #                                  disable_pause_on_lost_focus, control_overlay,
+      #                                  master_volume_limit_percent, mute_music and
+      #                                  skip_first_launch_hints itself and writes its values
+      #                                  back here. No profile ever changes a
       #                                  port, an origin, a rate limit, a queue size,
       #                                  control_access or allow_multiplayer_control.
       # enabled                          Starts the local runtime interface on client start.
@@ -123,9 +125,19 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  never appears in a capture of this interface. hint shows an
       #                                  introduction and asks for a click while the mouse is kept
       #                                  free, intro only shows the introduction, off draws nothing.
+      # master_volume_limit_percent      Ceiling for the master volume while a session is attached
+      #                                  or a client test runs, 0 to 100. A lower volume of the
+      #                                  player stays as it is; the player's own value returns when
+      #                                  the session ends.
+      # mute_music                       Silences the music while a session is attached or a client
+      #                                  test runs, and restores it when the session ends.
       #                                  F1 hides it like any other overlay. A pairing code and a
       #                                  granted browser origin are drawn whatever this key says,
       #                                  the same way the control_access notice is.
+      # skip_first_launch_hints          Closes the accessibility onboarding screen, ends the
+      #                                  tutorial and turns off the first join, multiplayer,
+      #                                  bundle and Realms hints once while the client starts,
+      #                                  and saves them into the client's own options.
       # window_width                     Width the game window is resized to while the client
       # window_height                    starts, so an unattended run sets up its own window
       #                                  instead of inheriting the one the last player session
@@ -333,6 +345,9 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
           ToolkitConfig.LOOPBACK_ADDRESS);
       sanitized = sanitized.with(ConfigKey.BIND_ADDRESS, ToolkitConfig.LOOPBACK_ADDRESS);
     }
+    if ("localhost".equalsIgnoreCase(sanitized.bindAddress())) {
+      sanitized = sanitized.with(ConfigKey.BIND_ADDRESS, ToolkitConfig.LOOPBACK_ADDRESS);
+    }
     if (!sanitized.authentication()) {
       log.warn("authentication=false is refused, authentication stays enabled.");
       sanitized = sanitized.with(ConfigKey.AUTHENTICATION, true);
@@ -409,6 +424,15 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         properties, ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.class, defaults.mouseGrabPolicy());
     normalizeEnum(
         properties, ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.class, defaults.controlOverlay());
+    normalizeInt(
+        properties,
+        ConfigKey.MASTER_VOLUME_LIMIT_PERCENT,
+        defaults.masterVolumeLimitPercent(),
+        0,
+        ToolkitConfig.MAXIMUM_VOLUME_PERCENT);
+    normalizeBoolean(properties, ConfigKey.MUTE_MUSIC, defaults.muteMusic());
+    normalizeBoolean(
+        properties, ConfigKey.SKIP_FIRST_LAUNCH_HINTS, defaults.skipFirstLaunchHints());
     normalizeInt(
         properties,
         ConfigKey.WINDOW_WIDTH,

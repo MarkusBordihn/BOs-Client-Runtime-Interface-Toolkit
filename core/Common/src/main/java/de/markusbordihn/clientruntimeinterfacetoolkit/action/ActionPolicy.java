@@ -59,12 +59,13 @@ public final class ActionPolicy {
     }
     if (action instanceof ReleaseAllAction
         || environment.connectionMode() != ConnectionMode.MULTIPLAYER
-        || !environment.chatScreenOpen()) {
+        || !environment.publicTextScreenOpen()) {
       return Optional.empty();
     }
 
     return Optional.of(
         ApiError.policyDenied(
-            "Synthetic input into the chat screen is always denied on multiplayer servers."));
+            "Synthetic input into chat, signs, books and command blocks is always denied on"
+                + " multiplayer servers."));
   }
 }

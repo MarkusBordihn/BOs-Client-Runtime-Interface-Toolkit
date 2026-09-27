@@ -21,10 +21,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
@@ -52,6 +54,11 @@ public final class SessionRotateCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
+    if (context.session().accessScope() != SessionAccessScope.FULL) {
+      return CommandResult.failed(
+          ApiError.policyDenied("A granted browser page cannot rotate the session secret."));
+    }
+
     SessionSecret rotated = this.secretService.rotate();
 
     JsonObject result = new JsonObject();

@@ -25,15 +25,81 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public final class ClientProcess implements AutoCloseable {
 
+  private static final boolean RUNS_ON_WINDOWS =
+      System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows");
+
   private final Process process;
+
+  private volatile ProcessHandle game;
 
   private ClientProcess(Process process) {
     this.process = process;
+  }
+
+  public static void stop(long processId, Duration timeout) {
+    ProcessHandle.of(processId).ifPresent(handle -> requestAndForceStop(handle, timeout));
+  }
+
+  private static void stop(ProcessHandle handle, Duration timeout) {
+    if (awaitExit(handle, timeout)) {
+      return;
+    }
+
+    requestAndForceStop(handle, timeout);
+  }
+
+  private static void requestAndForceStop(ProcessHandle handle, Duration timeout) {
+    requestStop(handle);
+    if (awaitExit(handle, timeout)) {
+      return;
+    }
+
+    handle.descendants().forEach(ProcessHandle::destroyForcibly);
+    handle.destroyForcibly();
+    awaitExit(handle, timeout);
+  }
+
+  // Windows: ProcessHandle.destroy is TerminateProcess, taskkill without /F closes the window.
+  private static void requestStop(ProcessHandle handle) {
+    if (!RUNS_ON_WINDOWS) {
+      handle.destroy();
+      return;
+    }
+
+    try {
+      new ProcessBuilder("taskkill", "/PID", Long.toString(handle.pid()))
+          .redirectErrorStream(true)
+          .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+          .start()
+          .waitFor();
+    } catch (IOException e) {
+      handle.destroy();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new SessionUnavailableException("Interrupted while stopping the client.", e);
+    }
+  }
+
+  private static boolean awaitExit(ProcessHandle handle, Duration timeout) {
+    try {
+      handle.onExit().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+      return true;
+    } catch (TimeoutException e) {
+      return false;
+    } catch (ExecutionException e) {
+      return !handle.isAlive();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new SessionUnavailableException("Interrupted while waiting for the client to stop.", e);
+    }
   }
 
   public static ClientProcess start(
@@ -65,6 +131,11 @@ public final class ClientProcess implements AutoCloseable {
     return logFile.toFile();
   }
 
+  // Gradle runClient hands the game to a daemon, so the launcher is not the game process.
+  public void trackGame(long gameProcessId) {
+    this.game = ProcessHandle.of(gameProcessId).orElse(null);
+  }
+
   public long processId() {
     return this.process.pid();
   }
@@ -87,17 +158,12 @@ public final class ClientProcess implements AutoCloseable {
   }
 
   public void stop(Duration timeout) {
-    if (this.awaitExit(timeout)) {
-      return;
+    ProcessHandle trackedGame = this.game;
+    if (trackedGame != null && trackedGame.pid() != this.process.pid()) {
+      stop(trackedGame, timeout);
     }
 
-    this.process.destroy();
-    if (this.awaitExit(timeout)) {
-      return;
-    }
-
-    this.process.destroyForcibly();
-    this.awaitExit(timeout);
+    stop(this.process.toHandle(), timeout);
   }
 
   @Override

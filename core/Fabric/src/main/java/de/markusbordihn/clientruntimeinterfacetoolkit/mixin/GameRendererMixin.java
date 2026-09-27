@@ -29,6 +29,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
+  @Inject(method = "render(FJZ)V", at = @At("HEAD"))
+  private void clientruntimeinterfacetoolkit$onFrameStart(
+      float partialTick, long nanoTime, boolean renderLevel, CallbackInfo callbackInfo) {
+    ClientEvents.handleRenderFrameStartEvent(partialTick);
+  }
+
   @Inject(method = "render(FJZ)V", at = @At("TAIL"))
   private void clientruntimeinterfacetoolkit$onFrameEnd(
       float partialTick, long nanoTime, boolean renderLevel, CallbackInfo callbackInfo) {

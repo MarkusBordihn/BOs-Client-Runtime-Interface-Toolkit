@@ -32,6 +32,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunBundl
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheckpoint;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunNote;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.RunLifecycleListener;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
@@ -209,6 +210,16 @@ public final class RunService {
     if (run != null) {
       run.recordFailure(new RunFailure(Instant.now(), source, reason, error));
     }
+  }
+
+  public boolean addNote(RunDescriptor descriptor, RunNote note) {
+    RunContext run = this.runs.get(descriptor.sessionId());
+    if (run == null || !run.runId().equals(descriptor.runId())) {
+      return false;
+    }
+
+    run.recordNote(note);
+    return true;
   }
 
   public void tick(RuntimeSnapshot published, List<ToolkitEvent> events) {

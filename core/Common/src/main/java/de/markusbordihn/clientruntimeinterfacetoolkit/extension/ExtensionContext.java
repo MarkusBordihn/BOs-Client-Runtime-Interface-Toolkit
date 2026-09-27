@@ -21,12 +21,21 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.extension;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import java.nio.file.Path;
 import java.util.Objects;
 
-public record ExtensionContext(ToolkitConfig config, ClientTaskExecutor clientTaskExecutor) {
+public record ExtensionContext(
+    ToolkitConfig config,
+    ClientTaskExecutor clientTaskExecutor,
+    Path configDirectory,
+    CommandRunner commandRunner,
+    RunNotes runNotes) {
 
   public ExtensionContext {
     Objects.requireNonNull(config, "config");
     Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
+    Objects.requireNonNull(configDirectory, "configDirectory");
+    Objects.requireNonNull(commandRunner, "commandRunner");
+    Objects.requireNonNull(runNotes, "runNotes");
   }
 }
