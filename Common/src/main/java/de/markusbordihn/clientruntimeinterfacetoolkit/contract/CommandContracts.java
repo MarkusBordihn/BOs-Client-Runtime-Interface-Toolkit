@@ -62,6 +62,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
@@ -74,9 +75,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
@@ -95,6 +99,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
@@ -235,15 +240,33 @@ public final class CommandContracts {
               "Reads dimension, time, weather, difficulty and spawn point.")
           .withResult(stateResult(object("world", ShapeName.WORLD).orNull()));
 
+  public static final CommandContract STATE_BLOCK =
+      CommandContract.of(
+              BlockStateCommandHandler.COMMAND,
+              "Reads the id and the properties of the block at a position.")
+          .withAvailability(CommandAvailability.SINGLEPLAYER, CommandAvailability.SERVER_GRANTED)
+          .withParams(
+              of(BlockPositionField.X.wireName(), INTEGER)
+                  .noting(
+                      "The host of a singleplayer world reads blocks directly; on another server"
+                          + " this needs a server that runs the toolkit and grants this client"
+                          + " cooperation."),
+              of(BlockPositionField.Y.wireName(), INTEGER),
+              of(BlockPositionField.Z.wireName(), INTEGER))
+          .withResult(stateResult(object("block", ShapeName.BLOCK_STATE)))
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+
   public static final CommandContract STATE_SCREEN =
       CommandContract.of(
               ScreenStateCommandHandler.COMMAND,
-              "Reads the open screen together with window and cursor.")
+              "Reads the open screen together with window, cursor and presentation.")
           .withResult(
               stateResult(
                   object("screen", ShapeName.SCREEN),
                   object("window", ShapeName.WINDOW),
-                  object("cursor", ShapeName.CURSOR)));
+                  object("cursor", ShapeName.CURSOR),
+                  object("presentation", ShapeName.PRESENTATION)
+                      .noting("The HUD and the camera perspective the next frame draws.")));
 
   public static final CommandContract STATE_PROFILE =
       CommandContract.of(
@@ -562,7 +585,7 @@ public final class CommandContracts {
       CommandContract.of(
               RenderProfileCommandHandler.COMMAND,
               "Pins the parts of the presentation that let two screenshots of the same scene differ:"
-                  + " particles, clouds, day time and weather.")
+                  + " particles, clouds, day time, weather, HUD and camera perspective.")
           .withParams(
               of(RenderProfileCommandHandler.PARAM_PRESET, STRING)
                   .optional()
@@ -578,7 +601,17 @@ public final class CommandContracts {
               of(RenderProfileCommandHandler.PARAM_WEATHER, STRING)
                   .optional()
                   .allowing(WeatherKind.class)
-                  .noting("Without it the sky clears."))
+                  .noting("Without it the sky clears."),
+              of(RenderProfileCommandHandler.PARAM_HUD, STRING)
+                  .optional()
+                  .allowing(HudVisibility.class)
+                  .noting("hidden hides the HUD as F1 does. Without it the HUD stays as it is."),
+              of(RenderProfileCommandHandler.PARAM_PERSPECTIVE, STRING)
+                  .optional()
+                  .allowing(CameraPerspective.class)
+                  .noting(
+                      "back and front are the third person views of the perspective key. Without"
+                          + " it the perspective stays as it is."))
           .withResult(
               object(RenderResponses.PROFILE, ShapeName.RENDER_PROFILE)
                   .noting(
@@ -592,7 +625,12 @@ public final class CommandContracts {
   public static final CommandContract INPUT_KEY =
       action(KeyInputAction.COMMAND, "Presses, releases or taps a key or a client key binding.")
           .withParams(
-              of(ActionParam.KEY, STRING).optional(),
+              of(ActionParam.KEY, STRING)
+                  .optional()
+                  .noting(
+                      "Without an open screen f1, f2, f3 and the bindings key.screenshot and"
+                          + " key.fullscreen answer POLICY_DENIED, because the game reads them from"
+                          + " the physical keyboard only."),
               of(ActionParam.BINDING, STRING)
                   .optional()
                   .noting(
@@ -647,7 +685,7 @@ public final class CommandContracts {
           .withResult(actionResult());
 
   public static final CommandContract CAMERA_LOOK =
-      action(CameraLookAction.COMMAND, "Turns the camera to or by the given angles.")
+      action(CameraLookAction.COMMAND, "Turns the camera to or by the given angles or at a point.")
           .withParams(
               of(ActionParam.MODE, STRING).optional().allowing(MoveMode.class),
               of(ActionParam.YAW, NUMBER).optional(),
@@ -655,7 +693,16 @@ public final class CommandContracts {
               of(ActionParam.LOOK_AT, OBJECT)
                   .optional()
                   .noting(
-                      "Turns towards the center of the block at x, y and z instead, and rules out"
+                      "Turns towards the center of the block at the whole numbers x, y and z"
+                          + " instead, and rules out mode, yaw, pitch and lookAtPoint."),
+              of(ActionParam.FACE, STRING)
+                  .optional()
+                  .allowing(BlockSide.class)
+                  .noting("Aims at the center of that face of the lookAt block instead."),
+              of(ActionParam.LOOK_AT_POINT, OBJECT)
+                  .optional()
+                  .noting(
+                      "Turns towards the exact point x, y and z, fractions included, and rules out"
                           + " mode, yaw and pitch."),
               of(ActionParam.TICKS, INTEGER)
                   .optional()
@@ -664,7 +711,17 @@ public final class CommandContracts {
                           + " once the last step ran. Such a turn takes the whole tick it starts in,"
                           + " a second camera.look of the same session replaces it, and it is"
                           + " dropped when the session closes or the world changes."))
-          .withResult(actionResult());
+          .withResult(
+              actionResult(
+                  object("eye", ShapeName.POSITION)
+                      .optional()
+                      .noting(
+                          "The eye position the turn was computed from, answered by every turn"
+                              + " the player could take."),
+                  of("yaw", NUMBER).optional().noting("The yaw the turn ends at, in degrees."),
+                  of("pitch", NUMBER)
+                      .optional()
+                      .noting("The pitch the turn ends at, in degrees, clamped to -90 and 90.")));
 
   public static final CommandContract CONTROL_PLAYER_MOVE =
       action(PlayerMoveAction.COMMAND, "Holds movement input for a number of ticks.")

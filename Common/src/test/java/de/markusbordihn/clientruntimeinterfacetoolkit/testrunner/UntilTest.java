@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditio
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -51,6 +52,7 @@ class UntilTest {
           Until.hotbarSlot(3),
           Until.targetBlock("minecraft:stone"),
           Until.targetBlockAt(1, 2, 3),
+          Until.blockState(1, 2, 3, "minecraft:lever", Map.of("powered", "true")),
           Until.dayTimeWithin(0, 12000),
           Until.itemInSlot(0, "minecraft:stone"),
           Until.itemInSlot(0, "minecraft:stone", 3),
@@ -142,6 +144,10 @@ class UntilTest {
     Assertions.assertEquals(
         "{\"targetBlock\":{\"position\":{\"x\":1,\"y\":2,\"z\":3}}}",
         Until.targetBlockAt(1, 2, 3).condition().toJson());
+    Assertions.assertEquals(
+        "{\"blockState\":{\"position\":{\"x\":1,\"y\":2,\"z\":3},"
+            + "\"properties\":{\"powered\":\"true\"}}}",
+        Until.blockState(1, 2, 3, null, Map.of("powered", "true")).condition().toJson());
     Assertions.assertEquals(
         "{\"dayTimeWithin\":{\"from\":0,\"to\":12000}}",
         Until.dayTimeWithin(0, 12000).condition().toJson());

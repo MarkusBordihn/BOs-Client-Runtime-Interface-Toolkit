@@ -47,6 +47,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHan
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionShutdownFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileReader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
 import java.nio.file.Path;
@@ -76,6 +77,7 @@ public final class ClientRuntimeToolkitManager {
   public static synchronized boolean start(
       FrameSource frameSource,
       ScreenInspector screenInspector,
+      BlockInspector blockInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
       ClientShutdown clientShutdown,
@@ -111,6 +113,7 @@ public final class ClientRuntimeToolkitManager {
             config,
             frameSource,
             screenInspector,
+            blockInspector,
             inputGatewayFactory,
             gameCommandSender,
             recordingQuit(clientShutdown),

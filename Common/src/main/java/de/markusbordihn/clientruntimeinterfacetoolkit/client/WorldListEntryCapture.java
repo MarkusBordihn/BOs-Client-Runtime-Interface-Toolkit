@@ -50,7 +50,8 @@ public final class WorldListEntryCapture {
     return null;
   }
 
-  // WorldSelectionList.WorldListEntry keeps its LevelSummary package private, so it needs reflection.
+  // WorldSelectionList.WorldListEntry keeps its LevelSummary package private, so it needs
+  // reflection.
   private static Field findSummaryFieldMatchedByTypeAcrossMappings() {
     for (Field field : WorldSelectionList.WorldListEntry.class.getDeclaredFields()) {
       if (field.getType() != LevelSummary.class) {
@@ -66,7 +67,8 @@ public final class WorldListEntryCapture {
       }
     }
 
-    log.error("WorldSelectionList.WorldListEntry holds no LevelSummary, folder names stay unknown.");
+    log.error(
+        "WorldSelectionList.WorldListEntry holds no LevelSummary, folder names stay unknown.");
     return null;
   }
 }

@@ -35,14 +35,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -56,17 +62,20 @@ class WaitServiceTest {
 
   private static final int TIMEOUT_MILLIS = 1000;
 
+  private static final BlockPositionSnapshot LEVER_POSITION = new BlockPositionSnapshot(-4, 64, 7);
+
   private final AtomicLong clock = new AtomicLong();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private final CountingScreenInspector screenInspector = new CountingScreenInspector();
   private final CommandContext context = CommandFixtures.context();
+  private final Map<BlockPositionSnapshot, BlockStateSnapshot> blocks = new HashMap<>();
 
   private WaitService waitService;
 
   @BeforeEach
   void publishFirstSnapshot() {
     this.runtimeStateService.publish(SnapshotFixtures.inWorld());
-    this.waitService = this.waitService(this.screenInspector);
+    this.waitService = this.waitService(this.screenInspector, this::inspectBlock);
   }
 
   @Test
@@ -92,10 +101,38 @@ class WaitServiceTest {
   @Test
   @DisplayName("A widget condition is refused while no screen inspector is installed")
   void widgetConditionIsRefusedWithoutScreenInspector() {
-    this.waitService = this.waitService(null);
+    this.waitService = this.waitService(null, this::inspectBlock);
 
     this.assertFailed(
         this.submit(this.presentWidget(), TIMEOUT_MILLIS), ApiErrorCode.CAPABILITY_UNAVAILABLE);
+  }
+
+  @Test
+  @DisplayName("A block condition waits until the inspected block has the named properties")
+  void blockConditionWaitsForTheNamedProperties() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(this.submit(this.poweredLever(), TIMEOUT_MILLIS));
+
+    this.evaluate(List.of());
+    Assertions.assertNull(future.getNow(null));
+
+    this.blocks.put(LEVER_POSITION, this.lever("false"));
+    this.evaluate(List.of());
+    Assertions.assertNull(future.getNow(null));
+
+    this.blocks.put(LEVER_POSITION, this.lever("true"));
+    this.evaluate(List.of());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A block condition is refused while no block inspector is installed")
+  void blockConditionIsRefusedWithoutBlockInspector() {
+    this.waitService = this.waitService(this.screenInspector, null);
+
+    this.assertFailed(
+        this.submit(this.poweredLever(), TIMEOUT_MILLIS), ApiErrorCode.CAPABILITY_UNAVAILABLE);
   }
 
   @Test
@@ -229,13 +266,15 @@ class WaitServiceTest {
     Assertions.assertEquals(0, this.screenInspector.inspections);
   }
 
-  private WaitService waitService(ScreenInspector screenInspector) {
+  private WaitService waitService(
+      ScreenInspector screenInspector, BlockInspector blockInspector) {
     return new WaitService(
         ToolkitConfig.DEFAULT,
         this.runtimeStateService,
         new LocalProfileService(),
         new CaptureSchedule(),
         screenInspector,
+        blockInspector,
         new ClientTaskExecutor(),
         this.clock::get);
   }
@@ -247,6 +286,24 @@ class WaitServiceTest {
 
   private ConditionSet conditions(StateCondition condition) {
     return new ConditionSet(List.of(condition), true);
+  }
+
+  private BlockStateSnapshot inspectBlock(BlockPositionSnapshot position) {
+    return this.blocks.getOrDefault(
+        position, BlockStateSnapshot.unavailable(position, BlockAvailability.UNLOADED));
+  }
+
+  private BlockStateSnapshot lever(String powered) {
+    return new BlockStateSnapshot(
+        LEVER_POSITION,
+        BlockAvailability.LOADED,
+        "minecraft:lever",
+        Map.of("face", "wall", "facing", "north", "powered", powered));
+  }
+
+  private StateCondition poweredLever() {
+    return new StateCondition.BlockStateIs(
+        LEVER_POSITION, "minecraft:lever", Map.of("powered", "true"));
   }
 
   private StateCondition presentWidget() {

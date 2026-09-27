@@ -51,6 +51,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PresentationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
@@ -108,7 +109,8 @@ class ActionRuntimeTest {
         null,
         SnapshotFixtures.titleScreen(),
         WindowSnapshot.EMPTY,
-        CursorSnapshot.ORIGIN);
+        CursorSnapshot.ORIGIN,
+        PresentationSnapshot.DEFAULT);
   }
 
   @Test

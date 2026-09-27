@@ -133,6 +133,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
       this.shutdownEventLoop();
       throw new IllegalStateException("Interrupted while binding the runtime interface.", e);
     } catch (Exception e) {
+      // Netty's ChannelFuture.sync() rethrows a checked BindException undeclared.
       this.shutdownEventLoop();
       throw new IllegalStateException(
           "Unable to bind the runtime interface to "

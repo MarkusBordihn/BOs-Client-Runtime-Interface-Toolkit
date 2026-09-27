@@ -19,13 +19,25 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
+import java.util.Objects;
+
 public record MovementSnapshot(
-    boolean moving, boolean sprinting, boolean sneaking, boolean swimming, boolean onGround) {
+    boolean moving,
+    boolean sprinting,
+    boolean sneaking,
+    boolean swimming,
+    boolean onGround,
+    boolean flying,
+    PlayerPose pose) {
 
   public static final double MOVING_THRESHOLD_SQUARED = 1.0e-4;
 
   public static final MovementSnapshot EMPTY =
-      new MovementSnapshot(false, false, false, false, false);
+      new MovementSnapshot(false, false, false, false, false, false, PlayerPose.STANDING);
+
+  public MovementSnapshot {
+    Objects.requireNonNull(pose, "pose");
+  }
 
   public static boolean isMoving(double deltaX, double deltaY, double deltaZ) {
     return deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ > MOVING_THRESHOLD_SQUARED;

@@ -52,9 +52,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -173,6 +173,36 @@ class InputRouterTest {
                 KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION),
                 KeyAction.TAP),
             InputFixtures.world());
+    Assertions.assertFalse(plan.isRefused());
+  }
+
+  @Test
+  @DisplayName("Refuses the hide gui key in the world instead of answering a silent ok")
+  void refusesTheHideGuiKeyInTheWorld() {
+    InputPlan plan =
+        route(
+            key(KeyNames.KEY_HIDE_GUI, KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP),
+            InputFixtures.world());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Refuses the screenshot binding in the world")
+  void refusesTheScreenshotBindingInTheWorld() {
+    InputPlan plan =
+        route(
+            binding("key.screenshot", KeyNames.glfwCodeOf(KeyNames.KEY_SCREENSHOT)),
+            InputFixtures.world());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Passes the hide gui key to an open screen")
+  void passesTheHideGuiKeyToAnOpenScreen() {
+    InputPlan plan =
+        route(
+            key(KeyNames.KEY_HIDE_GUI, KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP),
+            InputFixtures.screen());
     Assertions.assertFalse(plan.isRefused());
   }
 
@@ -501,12 +531,12 @@ class InputRouterTest {
   }
 
   @Test
-  @DisplayName("Turns towards the center of a block position")
-  void turnsTowardsTheCenterOfABlockPosition() {
+  @DisplayName("Turns towards a point level with the eye")
+  void turnsTowardsAPointLevelWithTheEye() {
     InputPlan plan =
         route(
             new CameraLookAction(
-                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(3, 64, 0), 1),
+                MoveMode.ABSOLUTE, 0.0d, 0.0d, new PositionSnapshot(3.5d, 64.5d, 0.5d), 1),
             InputFixtures.world());
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
@@ -515,12 +545,25 @@ class InputRouterTest {
   }
 
   @Test
-  @DisplayName("Turns down towards a block below the player")
-  void turnsDownTowardsABlockBelowThePlayer() {
+  @DisplayName("Reports the eye position and the angles a turn ends at")
+  void reportsTheAimOfATurn() {
     InputPlan plan =
         route(
             new CameraLookAction(
-                MoveMode.ABSOLUTE, 0.0d, 0.0d, new BlockPositionSnapshot(0, 63, 1), 1),
+                MoveMode.ABSOLUTE, 0.0d, 0.0d, new PositionSnapshot(3.5d, 64.5d, 0.5d), 1),
+            InputFixtures.world());
+    Assertions.assertEquals(InputFixtures.EYE_POSITION, plan.aim().eye());
+    Assertions.assertEquals(-90.0d, plan.aim().yawDegrees(), TOLERANCE);
+    Assertions.assertEquals(0.0d, plan.aim().pitchDegrees(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Turns down towards a point below the player")
+  void turnsDownTowardsAPointBelowThePlayer() {
+    InputPlan plan =
+        route(
+            new CameraLookAction(
+                MoveMode.ABSOLUTE, 0.0d, 0.0d, new PositionSnapshot(0.5d, 63.5d, 1.5d), 1),
             InputFixtures.world());
     InputDelivery.TurnPlayer turn =
         Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));

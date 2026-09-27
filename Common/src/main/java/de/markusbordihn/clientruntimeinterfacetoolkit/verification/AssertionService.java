@@ -31,13 +31,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -56,6 +60,7 @@ public final class AssertionService {
   private final ClientTaskExecutor clientTaskExecutor;
   private final CaptureSchedule captureSchedule;
   private final ScreenInspector screenInspector;
+  private final BlockInspector blockInspector;
   private final RunService runService;
   private final GuiQuery screenQuery;
 
@@ -65,11 +70,13 @@ public final class AssertionService {
       ClientTaskExecutor clientTaskExecutor,
       CaptureSchedule captureSchedule,
       ScreenInspector screenInspector,
+      BlockInspector blockInspector,
       RunService runService) {
     this.runtimeStateService = runtimeStateService;
     this.clientTaskExecutor = clientTaskExecutor;
     this.captureSchedule = captureSchedule;
     this.screenInspector = screenInspector;
+    this.blockInspector = blockInspector;
     this.runService = runService;
     this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
   }
@@ -81,10 +88,10 @@ public final class AssertionService {
     }
 
     if (cause instanceof TimeoutException) {
-      return ApiError.timeout("The screen was not inspected before the deadline.");
+      return ApiError.timeout("The client was not inspected before the deadline.");
     }
 
-    log.error("The assertion could not read the screen.", cause);
+    log.error("The assertion could not inspect the client.", cause);
     return ApiError.internal();
   }
 
@@ -99,30 +106,46 @@ public final class AssertionService {
       return CommandResult.failed(
           ApiError.capabilityUnavailable("assert.state, no screen inspector is installed"));
     }
+    if (conditions.requiresBlockInspection() && this.blockInspector == null) {
+      return CommandResult.failed(
+          ApiError.capabilityUnavailable("assert.state, no block inspector is installed"));
+    }
 
     CompletableFuture<RuntimeSnapshot> snapshot = this.snapshot(conditions);
-    if (!conditions.requiresScreenInspection()) {
+    if (!conditions.requiresScreenInspection() && !conditions.requiresBlockInspection()) {
+      ClientReading nothingRead = new ClientReading(null, Map.of());
       if (snapshot.isDone()) {
-        return this.describe(context, conditions, snapshot.join(), null);
+        return this.describe(context, conditions, snapshot.join(), nothingRead);
       }
 
       return CommandResult.deferred(
           snapshot
-              .thenApply(published -> this.describe(context, conditions, published, null))
+              .thenApply(published -> this.describe(context, conditions, published, nothingRead))
               .exceptionally(throwable -> CommandResult.failed(failureOf(throwable))));
     }
 
     CompletableFuture<CommandResult> result =
         this.clientTaskExecutor
-            .submit(
-                ThreadAffinity.CLIENT_TICK,
-                TASK_NAME,
-                () -> this.screenInspector.inspect(this.screenQuery))
+            .submit(ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.read(conditions))
             .thenCombine(
-                snapshot, (gui, published) -> this.describe(context, conditions, published, gui))
+                snapshot,
+                (reading, published) -> this.describe(context, conditions, published, reading))
             .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
 
     return CommandResult.deferred(result);
+  }
+
+  private ClientReading read(ConditionSet conditions) {
+    GuiSnapshot gui =
+        conditions.requiresScreenInspection()
+            ? this.screenInspector.inspect(this.screenQuery)
+            : null;
+    Map<BlockPositionSnapshot, BlockStateSnapshot> blocks =
+        conditions.requiresBlockInspection()
+            ? this.blockInspector.inspectAll(conditions.blockPositions())
+            : Map.of();
+
+    return new ClientReading(gui, blocks);
   }
 
   private CompletableFuture<RuntimeSnapshot> snapshot(ConditionSet conditions) {
@@ -139,11 +162,16 @@ public final class AssertionService {
   }
 
   private CommandResult describe(
-      CommandContext context, ConditionSet conditions, RuntimeSnapshot snapshot, GuiSnapshot gui) {
+      CommandContext context,
+      ConditionSet conditions,
+      RuntimeSnapshot snapshot,
+      ClientReading reading) {
     ConditionContext conditionContext =
         new ConditionContext(
             this.runtimeStateService.screenStableSince(),
-            this.clientTaskExecutor.queueDepth(ThreadAffinity.CLIENT_TICK));
+            this.clientTaskExecutor.queueDepth(ThreadAffinity.CLIENT_TICK),
+            reading.blocks());
+    GuiSnapshot gui = reading.gui();
     List<ConditionOutcome> outcomes =
         ConditionEvaluator.inspect(conditions, snapshot, gui, Set.of(), conditionContext);
     if (ConditionEvaluator.satisfied(conditions, snapshot, gui, Set.of(), conditionContext)) {
@@ -157,4 +185,7 @@ public final class AssertionService {
 
     return CommandResult.failed(error);
   }
+
+  private record ClientReading(
+      GuiSnapshot gui, Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {}
 }

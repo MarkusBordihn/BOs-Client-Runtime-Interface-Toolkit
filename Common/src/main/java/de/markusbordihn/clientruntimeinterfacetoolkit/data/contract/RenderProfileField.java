@@ -25,6 +25,8 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 
@@ -36,6 +38,8 @@ public enum RenderProfileField implements ShapeField {
   FOG_OFF(of(BOOLEAN)),
   DAY_TIME(of(INTEGER).orNull()),
   WEATHER(of(STRING).orNull().allowing(WeatherKind.class)),
+  HUD(of(STRING).orNull().allowing(HudVisibility.class)),
+  PERSPECTIVE(of(STRING).orNull().allowing(CameraPerspective.class)),
   WORLD_APPLIED(of(BOOLEAN)),
   DETAIL(of(STRING).orNull());
 

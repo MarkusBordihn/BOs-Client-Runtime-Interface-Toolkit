@@ -85,8 +85,14 @@ public final class ScreenshotCommandHandler implements CommandHandler {
       throw new InvalidParameterException(
           "Parameter crop." + field.wireName() + " must be a number.");
     }
+    double number = value.getAsDouble();
+    int whole = (int) number;
+    if (whole != number) {
+      throw new InvalidParameterException(
+          "Parameter crop." + field.wireName() + " must be a whole number.");
+    }
 
-    return value.getAsInt();
+    return whole;
   }
 
   private static ImageFormat format(String wireName) {

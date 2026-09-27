@@ -21,12 +21,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import java.util.Collections;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 
 public sealed interface StateCondition {
 
@@ -41,6 +45,10 @@ public sealed interface StateCondition {
   }
 
   default boolean requiresObservation() {
+    return false;
+  }
+
+  default boolean requiresBlockInspection() {
     return false;
   }
 
@@ -117,6 +125,31 @@ public sealed interface StateCondition {
       if (id == null && position == null) {
         throw new IllegalArgumentException("A target block needs an id or a position.");
       }
+    }
+  }
+
+  record BlockStateIs(BlockPositionSnapshot position, String id, Map<String, String> properties)
+      implements StateCondition {
+
+    public BlockStateIs {
+      Objects.requireNonNull(position, "position");
+      properties = Collections.unmodifiableMap(new TreeMap<>(properties));
+    }
+
+    @Override
+    public boolean requiresBlockInspection() {
+      return true;
+    }
+
+    public boolean matches(BlockStateSnapshot block) {
+      if (block == null || !block.loaded()) {
+        return false;
+      }
+      if (this.id != null && !this.id.equals(block.id())) {
+        return false;
+      }
+
+      return block.properties().entrySet().containsAll(this.properties.entrySet());
     }
   }
 

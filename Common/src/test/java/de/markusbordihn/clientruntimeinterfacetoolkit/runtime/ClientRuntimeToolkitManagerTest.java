@@ -79,6 +79,9 @@ class ClientRuntimeToolkitManagerTest {
             query -> {
               throw new AssertionError("A disabled runtime interface inspected a screen.");
             },
+            position -> {
+              throw new AssertionError("A disabled runtime interface inspected a block.");
+            },
             config -> {
               throw new AssertionError("A disabled runtime interface built an input gateway.");
             },
@@ -115,6 +118,9 @@ class ClientRuntimeToolkitManagerTest {
               },
               query -> {
                 throw new AssertionError("An unbound runtime interface inspected a screen.");
+              },
+              position -> {
+                throw new AssertionError("An unbound runtime interface inspected a block.");
               },
               config -> Mockito.mock(InputGateway.class),
               command -> {

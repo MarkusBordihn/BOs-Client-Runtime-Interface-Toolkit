@@ -30,6 +30,8 @@ public record RenderProfile(
     boolean fogOff,
     Optional<Long> dayTime,
     Optional<String> weather,
+    Optional<String> hud,
+    Optional<String> perspective,
     boolean worldApplied,
     Optional<String> detail) {
 
@@ -42,6 +44,8 @@ public record RenderProfile(
         value.flag("fogOff"),
         value.find("dayTime").map(JsonValue::asLong),
         value.optionalString("weather"),
+        value.optionalString("hud"),
+        value.optionalString("perspective"),
         value.flag("worldApplied"),
         value.optionalString("detail"));
   }

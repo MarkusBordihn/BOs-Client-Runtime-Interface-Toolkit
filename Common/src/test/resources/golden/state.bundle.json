@@ -14,7 +14,9 @@
         "sprinting": false,
         "sneaking": false,
         "swimming": false,
-        "onGround": true
+        "onGround": true,
+        "flying": false,
+        "pose": "standing"
       },
       "dimension": "minecraft:overworld",
       "gameMode": "survival"
@@ -52,6 +54,10 @@
       "x": 320.0,
       "y": 180.5,
       "space": "gui"
+    },
+    "presentation": {
+      "hud": "shown",
+      "perspective": "first"
     },
     "profile": {
       "name": "Steve",

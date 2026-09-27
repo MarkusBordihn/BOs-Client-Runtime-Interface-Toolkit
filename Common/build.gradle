@@ -16,14 +16,11 @@ minecraft {
   }
 }
 
-// The test runner ships inside the mod jar and talks to a client over the API, so it gets a source
-// set whose classpath carries neither Minecraft nor the main output: a net.minecraft import is a
-// compile error here instead of a review item.
+// No Minecraft on this classpath, so a net.minecraft import in the shipped runner cannot compile.
 sourceSets {
   testRunner
 
-  // The client tests drive a running Minecraft client, so they get their own source set instead of
-  // sharing the unit test one, where a missing tag would silently let them run under check.
+  // Kept out of the unit tests, where a missing tag would let them run under check.
   clientTest {
     compileClasspath += sourceSets.main.output + sourceSets.testRunner.output
     runtimeClasspath += sourceSets.main.output + sourceSets.testRunner.output
@@ -43,12 +40,10 @@ configurations {
 dependencies {
   compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.7'
 
-  // Minecraft bundles Netty without netty-codec-http, so the loader projects ship it and Common
-  // only compiles against it.
+  // Minecraft lacks netty-codec-http; the loaders ship it.
   compileOnly "io.netty:netty-codec-http:${netty_version}"
 
-  // Gson and JUnit are provided by whoever runs the test runner: Minecraft ships Gson, a test brings
-  // JUnit. Keeping both off the runtime classpath is what keeps the shipped jar free of them.
+  // Minecraft ships Gson and a test brings JUnit, so neither may end up in the jar.
   testRunnerCompileOnly "com.google.code.gson:gson:${gson_version}"
   testRunnerCompileOnly 'org.junit.jupiter:junit-jupiter-api:5.10.2'
 
@@ -67,8 +62,7 @@ test {
   }
 }
 
-// The benchmarks print measurements instead of asserting a winner, a timing assertion would fail on
-// someone else's machine. They are therefore run on demand and never under check.
+// Benchmarks only print numbers, a timing assertion would fail elsewhere; never under check.
 tasks.register('benchmark', Test) {
   group = 'verification'
   description = 'Runs the benchmarks and prints their measurements.'
@@ -84,8 +78,7 @@ tasks.register('benchmark', Test) {
   outputs.upToDateWhen { false }
 }
 
-// The shipped contract resource is generated from the catalog; ContractCatalogTest only compares the
-// two, so a milestone that adds a command regenerates the resource with this task.
+// ContractCatalogTest only compares, so a new command regenerates the contract with this task.
 tasks.register('regenerateContract', JavaExec) {
   group = 'build'
   description = 'Writes the current contract catalog into the shipped contract resource.'
@@ -95,8 +88,7 @@ tasks.register('regenerateContract', JavaExec) {
   outputs.upToDateWhen { false }
 }
 
-// The runner facades and response records are generated from the same catalog, so a milestone that
-// adds a command gets its library surface from this task; ApiSourcesTest only compares the two.
+// ApiSourcesTest only compares, so a new command regenerates the runner sources with this task.
 tasks.register('regenerateRunnerApi', JavaExec) {
   group = 'build'
   description = 'Writes the current contract catalog into the generated test runner API sources.'

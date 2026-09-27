@@ -13,7 +13,9 @@
       "sprinting": false,
       "sneaking": false,
       "swimming": false,
-      "onGround": true
+      "onGround": true,
+      "flying": false,
+      "pose": "standing"
     },
     "dimension": "minecraft:overworld",
     "gameMode": "survival"

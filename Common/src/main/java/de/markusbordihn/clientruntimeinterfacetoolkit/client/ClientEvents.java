@@ -40,6 +40,7 @@ public final class ClientEvents {
     if (!ClientRuntimeToolkitManager.start(
         RenderFrameCapture::capture,
         MinecraftScreenInspector::inspect,
+        MinecraftBlockInspector::inspect,
         config -> new MinecraftInputGateway(),
         MinecraftGameCommandSender::send,
         MinecraftClientShutdown::stop,

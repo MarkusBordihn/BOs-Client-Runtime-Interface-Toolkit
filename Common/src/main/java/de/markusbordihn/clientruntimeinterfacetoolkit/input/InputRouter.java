@@ -39,6 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetMatch;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraTurnSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
@@ -74,6 +75,13 @@ public final class InputRouter {
   private static final int DEBUG_QUICK_ACTION_KEY_CODE =
       KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION);
   private static final Set<KeyModifier> SLOT_MODIFIERS = Set.of(KeyModifier.SHIFT);
+  private static final Set<Integer> KEYBOARD_HANDLER_KEY_CODES =
+      Set.of(
+          KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI),
+          KeyNames.glfwCodeOf(KeyNames.KEY_SCREENSHOT),
+          DEBUG_KEY_CODE);
+  private static final Set<String> KEYBOARD_HANDLER_BINDINGS =
+      Set.of("key.screenshot", "key.fullscreen");
 
   private InputRouter() {}
 
@@ -134,8 +142,24 @@ public final class InputRouter {
     if (context.environment().screenOpen()) {
       return screenKeyPlan(action);
     }
+    if (readByKeyboardHandlerOnly(action)) {
+      return InputPlan.refusedWith(
+          ApiError.policyDenied(
+              "Key "
+                  + action.keyName()
+                  + " is read by the game's keyboard handler only and has no effect as synthetic"
+                  + " input. Use render.profile hud or capture.screenshot instead."));
+    }
 
     return boundKeyPlan(action);
+  }
+
+  private static boolean readByKeyboardHandlerOnly(KeyInputAction action) {
+    if (action.keySource() == KeySource.BINDING) {
+      return KEYBOARD_HANDLER_BINDINGS.contains(action.keyName());
+    }
+
+    return KEYBOARD_HANDLER_KEY_CODES.contains(action.keyCode());
   }
 
   private static InputPlan screenKeyPlan(KeyInputAction action) {
@@ -368,7 +392,7 @@ public final class InputRouter {
     if (!environment.playerAvailable()) {
       return InputPlan.refusedWith(ApiError.playerUnavailable());
     }
-    if (action.looksAtBlock()) {
+    if (action.looksAtPoint()) {
       PositionSnapshot eyePosition = environment.playerEyePosition();
       return turnTowards(
           CameraTurn.yawDegreesTowards(eyePosition, action.lookAt()),
@@ -380,7 +404,7 @@ public final class InputRouter {
       return turnTowards(action.yawDegrees(), action.pitchDegrees(), environment, action.ticks());
     }
 
-    return turnBy(action.yawDegrees(), action.pitchDegrees(), action.ticks());
+    return turnBy(action.yawDegrees(), action.pitchDegrees(), environment, action.ticks());
   }
 
   private static InputPlan turnTowards(
@@ -388,17 +412,26 @@ public final class InputRouter {
     return turnBy(
         CameraTurn.normalizedDegrees(yawDegrees - environment.playerYawDegrees()),
         CameraTurn.clampedPitchDegrees(pitchDegrees) - environment.playerPitchDegrees(),
+        environment,
         ticks);
   }
 
-  private static InputPlan turnBy(double yawDelta, double pitchDelta, int ticks) {
+  private static InputPlan turnBy(
+      double yawDelta, double pitchDelta, InputEnvironment environment, int ticks) {
+    CameraAim aim =
+        new CameraAim(
+            environment.playerEyePosition(),
+            environment.playerYawDegrees() + yawDelta,
+            CameraTurn.clampedPitchDegrees(environment.playerPitchDegrees() + pitchDelta));
     double yawTurnUnits = CameraTurn.turnUnitsForDegrees(yawDelta);
     double pitchTurnUnits = CameraTurn.turnUnitsForDegrees(pitchDelta);
     if (ticks <= 1) {
-      return InputPlan.of(new InputDelivery.TurnPlayer(yawTurnUnits, pitchTurnUnits));
+      return InputPlan.of(new InputDelivery.TurnPlayer(yawTurnUnits, pitchTurnUnits)).withAim(aim);
     }
 
-    return InputPlan.EMPTY.withTurn(new CameraTurnSchedule(ticks, yawTurnUnits, pitchTurnUnits));
+    return InputPlan.EMPTY
+        .withTurn(new CameraTurnSchedule(ticks, yawTurnUnits, pitchTurnUnits))
+        .withAim(aim);
   }
 
   private static InputPlan routePlayerMove(PlayerMoveAction action, InputContext context) {

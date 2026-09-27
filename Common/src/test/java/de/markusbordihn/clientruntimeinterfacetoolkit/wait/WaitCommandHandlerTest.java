@@ -54,6 +54,7 @@ class WaitCommandHandlerTest {
           new LocalProfileService(),
           new CaptureSchedule(),
           null,
+          null,
           new ClientTaskExecutor(),
           this.clock::get);
   private final WaitCommandHandler handler =

@@ -36,6 +36,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
@@ -169,6 +170,10 @@ public final class ActionRuntime {
           published.sequence(),
           executed.resolvedKeyName(),
           executed.keySharedWith());
+    }
+    if (executed.aim() != null) {
+      return ActionResponses.cameraAccepted(
+          executed.actionId(), executed.executedAtTick(), published.sequence(), executed.aim());
     }
 
     return ActionResponses.accepted(
@@ -324,6 +329,7 @@ public final class ActionRuntime {
             resolvedKeyName(action),
             keyBinding == null ? List.of() : keyBinding.sharedWith(),
             expectedScreen(action),
+            plan.aim(),
             pending.future()));
   }
 
@@ -384,5 +390,6 @@ public final class ActionRuntime {
       String resolvedKeyName,
       List<String> keySharedWith,
       String expectedScreen,
+      CameraAim aim,
       CompletableFuture<CommandResult> future) {}
 }

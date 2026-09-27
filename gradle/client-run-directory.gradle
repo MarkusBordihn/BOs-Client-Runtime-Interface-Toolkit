@@ -1,5 +1,4 @@
-// The vanilla dev window is the smallest GUI Minecraft renders, so what the toolkit clicks stays
-// reachable for a player on an old monitor.
+// The smallest GUI Minecraft renders, so every clicked widget also fits an old monitor.
 ext.developmentWindow = [width: 854, height: 480, guiScale: 2]
 
 ext.desktopWindow = [width: 1920, height: 1080, guiScale: 3]
@@ -13,8 +12,7 @@ ext.requestedWindow = { Map window ->
       guiScale: (project.findProperty('clientruntime.guiScale') ?: window.guiScale) as int]
 }
 
-// Without onboardAccessibility the run opens the accessibility onboarding, not the main menu.
-// A run killed before the focus guard restores pauseOnLostFocus leaves that value behind.
+// Skips the onboarding screen and heals a pauseOnLostFocus left behind by a killed run.
 def writeClientOptions = { Map window ->
   def optionsFile = project.clientOptionsFile
   def options = optionsFile.isFile()
@@ -33,10 +31,7 @@ def writeClientOptions = { Map window ->
       .join(System.lineSeparator()) + System.lineSeparator()
 }
 
-// The test profile pins the mouse and focus behaviour, so a later default cannot change what a run
-// does. `time`, `summon` and `kill` are released because the world and target state tests set up
-// their own day time and animal; everything else stays denied. Port 0 lets a run start next to any
-// other client holding the default port; the tests read the bound port from the session file.
+// Only the commands the tests use for their setup are released.
 def pinRuntimeProfile = {
   def toolkitPropertiesFile = project.clientToolkitPropertiesFile
   def properties = new Properties()
@@ -45,15 +40,13 @@ def pinRuntimeProfile = {
   }
 
   properties.setProperty('runtime_profile', 'test')
-  properties.setProperty('command_allowlist', 'time,summon,kill')
+  properties.setProperty('command_allowlist', 'time,summon,kill,setblock,tp')
   properties.setProperty('port', '0')
   toolkitPropertiesFile.parentFile.mkdirs()
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }
 
-// FML opens the game window itself for its early loading screen and hands the finished window to
-// Minecraft, so options.txt never reaches it and the FML keys have to carry the same size. FML
-// writes the file on its first start, so it is created here for a run directory that has none yet.
+// FML sizes its early loading window from fml.toml and never reads options.txt for it.
 def pinEarlyWindowSize = { Map window ->
   def fmlConfigFile = new File(project.clientSmokeTestRunDirectory, 'config/fml.toml')
   def pinned = [earlyWindowWidth: window.width, earlyWindowHeight: window.height]
@@ -72,8 +65,7 @@ def pinEarlyWindowSize = { Map window ->
 
 ext.prepareClientRunDirectory = { Map window ->
   project.clientSmokeTestRunDirectory.mkdirs()
-  // Every test family drives the same run directory, so the evidence of the family that ran before
-  // would be collected as a result of this one.
+  // All test families share this directory, so older evidence would count for this run.
   project.clientEvidenceDirectory.deleteDir()
   writeClientOptions(window)
   pinRuntimeProfile()

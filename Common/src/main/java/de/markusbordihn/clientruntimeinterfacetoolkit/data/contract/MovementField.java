@@ -21,15 +21,22 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerPose;
 
 public enum MovementField implements ShapeField {
   MOVING(of(BOOLEAN)),
   SPRINTING(of(BOOLEAN)),
-  SNEAKING(of(BOOLEAN)),
+  SNEAKING(of(BOOLEAN).noting("The sneak key is held, whether or not the body crouches.")),
   SWIMMING(of(BOOLEAN)),
-  ON_GROUND(of(BOOLEAN));
+  ON_GROUND(of(BOOLEAN)),
+  FLYING(of(BOOLEAN).noting("Creative or spectator flight, not an elytra.")),
+  POSE(
+      of(STRING)
+          .allowing(PlayerPose.class)
+          .noting("The pose the body is drawn in, independent of the keys held."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.MOVEMENT, values());
 

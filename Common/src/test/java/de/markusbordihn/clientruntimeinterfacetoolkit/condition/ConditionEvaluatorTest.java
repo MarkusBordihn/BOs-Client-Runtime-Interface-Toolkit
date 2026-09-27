@@ -27,20 +27,27 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class ConditionEvaluatorTest {
+
+  private static final BlockPositionSnapshot LEVER_POSITION =
+      new BlockPositionSnapshot(-4, 64, 7);
 
   private final RuntimeSnapshot inWorld = SnapshotFixtures.inWorld();
   private final RuntimeSnapshot atMenu = SnapshotFixtures.atMenu();
@@ -267,6 +274,53 @@ class ConditionEvaluatorTest {
   }
 
   @Test
+  @DisplayName("A block condition matches the id and a subset of the inspected properties")
+  void blockConditionMatchesIdAndPropertySubset() {
+    BlockStateSnapshot lever =
+        new BlockStateSnapshot(
+            LEVER_POSITION,
+            BlockAvailability.LOADED,
+            "minecraft:lever",
+            Map.of("face", "wall", "powered", "true"));
+    ConditionContext context = ConditionContext.EMPTY.withBlocks(Map.of(LEVER_POSITION, lever));
+
+    Assertions.assertTrue(
+        this.satisfiedWithContext(
+            this.blockState("minecraft:lever", Map.of("powered", "true")), context));
+    Assertions.assertTrue(this.satisfiedWithContext(this.blockState(null, Map.of()), context));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(
+            this.blockState("minecraft:stone_button", Map.of()), context));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(
+            this.blockState(null, Map.of("powered", "false")), context));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(this.blockState(null, Map.of("age", "3")), context));
+  }
+
+  @Test
+  @DisplayName("A block that is unloaded or was never inspected matches no block condition")
+  void unloadedOrMissingBlockMatchesNothing() {
+    ConditionContext unloaded =
+        ConditionContext.EMPTY.withBlocks(
+            Map.of(
+                LEVER_POSITION,
+                BlockStateSnapshot.unavailable(LEVER_POSITION, BlockAvailability.UNLOADED)));
+
+    Assertions.assertFalse(
+        this.satisfiedWithContext(this.blockState(null, Map.of()), unloaded));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(this.blockState(null, Map.of()), ConditionContext.EMPTY));
+  }
+
+  @Test
+  @DisplayName("A block lies within reach up to 64 blocks from its centre")
+  void blockLiesWithinReachUpToItsCentre() {
+    Assertions.assertTrue(BlockInspector.withinRange(-3.5d, 64.5d, 71.5d, LEVER_POSITION));
+    Assertions.assertFalse(BlockInspector.withinRange(-3.5d, 64.5d, 71.6d, LEVER_POSITION));
+  }
+
+  @Test
   @DisplayName("An unresolved tick condition fails loudly instead of waiting forever")
   void unresolvedTickConditionFailsLoudly() {
     Assertions.assertThrows(
@@ -294,6 +348,10 @@ class ConditionEvaluatorTest {
   private boolean satisfied(StateCondition condition, GuiSnapshot gui) {
     return ConditionEvaluator.satisfied(
         this.all(condition), this.inWorld, gui, Set.of(), ConditionContext.EMPTY);
+  }
+
+  private StateCondition blockState(String id, Map<String, String> properties) {
+    return new StateCondition.BlockStateIs(LEVER_POSITION, id, properties);
   }
 
   private boolean satisfiedWithContext(StateCondition condition, ConditionContext context) {

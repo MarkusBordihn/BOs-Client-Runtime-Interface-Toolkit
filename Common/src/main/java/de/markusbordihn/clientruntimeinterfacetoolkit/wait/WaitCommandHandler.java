@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -69,7 +70,11 @@ public final class WaitCommandHandler implements CommandHandler {
             this.waitService.maxTimeoutMillis());
 
     Optional<ApiError> refusal =
-        StateSectionAccess.refusalFor(include, this.accessPolicy, context.connectionMode());
+        StateSectionAccess.refusalFor(include, this.accessPolicy, context.connectionMode())
+            .or(
+                () ->
+                    ConditionAccess.refusalFor(
+                        conditions, this.accessPolicy, context.connectionMode()));
     if (refusal.isPresent()) {
       return CommandResult.failed(refusal.get());
     }

@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -165,6 +167,13 @@ public final class ConditionEvaluator {
           describeTarget(snapshot.target()),
           matched);
     }
+    if (condition instanceof StateCondition.BlockStateIs blockStateIs) {
+      return new ConditionOutcome(
+          WaitConditionField.BLOCK_STATE.wireName(),
+          describeExpectedBlock(blockStateIs),
+          describeBlock(context.blocks().get(blockStateIs.position())),
+          matched);
+    }
     if (condition instanceof StateCondition.DayTimeWithin dayTimeWithin) {
       return new ConditionOutcome(
           WaitConditionField.DAY_TIME_WITHIN.wireName(),
@@ -283,6 +292,9 @@ public final class ConditionEvaluator {
     if (condition instanceof StateCondition.TargetBlockIs targetBlockIs) {
       return targetMatches(targetBlockIs, snapshot.target());
     }
+    if (condition instanceof StateCondition.BlockStateIs blockStateIs) {
+      return blockStateIs.matches(context.blocks().get(blockStateIs.position()));
+    }
     if (condition instanceof StateCondition.DayTimeWithin dayTimeWithin) {
       return snapshot.world() != null && withinDay(dayTimeWithin, dayTimeOf(snapshot.world()));
     }
@@ -352,9 +364,44 @@ public final class ConditionEvaluator {
     if (position == null) {
       return id;
     }
-    String describedPosition = position.x() + " " + position.y() + " " + position.z();
+    String describedPosition = describeBlockPosition(position);
 
     return id == null ? describedPosition : id + " at " + describedPosition;
+  }
+
+  private static String describeBlockPosition(BlockPositionSnapshot position) {
+    return position.x() + " " + position.y() + " " + position.z();
+  }
+
+  private static String describeExpectedBlock(StateCondition.BlockStateIs blockStateIs) {
+    String block = describeBlockState(blockStateIs.id(), blockStateIs.properties());
+
+    return (block.isEmpty() ? "loaded" : block)
+        + " at "
+        + describeBlockPosition(blockStateIs.position());
+  }
+
+  private static String describeBlock(BlockStateSnapshot block) {
+    if (block == null) {
+      return ConditionOutcome.UNKNOWN;
+    }
+    if (!block.loaded()) {
+      return block.availability().wireName();
+    }
+
+    return describeBlockState(block.id(), block.properties());
+  }
+
+  private static String describeBlockState(String id, Map<String, String> properties) {
+    String described = id == null ? "" : id;
+    if (properties.isEmpty()) {
+      return described;
+    }
+
+    return described
+        + properties.entrySet().stream()
+            .map(property -> property.getKey() + "=" + property.getValue())
+            .collect(Collectors.joining(",", "[", "]"));
   }
 
   private static String describeTarget(TargetSnapshot target) {

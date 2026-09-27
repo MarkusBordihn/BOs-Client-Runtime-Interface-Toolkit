@@ -30,7 +30,8 @@ public record StateScreenGetResult(
     String scope,
     Screen screen,
     Window window,
-    Cursor cursor) {
+    Cursor cursor,
+    Presentation presentation) {
 
   public static StateScreenGetResult from(JsonValue value) {
     return new StateScreenGetResult(
@@ -41,6 +42,7 @@ public record StateScreenGetResult(
         value.string("scope"),
         Screen.from(value.get("screen")),
         Window.from(value.get("window")),
-        Cursor.from(value.get("cursor")));
+        Cursor.from(value.get("cursor")),
+        Presentation.from(value.get("presentation")));
   }
 }

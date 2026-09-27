@@ -111,13 +111,9 @@ public final class Parameters {
   }
 
   public static long requiredWholeNumber(JsonObject params, String name) {
-    double number = requiredNumber(params, name);
-    long whole = (long) number;
-    if (whole != number) {
-      throw new InvalidParameterException("Parameter " + name + " must be a whole number.");
-    }
+    requirePresent(params, name);
 
-    return whole;
+    return wholeNumber(params, name);
   }
 
   public static long optionalWholeNumber(JsonObject params, String name, long fallback) {
@@ -275,27 +271,38 @@ public final class Parameters {
     return number;
   }
 
-  private static int intValue(JsonObject params, String name) {
-    JsonElement value = params.get(name);
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new InvalidParameterException("Parameter " + name + " must be a number.");
+  private static long wholeNumber(JsonObject params, String name) {
+    double number = number(params, name);
+    long whole = (long) number;
+    if (whole != number) {
+      throw new InvalidParameterException("Parameter " + name + " must be a whole number.");
     }
 
-    return value.getAsInt();
+    return whole;
   }
 
   private static int intAtLeast(JsonObject params, String name, int minimum) {
-    int number = intValue(params, name);
+    long number = wholeNumber(params, name);
     if (number < minimum) {
       throw new InvalidParameterException(
           "Parameter " + name + " must be at least " + minimum + " but was " + number + ".");
     }
+    if (number > Integer.MAX_VALUE) {
+      throw new InvalidParameterException(
+          "Parameter "
+              + name
+              + " must be at most "
+              + Integer.MAX_VALUE
+              + " but was "
+              + number
+              + ".");
+    }
 
-    return number;
+    return (int) number;
   }
 
   private static int boundedInt(JsonObject params, String name, int minimum, int maximum) {
-    int number = intValue(params, name);
+    long number = wholeNumber(params, name);
     if (number < minimum || number > maximum) {
       throw new InvalidParameterException(
           "Parameter "
@@ -309,7 +316,7 @@ public final class Parameters {
               + ".");
     }
 
-    return number;
+    return (int) number;
   }
 
   private static <E extends Enum<E> & WireNamed> E namedEnum(

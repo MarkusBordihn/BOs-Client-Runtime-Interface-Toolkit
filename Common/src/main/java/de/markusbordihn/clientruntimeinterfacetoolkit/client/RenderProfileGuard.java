@@ -20,9 +20,11 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfileStatus;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -42,6 +44,8 @@ public final class RenderProfileGuard {
 
   private static ParticleStatus particlePreference;
   private static CloudStatus cloudPreference;
+  private static Boolean hudPreference;
+  private static CameraType perspectivePreference;
   private static boolean toastsSuppressed;
   private static volatile boolean fogSuppressed;
   private static volatile WorldPreference worldPreference;
@@ -55,6 +59,7 @@ public final class RenderProfileGuard {
 
     Minecraft minecraft = Minecraft.getInstance();
     applyOptions(minecraft.options, profile);
+    applyPresentation(minecraft, profile);
     String detail = applyWorld(minecraft, profile);
     return new RenderProfileStatus(effectiveProfile(minecraft, profile), detail == null, detail);
   }
@@ -79,11 +84,14 @@ public final class RenderProfileGuard {
         && cloudPreference == null
         && !toastsSuppressed
         && !fogSuppressed
-        && worldPreference == null) {
+        && worldPreference == null
+        && hudPreference == null
+        && perspectivePreference == null) {
       return RenderProfileStatus.vanilla(false);
     }
 
     Minecraft minecraft = Minecraft.getInstance();
+    restorePresentation(minecraft);
     restoreOptions(minecraft.options);
     return RenderProfileStatus.vanilla(restoreWorld(minecraft));
   }
@@ -108,6 +116,59 @@ public final class RenderProfileGuard {
       fogSuppressed = true;
       log.info("Turned the fog off while a render profile is applied.");
     }
+  }
+
+  private static void applyPresentation(Minecraft minecraft, RenderProfile profile) {
+    Options options = minecraft.options;
+    if (profile.hud() != null) {
+      if (hudPreference == null) {
+        hudPreference = options.hideGui;
+      }
+      options.hideGui = profile.hud().hidden();
+      log.info("Set the HUD to {} while a render profile is applied.", profile.hud().wireName());
+    }
+    if (profile.perspective() != null) {
+      if (perspectivePreference == null) {
+        perspectivePreference = options.getCameraType();
+      }
+      setCameraType(minecraft, cameraTypeOf(profile.perspective()));
+      log.info(
+          "Set the camera perspective to {} while a render profile is applied.",
+          profile.perspective().wireName());
+    }
+  }
+
+  private static void restorePresentation(Minecraft minecraft) {
+    if (hudPreference != null) {
+      minecraft.options.hideGui = hudPreference;
+      hudPreference = null;
+      log.info("Restored the HUD of the player.");
+    }
+    if (perspectivePreference != null) {
+      setCameraType(minecraft, perspectivePreference);
+      perspectivePreference = null;
+      log.info("Restored the camera perspective of the player.");
+    }
+  }
+
+  // Same steps as the perspective key in Minecraft.handleKeybinds, not only Options.setCameraType.
+  private static void setCameraType(Minecraft minecraft, CameraType cameraType) {
+    CameraType previous = minecraft.options.getCameraType();
+    minecraft.options.setCameraType(cameraType);
+    if (!previous.isFirstPerson() && cameraType.isFirstPerson()) {
+      minecraft.gameRenderer.checkEntityPostEffect(minecraft.getCameraEntity());
+    } else if (previous.isFirstPerson() && !cameraType.isFirstPerson()) {
+      minecraft.gameRenderer.checkEntityPostEffect(null);
+    }
+    minecraft.levelRenderer.needsUpdate();
+  }
+
+  private static CameraType cameraTypeOf(CameraPerspective perspective) {
+    return switch (perspective) {
+      case FIRST -> CameraType.FIRST_PERSON;
+      case BACK -> CameraType.THIRD_PERSON_BACK;
+      case FRONT -> CameraType.THIRD_PERSON_FRONT;
+    };
   }
 
   private static void restoreOptions(Options options) {

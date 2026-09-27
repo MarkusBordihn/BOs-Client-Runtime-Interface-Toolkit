@@ -53,6 +53,7 @@ class CooperationClientTest {
   private static final List<String> SERVER_GRANTED_CAPABILITIES =
       List.of(
           ToolkitCapability.STATE_SERVER_PLAYER.capability().id(),
+          ToolkitCapability.STATE_BLOCK.capability().id(),
           ToolkitCapability.COOP_CONTROL.capability().id(),
           ToolkitCapability.WORLD_SETUP.capability().id());
 

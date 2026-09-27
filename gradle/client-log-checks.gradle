@@ -24,9 +24,7 @@ def leftOverPauseFailure = {
       + " ${project.vanillaPauseOnLostFocus}, so the suppressed value was persisted.").toString()
 }
 
-// Only a window close runs the game's own shutdown sequence, and only that sequence fires the loader
-// stopping event. A SIGTERM runs the JVM shutdown hooks and nothing else, so off Windows the
-// stopping event cannot be reached and is reported as unchecked instead.
+// Only a window close fires the loader stopping event; a SIGTERM off Windows never reaches it.
 def stoppingEventFailure = { List<String> logLines ->
   if (logLines.any { line -> line.contains(stoppingMarker) }) {
     return null
@@ -42,9 +40,7 @@ def stoppingEventFailure = { List<String> logLines ->
       + " fire and only the JVM shutdown hook ran.").toString()
 }
 
-// Minecraft's log4j pattern prints the thread, not the logger, so the mod name only appears when a
-// message happens to name it. Everything the toolkit logs off the render thread runs on a netty
-// thread named after the mod id, which is the only reliable anchor.
+// The log pattern prints the thread, not the logger; toolkit netty threads carry the mod id.
 def errorLineFailure = { List<String> logLines ->
   def errors = logLines.findAll { line ->
     (line.contains(project.mod_name) || line.contains(project.mod_id)) &&
@@ -67,8 +63,7 @@ def leakedSecretFailure = { List<String> logLines ->
   return "The session secret appears in ${project.clientGameLogFile}.".toString()
 }
 
-// A second writer of pauseOnLostFocus makes the guard record the already suppressed value and
-// restore that instead of the player preference, which the run directory then keeps.
+// A second writer of pauseOnLostFocus makes the guard restore the suppressed value.
 def focusGuardFailure = { List<String> logLines ->
   if (!logLines.any { line -> line.contains(pauseSuppressedMarker) }) {
     logger.warn("The ${project.name} client never suppressed pauseOnLostFocus, so the focus guard"
@@ -81,8 +76,7 @@ def focusGuardFailure = { List<String> logLines ->
     return matcher.find() ? matcher.group(1) : null
   }
   if (restoredPreferences.isEmpty()) {
-    // A scenario run holds the guard until the client stops, so only the stopping event can release
-    // it and a signal stop never reaches that point.
+    // A scenario run holds the guard until the stopping event, which a signal stop never fires.
     if (!project.runsOnWindows) {
       logger.warn("The ${project.name} client still held the focus guard when the signal arrived,"
           + " so the restore was not checked.")

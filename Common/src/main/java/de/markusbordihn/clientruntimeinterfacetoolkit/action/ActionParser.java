@@ -49,6 +49,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.CameraTurn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.ArrayList;
 import java.util.List;
@@ -140,7 +143,17 @@ public final class ActionParser {
 
   public static ClientAction cameraLook(JsonObject params) {
     int ticks = optionalBoundedInt(params, ActionParam.TICKS, 1, 1, CameraLookAction.MAX_TICKS);
-    if (isAbsent(params, ActionParam.LOOK_AT)) {
+    boolean hasBlock = !isAbsent(params, ActionParam.LOOK_AT);
+    boolean hasPoint = !isAbsent(params, ActionParam.LOOK_AT_POINT);
+    if (!hasBlock && !isAbsent(params, ActionParam.FACE)) {
+      throw new InvalidParameterException(
+          "Parameter "
+              + ActionParam.FACE
+              + " is only valid together with "
+              + ActionParam.LOOK_AT
+              + ".");
+    }
+    if (!hasBlock && !hasPoint) {
       return new CameraLookAction(
           enumParam(params, ActionParam.MODE, MoveMode.RELATIVE),
           optionalDouble(params, ActionParam.YAW),
@@ -148,12 +161,21 @@ public final class ActionParser {
           null,
           ticks);
     }
+    if (hasBlock && hasPoint) {
+      throw new InvalidParameterException(
+          "Parameters "
+              + ActionParam.LOOK_AT
+              + " and "
+              + ActionParam.LOOK_AT_POINT
+              + " must not be combined.");
+    }
+    ActionParam aimParameter = hasBlock ? ActionParam.LOOK_AT : ActionParam.LOOK_AT_POINT;
     if (!isAbsent(params, ActionParam.MODE)
         || !isAbsent(params, ActionParam.YAW)
         || !isAbsent(params, ActionParam.PITCH)) {
       throw new InvalidParameterException(
           "Parameter "
-              + ActionParam.LOOK_AT
+              + aimParameter
               + " must not be combined with "
               + ActionParam.MODE
               + ", "
@@ -162,22 +184,42 @@ public final class ActionParser {
               + ActionParam.PITCH
               + ".");
     }
+    if (hasPoint) {
+      return new CameraLookAction(
+          MoveMode.ABSOLUTE, 0.0d, 0.0d, point(params, ActionParam.LOOK_AT_POINT), ticks);
+    }
+    PositionSnapshot faceCenter =
+        CameraTurn.aimPoint(
+            blockPosition(params, ActionParam.LOOK_AT),
+            Parameters.boxedEnum(params, ActionParam.FACE.wireName(), BlockSide.class));
 
-    return new CameraLookAction(
-        MoveMode.ABSOLUTE, 0.0d, 0.0d, blockPosition(params, ActionParam.LOOK_AT), ticks);
+    return new CameraLookAction(MoveMode.ABSOLUTE, 0.0d, 0.0d, faceCenter, ticks);
   }
 
   private static BlockPositionSnapshot blockPosition(JsonObject params, ActionParam name) {
+    JsonObject position = coordinates(params, name);
+    return new BlockPositionSnapshot(
+        blockCoordinate(position, ActionParam.X),
+        blockCoordinate(position, ActionParam.Y),
+        blockCoordinate(position, ActionParam.Z));
+  }
+
+  private static PositionSnapshot point(JsonObject params, ActionParam name) {
+    JsonObject position = coordinates(params, name);
+    return new PositionSnapshot(
+        requiredDouble(position, ActionParam.X),
+        requiredDouble(position, ActionParam.Y),
+        requiredDouble(position, ActionParam.Z));
+  }
+
+  private static JsonObject coordinates(JsonObject params, ActionParam name) {
     JsonElement value = params.get(name.wireName());
     if (!value.isJsonObject()) {
       throw new InvalidParameterException(
           "Parameter " + name + " must be an object with x, y and z.");
     }
-    JsonObject position = value.getAsJsonObject();
-    return new BlockPositionSnapshot(
-        blockCoordinate(position, ActionParam.X),
-        blockCoordinate(position, ActionParam.Y),
-        blockCoordinate(position, ActionParam.Z));
+
+    return value.getAsJsonObject();
   }
 
   private static int blockCoordinate(JsonObject position, ActionParam name) {

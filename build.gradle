@@ -83,8 +83,7 @@ def clientTestEntryPoints = [
     'publishMods'
 ]
 
-// A failing loader must not hide the results of the others. The execution plan reads this flag
-// before taskGraph.whenReady fires, so it can only be decided from the requested task names.
+// The execution plan reads this before taskGraph.whenReady, so only task names can decide it.
 if (gradle.startParameter.taskNames.any { taskName ->
   clientTestEntryPoints.contains(taskName.tokenize(':').last())
 }) {
@@ -166,8 +165,7 @@ tasks.register('clientTestReport') {
   }
 }
 
-// The client runs of one loader reuse the same run directory, and clients of different loaders would
-// compete for window focus on the same desktop, so they must never overlap under --parallel.
+// Client runs share a run directory and the window focus, so they never overlap under --parallel.
 gradle.projectsEvaluated {
   project(':Forge').tasks.named('clientSmokeTest') {
     mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
@@ -233,8 +231,7 @@ gradle.projectsEvaluated {
       }
     }
 
-    // ForgeGradle registers its run tasks from its own projectsEvaluated listener, which runs after
-    // this one, so runGameTestServer cannot be looked up by name here.
+    // ForgeGradle registers runGameTestServer after this listener, so it has no name lookup yet.
     collectedProject.tasks.matching { candidate -> candidate.name == collector.task }
         .configureEach {
           finalizedBy collectTask
@@ -246,8 +243,7 @@ gradle.projectsEvaluated {
   }
 }
 
-// The client tests need a desktop session, on a continuous integration machine a virtual one such as
-// xvfb-run does.
+// Needs a desktop session, on CI a virtual one such as xvfb-run.
 tasks.register('fullCheck') {
   group = 'verification'
   description = 'Runs the standard checks and every unit, game and client test.'
@@ -338,9 +334,7 @@ subprojects {
     enabled = false
   }
 
-  // Mods and tools on this machine resolve the toolkit from the local Maven repository, so every
-  // build refreshes it there. A finalizer also runs after a failed task, hence the onlyIf: a jar
-  // that did not pass check must not reach the other projects.
+  // A finalizer also runs after a failed check, and such a jar must not reach local Maven.
   plugins.withId('maven-publish') {
     def buildTask = tasks.named('build')
     def publishLocalTask = tasks.named('publishToMavenLocal')

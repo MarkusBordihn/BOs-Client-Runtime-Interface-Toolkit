@@ -31,6 +31,7 @@ public record StateBundle(
     Optional<Screen> screen,
     Optional<Window> window,
     Optional<Cursor> cursor,
+    Optional<Presentation> presentation,
     Optional<Profile> profile) {
 
   public static StateBundle from(JsonValue value) {
@@ -43,6 +44,7 @@ public record StateBundle(
         value.find("screen").map(Screen::from),
         value.find("window").map(Window::from),
         value.find("cursor").map(Cursor::from),
+        value.find("presentation").map(Presentation::from),
         value.find("profile").map(Profile::from));
   }
 }

@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateBlockGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateGuiGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateHotbarGetResult;
@@ -34,6 +35,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateW
 
 public final class StateApi {
 
+  public static final String COMMAND_BLOCK_GET = "state.block.get";
   public static final String COMMAND_GET = "state.get";
   public static final String COMMAND_GUI_GET = "state.gui.get";
   public static final String COMMAND_HOTBAR_GET = "state.hotbar.get";
@@ -49,6 +51,10 @@ public final class StateApi {
 
   StateApi(GameClient client) {
     this.client = client;
+  }
+
+  public StateBlockGetResult blockGet(Parameters parameters) {
+    return StateBlockGetResult.from(this.client.run(COMMAND_BLOCK_GET, parameters));
   }
 
   public StateGetResult get(Parameters parameters) {

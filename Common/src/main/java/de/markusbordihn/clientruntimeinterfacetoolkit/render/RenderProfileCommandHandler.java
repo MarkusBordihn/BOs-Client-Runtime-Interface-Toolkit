@@ -27,6 +27,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
@@ -38,6 +40,8 @@ public final class RenderProfileCommandHandler implements CommandHandler {
   public static final String PARAM_PRESET = "preset";
   public static final String PARAM_DAY_TIME = "dayTime";
   public static final String PARAM_WEATHER = "weather";
+  public static final String PARAM_HUD = "hud";
+  public static final String PARAM_PERSPECTIVE = "perspective";
 
   private final RenderProfileService renderProfileService;
 
@@ -51,15 +55,22 @@ public final class RenderProfileCommandHandler implements CommandHandler {
         Parameters.optionalEnum(params, PARAM_PRESET, RenderProfilePreset.DETERMINISTIC);
     Long dayTime = Parameters.boxedWholeNumber(params, PARAM_DAY_TIME);
     WeatherKind weather = Parameters.boxedEnum(params, PARAM_WEATHER, WeatherKind.class);
+    HudVisibility hud = Parameters.boxedEnum(params, PARAM_HUD, HudVisibility.class);
+    CameraPerspective perspective =
+        Parameters.boxedEnum(params, PARAM_PERSPECTIVE, CameraPerspective.class);
     if (preset == RenderProfilePreset.VANILLA) {
-      if (dayTime != null || weather != null) {
+      if (dayTime != null || weather != null || hud != null || perspective != null) {
         throw new InvalidParameterException(
             "Parameter "
                 + PARAM_PRESET
                 + " vanilla puts every value back and takes no "
                 + PARAM_DAY_TIME
-                + " or "
+                + ", "
                 + PARAM_WEATHER
+                + ", "
+                + PARAM_HUD
+                + " or "
+                + PARAM_PERSPECTIVE
                 + ".");
       }
 
@@ -74,6 +85,12 @@ public final class RenderProfileCommandHandler implements CommandHandler {
           }
           if (weather != null) {
             profile = profile.withWeather(weather);
+          }
+          if (hud != null) {
+            profile = profile.withHud(hud);
+          }
+          if (perspective != null) {
+            profile = profile.withPerspective(perspective);
           }
 
           return profile;

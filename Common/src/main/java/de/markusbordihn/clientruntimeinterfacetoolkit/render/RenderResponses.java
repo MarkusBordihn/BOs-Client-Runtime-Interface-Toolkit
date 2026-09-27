@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.render;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfileStatus;
@@ -46,17 +47,20 @@ public final class RenderResponses {
     described.addProperty(RenderProfileField.TOASTS_OFF.wireName(), profile.toastsOff());
     described.addProperty(RenderProfileField.FOG_OFF.wireName(), profile.fogOff());
     described.addProperty(RenderProfileField.DAY_TIME.wireName(), profile.dayTime());
-    described.addProperty(RenderProfileField.WEATHER.wireName(), weather(profile));
+    described.addProperty(RenderProfileField.WEATHER.wireName(), wireNameOf(profile.weather()));
+    described.addProperty(RenderProfileField.HUD.wireName(), wireNameOf(profile.hud()));
+    described.addProperty(
+        RenderProfileField.PERSPECTIVE.wireName(), wireNameOf(profile.perspective()));
     described.addProperty(RenderProfileField.WORLD_APPLIED.wireName(), status.worldApplied());
     described.addProperty(RenderProfileField.DETAIL.wireName(), status.detail());
     return described;
   }
 
-  private static String weather(RenderProfile profile) {
-    if (profile.weather() == null) {
+  private static String wireNameOf(WireNamed value) {
+    if (value == null) {
       return null;
     }
 
-    return profile.weather().wireName();
+    return value.wireName();
   }
 }

@@ -161,7 +161,16 @@ class EvidenceWriterTest {
     Path directory = this.write(this.bundle(RunStatus.FAIL, this.failure()));
 
     Assertions.assertEquals(
-        Set.of("player", "hotbar", "inventory", "target", "screen", "window", "cursor", "world"),
+        Set.of(
+            "player",
+            "hotbar",
+            "inventory",
+            "target",
+            "screen",
+            "window",
+            "cursor",
+            "presentation",
+            "world"),
         this.firstSnapshotState(directory).keySet());
   }
 
@@ -172,7 +181,8 @@ class EvidenceWriterTest {
         this.write(this.bundle(RunStatus.FAIL, null, "101112-abcd", SnapshotFixtures.atMenu()));
 
     Assertions.assertEquals(
-        Set.of("screen", "window", "cursor"), this.firstSnapshotState(directory).keySet());
+        Set.of("screen", "window", "cursor", "presentation"),
+        this.firstSnapshotState(directory).keySet());
   }
 
   @Test

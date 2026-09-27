@@ -27,10 +27,12 @@ public enum StateResultKey implements WireNamed {
   HOTBAR,
   INVENTORY,
   TARGET,
+  BLOCK,
   WORLD,
   SCREEN,
   WINDOW,
   CURSOR,
+  PRESENTATION,
   PROFILE;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
