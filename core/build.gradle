@@ -272,12 +272,6 @@ subprojects {
         includeGroup "curse.maven"
       }
     }
-    maven {
-      url "https://api.modrinth.com/maven"
-      content {
-        includeGroup "maven.modrinth"
-      }
-    }
   }
 
   tasks.register('wrapper', Wrapper) {

@@ -17,26 +17,16 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.network.obs;
+package de.markusbordihn.clientruntimeinterfacetoolkit.extension;
 
-public final class ObsReconnectSchedule {
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import java.util.Objects;
 
-  public static final long FIRST_DELAY_MILLIS = 1000L;
-  public static final long MAXIMUM_DELAY_MILLIS = 30000L;
+public record ExtensionContext(ToolkitConfig config, ClientTaskExecutor clientTaskExecutor) {
 
-  private static final int MAXIMUM_SHIFT = 5;
-
-  private ObsReconnectSchedule() {}
-
-  public static long delayMillis(int attempt) {
-    if (attempt <= 1) {
-      return FIRST_DELAY_MILLIS;
-    }
-
-    if (attempt > MAXIMUM_SHIFT + 1) {
-      return MAXIMUM_DELAY_MILLIS;
-    }
-
-    return Math.min(FIRST_DELAY_MILLIS << (attempt - 1), MAXIMUM_DELAY_MILLIS);
+  public ExtensionContext {
+    Objects.requireNonNull(config, "config");
+    Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
   }
 }

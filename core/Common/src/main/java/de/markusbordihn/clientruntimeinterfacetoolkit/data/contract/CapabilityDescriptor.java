@@ -17,19 +17,15 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.network.obs;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
-import com.google.gson.JsonObject;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.obs.ObsConnectionState;
-import java.util.concurrent.CompletableFuture;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import java.util.Objects;
 
-public interface ObsRequestSender {
+public record CapabilityDescriptor(Capability capability, Contributor contributor) {
 
-  ObsConnectionState state();
-
-  String detail();
-
-  CompletableFuture<JsonObject> request(String requestType, JsonObject requestData);
-
-  void close();
+  public CapabilityDescriptor {
+    Objects.requireNonNull(capability, "capability");
+    Objects.requireNonNull(contributor, "contributor");
+  }
 }

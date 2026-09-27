@@ -62,7 +62,13 @@ public final class RecordingMarkerCommandHandler implements CommandHandler {
           ApiError.policyDenied("No recording is running, start one before marking it."));
     }
 
-    RecordingStatus status = this.recordingRegistry.marker(label);
+    return CommandResult.deferred(
+        this.recordingRegistry
+            .marker(label)
+            .thenApply(status -> this.marked(context, status, label)));
+  }
+
+  private CommandResult marked(CommandContext context, RecordingStatus status, String label) {
     if (status.state() == RecordingState.ACTIVE) {
       this.runService.markEvidenceOnDisk(context.session().id());
     }

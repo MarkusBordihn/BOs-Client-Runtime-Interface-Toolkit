@@ -27,7 +27,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunService;
 import java.util.Objects;
@@ -67,10 +66,13 @@ public final class RecordingStartCommandHandler implements CommandHandler {
       return CommandResult.failed(RunService.noActiveRun());
     }
 
-    RecordingStatus status = this.recordingRegistry.start(providerId, descriptor);
-
-    return CommandResult.ok(
-        RecordingResponses.started(
-            status, descriptor.runId(), this.recordingRegistry.providerIds()));
+    return CommandResult.deferred(
+        this.recordingRegistry
+            .start(providerId, descriptor)
+            .thenApply(
+                status ->
+                    CommandResult.ok(
+                        RecordingResponses.started(
+                            status, descriptor.runId(), this.recordingRegistry.providerIds()))));
   }
 }

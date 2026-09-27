@@ -21,11 +21,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capability;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -35,13 +38,30 @@ import java.util.concurrent.ConcurrentSkipListMap;
 public final class CapabilityRegistry {
 
   private final Map<String, Capability> capabilities = new ConcurrentSkipListMap<>();
+  private final Map<String, Contributor> contributors = new ConcurrentHashMap<>();
   private final Set<String> grantedServerCapabilities = ConcurrentHashMap.newKeySet();
 
   public void register(Capability capability) {
+    this.register(capability, Contributor.CORE);
+  }
+
+  public void register(Capability capability, Contributor contributor) {
+    Objects.requireNonNull(contributor, "contributor");
     Capability previous = this.capabilities.putIfAbsent(capability.id(), capability);
     if (previous != null) {
       throw new IllegalStateException("Capability is already registered: " + capability.id());
     }
+    this.contributors.put(capability.id(), contributor);
+  }
+
+  public List<CapabilityDescriptor> describe() {
+    return this.capabilities.values().stream()
+        .map(
+            capability ->
+                new CapabilityDescriptor(
+                    capability,
+                    this.contributors.getOrDefault(capability.id(), Contributor.CORE)))
+        .toList();
   }
 
   public Optional<Capability> find(String id) {

@@ -9,5 +9,13 @@
   "text.client_runtime_interface_toolkit.control_overlay.profile.test": "Testprofil - das Toolkit steuert diesen Client",
   "text.client_runtime_interface_toolkit.control_overlay.profile.movie": "Filmprofil - das Toolkit steuert diesen Client",
   "text.client_runtime_interface_toolkit.control_overlay.profile.observer": "Beobachterprofil - das Toolkit liest diesen Client nur aus",
-  "text.client_runtime_interface_toolkit.control_overlay.profile.custom": "Eigenes Profil - das Toolkit steuert diesen Client"
+  "text.client_runtime_interface_toolkit.control_overlay.profile.custom": "Eigenes Profil - das Toolkit steuert diesen Client",
+  "text.client_runtime_interface_toolkit.control_overlay.disconnect_hint.key": "%s drücken, um das Toolkit bis zum Neustart von Minecraft zu trennen",
+  "text.client_runtime_interface_toolkit.control_overlay.disconnect_hint.menu": "Das Toolkit im Pausemenü bis zum Neustart von Minecraft trennen",
+  "text.client_runtime_interface_toolkit.disconnect.button": "Toolkit trennen",
+  "text.client_runtime_interface_toolkit.disconnect.button.disconnected": "Toolkit getrennt",
+  "text.client_runtime_interface_toolkit.disconnect.toast.title": "Toolkit getrennt",
+  "text.client_runtime_interface_toolkit.disconnect.toast.description": "Bis zum Neustart von Minecraft kann sich kein Tool verbinden",
+  "key.client_runtime_interface_toolkit.disconnect": "Toolkit bis zum Neustart trennen",
+  "key.categories.client_runtime_interface_toolkit": "Client Runtime Interface Toolkit"
 }

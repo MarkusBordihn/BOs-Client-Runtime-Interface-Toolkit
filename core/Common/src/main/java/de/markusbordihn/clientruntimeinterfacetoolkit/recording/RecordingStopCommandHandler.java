@@ -44,6 +44,9 @@ public final class RecordingStopCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    return CommandResult.ok(RecordingResponses.stopped(this.recordingRegistry.stop()));
+    return CommandResult.deferred(
+        this.recordingRegistry
+            .stop()
+            .thenApply(status -> CommandResult.ok(RecordingResponses.stopped(status))));
   }
 }

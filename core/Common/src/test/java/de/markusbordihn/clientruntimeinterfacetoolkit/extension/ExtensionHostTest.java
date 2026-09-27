@@ -1,0 +1,344 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.extension;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class ExtensionHostTest {
+
+  private static final String MOD_ID = "sample_addon";
+  private static final Capability CORE_CAPABILITY = capability("status.get");
+  private static final Capability EXTENSION_CAPABILITY = capability("sample_addon.ping");
+  private static final RunDescriptor RUN =
+      new RunDescriptor("run-1", "sample run", List.of(), "session-1", Instant.EPOCH);
+
+  private final ExtensionContext context =
+      new ExtensionContext(ToolkitConfig.DEFAULT, new ClientTaskExecutor());
+
+  private CapabilityRegistry capabilityRegistry;
+  private CommandDispatcher commandDispatcher;
+
+  private static Capability capability(String id) {
+    return new Capability(
+        id,
+        "1.0",
+        CapabilityStability.EXPERIMENTAL,
+        RequiredEnvironment.ANY,
+        SubjectScope.SELF,
+        CapabilitySource.CLIENT);
+  }
+
+  private static CommandHandler handler(boolean allowsUnauthenticatedSession) {
+    return new CommandHandler() {
+      @Override
+      public Capability capability() {
+        return CORE_CAPABILITY;
+      }
+
+      @Override
+      public CommandResult handle(CommandContext context, JsonObject params) {
+        return CommandResult.ok(new JsonObject());
+      }
+
+      @Override
+      public boolean allowsUnauthenticatedSession() {
+        return allowsUnauthenticatedSession;
+      }
+    };
+  }
+
+  private static ExtensionCommand command(String id) {
+    return new ExtensionCommand(CommandContract.of(id, "Answers."), handler(false));
+  }
+
+  @BeforeEach
+  void setUp() {
+    this.capabilityRegistry = new CapabilityRegistry();
+    this.capabilityRegistry.register(CORE_CAPABILITY);
+    this.commandDispatcher = new CommandDispatcher(new AccessPolicy(this.capabilityRegistry));
+    this.commandDispatcher.register(CommandContract.of("status.get", "Reads."), handler(false));
+  }
+
+  @Test
+  @DisplayName("Commands and capabilities of an extension name the extension as contributor")
+  void contributionsNameTheirContributor() {
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public List<Capability> capabilities(ExtensionContext context) {
+            return List.of(EXTENSION_CAPABILITY);
+          }
+
+          @Override
+          public List<ExtensionCommand> commands(ExtensionContext context) {
+            return List.of(command("sample_addon.ping"));
+          }
+        };
+
+    this.install(extension);
+
+    CommandDescriptor installed =
+        this.commandDispatcher.describe().stream()
+            .filter(descriptor -> descriptor.contract().command().equals("sample_addon.ping"))
+            .findFirst()
+            .orElseThrow();
+    Assertions.assertEquals(Contributor.extension(MOD_ID), installed.contributor());
+    Assertions.assertTrue(
+        this.capabilityRegistry
+            .describe()
+            .contains(
+                new CapabilityDescriptor(EXTENSION_CAPABILITY, Contributor.extension(MOD_ID))));
+  }
+
+  @Test
+  @DisplayName("The contract names the contributor of an extension command only")
+  void contractNamesTheContributorOfExtensionCommands() {
+    this.install(new CommandExtension(MOD_ID, MOD_ID, "sample_addon.ping"));
+
+    JsonObject contract =
+        ContractResponses.contract(
+            this.commandDispatcher.describe(), this.capabilityRegistry.describe());
+
+    Assertions.assertEquals(
+        Contributor.extension(MOD_ID).wireName(),
+        this.describedCommand(contract, "sample_addon.ping").get("contributedBy").getAsString());
+    Assertions.assertFalse(this.describedCommand(contract, "status.get").has("contributedBy"));
+    Assertions.assertEquals(
+        Contributor.CORE.wireName(),
+        contract.getAsJsonObject("conventions").get("contributedBy").getAsString());
+  }
+
+  @Test
+  @DisplayName("A set OBS setting counts as unclaimed until an extension claims it")
+  void obsSettingIsUnclaimedWithoutAnExtension() {
+    Properties properties = new Properties();
+    properties.setProperty(ExtensionHost.OBS_WEBSOCKET_URL, "ws://127.0.0.1:4455");
+    ToolkitConfig config = new ToolkitConfig(properties);
+    ToolkitExtension claiming =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public Set<String> claimedConfigKeys() {
+            return Set.of(ExtensionHost.OBS_WEBSOCKET_URL);
+          }
+        };
+
+    Assertions.assertTrue(
+        new ExtensionHost(List.of(), this.context)
+            .isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
+    Assertions.assertFalse(
+        new ExtensionHost(List.of(claiming), this.context)
+            .isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
+    Assertions.assertFalse(
+        new ExtensionHost(List.of(), this.context)
+            .isUnclaimed(ToolkitConfig.DEFAULT, ExtensionHost.OBS_WEBSOCKET_URL));
+  }
+
+  @Test
+  @DisplayName("A command outside the extension's prefix is ignored")
+  void commandOutsideThePrefixIsIgnored() {
+    this.install(new CommandExtension(MOD_ID, MOD_ID, "other_addon.ping", "sample_addon"));
+
+    Assertions.assertFalse(this.commandDispatcher.commands().contains("other_addon.ping"));
+    Assertions.assertFalse(this.commandDispatcher.commands().contains("sample_addon"));
+  }
+
+  @Test
+  @DisplayName("An extension cannot claim a namespace of the toolkit or of another extension")
+  void takenPrefixIsRefused() {
+    this.install(
+        new CommandExtension(MOD_ID, "status", "status.extra"),
+        new CommandExtension("first_addon", "shared", "shared.first"),
+        new CommandExtension("second_addon", "shared", "shared.second"));
+
+    Assertions.assertFalse(this.commandDispatcher.commands().contains("status.extra"));
+    Assertions.assertTrue(this.commandDispatcher.commands().contains("shared.first"));
+    Assertions.assertFalse(this.commandDispatcher.commands().contains("shared.second"));
+  }
+
+  @Test
+  @DisplayName("An extension command that skips authentication is refused")
+  void unauthenticatedCommandIsRefused() {
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public List<ExtensionCommand> commands(ExtensionContext context) {
+            CommandContract contract = CommandContract.of("sample_addon.open", "Opens.");
+            return List.of(new ExtensionCommand(contract, handler(true)));
+          }
+        };
+
+    this.install(extension);
+
+    Assertions.assertFalse(this.commandDispatcher.commands().contains("sample_addon.open"));
+  }
+
+  @Test
+  @DisplayName("A failing contribution leaves the other extensions installed")
+  void failingContributionIsContained() {
+    ToolkitExtension failing =
+        new SampleExtension("failing_addon") {
+          @Override
+          public List<ExtensionCommand> commands(ExtensionContext context) {
+            throw new IllegalStateException("broken");
+          }
+        };
+
+    this.install(failing, new CommandExtension(MOD_ID, MOD_ID, "sample_addon.ping"));
+
+    Assertions.assertTrue(this.commandDispatcher.commands().contains("sample_addon.ping"));
+  }
+
+  @Test
+  @DisplayName("A failing run lifecycle listener neither breaks the run nor the other listeners")
+  void failingListenerIsContained() {
+    List<RunStatus> endings = new ArrayList<>();
+    ToolkitExtension failing =
+        new SampleExtension("failing_addon") {
+          @Override
+          public RunLifecycleListener runLifecycleListener(ExtensionContext context) {
+            return new RunLifecycleListener() {
+              @Override
+              public void runEnded(RunDescriptor descriptor, RunStatus status) {
+                throw new IllegalStateException("broken");
+              }
+            };
+          }
+        };
+    ToolkitExtension recording =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public RunLifecycleListener runLifecycleListener(ExtensionContext context) {
+            return new RunLifecycleListener() {
+              @Override
+              public void runEnded(RunDescriptor descriptor, RunStatus status) {
+                endings.add(status);
+              }
+            };
+          }
+        };
+    ExtensionHost host = new ExtensionHost(List.of(failing, recording), this.context);
+
+    Assertions.assertDoesNotThrow(() -> host.runEnded(RUN, RunStatus.PASS));
+    Assertions.assertEquals(List.of(RunStatus.PASS), endings);
+  }
+
+  @Test
+  @DisplayName("A client tick hook that throws is turned off")
+  void failingTickHookIsTurnedOff() {
+    AtomicInteger calls = new AtomicInteger();
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public ClientTickHook clientTickHook(ExtensionContext context) {
+            return () -> {
+              calls.incrementAndGet();
+              throw new IllegalStateException("broken");
+            };
+          }
+        };
+    ExtensionHost host = new ExtensionHost(List.of(extension), this.context);
+
+    host.runClientTickHooks();
+    host.runClientTickHooks();
+
+    Assertions.assertEquals(1, calls.get());
+  }
+
+  private JsonObject describedCommand(JsonObject contract, String command) {
+    for (JsonElement described : contract.getAsJsonArray("commands")) {
+      if (described.getAsJsonObject().get("command").getAsString().equals(command)) {
+        return described.getAsJsonObject();
+      }
+    }
+    return Assertions.fail("The contract does not describe " + command);
+  }
+
+  private void install(ToolkitExtension... extensions) {
+    new ExtensionHost(List.of(extensions), this.context)
+        .installCommands(this.commandDispatcher, this.capabilityRegistry);
+  }
+
+  private static class SampleExtension implements ToolkitExtension {
+
+    private final String modId;
+
+    SampleExtension(String modId) {
+      this.modId = modId;
+    }
+
+    @Override
+    public String modId() {
+      return this.modId;
+    }
+  }
+
+  private static final class CommandExtension extends SampleExtension {
+
+    private final String commandPrefix;
+    private final List<String> commandIds;
+
+    CommandExtension(String modId, String commandPrefix, String... commandIds) {
+      super(modId);
+      this.commandPrefix = commandPrefix;
+      this.commandIds = List.of(commandIds);
+    }
+
+    @Override
+    public String commandPrefix() {
+      return this.commandPrefix;
+    }
+
+    @Override
+    public List<ExtensionCommand> commands(ExtensionContext context) {
+      return this.commandIds.stream().map(ExtensionHostTest::command).toList();
+    }
+  }
+}

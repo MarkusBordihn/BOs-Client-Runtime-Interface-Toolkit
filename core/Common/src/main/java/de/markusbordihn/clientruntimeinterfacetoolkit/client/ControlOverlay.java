@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayBanner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -59,7 +60,8 @@ public final class ControlOverlay {
     }
 
     Font font = minecraft.font;
-    List<Component> lines = lines(frame);
+    List<Component> lines = new ArrayList<>(lines(frame));
+    lines.add(disconnectHint());
     int lineHeight = font.lineHeight + LINE_SPACING;
     int widestLine = lines.stream().mapToInt(font::width).max().orElse(0);
     int left = (guiGraphics.guiWidth() - widestLine) / 2;
@@ -109,6 +111,12 @@ public final class ControlOverlay {
 
     return List.of(
         Component.translatable(TRANSLATION_PREFIX + "profile." + frame.profile().wireName()));
+  }
+
+  private static Component disconnectHint() {
+    return DisconnectKeyMapping.boundKeyName()
+        .map(keyName -> Component.translatable(TRANSLATION_PREFIX + "disconnect_hint.key", keyName))
+        .orElseGet(() -> Component.translatable(TRANSLATION_PREFIX + "disconnect_hint.menu"));
   }
 
   private static int alpha(ControlOverlayFrame frame, int opaqueAlpha) {

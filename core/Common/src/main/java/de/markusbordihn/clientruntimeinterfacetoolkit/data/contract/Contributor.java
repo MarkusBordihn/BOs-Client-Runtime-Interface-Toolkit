@@ -17,33 +17,22 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.data.obs;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
-// Numbers are fixed by the obs-websocket 5 protocol, docs/generated/protocol.md of obs-websocket.
-public enum ObsOpCode {
-  HELLO(0),
-  IDENTIFY(1),
-  IDENTIFIED(2),
-  REQUEST(6),
-  REQUEST_RESPONSE(7);
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.Objects;
 
-  private final int code;
+public record Contributor(String wireName) implements WireNamed {
 
-  ObsOpCode(int code) {
-    this.code = code;
+  public static final Contributor CORE = new Contributor("core");
+
+  private static final String EXTENSION_PREFIX = "extension:";
+
+  public Contributor {
+    Objects.requireNonNull(wireName, "wireName");
   }
 
-  public static ObsOpCode of(int code) {
-    for (ObsOpCode opCode : values()) {
-      if (opCode.code == code) {
-        return opCode;
-      }
-    }
-
-    return null;
-  }
-
-  public int code() {
-    return this.code;
+  public static Contributor extension(String modId) {
+    return new Contributor(EXTENSION_PREFIX + Objects.requireNonNull(modId, "modId"));
   }
 }

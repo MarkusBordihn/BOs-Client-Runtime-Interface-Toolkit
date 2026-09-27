@@ -29,7 +29,7 @@ The client refuses every origin it does not know. Two ways to become known:
   into the page. The grant lasts two hours and can be revoked from the game at any time. Nothing has
   to be configured for this, and a paired page may only read the client, never drive it.
 - **`allowed_origins`.** Put the origin into
-  `config/client_runtime_interface_toolkit/client_runtime_interface_toolkit.properties`:
+  `config/client_runtime_interface_toolkit/toolkit.properties`:
 
   ```properties
   allowed_origins=http://localhost:8080

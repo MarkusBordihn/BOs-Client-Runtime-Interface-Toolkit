@@ -15,3 +15,9 @@ minecraft {
     }
   }
 }
+
+dependencies {
+  compileOnly("${core_group}:${core_mod_id}-common-${minecraft_version}:${core_version}") {
+    changing = true
+  }
+}

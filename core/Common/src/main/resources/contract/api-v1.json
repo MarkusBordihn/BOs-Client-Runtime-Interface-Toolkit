@@ -1,7 +1,10 @@
 {
   "apiVersion": "1",
   "stability": "stable",
-  "conventions": {"commandAvailability": ["any"], "fieldOptional": false, "fieldNullable": false},
+  "conventions": {
+    "commandAvailability": ["any"], "fieldOptional": false, "fieldNullable": false,
+    "contributedBy": "core"
+  },
   "commonErrors": [
     "CAPABILITY_UNAVAILABLE", "INTERNAL", "POLICY_DENIED", "RATE_LIMITED", "UNAUTHORIZED",
     "UNKNOWN_COMMAND"

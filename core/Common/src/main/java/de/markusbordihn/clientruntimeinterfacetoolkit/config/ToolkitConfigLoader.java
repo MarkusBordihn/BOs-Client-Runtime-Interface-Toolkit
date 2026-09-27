@@ -27,9 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ServerCooperat
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.obs.ObsEndpoint;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.network.obs.ObsPasswordFile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -183,20 +181,6 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  deleted once a new run passes this number.
       # evidence_snapshot_ring_size      Runtime snapshots buffered per run, 10 to 5000. The oldest
       #                                  snapshot is dropped once the ring is full.
-      # obs_websocket_url                OBS WebSocket 5 endpoint of an OBS on this machine, for
-      #                                  example ws://127.0.0.1:4455. Empty is the default and
-      #                                  leaves the obs recording provider unavailable. Only a
-      #                                  loopback host is accepted; wss, a path and a query are
-      #                                  refused.
-      # obs_websocket_password_file      File next to this one holding the OBS WebSocket password,
-      #                                  for example obs-password.txt. A name with a directory
-      #                                  separator or .. is refused. Empty connects without
-      #                                  authentication, which only works while OBS asks for none.
-      # obs_scene                        Scene OBS switches to before it starts recording. Empty
-      #                                  records whatever scene is live.
-      # obs_marker_text_source           OBS text source a recording marker writes its label into,
-      #                                  so a marker is visible in the recording. Empty only logs
-      #                                  the label.
       # companion_feed_max_rate_per_second
       #                                  Upper bound a companion feed may ask for, 1 to 20 frames
       #                                  per second. A frame identical to the one before is
@@ -268,45 +252,6 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     return config
         .with(ConfigKey.WINDOW_WIDTH, ToolkitConfig.WINDOW_SIZE_UNCHANGED)
         .with(ConfigKey.WINDOW_HEIGHT, ToolkitConfig.WINDOW_SIZE_UNCHANGED);
-  }
-
-  private static ToolkitConfig applyObsEndpoint(ToolkitConfig config) {
-    String url = config.obsWebSocketUrl();
-    if (url.isBlank()) {
-      return config;
-    }
-
-    ObsEndpoint endpoint = ObsEndpoint.parse(url);
-    if (endpoint == null) {
-      log.warn(
-          "{}={} is not a ws://host:port address and is refused, OBS stays unavailable.",
-          ConfigKey.OBS_WEBSOCKET_URL,
-          url);
-      return config.with(ConfigKey.OBS_WEBSOCKET_URL, "");
-    }
-
-    if (!endpoint.isLoopback()) {
-      log.warn(
-          "{}={} is not a loopback address and is refused, OBS stays unavailable.",
-          ConfigKey.OBS_WEBSOCKET_URL,
-          url);
-      return config.with(ConfigKey.OBS_WEBSOCKET_URL, "");
-    }
-
-    return config;
-  }
-
-  private static ToolkitConfig applyObsPasswordFile(ToolkitConfig config) {
-    String fileName = config.obsWebSocketPasswordFile();
-    if (fileName.isBlank() || ObsPasswordFile.isFileNameWithinDirectory(fileName)) {
-      return config;
-    }
-
-    log.warn(
-        "{}={} leaves the configuration directory and is refused, OBS stays unavailable.",
-        ConfigKey.OBS_WEBSOCKET_PASSWORD_FILE,
-        fileName);
-    return config.with(ConfigKey.OBS_WEBSOCKET_PASSWORD_FILE, "");
   }
 
   private static void warnAboutIgnoredCommandEntries(ToolkitConfig config, ConfigKey key) {
@@ -399,7 +344,6 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
           ConfigKey.ALLOW_MULTIPLAYER_CONTROL);
     }
     sanitized = applyWindowSize(sanitized);
-    sanitized = applyObsPasswordFile(applyObsEndpoint(sanitized));
     warnAboutCommandLists(sanitized);
     return sanitized;
   }
@@ -537,11 +481,6 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         defaults.evidenceSnapshotRingSize(),
         MINIMUM_EVIDENCE_SNAPSHOT_RING_SIZE,
         MAXIMUM_EVIDENCE_SNAPSHOT_RING_SIZE);
-    normalizeString(properties, ConfigKey.OBS_WEBSOCKET_URL, defaults.obsWebSocketUrl());
-    normalizeString(
-        properties, ConfigKey.OBS_WEBSOCKET_PASSWORD_FILE, defaults.obsWebSocketPasswordFile());
-    normalizeString(properties, ConfigKey.OBS_SCENE, defaults.obsScene());
-    normalizeString(properties, ConfigKey.OBS_MARKER_TEXT_SOURCE, defaults.obsMarkerTextSource());
     normalizeInt(
         properties,
         ConfigKey.COMPANION_FEED_MAX_RATE_PER_SECOND,
@@ -553,6 +492,8 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
 
   @Override
   protected Map<String, String> toProperties(ToolkitConfig config) {
-    return config.values();
+    Map<String, String> properties = config.values();
+    properties.putAll(config.unknownValues());
+    return properties;
   }
 }

@@ -21,7 +21,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ReplayModProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
@@ -59,13 +58,6 @@ class RecordingProvidersClientTest {
 
   private static RecordingProvidersResult providers() {
     return CLIENT.recording().providers();
-  }
-
-  private static RecordingStatus provider(String providerId) {
-    return providers().providers().stream()
-        .filter(status -> providerId.equals(status.provider()))
-        .findFirst()
-        .orElseGet(() -> Assertions.fail("The client knows no recording provider " + providerId));
   }
 
   private static RecordingSelectResult select(String providerId) {
@@ -118,21 +110,26 @@ class RecordingProvidersClientTest {
   }
 
   @Test
-  @DisplayName("The ReplayMod provider is listed even when ReplayMod is not installed")
-  void replayModProviderIsAlwaysListed() {
-    RecordingStatus status = provider(ReplayModProvider.PROVIDER_ID);
+  @DisplayName("Without an add-on the toolkit lists only the built-in provider")
+  void coreListsOnlyTheBuiltInProvider() {
+    RecordingProvidersResult result = providers();
 
-    Assertions.assertTrue(STATES.contains(status.state()), status.toString());
+    Assertions.assertEquals(
+        List.of(ScreenshotOnlyProvider.PROVIDER_ID),
+        result.providers().stream().map(RecordingStatus::provider).toList(),
+        result.toString());
   }
 
   @Test
   @DisplayName("Selecting a provider makes it the one the provider list reports as selected")
   void selectingAProviderIsReportedBack() {
-    RecordingSelectResult selected = select(ReplayModProvider.PROVIDER_ID);
+    RecordingSelectResult selected = select(ScreenshotOnlyProvider.PROVIDER_ID);
 
-    Assertions.assertEquals(ReplayModProvider.PROVIDER_ID, selected.provider());
+    Assertions.assertEquals(ScreenshotOnlyProvider.PROVIDER_ID, selected.provider());
     Assertions.assertEquals(
-        Optional.of(ReplayModProvider.PROVIDER_ID), providers().selected(), selected.toString());
+        Optional.of(ScreenshotOnlyProvider.PROVIDER_ID),
+        providers().selected(),
+        selected.toString());
   }
 
   @Test
@@ -160,7 +157,7 @@ class RecordingProvidersClientTest {
 
     CommandFailedException refused =
         Assertions.assertThrows(
-            CommandFailedException.class, () -> select(ReplayModProvider.PROVIDER_ID));
+            CommandFailedException.class, () -> select(ScreenshotOnlyProvider.PROVIDER_ID));
 
     Assertions.assertEquals(
         Optional.of(ApiErrorCode.POLICY_DENIED), refused.errorCode(), refused.getMessage());
