@@ -30,7 +30,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+        run: chmod +x gradlew core/gradlew
 
       # GLFW needs the X client libraries even behind a virtual framebuffer, and Minecraft needs an
       # OpenGL 3.2 context, which Mesa only provides in software through its llvmpipe driver.
@@ -47,7 +47,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: >
-          xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew --console=plain
+          xvfb-run -a --server-args="-screen 0 1280x720x24" ./gradlew -p core --console=plain
           -Pclientruntime.captureCostBudgetNanos=400000 allClientTests
 
       # Every client run copies its readable evidence into .client_runtime_interface_toolkit, so the
@@ -58,7 +58,7 @@ jobs:
         with:
           name: client-test-run-artifacts
           path: |
-            .client_runtime_interface_toolkit/
-            Fabric/run/clienttest/crash-reports/
-            Forge/run/clienttest/crash-reports/
+            core/.client_runtime_interface_toolkit/
+            core/Fabric/run/clienttest/crash-reports/
+            core/Forge/run/clienttest/crash-reports/
           if-no-files-found: warn

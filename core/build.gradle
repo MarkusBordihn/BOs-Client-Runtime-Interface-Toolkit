@@ -1,0 +1,320 @@
+apply from: rootProject.file('gradle/run-artifacts.gradle')
+
+tasks.register('allUnitTests') {
+  group = 'verification'
+  description = 'Runs the unit tests, which need neither a game test server nor a client.'
+  dependsOn ':Common:test'
+}
+
+tasks.register('allGameTests') {
+  group = 'verification'
+  description = 'Runs both Fabric and Forge game tests.'
+  dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer'
+}
+
+tasks.register('allClientSmokeTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge client smoke tests one after the other.'
+  dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest'
+}
+
+tasks.register('allClientScenarioTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge client scenario tests one after the other.'
+  dependsOn ':Fabric:clientScenarioTest', ':Forge:clientScenarioTest'
+}
+
+tasks.register('allClientInputTests') {
+  group = 'verification'
+  description = 'Runs the Fabric and Forge client input tests one after the other.'
+  dependsOn ':Fabric:clientInputTest', ':Forge:clientInputTest'
+}
+
+tasks.register('allClientTests') {
+  group = 'verification'
+  description = 'Runs every client smoke, scenario and input test on Fabric and Forge.'
+  dependsOn 'allClientSmokeTests', 'allClientScenarioTests', 'allClientInputTests'
+}
+
+def clientTestRuns = [
+    [loader: 'Fabric', task: 'clientSmokeTest'],
+    [loader: 'Forge', task: 'clientSmokeTest'],
+    [loader: 'Fabric', task: 'clientScenarioTest'],
+    [loader: 'Forge', task: 'clientScenarioTest'],
+    [loader: 'Fabric', task: 'clientInputTest'],
+    [loader: 'Forge', task: 'clientInputTest']
+]
+
+def artifactRunName = { String loader, String task ->
+  return "${loader.toLowerCase(Locale.ROOT)}-${task}".toString()
+}
+
+def artifactCollectors = [
+    [run: 'common-unitTest', project: ':Common', task: 'test'],
+    [run: 'fabric-gameTest', project: ':Fabric', task: 'runGameTest', runDirectory: 'run'],
+    [run: 'forge-gameTestServer', project: ':Forge', task: 'runGameTestServer',
+     runDirectory: 'run/gametestserver']
+]
+
+def clientTestEntryPoints = [
+    'allClientTests',
+    'allClientSmokeTests',
+    'allClientScenarioTests',
+    'allClientInputTests',
+    'clientSmokeTest',
+    'clientScenarioTest',
+    'clientInputTest',
+    'fullCheck',
+    'publishMods'
+]
+
+// The execution plan reads this before taskGraph.whenReady, so only task names can decide it.
+if (gradle.startParameter.taskNames.any { taskName ->
+  clientTestEntryPoints.contains(taskName.tokenize(':').last())
+}) {
+  gradle.startParameter.continueOnFailure = true
+}
+
+tasks.register('clientTestReport') {
+  group = 'verification'
+  description = 'Prints the result and the report path of every requested client test run.'
+  doLast {
+    def rows = []
+    clientTestRuns.each { run ->
+      def testTask = project(":${run.loader}").tasks.getByName(run.task)
+      if (!gradle.taskGraph.hasTask(testTask)) {
+        return
+      }
+
+      def row = [
+          label: "${run.loader} ${run.task}",
+          failedTests: [],
+          report: null,
+          shutdownFailure: null,
+          artifacts: runArtifactsDirectoryOf(artifactRunName(run.loader, run.task))]
+      rows << row
+      if (!testTask.state.executed) {
+        row.outcome = 'NOT RUN'
+        row.counts = 'the run was skipped after an earlier failure'
+        return
+      }
+
+      def reportFile = new File(testTask.reports.html.outputLocation.get().asFile, 'index.html')
+      row.report = new URI('file', '', reportFile.toURI().path, null, null).toString()
+
+      def results = junitResultsOf(testTask.reports.junitXml.outputLocation.get().asFile)
+      def tests = results.tests
+      def failed = results.failed
+      def skipped = results.skipped
+      row.failedTests = results.failedTests
+
+      def verifyTask =
+          project(":${run.loader}").tasks.getByName("verify${run.task.capitalize()}Shutdown")
+      def notes = []
+      if (failed == 0 && testTask.state.failure != null) {
+        notes << 'the run itself failed without reporting a test result'
+      }
+      if (verifyTask.state.failure != null) {
+        notes << 'shutdown verification failed'
+        row.shutdownFailure =
+            verifyTask.state.failure.cause?.message ?: verifyTask.state.failure.message
+      }
+
+      row.outcome = failed == 0 && notes.isEmpty() ? 'PASSED' : 'FAILED'
+      row.counts = "${tests} tests, ${tests - failed - skipped} passed, ${skipped} skipped," +
+          " ${failed} failed" + (notes.isEmpty() ? '' : ', ' + notes.join(', '))
+    }
+
+    if (rows.isEmpty()) {
+      return
+    }
+
+    def labelWidth = rows.collect { row -> row.label.length() }.max()
+    logger.quiet('')
+    logger.quiet('Client test results')
+    rows.each { row ->
+      logger.quiet("  ${row.outcome.padRight(7)}  ${row.label.padRight(labelWidth)}  ${row.counts}")
+      row.failedTests.each { failedTest ->
+        logger.quiet("           failed: ${failedTest}")
+      }
+      if (row.shutdownFailure != null) {
+        row.shutdownFailure.readLines().each { failureLine ->
+          logger.quiet("           ${failureLine}")
+        }
+      }
+      if (row.report != null) {
+        logger.quiet("           ${row.report}")
+      }
+      logger.quiet("           ${row.artifacts}")
+    }
+  }
+}
+
+// Client runs share a run directory and the window focus, so they never overlap under --parallel.
+gradle.projectsEvaluated {
+  project(':Forge').tasks.named('clientSmokeTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
+  }
+  project(':Fabric').tasks.named('clientScenarioTest') {
+    mustRunAfter project(':Forge').tasks.named('clientSmokeTest')
+  }
+  project(':Forge').tasks.named('clientScenarioTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientScenarioTest')
+  }
+  project(':Fabric').tasks.named('clientInputTest') {
+    mustRunAfter project(':Forge').tasks.named('clientScenarioTest')
+  }
+  project(':Forge').tasks.named('clientInputTest') {
+    mustRunAfter project(':Fabric').tasks.named('clientInputTest')
+  }
+
+  clientTestRuns.each { run ->
+    project(":${run.loader}").tasks.named(run.task) {
+      finalizedBy rootProject.tasks.named('clientTestReport')
+    }
+    rootProject.tasks.named('clientTestReport') {
+      mustRunAfter project(":${run.loader}").tasks.named("verify${run.task.capitalize()}Shutdown")
+    }
+  }
+
+  artifactCollectors.each { collector ->
+    def collectedProject = project(collector.project)
+    def collectTask = tasks.register(
+        "collect${collector.run.split('-').collect { part -> part.capitalize() }.join()}Artifacts") {
+      group = 'verification'
+      description = "Collects the artifacts of ${collector.project}:${collector.task}."
+      outputs.upToDateWhen { false }
+      mustRunAfter "${collector.project}:${collector.task}"
+
+      doLast {
+        def task = collectedProject.tasks.getByName(collector.task)
+        def texts = [:]
+        if (collector.runDirectory != null) {
+          texts['game.log'] =
+              new File(collectedProject.file(collector.runDirectory), 'logs/latest.log')
+        }
+
+        finishRunArtifacts(collector.run, [
+            status: task.state.failure == null ? 'passed' : 'failed',
+            texts: texts,
+            errorExtractFrom: texts.isEmpty() ? null : 'game.log',
+            resultsDirectory: task instanceof Test
+                ? task.reports.junitXml.outputLocation.get().asFile
+                : null,
+            report: task instanceof Test
+                ? new File(task.reports.html.outputLocation.get().asFile, 'index.html')
+                : null])
+      }
+    }
+
+    // ForgeGradle registers runGameTestServer after this listener, so it has no name lookup yet.
+    collectedProject.tasks.matching { candidate -> candidate.name == collector.task }
+        .configureEach {
+          finalizedBy collectTask
+          doFirst {
+            beginRunArtifacts(collector.run,
+                [loader: collector.project.substring(1), task: collector.task])
+          }
+        }
+  }
+}
+
+// Needs a desktop session, on CI a virtual one such as xvfb-run.
+tasks.register('fullCheck') {
+  group = 'verification'
+  description = 'Runs the standard checks and every unit, game and client test.'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check'
+  dependsOn 'allUnitTests', 'allGameTests', 'allClientTests'
+}
+
+tasks.register('publishModrinth') {
+  group = 'publishing'
+  description = 'Publishes Forge and Fabric to Modrinth.'
+  dependsOn ':Forge:modrinth', ':Fabric:modrinth'
+  mustRunAfter 'fullCheck'
+}
+
+tasks.register('publishDelay') {
+  description = 'Pauses between Modrinth and CurseForge uploads so logs do not interfere.'
+  mustRunAfter 'publishModrinth'
+  doLast {
+    println 'Waiting 5 seconds before CurseForge upload...'
+    sleep(5000)
+  }
+}
+
+tasks.register('publishCurseForge') {
+  group = 'publishing'
+  description = 'Publishes Forge and Fabric to CurseForge.'
+  dependsOn ':Forge:curseforge', ':Fabric:curseforge'
+  mustRunAfter 'publishDelay'
+}
+
+tasks.register('publishMods') {
+  group = 'publishing'
+  description = 'Builds, runs full checks, then publishes to Modrinth and (after a 5s pause) CurseForge.'
+  dependsOn 'fullCheck', 'publishModrinth', 'publishDelay', 'publishCurseForge'
+}
+
+subprojects {
+
+  apply plugin: 'java'
+
+  java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+  java.withSourcesJar()
+  java.withJavadocJar()
+
+  repositories {
+    mavenCentral()
+    maven {
+      url "https://www.cursemaven.com"
+      content {
+        includeGroup "curse.maven"
+      }
+    }
+    maven {
+      url "https://api.modrinth.com/maven"
+      content {
+        includeGroup "maven.modrinth"
+      }
+    }
+  }
+
+  tasks.register('wrapper', Wrapper) {
+    gradleVersion = '8.14.5'
+    distributionType = Wrapper.DistributionType.BIN
+  }
+
+  tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+  }
+
+  // Minecraft 1.20.1 and Mixin fail on JDKs newer than 17.
+  tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+  }
+
+  tasks.withType(GenerateModuleMetadata).configureEach {
+    enabled = false
+  }
+
+  tasks.withType(Javadoc).configureEach {
+    enabled = false
+  }
+
+  // A finalizer also runs after a failed check, and such a jar must not reach local Maven.
+  plugins.withId('maven-publish') {
+    def buildTask = tasks.named('build')
+    def publishLocalTask = tasks.named('publishToMavenLocal')
+    buildTask.configure {
+      finalizedBy publishLocalTask
+    }
+    publishLocalTask.configure {
+      onlyIf {
+        buildTask.get().state.failure == null
+      }
+    }
+  }
+
+  tasks.register("prepareKotlinBuildScriptModel") {}
+}
