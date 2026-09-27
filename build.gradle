@@ -5,6 +5,9 @@ plugins {
   id 'org.jetbrains.gradle.plugin.idea-ext' version '1.1.8'
 }
 
+def ghostRefScript = file(findProperty('ghostRefIndex') ?: '')
+if (ghostRefScript.exists()) apply from: ghostRefScript
+
 apply from: rootProject.file('gradle/run-artifacts.gradle')
 
 tasks.register('allUnitTests') {
@@ -163,8 +166,8 @@ tasks.register('clientTestReport') {
   }
 }
 
-// Every client run binds the same loopback port and reuses the same run directory, so they must
-// never overlap under --parallel.
+// The client runs of one loader reuse the same run directory, and clients of different loaders would
+// compete for window focus on the same desktop, so they must never overlap under --parallel.
 gradle.projectsEvaluated {
   project(':Forge').tasks.named('clientSmokeTest') {
     mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')

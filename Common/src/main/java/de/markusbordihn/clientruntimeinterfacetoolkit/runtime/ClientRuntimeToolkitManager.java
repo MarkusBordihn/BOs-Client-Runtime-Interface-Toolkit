@@ -139,7 +139,13 @@ public final class ClientRuntimeToolkitManager {
     try {
       startedTransport.start();
     } catch (RuntimeException e) {
-      log.error("Unable to start the runtime interface on port {}.", config.port(), e);
+      log.error(
+          "Unable to start the runtime interface on port {}, another client or program may hold"
+              + " it. Set port=0 in {} to let the client pick a free port it announces in"
+              + " session.json. The game keeps running without the toolkit.",
+          config.port(),
+          toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME),
+          e);
       services = null;
       startedServices.stop();
       return false;

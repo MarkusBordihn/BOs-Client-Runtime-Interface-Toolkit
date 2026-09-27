@@ -80,6 +80,8 @@ loom {
   }
 }
 
+apply from: rootProject.file('gradle/fabric-gui-class-names.gradle')
+
 processResources {
   from project(":Common").sourceSets.main.resources
   inputs.property "version", project.version

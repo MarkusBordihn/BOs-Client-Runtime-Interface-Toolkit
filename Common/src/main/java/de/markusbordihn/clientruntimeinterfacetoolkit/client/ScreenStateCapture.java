@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.VanillaClassNames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,7 +42,7 @@ public final class ScreenStateCapture {
       return ScreenSnapshot.CLOSED;
     }
 
-    String className = screen.getClass().getName();
+    String className = VanillaClassNames.officialNameOf(screen.getClass().getName());
     return new ScreenSnapshot(
         true,
         className,

@@ -35,7 +35,8 @@ def writeClientOptions = { Map window ->
 
 // The test profile pins the mouse and focus behaviour, so a later default cannot change what a run
 // does. `time`, `summon` and `kill` are released because the world and target state tests set up
-// their own day time and animal; everything else stays denied.
+// their own day time and animal; everything else stays denied. Port 0 lets a run start next to any
+// other client holding the default port; the tests read the bound port from the session file.
 def pinRuntimeProfile = {
   def toolkitPropertiesFile = project.clientToolkitPropertiesFile
   def properties = new Properties()
@@ -45,6 +46,7 @@ def pinRuntimeProfile = {
 
   properties.setProperty('runtime_profile', 'test')
   properties.setProperty('command_allowlist', 'time,summon,kill')
+  properties.setProperty('port', '0')
   toolkitPropertiesFile.parentFile.mkdirs()
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }

@@ -22,8 +22,8 @@ def announcedSession = {
   return clientSessionFile.isFile() ? (new JsonSlurper().parse(clientSessionFile) as Map) : null
 }
 
-// Every run drives the same client installation and binds the same loopback port, so the tasks of
-// one test and the tasks of the other must never overlap. The root project orders them.
+// Every run drives the same client installation and run directory, so the tasks of one test and the
+// tasks of the other must never overlap. The root project orders them.
 def registerClientRun = {
   String testTaskName, String scenario, Map runWindow, String testDescription ->
   def suffix = testTaskName.capitalize()

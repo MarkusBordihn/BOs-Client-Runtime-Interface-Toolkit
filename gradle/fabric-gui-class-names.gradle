@@ -1,0 +1,53 @@
+import java.nio.file.Files
+import java.nio.file.Path
+
+// Loom remaps the mod and the game to intermediary for a release, so the client reports class_442
+// instead of TitleScreen; the generated table translates the names the toolkit hands to a tool.
+def generatedDirectory = layout.buildDirectory.dir('generated/gui-class-names')
+def resourcePath = 'client_runtime_interface_toolkit/gui_class_names.properties'
+def namedPrefix = 'net/minecraft/client/gui/'
+def expectedSample = 'net.minecraft.client.gui.screens.TitleScreen'
+
+def generateGuiClassNames = tasks.register('generateGuiClassNames') {
+  group = 'build'
+  description = 'Writes the intermediary to official GUI class names the released Fabric jar needs.'
+
+  Path tinyMappings = loom.mappingConfiguration.tinyMappings
+  inputs.file(tinyMappings.toFile())
+  outputs.dir(generatedDirectory)
+
+  doLast {
+    Map<String, String> officialNames = new TreeMap<>()
+    Files.lines(tinyMappings).withCloseable { lines ->
+      lines.each { String line ->
+        if (!line.startsWith('c\t')) {
+          return
+        }
+
+        String[] columns = line.split('\t')
+        if (columns.length < 4 || !columns[3].startsWith(namedPrefix)) {
+          return
+        }
+
+        officialNames.put(columns[2].replace('/', '.'), columns[3].replace('/', '.'))
+      }
+    }
+
+    if (!officialNames.containsValue(expectedSample)) {
+      throw new GradleException(
+          "The mappings of ${tinyMappings} hold no ${expectedSample}; the toolkit would report " +
+              'intermediary class names to every tool.')
+    }
+
+    File target = generatedDirectory.get().file(resourcePath).asFile
+    target.parentFile.mkdirs()
+    target.withWriter('UTF-8') { writer ->
+      officialNames.each { intermediary, official ->
+        writer.write("${intermediary}=${official}\n")
+      }
+    }
+    logger.lifecycle("Wrote ${officialNames.size()} GUI class names to ${target}.")
+  }
+}
+
+sourceSets.main.resources.srcDir(generateGuiClassNames)
