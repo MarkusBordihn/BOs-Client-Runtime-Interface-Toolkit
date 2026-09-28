@@ -41,6 +41,154 @@ public sealed interface By {
   String FIELD_WIDTH = "width";
   String FIELD_HEIGHT = "height";
 
+By {
+
+    public ById {
+      Objects.requireNonNull(id, "id");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      return Parameters.of(FIELD_ID, this.id);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return fieldEquals(candidate, FIELD_ID, this.id);
+    }
+  }
+
+By {
+
+    public ByText {
+      Objects.requireNonNull(text, "text");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      Parameters target = Parameters.of(FIELD_TEXT, this.text);
+
+      return this.index == NO_INDEX ? target : target.with(FIELD_INDEX, this.index);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return fieldEquals(candidate, FIELD_TEXT, this.text);
+    }
+  }
+
+By {
+
+    public ByTranslationKey {
+      Objects.requireNonNull(translationKey, "translationKey");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      Parameters target = Parameters.of(FIELD_TRANSLATION_KEY, this.translationKey);
+
+      return this.index == NO_INDEX ? target : target.with(FIELD_INDEX, this.index);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return fieldEquals(candidate, FIELD_TRANSLATION_KEY, this.translationKey);
+    }
+  }
+
+By {
+
+    @Override
+    public Parameters asTarget() {
+      return Parameters.of().with(FIELD_SLOT, this.slot);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return candidate.find(FIELD_INDEX).map(JsonValue::asInteger).filter(this::isSlot).isPresent();
+    }
+
+    private boolean isSlot(int slotIndex) {
+      return slotIndex == this.slot;
+    }
+  }
+
+By {
+
+    @Override
+    public Parameters asTarget() {
+      return Parameters.of().with(FIELD_X, this.x).with(FIELD_Y, this.y);
+    }
+
+    @Override
+    public boolean acceptsSeveralMatches() {
+      return true;
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return candidate.find(FIELD_BOUNDS).filter(this::contains).isPresent();
+    }
+
+    private boolean contains(JsonValue bounds) {
+      double left = bounds.number(FIELD_X);
+      double top = bounds.number(FIELD_Y);
+
+      return this.x >= left
+          && this.y >= top
+          && this.x < left + bounds.number(FIELD_WIDTH)
+          && this.y < top + bounds.number(FIELD_HEIGHT);
+    }
+  }
+
+By {
+
+    public ByPackage {
+      Objects.requireNonNull(packageName, "packageName");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      throw clientSideOnly(this);
+    }
+
+    @Override
+    public Parameters targetOf(JsonValue widget) {
+      return centerOf(widget);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return candidate
+          .optionalString(FIELD_CLASS_NAME)
+          .filter(className -> className.startsWith(this.packageName + "."))
+          .isPresent();
+    }
+  }
+
+By {
+
+    public ByAll {
+      Objects.requireNonNull(first, "first");
+      Objects.requireNonNull(second, "second");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      throw clientSideOnly(this);
+    }
+
+    @Override
+    public Parameters targetOf(JsonValue widget) {
+      return centerOf(widget);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return this.first.matches(candidate) && this.second.matches(candidate);
+    }
+  }
+
   static By id(String id) {
     return new ById(id);
   }
@@ -92,27 +240,24 @@ public sealed interface By {
             + " with GameClient.widget(By) instead.");
   }
 
-  Parameters asTarget();
-
+    Parameters asTarget(); implements
   boolean matches(JsonValue candidate);
 
-  default Parameters targetOf(JsonValue widget) {
+    default Parameters targetOf(JsonValue widget) {
     return this.asTarget();
-  }
-
+  } implements
   default By and(By other) {
     return new ByAll(this, other);
   }
 
-  default int index() {
+    default int index() {
     return NO_INDEX;
-  }
-
+  } implements
   default boolean acceptsSeveralMatches() {
     return this.index() != NO_INDEX;
   }
 
-  default Optional<JsonValue> selectFrom(List<JsonValue> candidates) {
+    default Optional<JsonValue> selectFrom(List<JsonValue> candidates) {
     List<JsonValue> matches = candidates.stream().filter(this::matches).toList();
     int index = this.index() == NO_INDEX ? 0 : this.index();
     if (index >= matches.size()) {
@@ -120,153 +265,15 @@ public sealed interface By {
     }
 
     return Optional.of(matches.get(index));
-  }
+  } implements
+record ById(String id)
 
-  record ById(String id) implements By {
+  record ByText(String text, int index) implements
+record ByTranslationKey(String translationKey, int index)
 
-    public ById {
-      Objects.requireNonNull(id, "id");
-    }
+  record BySlot(int slot) implements
+record ByPosition(double x, double y)
 
-    @Override
-    public Parameters asTarget() {
-      return Parameters.of(FIELD_ID, this.id);
-    }
-
-    @Override
-    public boolean matches(JsonValue candidate) {
-      return fieldEquals(candidate, FIELD_ID, this.id);
-    }
-  }
-
-  record ByText(String text, int index) implements By {
-
-    public ByText {
-      Objects.requireNonNull(text, "text");
-    }
-
-    @Override
-    public Parameters asTarget() {
-      Parameters target = Parameters.of(FIELD_TEXT, this.text);
-
-      return this.index == NO_INDEX ? target : target.with(FIELD_INDEX, this.index);
-    }
-
-    @Override
-    public boolean matches(JsonValue candidate) {
-      return fieldEquals(candidate, FIELD_TEXT, this.text);
-    }
-  }
-
-  record ByTranslationKey(String translationKey, int index) implements By {
-
-    public ByTranslationKey {
-      Objects.requireNonNull(translationKey, "translationKey");
-    }
-
-    @Override
-    public Parameters asTarget() {
-      Parameters target = Parameters.of(FIELD_TRANSLATION_KEY, this.translationKey);
-
-      return this.index == NO_INDEX ? target : target.with(FIELD_INDEX, this.index);
-    }
-
-    @Override
-    public boolean matches(JsonValue candidate) {
-      return fieldEquals(candidate, FIELD_TRANSLATION_KEY, this.translationKey);
-    }
-  }
-
-  record BySlot(int slot) implements By {
-
-    @Override
-    public Parameters asTarget() {
-      return Parameters.of().with(FIELD_SLOT, this.slot);
-    }
-
-    @Override
-    public boolean matches(JsonValue candidate) {
-      return candidate.find(FIELD_INDEX).map(JsonValue::asInteger).filter(this::isSlot).isPresent();
-    }
-
-    private boolean isSlot(int slotIndex) {
-      return slotIndex == this.slot;
-    }
-  }
-
-  record ByPosition(double x, double y) implements By {
-
-    @Override
-    public Parameters asTarget() {
-      return Parameters.of().with(FIELD_X, this.x).with(FIELD_Y, this.y);
-    }
-
-    @Override
-    public boolean acceptsSeveralMatches() {
-      return true;
-    }
-
-    @Override
-    public boolean matches(JsonValue candidate) {
-      return candidate.find(FIELD_BOUNDS).filter(this::contains).isPresent();
-    }
-
-    private boolean contains(JsonValue bounds) {
-      double left = bounds.number(FIELD_X);
-      double top = bounds.number(FIELD_Y);
-
-      return this.x >= left
-          && this.y >= top
-          && this.x < left + bounds.number(FIELD_WIDTH)
-          && this.y < top + bounds.number(FIELD_HEIGHT);
-    }
-  }
-
-  record ByPackage(String packageName) implements By {
-
-    public ByPackage {
-      Objects.requireNonNull(packageName, "packageName");
-    }
-
-    @Override
-    public Parameters asTarget() {
-      throw clientSideOnly(this);
-    }
-
-    @Override
-    public Parameters targetOf(JsonValue widget) {
-      return centerOf(widget);
-    }
-
-    @Override
-    public boolean matches(JsonValue candidate) {
-      return candidate
-          .optionalString(FIELD_CLASS_NAME)
-          .filter(className -> className.startsWith(this.packageName + "."))
-          .isPresent();
-    }
-  }
-
-  record ByAll(By first, By second) implements By {
-
-    public ByAll {
-      Objects.requireNonNull(first, "first");
-      Objects.requireNonNull(second, "second");
-    }
-
-    @Override
-    public Parameters asTarget() {
-      throw clientSideOnly(this);
-    }
-
-    @Override
-    public Parameters targetOf(JsonValue widget) {
-      return centerOf(widget);
-    }
-
-    @Override
-    public boolean matches(JsonValue candidate) {
-      return this.first.matches(candidate) && this.second.matches(candidate);
-    }
-  }
+  record ByPackage(String packageName) implements
+record ByAll(By first, By second)
 }

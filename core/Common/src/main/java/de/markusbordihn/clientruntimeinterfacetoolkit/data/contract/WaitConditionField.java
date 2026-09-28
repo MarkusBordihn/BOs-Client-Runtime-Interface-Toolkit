@@ -36,6 +36,10 @@ public enum WaitConditionField implements ShapeField {
   SEQUENCE_ABOVE(of(INTEGER).optional()),
   SCREEN(of(STRING).optional()),
   WORLD_LOADED(of(BOOLEAN).optional()),
+  RESOURCES_LOADED(
+      of(BOOLEAN)
+          .optional()
+          .noting("False while the resource loading overlay is shown, see loadingOverlay.")),
   PLAYER_AVAILABLE(of(BOOLEAN).optional()),
   POSITION_WITHIN(object(ShapeName.WAIT_AREA).optional()),
   HEALTH_AT_LEAST(of(NUMBER).optional()),

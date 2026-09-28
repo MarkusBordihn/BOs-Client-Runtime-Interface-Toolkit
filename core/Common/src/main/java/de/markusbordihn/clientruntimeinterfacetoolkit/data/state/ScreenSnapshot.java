@@ -28,14 +28,27 @@ public record ScreenSnapshot(
     String title,
     String titleKey,
     boolean pauseScreen,
-    boolean containerScreen) {
+    boolean containerScreen,
+    boolean loadingOverlay) {
 
   public static final ScreenSnapshot CLOSED =
-      new ScreenSnapshot(false, null, null, null, null, false, false);
+      new ScreenSnapshot(false, null, null, null, null, false, false, false);
 
   private static final String VANILLA_PACKAGE_PREFIX = "net.minecraft.";
   private static final String VANILLA_NAMESPACE = "minecraft:";
   private static final String SCREEN_SUFFIX = "Screen";
+
+  public ScreenSnapshot withLoadingOverlay(boolean loadingOverlay) {
+    return new ScreenSnapshot(
+        this.open,
+        this.className,
+        this.id,
+        this.title,
+        this.titleKey,
+        this.pauseScreen,
+        this.containerScreen,
+        loadingOverlay);
+  }
 
   public static String identifierFor(String className) {
     if (!className.startsWith(VANILLA_PACKAGE_PREFIX)) {

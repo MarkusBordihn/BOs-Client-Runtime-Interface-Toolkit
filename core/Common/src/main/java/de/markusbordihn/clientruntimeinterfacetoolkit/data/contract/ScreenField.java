@@ -27,6 +27,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
 public enum ScreenField implements ShapeField {
   OPEN(of(BOOLEAN)),
+  LOADING_OVERLAY(
+      of(BOOLEAN)
+          .noting(
+              "True while the resource loading overlay covers the client, at start, after F3+T or"
+                  + " a resource pack change. Screenshots then show the overlay, and input still"
+                  + " reaches the screen behind it.")),
   CLASS_NAME(
       of(STRING)
           .optional()

@@ -129,4 +129,6 @@ public class SmokeTest {
   public void testRequestOfAPlayerOffThisServerIsRefused(GameTestHelper helper) {
     CooperationTestHelper.requestOfAPlayerOffThisServerIsRefused(helper);
   }
+
+  // GameTestHelper.makeMockServerPlayerInLevel fails on Forge 47.3.11, bridge tests run on Fabric
 }

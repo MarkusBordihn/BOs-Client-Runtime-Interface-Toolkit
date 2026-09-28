@@ -156,8 +156,7 @@ class RenderProfileCommandHandlerTest {
         RenderProfileCommandHandler.PARAM_PERSPECTIVE, CameraPerspective.FIRST.wireName());
 
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, errorCodeOf(this.handle(withHud)));
-    Assertions.assertEquals(
-        ApiErrorCode.INVALID_PARAMS, errorCodeOf(this.handle(withPerspective)));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, errorCodeOf(this.handle(withPerspective)));
     Assertions.assertTrue(this.controller.applied.isEmpty());
   }
 

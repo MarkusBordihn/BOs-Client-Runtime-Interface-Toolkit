@@ -79,6 +79,8 @@ public sealed interface StateCondition {
 
   record WorldLoaded(boolean loaded) implements StateCondition {}
 
+  record ResourcesLoaded(boolean loaded) implements StateCondition {}
+
   record PlayerAvailable(boolean available) implements StateCondition {}
 
   record PositionWithin(PositionSnapshot center, double radius) implements StateCondition {

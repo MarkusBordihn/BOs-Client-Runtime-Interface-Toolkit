@@ -27,6 +27,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.MinecraftCoopServerBr
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.CooperationConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopMessage;
@@ -36,11 +38,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 public final class CooperationTestHelper {
 
@@ -49,9 +55,13 @@ public final class CooperationTestHelper {
   private static final String PLAYER_STATE =
       ToolkitCapability.STATE_SERVER_PLAYER.capability().id();
   private static final String BLOCK_STATE = ToolkitCapability.STATE_BLOCK.capability().id();
+  private static final String ENTITIES_STATE = ToolkitCapability.STATE_ENTITIES.capability().id();
   private static final UUID PLAYER = UUID.fromString("00000000-0000-0000-0000-00000000c00b");
   private static final UUID UNLISTED = UUID.fromString("00000000-0000-0000-0000-00000000dead");
   private static final String PLAYER_NAME = "Tester";
+  private static final String BEDROCK_ITEM_ID = "minecraft:bedrock";
+  private static final String COMMAND_BLOCK_ITEM_ID = "minecraft:command_block";
+  private static final String STONE_ITEM_ID = "minecraft:stone";
 
   private CooperationTestHelper() {}
 
@@ -64,7 +74,7 @@ public final class CooperationTestHelper {
     GameTestHelpers.assertEquals(
         helper,
         "The server granted the wrong capabilities!",
-        List.of(PLAYER_STATE, BLOCK_STATE, CONTROL, SETUP),
+        List.of(PLAYER_STATE, BLOCK_STATE, ENTITIES_STATE, CONTROL, SETUP),
         grantOf(helper, sent).capabilities());
     GameTestHelpers.assertTrue(
         helper, "The server kept no grant for the player!", coordinator.hasGrant(PLAYER));
@@ -80,7 +90,7 @@ public final class CooperationTestHelper {
     GameTestHelpers.assertEquals(
         helper,
         "The server granted world setup although it is switched off!",
-        List.of(PLAYER_STATE, BLOCK_STATE, CONTROL),
+        List.of(PLAYER_STATE, BLOCK_STATE, ENTITIES_STATE, CONTROL),
         grantOf(helper, sent).capabilities());
 
     helper.succeed();
@@ -137,15 +147,65 @@ public final class CooperationTestHelper {
         new MinecraftCoopServerBridge(helper.getLevel().getServer())
             .apply(PLAYER, CoopPlayerStateRequest.INSTANCE);
 
-    GameTestHelpers.assertTrue(
-        helper,
-        "The server answered a player that is not on it with " + response + "!",
-        response instanceof CoopRefusal);
-    GameTestHelpers.assertEquals(
-        helper,
-        "A player off this server is refused with the wrong error code!",
-        ApiErrorCode.CAPABILITY_UNAVAILABLE.name(),
-        ((CoopRefusal) response).errorCode());
+    assertRefusal(helper, response, ApiErrorCode.CAPABILITY_UNAVAILABLE);
+    helper.succeed();
+  }
+
+  public static void teleportBeyondTheWorldBorderIsRefused(GameTestHelper helper) {
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      Vec3 start = guest.position();
+      double beyondBorder = helper.getLevel().getWorldBorder().getMaxX() + 1.0d;
+
+      CoopResponse response =
+          new MinecraftCoopServerBridge(helper.getLevel().getServer())
+              .apply(guest.getUUID(), new CoopTeleportRequest(beyondBorder, start.y, start.z));
+
+      assertRefusal(helper, response, ApiErrorCode.INVALID_PARAMS);
+      GameTestHelpers.assertEquals(
+          helper, "A refused teleport still moved the player!", start, guest.position());
+    } finally {
+      helper.getLevel().getServer().getPlayerList().remove(guest);
+    }
+
+    helper.succeed();
+  }
+
+  public static void operatorItemsAreRefusedToAGuest(GameTestHelper helper) {
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      MinecraftCoopServerBridge bridge =
+          new MinecraftCoopServerBridge(helper.getLevel().getServer());
+
+      assertRefusal(
+          helper,
+          bridge.apply(guest.getUUID(), new CoopGiveRequest(BEDROCK_ITEM_ID, 1)),
+          ApiErrorCode.POLICY_DENIED);
+      assertRefusal(
+          helper,
+          bridge.apply(guest.getUUID(), new CoopGiveRequest(COMMAND_BLOCK_ITEM_ID, 1)),
+          ApiErrorCode.POLICY_DENIED);
+      CoopResponse ordinaryItem =
+          bridge.apply(guest.getUUID(), new CoopGiveRequest(STONE_ITEM_ID, 1));
+
+      GameTestHelpers.assertTrue(
+          helper,
+          "The server refused an ordinary item with " + ordinaryItem + "!",
+          ordinaryItem instanceof CoopAcknowledgement);
+      GameTestHelpers.assertEquals(
+          helper,
+          "A guest received an operator item!",
+          0,
+          guest.getInventory().countItem(Items.BEDROCK)
+              + guest.getInventory().countItem(Items.COMMAND_BLOCK));
+      GameTestHelpers.assertEquals(
+          helper,
+          "A guest did not receive the ordinary item!",
+          1,
+          guest.getInventory().countItem(Items.STONE));
+    } finally {
+      helper.getLevel().getServer().getPlayerList().remove(guest);
+    }
 
     helper.succeed();
   }
@@ -197,7 +257,11 @@ public final class CooperationTestHelper {
         "The server answered a request with " + message + " instead of a response!",
         message instanceof CoopResponseEnvelope);
 
-    CoopResponse response = ((CoopResponseEnvelope) message).response();
+    assertRefusal(helper, ((CoopResponseEnvelope) message).response(), expected);
+  }
+
+  private static void assertRefusal(
+      GameTestHelper helper, CoopResponse response, ApiErrorCode expected) {
     GameTestHelpers.assertTrue(
         helper,
         "The server answered a refused request with " + response + "!",

@@ -38,6 +38,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsE
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsRequestsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsSessionsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsSnapshotField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EventField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GrantedOriginField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiBoundsField;
@@ -91,6 +92,7 @@ public final class ContractShapes {
           InventoryField.SHAPE,
           TargetField.SHAPE,
           BlockStateField.SHAPE,
+          EntityField.SHAPE,
           WorldField.SHAPE,
           ScreenField.SHAPE,
           WindowField.SHAPE,

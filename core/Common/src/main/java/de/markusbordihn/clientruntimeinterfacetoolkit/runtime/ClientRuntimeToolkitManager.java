@@ -52,6 +52,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryF
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionShutdownFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileReader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
 import java.nio.file.Path;
@@ -84,6 +85,7 @@ public final class ClientRuntimeToolkitManager {
       FrameSource frameSource,
       ScreenInspector screenInspector,
       BlockInspector blockInspector,
+      EntityInspector entityInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
       ClientShutdown clientShutdown,
@@ -124,6 +126,7 @@ public final class ClientRuntimeToolkitManager {
             frameSource,
             screenInspector,
             blockInspector,
+            entityInspector,
             inputGatewayFactory,
             gameCommandSender,
             recordingQuit(clientShutdown),

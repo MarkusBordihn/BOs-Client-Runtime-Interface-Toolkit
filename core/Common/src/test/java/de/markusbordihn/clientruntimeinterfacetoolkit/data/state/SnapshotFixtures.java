@@ -116,7 +116,8 @@ public final class SnapshotFixtures {
         "Crafting",
         "container.crafting",
         false,
-        true);
+        true,
+        false);
   }
 
   public static ScreenSnapshot titleScreen() {
@@ -126,6 +127,7 @@ public final class SnapshotFixtures {
         "minecraft:title",
         "Minecraft",
         null,
+        false,
         false,
         false);
   }

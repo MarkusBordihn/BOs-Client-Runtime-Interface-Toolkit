@@ -58,8 +58,7 @@ public final class ConditionParser {
   private static final String FIELD_RADIUS = WaitAreaField.RADIUS.wireName();
   private static final String FIELD_BLOCK_ID = WaitTargetBlockField.ID.wireName();
   private static final String FIELD_BLOCK_POSITION = WaitTargetBlockField.POSITION.wireName();
-  private static final String FIELD_BLOCK_STATE_POSITION =
-      WaitBlockStateField.POSITION.wireName();
+  private static final String FIELD_BLOCK_STATE_POSITION = WaitBlockStateField.POSITION.wireName();
   private static final String FIELD_BLOCK_STATE_ID = WaitBlockStateField.ID.wireName();
   private static final String FIELD_PROPERTIES = WaitBlockStateField.PROPERTIES.wireName();
   private static final String FIELD_SLOT = WaitItemSlotField.SLOT.wireName();
@@ -114,6 +113,7 @@ public final class ConditionParser {
       case SEQUENCE_ABOVE -> new StateCondition.SequenceAbove(wholeNumber(name, value));
       case SCREEN -> new StateCondition.ScreenIs(string(name, value));
       case WORLD_LOADED -> new StateCondition.WorldLoaded(bool(name, value));
+      case RESOURCES_LOADED -> new StateCondition.ResourcesLoaded(bool(name, value));
       case PLAYER_AVAILABLE -> new StateCondition.PlayerAvailable(bool(name, value));
       case POSITION_WITHIN -> positionWithin(name, value);
       case HEALTH_AT_LEAST -> new StateCondition.HealthAtLeast(number(name, value).floatValue());

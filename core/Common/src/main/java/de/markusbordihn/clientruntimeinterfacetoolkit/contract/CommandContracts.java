@@ -71,11 +71,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
@@ -84,6 +84,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAcces
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
@@ -106,6 +107,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandl
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntitiesStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
@@ -259,6 +261,38 @@ public final class CommandContracts {
               of(BlockPositionField.Y.wireName(), INTEGER),
               of(BlockPositionField.Z.wireName(), INTEGER))
           .withResult(stateResult(object("block", ShapeName.BLOCK_STATE)))
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract STATE_ENTITIES =
+      CommandContract.of(
+              EntitiesStateCommandHandler.COMMAND,
+              "Lists the entities around the player, nearest first; players are never listed.")
+          .withAvailability(CommandAvailability.SINGLEPLAYER, CommandAvailability.SERVER_GRANTED)
+          .withParams(
+              of(EntitiesStateCommandHandler.PARAM_RADIUS, INTEGER)
+                  .optional()
+                  .noting(
+                      "Blocks around the player, 1 to "
+                          + EntityQuery.MAXIMUM_RADIUS
+                          + ", "
+                          + EntityQuery.DEFAULT_RADIUS
+                          + " when omitted. Like state.block.get this needs the host of a"
+                          + " singleplayer world or a server that grants this client cooperation."),
+              of(EntitiesStateCommandHandler.PARAM_TYPE, STRING)
+                  .optional()
+                  .noting("Keeps one entity type, for example minecraft:villager."),
+              of(EntitiesStateCommandHandler.PARAM_UUID, STRING).optional(),
+              of(EntitiesStateCommandHandler.PARAM_MAX_RESULTS, INTEGER)
+                  .optional()
+                  .noting(
+                      "1 to "
+                          + EntityQuery.MAXIMUM_RESULTS
+                          + ", "
+                          + EntityQuery.DEFAULT_RESULTS
+                          + " when omitted; truncated reports that more matched."))
+          .withResult(
+              stateResult(
+                  of(ResponseField.TRUNCATED, BOOLEAN), arrayOf("entities", ShapeName.ENTITY)))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract STATE_SCREEN =

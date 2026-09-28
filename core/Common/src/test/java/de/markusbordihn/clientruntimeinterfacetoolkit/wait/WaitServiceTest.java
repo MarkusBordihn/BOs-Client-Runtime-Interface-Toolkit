@@ -266,8 +266,7 @@ class WaitServiceTest {
     Assertions.assertEquals(0, this.screenInspector.inspections);
   }
 
-  private WaitService waitService(
-      ScreenInspector screenInspector, BlockInspector blockInspector) {
+  private WaitService waitService(ScreenInspector screenInspector, BlockInspector blockInspector) {
     return new WaitService(
         ToolkitConfig.DEFAULT,
         this.runtimeStateService,

@@ -105,6 +105,13 @@ public final class ConditionEvaluator {
           Boolean.toString(snapshot.connectionMode().hasWorld()),
           matched);
     }
+    if (condition instanceof StateCondition.ResourcesLoaded resourcesLoaded) {
+      return new ConditionOutcome(
+          WaitConditionField.RESOURCES_LOADED.wireName(),
+          Boolean.toString(resourcesLoaded.loaded()),
+          Boolean.toString(!snapshot.screen().loadingOverlay()),
+          matched);
+    }
     if (condition instanceof StateCondition.PlayerAvailable playerAvailable) {
       return new ConditionOutcome(
           WaitConditionField.PLAYER_AVAILABLE.wireName(),
@@ -266,6 +273,9 @@ public final class ConditionEvaluator {
     }
     if (condition instanceof StateCondition.WorldLoaded worldLoaded) {
       return snapshot.connectionMode().hasWorld() == worldLoaded.loaded();
+    }
+    if (condition instanceof StateCondition.ResourcesLoaded resourcesLoaded) {
+      return snapshot.screen().loadingOverlay() != resourcesLoaded.loaded();
     }
     if (condition instanceof StateCondition.PlayerAvailable playerAvailable) {
       return snapshot.playerAvailable() == playerAvailable.available();

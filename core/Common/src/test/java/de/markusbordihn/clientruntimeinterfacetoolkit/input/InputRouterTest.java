@@ -760,8 +760,7 @@ class InputRouterTest {
   @DisplayName("Refuses to hover a container slot because it has no screen bounds")
   void refusesToHoverAContainerSlot() {
     InputPlan plan =
-        routeGui(
-            new GuiHoverAction(FILLED_SLOT, 0, GuiAction.ANY_SCREEN), GuiFixtures.container());
+        routeGui(new GuiHoverAction(FILLED_SLOT, 0, GuiAction.ANY_SCREEN), GuiFixtures.container());
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
   }
 

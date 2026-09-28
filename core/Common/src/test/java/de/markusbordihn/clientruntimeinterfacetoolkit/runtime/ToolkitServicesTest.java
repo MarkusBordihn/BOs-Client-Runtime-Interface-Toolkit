@@ -76,6 +76,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntitiesStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
@@ -195,6 +196,7 @@ class ToolkitServicesTest {
             TargetStateCommandHandler.COMMAND,
             WorldStateCommandHandler.COMMAND,
             BlockStateCommandHandler.COMMAND,
+            EntitiesStateCommandHandler.COMMAND,
             ProfileStateCommandHandler.COMMAND,
             ScreenStateCommandHandler.COMMAND,
             GuiStateCommandHandler.COMMAND,
@@ -261,14 +263,15 @@ class ToolkitServicesTest {
   }
 
   @Test
-  @DisplayName("Only target, world, block, game command and cooperation capabilities need a world")
-  void onlyTargetWorldBlockGameCommandAndCooperationNeedAWorld() {
+  @DisplayName("Only target, world, block, entity, game command and cooperation need a world")
+  void onlyTargetWorldBlockEntityGameCommandAndCooperationNeedAWorld() {
     Assertions.assertEquals(
         List.of(
             ToolkitCapability.STATE_TARGET_SELF.capability(),
             ToolkitCapability.STATE_WORLD_BASIC.capability(),
             ToolkitCapability.STATE_SERVER_PLAYER.capability(),
             ToolkitCapability.STATE_BLOCK.capability(),
+            ToolkitCapability.STATE_ENTITIES.capability(),
             ToolkitCapability.COMMAND_RUN.capability(),
             ToolkitCapability.COOP_CONTROL.capability(),
             ToolkitCapability.WORLD_SETUP.capability()),

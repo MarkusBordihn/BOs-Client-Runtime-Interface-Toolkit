@@ -22,7 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Objects;
 
-public record Contributor(String wireName) implements WireNamed {
+WireNamed {
 
   public static final Contributor CORE = new Contributor("core");
 
@@ -35,4 +35,5 @@ public record Contributor(String wireName) implements WireNamed {
   public static Contributor extension(String modId) {
     return new Contributor(EXTENSION_PREFIX + Objects.requireNonNull(modId, "modId"));
   }
-}
+} implements
+public record Contributor(String wireName)

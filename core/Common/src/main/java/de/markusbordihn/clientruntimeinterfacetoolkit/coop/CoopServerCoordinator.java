@@ -158,6 +158,7 @@ public final class CoopServerCoordinator {
     List<String> capabilities = new ArrayList<>();
     capabilities.add(ToolkitCapability.STATE_SERVER_PLAYER.capability().id());
     capabilities.add(ToolkitCapability.STATE_BLOCK.capability().id());
+    capabilities.add(ToolkitCapability.STATE_ENTITIES.capability().id());
     capabilities.add(ToolkitCapability.COOP_CONTROL.capability().id());
     if (this.config.worldSetup() || this.bridge.isHost(player)) {
       capabilities.add(ToolkitCapability.WORLD_SETUP.capability().id());

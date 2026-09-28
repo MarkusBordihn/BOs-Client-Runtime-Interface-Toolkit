@@ -42,8 +42,9 @@ public final class ScreenStateCapture {
 
   public static ScreenSnapshot captureScreen(Minecraft minecraft) {
     Screen screen = minecraft.screen;
+    boolean loadingOverlay = minecraft.getOverlay() != null;
     if (screen == null) {
-      return ScreenSnapshot.CLOSED;
+      return ScreenSnapshot.CLOSED.withLoadingOverlay(loadingOverlay);
     }
 
     String className = VanillaClassNames.officialNameOf(screen.getClass().getName());
@@ -54,7 +55,8 @@ public final class ScreenStateCapture {
         screen.getTitle().getString(),
         translationKeyOf(screen.getTitle()),
         screen.isPauseScreen(),
-        screen instanceof AbstractContainerScreen<?>);
+        screen instanceof AbstractContainerScreen<?>,
+        loadingOverlay);
   }
 
   public static WindowSnapshot captureWindow(Minecraft minecraft) {

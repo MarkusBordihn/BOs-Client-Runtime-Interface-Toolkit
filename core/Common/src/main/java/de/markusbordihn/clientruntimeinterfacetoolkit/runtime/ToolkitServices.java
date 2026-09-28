@@ -65,6 +65,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileServic
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunActionRecorder;
@@ -111,6 +112,7 @@ public record ToolkitServices(
         frameSource,
         null,
         null,
+        null,
         toolkitConfig -> null,
         null,
         null,
@@ -125,6 +127,7 @@ public record ToolkitServices(
       FrameSource frameSource,
       ScreenInspector screenInspector,
       BlockInspector blockInspector,
+      EntityInspector entityInspector,
       Function<ToolkitConfig, InputGateway> inputGatewayFactory,
       GameCommandSender gameCommandSender,
       ClientShutdown clientShutdown,
@@ -176,8 +179,7 @@ public record ToolkitServices(
 
     ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
     ExtensionHost extensionHost =
-        new ExtensionHost(
-            extensions, config, clientTaskExecutor, ConfigLoader.configDirectory());
+        new ExtensionHost(extensions, config, clientTaskExecutor, ConfigLoader.configDirectory());
     extensionHost.warnAboutUnclaimedSettings(config);
     ScreenshotService screenshotService =
         new ScreenshotService(
@@ -233,7 +235,8 @@ public record ToolkitServices(
         accessPolicy,
         guiInspectionService,
         clientTaskExecutor,
-        blockInspector);
+        blockInspector,
+        entityInspector);
     ToolkitCommands.registerObservation(
         commandDispatcher, screenshotService, eventDispatcher, companionFeedService);
     ToolkitCommands.registerVerification(

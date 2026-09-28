@@ -5,7 +5,8 @@
   "available": false,
   "scope": "SELF",
   "screen": {
-    "open": false
+    "open": false,
+    "loadingOverlay": false
   },
   "window": {
     "width": 0,
