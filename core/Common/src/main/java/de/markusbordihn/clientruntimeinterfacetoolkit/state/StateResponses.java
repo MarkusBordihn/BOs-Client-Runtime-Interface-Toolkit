@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityBoundsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.HotbarField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.InventoryField;
@@ -48,6 +49,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityBoundsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
@@ -389,9 +391,21 @@ public final class StateResponses {
     described.addProperty(EntityField.UUID.wireName(), entity.uuid());
     described.addProperty(EntityField.TYPE.wireName(), entity.type());
     described.addProperty(EntityField.CUSTOM_NAME.wireName(), entity.customName());
+    described.addProperty(EntityField.CUSTOM_NAME_VISIBLE.wireName(), entity.customNameVisible());
     described.add(EntityField.POSITION.wireName(), describePosition(entity.position()));
     described.add(EntityField.ROTATION.wireName(), describeRotation(entity.rotation()));
+    described.add(EntityField.BOUNDING_BOX.wireName(), describeBounds(entity.boundingBox()));
+    described.addProperty(EntityField.EYE_HEIGHT.wireName(), entity.eyeHeight());
+    described.addProperty(EntityField.POSE.wireName(), entity.pose());
+    described.addProperty(EntityField.INVISIBLE.wireName(), entity.invisible());
     described.addProperty(EntityField.DISTANCE.wireName(), entity.distance());
+    return described;
+  }
+
+  private static JsonObject describeBounds(EntityBoundsSnapshot bounds) {
+    JsonObject described = new JsonObject();
+    described.add(EntityBoundsField.MIN.wireName(), describePosition(bounds.min()));
+    described.add(EntityBoundsField.MAX.wireName(), describePosition(bounds.max()));
     return described;
   }
 

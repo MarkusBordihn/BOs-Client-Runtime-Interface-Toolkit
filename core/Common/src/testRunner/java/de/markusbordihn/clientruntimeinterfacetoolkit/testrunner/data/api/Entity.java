@@ -26,8 +26,13 @@ public record Entity(
     String uuid,
     String type,
     Optional<String> customName,
+    boolean customNameVisible,
     Position position,
     Rotation rotation,
+    EntityBounds boundingBox,
+    double eyeHeight,
+    String pose,
+    boolean invisible,
     double distance) {
 
   public static Entity from(JsonValue value) {
@@ -35,8 +40,13 @@ public record Entity(
         value.string("uuid"),
         value.string("type"),
         value.optionalString("customName"),
+        value.flag("customNameVisible"),
         Position.from(value.get("position")),
         Rotation.from(value.get("rotation")),
+        EntityBounds.from(value.get("boundingBox")),
+        value.number("eyeHeight"),
+        value.string("pose"),
+        value.flag("invisible"),
         value.number("distance"));
   }
 }

@@ -27,7 +27,6 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
 public enum AssertionFailureField implements ShapeField {
-  PASSED(of(BOOLEAN)),
   SEQUENCE(of(INTEGER)),
   REQUIRE_ALL(of(BOOLEAN)),
   CONDITIONS(arrayOf(ShapeName.ASSERT_OUTCOME));

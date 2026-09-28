@@ -37,7 +37,7 @@ public final class ClientEventHandler {
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
 
     HudRenderCallback.EVENT.register(
-        (guiGraphics, tickDelta) -> ClientEvents.handleRenderHudEvent(guiGraphics));
+        (guiGraphics, tickDelta) -> ClientEvents.handleRenderHudEvent());
     ScreenEvents.AFTER_INIT.register(
         (client, screen, scaledWidth, scaledHeight) -> {
           ClientEvents.pauseScreenDisconnectButton(screen)

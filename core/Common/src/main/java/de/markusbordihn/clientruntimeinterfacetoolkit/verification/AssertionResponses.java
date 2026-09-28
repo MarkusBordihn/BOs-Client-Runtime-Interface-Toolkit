@@ -32,7 +32,6 @@ public final class AssertionResponses {
 
   public static JsonObject passed(long sequence, List<ConditionOutcome> outcomes) {
     JsonObject result = new JsonObject();
-    result.addProperty("passed", true);
     result.addProperty(ResponseField.SEQUENCE.wireName(), sequence);
     result.add("conditions", conditions(outcomes));
 
@@ -42,7 +41,6 @@ public final class AssertionResponses {
   public static ApiError failed(
       long sequence, boolean requireAll, List<ConditionOutcome> outcomes) {
     JsonObject data = new JsonObject();
-    data.addProperty("passed", false);
     data.addProperty(ResponseField.SEQUENCE.wireName(), sequence);
     data.addProperty("requireAll", requireAll);
     data.add("conditions", conditions(outcomes));

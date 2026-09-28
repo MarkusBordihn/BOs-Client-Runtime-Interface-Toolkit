@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.object;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.NUMBER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
@@ -30,8 +31,13 @@ public enum EntityField implements ShapeField {
   UUID(of(STRING)),
   TYPE(of(STRING).noting("The entity type id, for example minecraft:villager.")),
   CUSTOM_NAME(of(STRING).orNull()),
+  CUSTOM_NAME_VISIBLE(of(BOOLEAN)),
   POSITION(object(ShapeName.POSITION)),
   ROTATION(object(ShapeName.ROTATION)),
+  BOUNDING_BOX(object(ShapeName.ENTITY_BOUNDS)),
+  EYE_HEIGHT(of(NUMBER).noting("Blocks between the entity position and its eyes.")),
+  POSE(of(STRING).noting("The lower-case pose name, for example standing or crouching.")),
+  INVISIBLE(of(BOOLEAN)),
   DISTANCE(of(NUMBER).noting("Blocks between the player and the entity."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.ENTITY, values());

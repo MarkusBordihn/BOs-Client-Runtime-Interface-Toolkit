@@ -24,10 +24,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.EncodedImage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.FrameDifference;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.RetainedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
@@ -54,6 +58,7 @@ import org.apache.logging.log4j.Logger;
 public final class ScreenshotService {
 
   public static final String TASK_NAME = ScreenshotCommandHandler.COMMAND;
+  public static final String COMPARE_TASK_NAME = CompareCommandHandler.COMMAND;
   public static final String EVIDENCE_TASK_NAME = "capture.evidence";
   public static final int BASE64_IMAGE_BUDGET_BYTES = ToolkitConfig.MAX_TEXT_FRAME_BYTES / 4 * 3;
   public static final int AUTO_MINIMUM_WIDTH = 320;
@@ -72,6 +77,7 @@ public final class ScreenshotService {
   private final ExecutorService imageWorker =
       Executors.newSingleThreadExecutor(ScreenshotService::imageWorkerThread);
   private final AtomicLong frameSequence = new AtomicLong();
+  private final RetainedFrameStore retainedFrames = new RetainedFrameStore();
 
   public ScreenshotService(
       ToolkitConfig config,
@@ -151,6 +157,18 @@ public final class ScreenshotService {
     return spaceHeight(request, frame);
   }
 
+  private static CropRegion capturedRegion(ScreenshotRequest request, CapturedFrame frame) {
+    if (request.crop() != null) {
+      return request.crop();
+    }
+
+    return new CropRegion(0, 0, spaceWidth(request, frame), spaceHeight(request, frame));
+  }
+
+  private static String notRetained(String frameId) {
+    return "Frame " + frameId + " is no longer retained, capture a new one with transfer=retain.";
+  }
+
   private static CapturedFrame requestedSize(ScreenshotRequest request, CapturedFrame frame) {
     int unscaledWidth = unscaledWidth(request, frame);
     int unscaledHeight = unscaledHeight(request, frame);
@@ -208,6 +226,10 @@ public final class ScreenshotService {
           ApiError.capabilityUnavailable("capture.screenshot transfer=file, evidence is disabled"));
     }
 
+    if (request.frameId() != null) {
+      return this.requestRetained(context, request);
+    }
+
     CommandResult refusal = this.refuseOversizedWindowCapture(request);
     if (refusal != null) {
       return refusal;
@@ -221,6 +243,36 @@ public final class ScreenshotService {
         this.clientTaskExecutor
             .submit(ThreadAffinity.RENDER_FRAME, TASK_NAME, this.frameSource::captureFrame)
             .thenApplyAsync(frame -> this.encode(context, request, frame), this.imageWorker)
+            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+
+    return CommandResult.deferred(result);
+  }
+
+  public CommandResult compare(CompareRequest request) {
+    if (this.frameSource == null) {
+      return CommandResult.failed(
+          ApiError.capabilityUnavailable("capture.compare, no frame source is installed"));
+    }
+
+    RetainedFrame baseline = this.retainedFrames.get(request.baseline());
+    if (baseline == null) {
+      return CommandResult.failed(ApiError.invalidParams(notRetained(request.baseline())));
+    }
+
+    CropRegion pixelRegion;
+    try {
+      pixelRegion = FrameRegionMapper.toFramePixels(baseline, request.region());
+    } catch (InvalidParameterException e) {
+      return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
+    }
+
+    if (!this.rateLimiter.tryAcquire()) {
+      return CommandResult.failed(ApiError.rateLimited());
+    }
+
+    CompletableFuture<CommandResult> result =
+        new Comparison(baseline, request, pixelRegion)
+            .capture(null, 0, 0)
             .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
 
     return CommandResult.deferred(result);
@@ -242,6 +294,7 @@ public final class ScreenshotService {
   }
 
   public void stop() {
+    this.retainedFrames.clear();
     this.imageWorker.shutdownNow();
     try {
       this.imageWorker.awaitTermination(WORKER_SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
@@ -271,11 +324,43 @@ public final class ScreenshotService {
                 + " pixels, request space=gui or a smaller maxWidth."));
   }
 
+  private CommandResult requestRetained(CommandContext context, ScreenshotRequest request) {
+    RetainedFrame retained = this.retainedFrames.get(request.frameId());
+    if (retained == null) {
+      return CommandResult.failed(ApiError.invalidParams(notRetained(request.frameId())));
+    }
+
+    if (!this.rateLimiter.tryAcquire()) {
+      return CommandResult.failed(ApiError.rateLimited());
+    }
+
+    ScreenshotRequest retainedRequest = request.withSpace(retained.request().space());
+    CompletableFuture<CommandResult> result =
+        CompletableFuture.supplyAsync(
+                () ->
+                    this.encodeScaled(
+                        context, retainedRequest, retained.frame(), retained.sourceWidth()),
+                this.imageWorker)
+            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+
+    return CommandResult.deferred(result);
+  }
+
+  private RetainedFrame retain(
+      ScreenshotRequest request, CapturedFrame scaled, CropRegion capturedRegion, int sourceWidth) {
+    RetainedFrame retained =
+        new RetainedFrame(
+            Long.toString(this.frameSequence.incrementAndGet()),
+            request,
+            scaled,
+            capturedRegion,
+            sourceWidth);
+    this.retainedFrames.put(retained);
+    return retained;
+  }
+
   private CommandResult encode(
       CommandContext context, ScreenshotRequest request, CapturedFrame frame) {
-    long startedAtNanos = System.nanoTime();
-    int budgetBytes = this.transportBudgetBytes(request);
-
     CapturedFrame source;
     try {
       source = cropped(request, frame);
@@ -284,6 +369,20 @@ public final class ScreenshotService {
     }
 
     CapturedFrame scaled = requestedSize(request, source);
+    if (request.transfer() == ImageTransfer.RETAIN) {
+      RetainedFrame retained =
+          this.retain(request, scaled, capturedRegion(request, frame), source.width());
+      return CommandResult.ok(
+          CaptureResponses.retained(this.runtimeStateService.latest(), retained));
+    }
+
+    return this.encodeScaled(context, request, scaled, source.width());
+  }
+
+  private CommandResult encodeScaled(
+      CommandContext context, ScreenshotRequest request, CapturedFrame scaled, int sourceWidth) {
+    long startedAtNanos = System.nanoTime();
+    int budgetBytes = this.transportBudgetBytes(request);
 
     EncodedImage encoded;
     try {
@@ -312,7 +411,7 @@ public final class ScreenshotService {
         CaptureResponses.screenshot(
             this.runtimeStateService.latest(),
             scaled,
-            source.width(),
+            sourceWidth,
             request.space(),
             encoded.resolvedFormat(),
             request.transfer(),
@@ -362,5 +461,124 @@ public final class ScreenshotService {
 
     return CaptureResponses.binaryFrame(
         result, Long.toString(this.frameSequence.incrementAndGet()), context.requestId(), encoded);
+  }
+
+  private final class Comparison {
+
+    private final RetainedFrame baseline;
+    private final CompareRequest request;
+    private final CropRegion pixelRegion;
+    private final long deadlineNanos;
+
+    private Comparison(RetainedFrame baseline, CompareRequest request, CropRegion pixelRegion) {
+      this.baseline = baseline;
+      this.request = request;
+      this.pixelRegion = pixelRegion;
+      this.deadlineNanos =
+          System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(request.stableTimeoutMillis());
+    }
+
+    private CompletableFuture<CommandResult> capture(
+        CapturedFrame previous, int matchingFrames, int capturedFrames) {
+      return ScreenshotService.this
+          .clientTaskExecutor
+          .submit(
+              ThreadAffinity.RENDER_FRAME,
+              COMPARE_TASK_NAME,
+              ScreenshotService.this.frameSource::captureFrame)
+          .thenComposeAsync(
+              frame -> this.evaluate(frame, previous, matchingFrames, capturedFrames + 1),
+              ScreenshotService.this.imageWorker);
+    }
+
+    private CompletableFuture<CommandResult> evaluate(
+        CapturedFrame frame, CapturedFrame previous, int matchingFrames, int capturedFrames) {
+      ScreenshotRequest baselineRequest = this.baseline.request();
+      CapturedFrame source;
+      try {
+        source = cropped(baselineRequest, frame);
+      } catch (InvalidParameterException e) {
+        return CompletableFuture.completedFuture(
+            CommandResult.failed(ApiError.invalidParams(e.getMessage())));
+      }
+
+      CapturedFrame current = requestedSize(baselineRequest, source);
+      CapturedFrame baselineFrame = this.baseline.frame();
+      if (current.width() != baselineFrame.width() || current.height() != baselineFrame.height()) {
+        return CompletableFuture.completedFuture(
+            CommandResult.failed(
+                ApiError.invalidParams(
+                    "The baseline is "
+                        + baselineFrame.width()
+                        + "x"
+                        + baselineFrame.height()
+                        + " but the new frame is "
+                        + current.width()
+                        + "x"
+                        + current.height()
+                        + ", the window changed since the baseline was retained.")));
+      }
+
+      if (!this.request.awaitsStableFrames()) {
+        return CompletableFuture.completedFuture(
+            this.answer(frame, source, current, capturedFrames));
+      }
+
+      int matching = this.matchesPrevious(previous, current) ? matchingFrames + 1 : 1;
+      if (matching >= this.request.stableFrames()) {
+        return CompletableFuture.completedFuture(
+            this.answer(frame, source, current, capturedFrames));
+      }
+
+      if (System.nanoTime() >= this.deadlineNanos) {
+        return CompletableFuture.completedFuture(
+            CommandResult.failed(
+                ApiError.timeout(
+                    "The frame did not hold still for "
+                        + this.request.stableFrames()
+                        + " frames within "
+                        + this.request.stableTimeoutMillis()
+                        + " ms, "
+                        + capturedFrames
+                        + " frames were captured.")));
+      }
+
+      return this.capture(current, matching, capturedFrames);
+    }
+
+    private boolean matchesPrevious(CapturedFrame previous, CapturedFrame current) {
+      return previous != null
+          && FrameComparator.compare(previous, current, this.pixelRegion, this.request.tolerance())
+              .unchanged();
+    }
+
+    private CommandResult answer(
+        CapturedFrame frame, CapturedFrame source, CapturedFrame current, int capturedFrames) {
+      FrameDifference difference =
+          FrameComparator.compare(
+              this.baseline.frame(), current, this.pixelRegion, this.request.tolerance());
+      FrameDifference inCaptureSpace =
+          difference.withChangedBounds(
+              FrameRegionMapper.toCaptureSpace(this.baseline, difference.changedBounds()));
+      String frameId = null;
+      if (this.request.retain()) {
+        ScreenshotRequest baselineRequest = this.baseline.request();
+        frameId =
+            ScreenshotService.this
+                .retain(
+                    baselineRequest,
+                    current,
+                    capturedRegion(baselineRequest, frame),
+                    source.width())
+                .frameId();
+      }
+
+      return CommandResult.ok(
+          CaptureResponses.comparison(
+              ScreenshotService.this.runtimeStateService.latest(),
+              inCaptureSpace,
+              frameId,
+              this.request.awaitsStableFrames() ? capturedFrames : null));
+    }
   }
 }

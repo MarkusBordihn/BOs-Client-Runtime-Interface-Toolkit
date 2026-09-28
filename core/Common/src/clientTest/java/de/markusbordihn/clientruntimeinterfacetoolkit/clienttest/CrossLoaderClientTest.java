@@ -54,11 +54,9 @@ class CrossLoaderClientTest {
   static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private static final String GOLDEN_RESOURCE = "/golden/cross-loader-menu.json";
-  private static final String GOLDEN_DIRECTORY_PROPERTY = "clientruntime.goldenDirectory";
-  private static final String DEFAULT_GOLDEN_DIRECTORY = "build/golden";
+  private static final String RECORDED_FILE_PROPERTY = "clientruntime.recordedResponsesFile";
   private static final Path RECORDED_FILE =
-      Path.of(System.getProperty(GOLDEN_DIRECTORY_PROPERTY, DEFAULT_GOLDEN_DIRECTORY))
-          .resolve("cross-loader-menu.json");
+      Path.of(System.getProperty(RECORDED_FILE_PROPERTY, ".client_test/cross-loader-menu.json"));
   private static final String UNKNOWN_COMMAND = "nothing.here";
   private static final List<String> LOADER_BOUND_FIELDS =
       List.of("loader", "toolkitVersion", "minecraftVersion", "capturedAt", "startedAt");

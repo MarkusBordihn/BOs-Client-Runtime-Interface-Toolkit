@@ -340,7 +340,7 @@ public final class ActionParser {
     return value.getAsJsonObject();
   }
 
-  private static WidgetTarget widgetTarget(JsonObject params) {
+  public static WidgetTarget widgetTarget(JsonObject params) {
     List<WidgetTarget> targets = identifyingTargets(params);
     if (!isAbsent(params, ActionParam.TEXT)) {
       targets.add(

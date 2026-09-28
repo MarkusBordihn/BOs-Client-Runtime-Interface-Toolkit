@@ -22,11 +22,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOutcome;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutIssue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
@@ -44,6 +47,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 public final class ConditionEvaluator {
+
+  private static final int MAXIMUM_DESCRIBED_LAYOUT_ISSUES = 20;
 
   private ConditionEvaluator() {}
 
@@ -98,6 +103,13 @@ public final class ConditionEvaluator {
           StateCondition.ScreenIs.describe(snapshot.screen()),
           matched);
     }
+    if (condition instanceof StateCondition.ScreenNot screenNot) {
+      return new ConditionOutcome(
+          WaitConditionField.SCREEN_NOT.wireName(),
+          "not " + screenNot.id(),
+          StateCondition.ScreenIs.describe(snapshot.screen()),
+          matched);
+    }
     if (condition instanceof StateCondition.WorldLoaded worldLoaded) {
       return new ConditionOutcome(
           WaitConditionField.WORLD_LOADED.wireName(),
@@ -109,7 +121,7 @@ public final class ConditionEvaluator {
       return new ConditionOutcome(
           WaitConditionField.RESOURCES_LOADED.wireName(),
           Boolean.toString(resourcesLoaded.loaded()),
-          Boolean.toString(!snapshot.screen().loadingOverlay()),
+          Boolean.toString(resourcesLoaded(snapshot)),
           matched);
     }
     if (condition instanceof StateCondition.PlayerAvailable playerAvailable) {
@@ -142,6 +154,13 @@ public final class ConditionEvaluator {
           WaitConditionField.WIDGET_PRESENT.wireName(),
           describeWidget(widgetPresent),
           describeWidgets(gui, matched),
+          matched);
+    }
+    if (condition instanceof StateCondition.LayoutClean layoutClean) {
+      return new ConditionOutcome(
+          WaitConditionField.LAYOUT_CLEAN.wireName(),
+          ConditionOutcome.NONE,
+          gui == null ? ConditionOutcome.UNKNOWN : describeLayout(layoutClean, gui),
           matched);
     }
     if (condition instanceof StateCondition.EventReceived eventReceived) {
@@ -220,18 +239,36 @@ public final class ConditionEvaluator {
   }
 
   private static String describeWidget(StateCondition.WidgetPresent widgetPresent) {
-    StringBuilder description = new StringBuilder(48);
-    if (widgetPresent.text() != null) {
-      description.append("text ").append(widgetPresent.text());
-    }
-    if (widgetPresent.translationKey() != null) {
-      if (!description.isEmpty()) {
-        description.append(" and ");
-      }
-      description.append("translationKey ").append(widgetPresent.translationKey());
+    String description = describeWidgetTarget(widgetPresent.target());
+    if (widgetPresent.enabled() == null) {
+      return description;
     }
 
-    return description.toString();
+    return description + (widgetPresent.enabled() ? ", enabled" : ", disabled");
+  }
+
+  private static String describeWidgetTarget(WidgetTarget target) {
+    if (target instanceof WidgetTarget.ById byId) {
+      return "id " + byId.id();
+    }
+    if (target instanceof WidgetTarget.ByText byText) {
+      return "text " + byText.text() + describeIndex(byText.index());
+    }
+    if (target instanceof WidgetTarget.ByTranslationKey byTranslationKey) {
+      return "translationKey "
+          + byTranslationKey.translationKey()
+          + describeIndex(byTranslationKey.index());
+    }
+    if (target instanceof WidgetTarget.BySlot bySlot) {
+      return "slot " + bySlot.slot();
+    }
+    WidgetTarget.ByPosition byPosition = (WidgetTarget.ByPosition) target;
+
+    return String.format(Locale.ROOT, "position %.1f,%.1f", byPosition.x(), byPosition.y());
+  }
+
+  private static String describeIndex(int index) {
+    return index == WidgetTarget.NO_INDEX ? "" : " at index " + index;
   }
 
   private static String describeWidgets(GuiSnapshot gui, boolean matched) {
@@ -249,6 +286,78 @@ public final class ConditionEvaluator {
     }
 
     return "absent among " + visible + " visible widgets";
+  }
+
+  private static String describeLayout(StateCondition.LayoutClean layoutClean, GuiSnapshot gui) {
+    StringBuilder description =
+        new StringBuilder(describeLayoutIssues(LayoutInspection.inspect(layoutClean, gui)));
+    if (gui.truncated()) {
+      description.append("\nonly the first ").append(gui.widgets().size()).append(" widgets checked");
+    }
+    List<String> unmatchedIgnoredWidgetIds =
+        LayoutInspection.unmatchedIgnoredWidgetIds(layoutClean, gui);
+    if (!unmatchedIgnoredWidgetIds.isEmpty()) {
+      description
+          .append("\nignore matches no widget: ")
+          .append(String.join(", ", unmatchedIgnoredWidgetIds));
+    }
+
+    return description.toString();
+  }
+
+  private static String describeLayoutIssues(List<LayoutIssue> issues) {
+    if (issues.isEmpty()) {
+      return ConditionOutcome.NONE;
+    }
+    StringBuilder description = new StringBuilder(64 * issues.size());
+    int described = Math.min(issues.size(), MAXIMUM_DESCRIBED_LAYOUT_ISSUES);
+    for (int i = 0; i < described; i++) {
+      if (i > 0) {
+        description.append('\n');
+      }
+      description.append(describeLayoutIssue(issues.get(i)));
+    }
+    if (issues.size() > described) {
+      description.append("\nand ").append(issues.size() - described).append(" more");
+    }
+
+    return description.toString();
+  }
+
+  private static String describeLayoutIssue(LayoutIssue issue) {
+    String description = issue.check().wireName() + " " + describeLayoutWidget(issue.widget());
+
+    return issue.otherWidget() == null
+        ? description
+        : description + " with " + describeLayoutWidget(issue.otherWidget());
+  }
+
+  private static String describeLayoutWidget(WidgetDescriptor widget) {
+    WidgetBounds bounds = widget.bounds();
+    String description =
+        widget.id()
+            + " at "
+            + bounds.x()
+            + ","
+            + bounds.y()
+            + " "
+            + bounds.width()
+            + "x"
+            + bounds.height();
+    if (widget.text() == null || widget.text().isEmpty()) {
+      return description + " [" + simpleClassName(widget) + "]";
+    }
+
+    return description + " \"" + widget.text().replaceAll("\\p{Cntrl}", " ") + "\"";
+  }
+
+  private static String simpleClassName(WidgetDescriptor widget) {
+    String className = widget.className();
+    if (className == null || className.isEmpty()) {
+      return widget.role().wireName();
+    }
+
+    return className.substring(Math.max(className.lastIndexOf('.'), className.lastIndexOf('$')) + 1);
   }
 
   private static String describeEvents(Set<EventName> events) {
@@ -271,11 +380,14 @@ public final class ConditionEvaluator {
     if (condition instanceof StateCondition.ScreenIs screenIs) {
       return screenIs.matches(snapshot.screen());
     }
+    if (condition instanceof StateCondition.ScreenNot screenNot) {
+      return screenNot.matches(snapshot.screen());
+    }
     if (condition instanceof StateCondition.WorldLoaded worldLoaded) {
       return snapshot.connectionMode().hasWorld() == worldLoaded.loaded();
     }
     if (condition instanceof StateCondition.ResourcesLoaded resourcesLoaded) {
-      return snapshot.screen().loadingOverlay() != resourcesLoaded.loaded();
+      return resourcesLoaded(snapshot) == resourcesLoaded.loaded();
     }
     if (condition instanceof StateCondition.PlayerAvailable playerAvailable) {
       return snapshot.playerAvailable() == playerAvailable.available();
@@ -289,6 +401,9 @@ public final class ConditionEvaluator {
     }
     if (condition instanceof StateCondition.WidgetPresent widgetPresent) {
       return widgetMatches(widgetPresent, gui);
+    }
+    if (condition instanceof StateCondition.LayoutClean layoutClean) {
+      return gui != null && LayoutInspection.inspect(layoutClean, gui).isEmpty();
     }
     if (condition instanceof StateCondition.EventReceived eventReceived) {
       return !Collections.disjoint(receivedEvents, eventReceived.events());
@@ -321,6 +436,11 @@ public final class ConditionEvaluator {
     }
 
     throw new IllegalStateException("Unknown condition: " + condition);
+  }
+
+  // The snapshot before the first capture claims no loading overlay while the client still loads.
+  private static boolean resourcesLoaded(RuntimeSnapshot snapshot) {
+    return snapshot.sequence() > 0 && !snapshot.screen().loadingOverlay();
   }
 
   private static boolean targetMatches(
@@ -452,22 +572,59 @@ public final class ConditionEvaluator {
     if (gui == null) {
       return false;
     }
-    for (WidgetDescriptor widget : gui.widgets()) {
-      if (widget.visible() && describes(widgetPresent, widget)) {
-        return true;
-      }
+    WidgetTarget target = widgetPresent.target();
+    if (target instanceof WidgetTarget.BySlot bySlot) {
+      return gui.slots().stream().anyMatch(slot -> slot.index() == bySlot.slot());
+    }
+
+    List<WidgetDescriptor> candidates =
+        gui.widgets().stream()
+            .filter(WidgetDescriptor::visible)
+            .filter(widget -> targets(target, widget))
+            .filter(widget -> !Boolean.TRUE.equals(widgetPresent.enabled()) || widget.enabled())
+            .toList();
+    int index = indexOf(target);
+    if (index == WidgetTarget.NO_INDEX) {
+      return candidates.stream().anyMatch(widget -> enabledMatches(widgetPresent, widget));
+    }
+
+    return index < candidates.size() && enabledMatches(widgetPresent, candidates.get(index));
+  }
+
+  private static boolean targets(WidgetTarget target, WidgetDescriptor widget) {
+    if (target instanceof WidgetTarget.ById byId) {
+      return byId.id().equals(widget.id());
+    }
+    if (target instanceof WidgetTarget.ByText byText) {
+      return byText.text().equals(widget.text());
+    }
+    if (target instanceof WidgetTarget.ByTranslationKey byTranslationKey) {
+      return byTranslationKey.translationKey().equals(widget.translationKey());
+    }
+    if (target instanceof WidgetTarget.ByPosition byPosition) {
+      WidgetBounds bounds = widget.bounds();
+      return byPosition.x() >= bounds.x()
+          && byPosition.y() >= bounds.y()
+          && byPosition.x() < bounds.x() + bounds.width()
+          && byPosition.y() < bounds.y() + bounds.height();
     }
 
     return false;
   }
 
-  private static boolean describes(
-      StateCondition.WidgetPresent widgetPresent, WidgetDescriptor widget) {
-    if (widgetPresent.translationKey() != null
-        && !widgetPresent.translationKey().equals(widget.translationKey())) {
-      return false;
+  private static int indexOf(WidgetTarget target) {
+    if (target instanceof WidgetTarget.ByText byText) {
+      return byText.index();
+    }
+    if (target instanceof WidgetTarget.ByTranslationKey byTranslationKey) {
+      return byTranslationKey.index();
     }
 
-    return widgetPresent.text() == null || widgetPresent.text().equals(widget.text());
+    return WidgetTarget.NO_INDEX;
+  }
+
+  private static boolean enabledMatches(
+      StateCondition.WidgetPresent widgetPresent, WidgetDescriptor widget) {
+    return widgetPresent.enabled() == null || widgetPresent.enabled() == widget.enabled();
   }
 }

@@ -150,7 +150,8 @@ class AssertionServiceTest {
         Assertions.assertInstanceOf(CommandResult.Ok.class, deferred.join())
             .result()
             .getAsJsonObject();
-    Assertions.assertTrue(answer.get("passed").getAsBoolean());
+    Assertions.assertTrue(
+        answer.getAsJsonArray("conditions").get(0).getAsJsonObject().get("matched").getAsBoolean());
   }
 
   @Test
@@ -173,7 +174,10 @@ class AssertionServiceTest {
         Assertions.assertInstanceOf(CommandResult.Ok.class, result)
             .result()
             .getAsJsonObject()
-            .get("passed")
+            .getAsJsonArray("conditions")
+            .get(0)
+            .getAsJsonObject()
+            .get("matched")
             .getAsBoolean());
   }
 

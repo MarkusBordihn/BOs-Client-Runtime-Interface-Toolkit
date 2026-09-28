@@ -22,9 +22,11 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
@@ -32,18 +34,22 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockSta
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitLayoutField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitTargetBlockField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,8 +59,7 @@ public final class ConditionParser {
   public static final String PARAM_ALL = "all";
   public static final String PARAM_ANY = "any";
 
-  private static final String FIELD_TEXT = WaitWidgetField.TEXT.wireName();
-  private static final String FIELD_TRANSLATION_KEY = WaitWidgetField.TRANSLATION_KEY.wireName();
+  private static final String FIELD_ENABLED = WaitWidgetField.ENABLED.wireName();
   private static final String FIELD_RADIUS = WaitAreaField.RADIUS.wireName();
   private static final String FIELD_BLOCK_ID = WaitTargetBlockField.ID.wireName();
   private static final String FIELD_BLOCK_POSITION = WaitTargetBlockField.POSITION.wireName();
@@ -65,6 +70,8 @@ public final class ConditionParser {
   private static final String FIELD_ITEM = WaitItemSlotField.ITEM.wireName();
   private static final String FIELD_COUNT = WaitItemSlotField.COUNT.wireName();
   private static final String FIELD_TICKS = WaitSettleField.TICKS.wireName();
+  private static final String FIELD_CHECKS = WaitLayoutField.CHECKS.wireName();
+  private static final String FIELD_IGNORE = WaitLayoutField.IGNORE.wireName();
 
   private static final String CONDITION_NAMES = WireNamed.wireNames(WaitConditionField.class);
 
@@ -111,13 +118,15 @@ public final class ConditionParser {
 
     return switch (field) {
       case SEQUENCE_ABOVE -> new StateCondition.SequenceAbove(wholeNumber(name, value));
-      case SCREEN -> new StateCondition.ScreenIs(string(name, value));
+      case SCREEN -> new StateCondition.ScreenIs(nonBlankString(name, value));
+      case SCREEN_NOT -> new StateCondition.ScreenNot(nonBlankString(name, value));
       case WORLD_LOADED -> new StateCondition.WorldLoaded(bool(name, value));
       case RESOURCES_LOADED -> new StateCondition.ResourcesLoaded(bool(name, value));
       case PLAYER_AVAILABLE -> new StateCondition.PlayerAvailable(bool(name, value));
       case POSITION_WITHIN -> positionWithin(name, value);
       case HEALTH_AT_LEAST -> new StateCondition.HealthAtLeast(number(name, value).floatValue());
       case WIDGET_PRESENT -> widgetPresent(name, value);
+      case LAYOUT_CLEAN -> layoutClean(name, value);
       case EVENT_RECEIVED -> eventReceived(name, value);
       case DIMENSION -> new StateCondition.DimensionIs(string(name, value));
       case HOTBAR_SLOT -> hotbarSlot(name, value);
@@ -158,15 +167,71 @@ public final class ConditionParser {
   }
 
   private static StateCondition widgetPresent(String name, JsonElement value) {
-    JsonObject target = object(name, value);
-    String text = optionalString(name, target, FIELD_TEXT);
-    String translationKey = optionalString(name, target, FIELD_TRANSLATION_KEY);
-    if (text == null && translationKey == null) {
+    JsonObject widget = object(name, value);
+    WidgetTarget target = ActionParser.widgetTarget(widget);
+    JsonElement enabled = widget.get(FIELD_ENABLED);
+    if (enabled == null || enabled.isJsonNull()) {
+      return new StateCondition.WidgetPresent(target, null);
+    }
+    if (target instanceof WidgetTarget.BySlot) {
       throw new InvalidParameterException(
-          "Condition " + name + " needs " + FIELD_TEXT + " or " + FIELD_TRANSLATION_KEY + ".");
+          "Condition " + name + "." + FIELD_ENABLED + " is not allowed together with a slot.");
     }
 
-    return new StateCondition.WidgetPresent(text, translationKey);
+    return new StateCondition.WidgetPresent(target, bool(name + "." + FIELD_ENABLED, enabled));
+  }
+
+  private static StateCondition layoutClean(String name, JsonElement value) {
+    JsonObject layout = object(name, value);
+    JsonElement checkNames = layout.get(FIELD_CHECKS);
+    if (checkNames == null || checkNames.isJsonNull()) {
+      return new StateCondition.LayoutClean(
+          EnumSet.allOf(LayoutCheck.class), ignoredWidgetIds(name, layout));
+    }
+    Set<LayoutCheck> checks = EnumSet.noneOf(LayoutCheck.class);
+    for (String check : strings(name + "." + FIELD_CHECKS, checkNames)) {
+      LayoutCheck layoutCheck = WireNamed.fromWireName(LayoutCheck.class, check);
+      if (layoutCheck == null) {
+        throw new InvalidParameterException(
+            "Condition "
+                + name
+                + "."
+                + FIELD_CHECKS
+                + " must only name "
+                + WireNamed.wireNames(LayoutCheck.class)
+                + ".");
+      }
+      checks.add(layoutCheck);
+    }
+    if (checks.isEmpty()) {
+      throw new InvalidParameterException(
+          "Condition "
+              + name
+              + "."
+              + FIELD_CHECKS
+              + " must name at least one check; leave it out to run all of them.");
+    }
+
+    return new StateCondition.LayoutClean(checks, ignoredWidgetIds(name, layout));
+  }
+
+  private static Set<String> ignoredWidgetIds(String name, JsonObject layout) {
+    return new HashSet<>(strings(name + "." + FIELD_IGNORE, layout.get(FIELD_IGNORE)));
+  }
+
+  private static List<String> strings(String name, JsonElement value) {
+    if (value == null || value.isJsonNull()) {
+      return List.of();
+    }
+    if (!value.isJsonArray()) {
+      throw new InvalidParameterException("Condition " + name + " must be an array of strings.");
+    }
+    List<String> strings = new ArrayList<>(value.getAsJsonArray().size());
+    for (JsonElement entry : value.getAsJsonArray()) {
+      strings.add(string(name, entry));
+    }
+
+    return strings;
   }
 
   private static StateCondition eventReceived(String name, JsonElement value) {
@@ -351,6 +416,15 @@ public final class ConditionParser {
     }
 
     return value.getAsString();
+  }
+
+  private static String nonBlankString(String name, JsonElement value) {
+    String string = string(name, value);
+    if (string.isBlank()) {
+      throw new InvalidParameterException("Condition " + name + " must not be blank.");
+    }
+
+    return string;
   }
 
   private static boolean bool(String name, JsonElement value) {

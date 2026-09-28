@@ -240,6 +240,52 @@ class ToolkitConfigLoaderTest {
   }
 
   @Test
+  @DisplayName("The test profile lowers frame rate, render distance and graphics")
+  void testProfileLowersThePerformanceOptions() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=test
+        frame_rate_limit=0
+        render_distance_limit=0
+        reduced_graphics=false
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(30, config.frameRateLimit());
+    Assertions.assertEquals(4, config.renderDistanceLimit());
+    Assertions.assertTrue(config.reducedGraphics());
+  }
+
+  @Test
+  @DisplayName("A performance limit of 0 stays unchanged and one outside its range falls back")
+  void performanceLimitKeepsZeroAndRefusesValuesOutsideItsRange() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        frame_rate_limit=5
+        render_distance_limit=0
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(ToolkitConfig.LIMIT_UNCHANGED, config.frameRateLimit());
+    Assertions.assertEquals(ToolkitConfig.LIMIT_UNCHANGED, config.renderDistanceLimit());
+
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        frame_rate_limit=500
+        render_distance_limit=12
+        """);
+
+    config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(ToolkitConfig.LIMIT_UNCHANGED, config.frameRateLimit());
+    Assertions.assertEquals(12, config.renderDistanceLimit());
+  }
+
+  @Test
   @DisplayName("The movie profile keeps the volume and mutes the music")
   void movieProfileOnlyMutesTheMusic() throws IOException {
     this.writeConfiguration(
@@ -459,7 +505,10 @@ class ToolkitConfigLoaderTest {
             ConfigKey.CONTROL_OVERLAY,
             ConfigKey.MASTER_VOLUME_LIMIT_PERCENT,
             ConfigKey.MUTE_MUSIC,
-            ConfigKey.SKIP_FIRST_LAUNCH_HINTS);
+            ConfigKey.SKIP_FIRST_LAUNCH_HINTS,
+            ConfigKey.FRAME_RATE_LIMIT,
+            ConfigKey.RENDER_DISTANCE_LIMIT,
+            ConfigKey.REDUCED_GRAPHICS);
 
     for (RuntimeProfile profile : RuntimeProfile.values()) {
       Assertions.assertTrue(

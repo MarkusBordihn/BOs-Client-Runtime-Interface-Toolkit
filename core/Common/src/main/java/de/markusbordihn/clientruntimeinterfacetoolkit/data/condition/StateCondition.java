@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
@@ -77,6 +78,17 @@ public sealed interface StateCondition {
     }
   }
 
+  record ScreenNot(String id) implements StateCondition {
+
+    public ScreenNot {
+      Objects.requireNonNull(id, "id");
+    }
+
+    public boolean matches(ScreenSnapshot screen) {
+      return !new ScreenIs(this.id).matches(screen);
+    }
+  }
+
   record WorldLoaded(boolean loaded) implements StateCondition {}
 
   record ResourcesLoaded(boolean loaded) implements StateCondition {}
@@ -92,7 +104,28 @@ public sealed interface StateCondition {
 
   record HealthAtLeast(float health) implements StateCondition {}
 
-  record WidgetPresent(String text, String translationKey) implements StateCondition {
+  record WidgetPresent(WidgetTarget target, Boolean enabled) implements StateCondition {
+
+    public WidgetPresent {
+      Objects.requireNonNull(target, "target");
+      if (enabled != null && target instanceof WidgetTarget.BySlot) {
+        throw new IllegalArgumentException("A slot has no enabled state.");
+      }
+    }
+
+    @Override
+    public boolean requiresScreenInspection() {
+      return true;
+    }
+  }
+
+  record LayoutClean(Set<LayoutCheck> checks, Set<String> ignoredWidgetIds)
+      implements StateCondition {
+
+    public LayoutClean {
+      checks = Set.copyOf(Objects.requireNonNull(checks, "checks"));
+      ignoredWidgetIds = Set.copyOf(Objects.requireNonNull(ignoredWidgetIds, "ignoredWidgetIds"));
+    }
 
     @Override
     public boolean requiresScreenInspection() {

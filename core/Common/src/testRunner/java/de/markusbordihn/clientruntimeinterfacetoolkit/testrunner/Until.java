@@ -20,20 +20,23 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import java.util.List;
 import java.util.Map;
 
 public record Until(Parameters condition) {
 
-  public static final String NO_SCREEN = "none";
+  public static final String NO_SCREEN_ID = "none";
 
   private static final String SEQUENCE_ABOVE = "sequenceAbove";
   private static final String SCREEN = "screen";
+  private static final String SCREEN_NOT = "screenNot";
   private static final String WORLD_LOADED = "worldLoaded";
   private static final String RESOURCES_LOADED = "resourcesLoaded";
   private static final String PLAYER_AVAILABLE = "playerAvailable";
   private static final String POSITION_WITHIN = "positionWithin";
   private static final String HEALTH_AT_LEAST = "healthAtLeast";
   private static final String WIDGET_PRESENT = "widgetPresent";
+  private static final String LAYOUT_CLEAN = "layoutClean";
   private static final String EVENT_RECEIVED = "eventReceived";
   private static final String DIMENSION = "dimension";
   private static final String HOTBAR_SLOT = "hotbarSlot";
@@ -43,6 +46,9 @@ public record Until(Parameters condition) {
   private static final String ITEM_IN_SLOT = "itemInSlot";
   private static final String TICKS_ELAPSED = "ticksElapsed";
   private static final String SETTLED = "settled";
+  private static final String ENABLED = "enabled";
+  private static final String CHECKS = "checks";
+  private static final String IGNORE = "ignore";
 
   public Until {
     if (condition == null || condition.names().size() != 1) {
@@ -55,7 +61,11 @@ public record Until(Parameters condition) {
   }
 
   public static Until noScreen() {
-    return screen(NO_SCREEN);
+    return screen(NO_SCREEN_ID);
+  }
+
+  public static Until screenNot(String screenId) {
+    return new Until(Parameters.of(SCREEN_NOT, screenId));
   }
 
   public static Until sequenceAbove(long sequence) {
@@ -87,12 +97,32 @@ public record Until(Parameters condition) {
   }
 
   public static Until widgetPresent(By locator) {
-    if (!(locator instanceof By.ByText) && !(locator instanceof By.ByTranslationKey)) {
-      throw new IllegalArgumentException(
-          "A " + WIDGET_PRESENT + " condition needs a text or translation key locator.");
+    return new Until(Parameters.of().with(WIDGET_PRESENT, locator.asTarget()));
+  }
+
+  public static Until widgetEnabled(By locator) {
+    if (locator instanceof By.BySlot) {
+      throw new IllegalArgumentException("A slot has no enabled state, use widgetPresent.");
     }
 
-    return new Until(Parameters.of().with(WIDGET_PRESENT, locator.asTarget()));
+    return new Until(
+        Parameters.of().with(WIDGET_PRESENT, locator.asTarget().with(ENABLED, true)));
+  }
+
+  public static Until layoutClean() {
+    return new Until(Parameters.of().with(LAYOUT_CLEAN, Parameters.of()));
+  }
+
+  public static Until layoutClean(List<String> checks, List<String> ignoredWidgetIds) {
+    Parameters layout = Parameters.of();
+    if (!checks.isEmpty()) {
+      layout = layout.withStrings(CHECKS, checks);
+    }
+    if (!ignoredWidgetIds.isEmpty()) {
+      layout = layout.withStrings(IGNORE, ignoredWidgetIds);
+    }
+
+    return new Until(Parameters.of().with(LAYOUT_CLEAN, layout));
   }
 
   public static Until eventReceived(String event) {

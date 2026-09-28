@@ -57,7 +57,10 @@ public final class ClientScenarios {
               new ScenarioSlot(4, "minecraft:oak_log", 1)),
           false);
 
-  private static final List<ClientScenario> ALL = List.of(HOTBAR, INPUT);
+  public static final ClientScenario BENCHMARK =
+      new ClientScenario("benchmark", "ClientRuntimeBenchmarkScenario", 0L, 0, List.of(), false);
+
+  private static final List<ClientScenario> ALL = List.of(HOTBAR, INPUT, BENCHMARK);
 
   private ClientScenarios() {}
 

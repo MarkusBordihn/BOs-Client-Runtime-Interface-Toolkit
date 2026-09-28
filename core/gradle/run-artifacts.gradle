@@ -3,8 +3,8 @@ import groovy.json.JsonSlurper
 import groovy.xml.XmlSlurper
 import java.time.Instant
 
-// build/ and run/ are unreadable for tools, so every run copies its useful files here.
-def artifactsRoot = new File(rootProject.projectDir, '.client_runtime_interface_toolkit')
+// Keeps the files worth reading in one place, apart from the noise of build/ and run/.
+def artifactsRoot = new File(rootProject.projectDir, '.client_test')
 
 // A looping scenario can write a log until the disk is full.
 def maximumCopyBytes = 5 * 1024 * 1024

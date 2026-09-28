@@ -35,7 +35,7 @@ public class AmbiguousWidgetException extends RuntimeException {
             + " widgets matched "
             + locator
             + " on screen "
-            + screen.optionalString(By.FIELD_ID).orElse(WidgetNotFoundException.NO_SCREEN)
+            + screen.optionalString(By.FIELD_ID).orElse(Until.NO_SCREEN_ID)
             + " (ids "
             + String.join(", ", idsOf(matches))
             + "), pick one with an index or a narrower locator.");

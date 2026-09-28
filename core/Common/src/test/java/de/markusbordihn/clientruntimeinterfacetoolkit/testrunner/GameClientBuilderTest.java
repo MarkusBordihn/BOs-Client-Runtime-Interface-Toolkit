@@ -22,6 +22,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreen;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreenshotResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureWindow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.FmlConfiguration;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
@@ -33,6 +39,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -114,6 +121,149 @@ class GameClientBuilderTest {
     Assertions.assertThrows(IllegalStateException.class, () -> builder.withWindowSize(854, 480));
     Assertions.assertThrows(
         IllegalStateException.class, () -> builder.withRuntimeProfile(RuntimeProfile.TEST));
+  }
+
+  @Test
+  @DisplayName("A shared client ignores launch options while it attaches")
+  void sharedClientIgnoresLaunchOptionsWhileAttaching() {
+    Assertions.assertDoesNotThrow(
+        () ->
+            GameClientExtension.shared(
+                builder -> builder.withWindowSize(854, 480).withRuntimeProfile(RuntimeProfile.TEST)));
+  }
+
+  @Test
+  @DisplayName("An attached client takes a suite name and a screenshot directory")
+  void attachedClientTakesNamesAndScreenshotDirectory() {
+    GameClientBuilder builder =
+        GameClient.attach()
+            .withSuiteName("  Easy NPC config-ui ")
+            .withScreenshotDirectory(this.gameDirectory);
+
+    Assertions.assertEquals(Optional.of("Easy NPC config-ui"), builder.suiteName());
+    Assertions.assertEquals(this.gameDirectory, builder.screenshotDirectory());
+  }
+
+  @Test
+  @DisplayName("A suite name without printable text is refused")
+  void blankSuiteNameIsRefused() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> GameClient.attach().withSuiteName(" \t"));
+  }
+
+  @Test
+  @DisplayName("The suite name property names a suite the builder left unnamed")
+  void suiteNamePropertyIsTheFallback() {
+    System.setProperty(GameClientBuilder.SUITE_NAME_PROPERTY, " Fabric ");
+    try {
+      Assertions.assertEquals(Optional.of("Fabric"), GameClient.attach().suiteName());
+      Assertions.assertEquals(
+          Optional.of("Easy NPC"), GameClient.attach().withSuiteName("Easy NPC").suiteName());
+    } finally {
+      System.clearProperty(GameClientBuilder.SUITE_NAME_PROPERTY);
+    }
+  }
+
+  @Test
+  @DisplayName("The session label joins suite and test class and is absent without both")
+  void sessionLabelJoinsSuiteAndTestClass() {
+    GameClient client = new GameClient(GameClient.attach().withSuiteName("Easy NPC"));
+    GameClient unnamed = new GameClient(GameClient.attach());
+
+    Assertions.assertEquals(Optional.of("Easy NPC"), client.sessionLabel());
+    client.beginTest(TestIdentity.ofClass("SkinTabTest"));
+    Assertions.assertEquals(Optional.of("Easy NPC · SkinTabTest"), client.sessionLabel());
+    Assertions.assertEquals(Optional.empty(), unnamed.sessionLabel());
+  }
+
+  @Test
+  @DisplayName("The session label names the running test method")
+  void sessionLabelNamesTheTestMethod() {
+    GameClient client = new GameClient(GameClient.attach().withSuiteName("Easy NPC"));
+    client.beginTest(TestIdentity.ofClass("SkinTabTest"));
+
+    client.renameTest("opensSkinTab");
+
+    Assertions.assertEquals(
+        Optional.of("Easy NPC · SkinTabTest · opensSkinTab"), client.sessionLabel());
+  }
+
+  @Test
+  @DisplayName("Parallel tests each keep their own name, other threads see the latest one")
+  void parallelTestsKeepTheirOwnName() {
+    GameClient client = new GameClient(GameClient.attach());
+    TestIdentity first = new TestIdentity("SkinTabTest", "opensSkinTab", "");
+    TestIdentity second = new TestIdentity("SkinTabTest", "closesSkinTab", "");
+    client.beginTest(first);
+
+    TestIdentity secondThreadTest =
+        CompletableFuture.supplyAsync(
+                () -> {
+                  client.beginTest(second);
+                  return client.currentTest();
+                })
+            .join();
+    TestIdentity otherThreadTest = CompletableFuture.supplyAsync(client::currentTest).join();
+
+    Assertions.assertEquals(second, secondThreadTest);
+    Assertions.assertEquals(first, client.currentTest());
+    Assertions.assertEquals(second, otherThreadTest);
+  }
+
+  @Test
+  @DisplayName("After a test the thread falls back to its test class")
+  void afterATestTheThreadFallsBackToItsClass() {
+    GameClient client = new GameClient(GameClient.attach());
+    client.beginTest(new TestIdentity("SkinTabTest", "opensSkinTab", ""));
+
+    client.enterTestClass("SkinTabTest");
+
+    Assertions.assertEquals(TestIdentity.ofClass("SkinTabTest"), client.currentTest());
+  }
+
+  @Test
+  @DisplayName("Saving a JPEG screenshot names the format instead of failing on the bytes")
+  void savingAJpegScreenshotNamesTheFormat() {
+    GameClient client = new GameClient(GameClient.attach());
+    Screenshot jpeg =
+        new Screenshot(
+            new CaptureScreenshotResult(
+                1,
+                Optional.empty(),
+                "",
+                new CaptureImage(
+                    "jpeg",
+                    1,
+                    1,
+                    "gui",
+                    1,
+                    "binary",
+                    Optional.of(0L),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty()),
+                new CaptureWindow(1, 1, 1, 1, 1),
+                new CaptureScreen(false, Optional.empty())),
+            new byte[0]);
+
+    IllegalArgumentException failure =
+        Assertions.assertThrows(
+            IllegalArgumentException.class, () -> client.saveScreenshot("title", jpeg));
+
+    Assertions.assertTrue(failure.getMessage().contains("jpeg"), failure.getMessage());
+  }
+
+  @Test
+  @DisplayName("A session label over 128 characters is cut with an ellipsis")
+  void longSessionLabelIsCut() {
+    GameClient client = new GameClient(GameClient.attach().withSuiteName("x".repeat(80)));
+    client.beginTest(TestIdentity.ofClass("y".repeat(80)));
+
+    String label = client.sessionLabel().orElseThrow();
+
+    Assertions.assertEquals(128, label.length());
+    Assertions.assertTrue(label.endsWith("…"), label);
   }
 
   @Test

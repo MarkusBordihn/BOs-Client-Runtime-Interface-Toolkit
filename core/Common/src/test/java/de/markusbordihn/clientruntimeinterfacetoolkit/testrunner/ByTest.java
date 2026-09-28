@@ -160,6 +160,25 @@ class ByTest {
   }
 
   @Test
+  @DisplayName("A class name locator matches the exact class only")
+  void classNameLocatorMatchesExactClass() {
+    List<JsonValue> widgets =
+        List.of(
+            JsonValue.parse("{\"id\":\"a\",\"className\":\"com.example.mod.gui.ModButton\"}"),
+            JsonValue.parse("{\"id\":\"b\",\"className\":\"com.example.mod.gui.ModButtonExtra\"}"),
+            JsonValue.parse("{\"id\":\"c\"}"));
+
+    Assertions.assertEquals(
+        List.of("a"),
+        widgets.stream()
+            .filter(By.className("com.example.mod.gui.ModButton")::matches)
+            .map(widget -> widget.string("id"))
+            .toList());
+    Assertions.assertThrows(
+        UnsupportedOperationException.class, () -> By.className("ModButton").asTarget());
+  }
+
+  @Test
   @DisplayName("Combined locators match only where both match")
   void combinedLocatorsNeedBothMatches() {
     List<JsonValue> widgets =

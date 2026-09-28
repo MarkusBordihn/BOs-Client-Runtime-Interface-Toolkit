@@ -21,11 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
@@ -37,6 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -82,6 +85,22 @@ class ConditionEvaluatorTest {
   }
 
   @Test
+  @DisplayName("A negated screen condition holds for any other screen, none for any open screen")
+  void negatedScreenConditionHoldsForOtherScreens() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.ScreenNot("minecraft:title")));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.ScreenNot(SnapshotFixtures.containerScreen().id())));
+    Assertions.assertTrue(this.satisfied(new StateCondition.ScreenNot(StateCondition.NO_SCREEN)));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.ScreenNot(StateCondition.NO_SCREEN)),
+            this.withScreen(ScreenSnapshot.CLOSED),
+            null,
+            Set.of(),
+            ConditionContext.EMPTY));
+  }
+
+  @Test
   @DisplayName("World and player conditions follow the connection mode")
   void worldAndPlayerConditionsFollowConnectionMode() {
     Assertions.assertTrue(this.satisfied(new StateCondition.WorldLoaded(true)));
@@ -111,6 +130,18 @@ class ConditionEvaluatorTest {
         ConditionEvaluator.satisfied(
             this.all(new StateCondition.ResourcesLoaded(true)),
             this.withScreen(SnapshotFixtures.titleScreen().withLoadingOverlay(true)),
+            null,
+            Set.of(),
+            ConditionContext.EMPTY));
+  }
+
+  @Test
+  @DisplayName("Resources never count as loaded before the first state capture")
+  void resourcesConditionNeedsAStateCapture() {
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.ResourcesLoaded(true)),
+            RuntimeSnapshot.EMPTY,
             null,
             Set.of(),
             ConditionContext.EMPTY));
@@ -155,6 +186,126 @@ class ConditionEvaluatorTest {
     Assertions.assertFalse(this.satisfied(this.widget(GuiFixtures.HIDDEN_BUTTON_TEXT), gui));
     Assertions.assertFalse(this.satisfied(this.widget("Nowhere"), gui));
     Assertions.assertFalse(this.satisfied(this.widget(GuiFixtures.BUTTON_TEXT), null));
+  }
+
+  @Test
+  @DisplayName("A widget condition with enabled matches only that state")
+  void widgetConditionMatchesEnabledState() {
+    GuiSnapshot gui = GuiFixtures.screen();
+
+    Assertions.assertTrue(this.satisfied(this.widget(this.text("Cancel"), false), gui));
+    Assertions.assertFalse(this.satisfied(this.widget(this.text("Cancel"), true), gui));
+    Assertions.assertTrue(
+        this.satisfied(this.widget(this.text(GuiFixtures.BUTTON_TEXT), true), gui));
+  }
+
+  @Test
+  @DisplayName("A widget condition with index counts the visible matches from 0")
+  void widgetConditionCountsVisibleMatches() {
+    GuiSnapshot gui = GuiFixtures.screen();
+
+    Assertions.assertTrue(
+        this.satisfied(
+            this.widget(new WidgetTarget.ByText(GuiFixtures.AMBIGUOUS_TEXT, 1), null), gui));
+    Assertions.assertFalse(
+        this.satisfied(
+            this.widget(new WidgetTarget.ByText(GuiFixtures.AMBIGUOUS_TEXT, 2), null), gui));
+    Assertions.assertTrue(
+        this.satisfied(
+            this.widget(new WidgetTarget.ByTranslationKey("gui.cancel", 0), false), gui));
+    Assertions.assertFalse(
+        this.satisfied(
+            this.widget(new WidgetTarget.ByTranslationKey("gui.cancel", 0), true), gui));
+  }
+
+  @Test
+  @DisplayName("A widget condition finds a widget by id, slot and position")
+  void widgetConditionFindsByIdSlotAndPosition() {
+    GuiSnapshot gui = GuiFixtures.container();
+
+    Assertions.assertTrue(
+        this.satisfied(this.widget(new WidgetTarget.ById(GuiFixtures.BUTTON_ID), true), gui));
+    Assertions.assertFalse(
+        this.satisfied(
+            this.widget(new WidgetTarget.ById(GuiFixtures.HIDDEN_BUTTON_ID), null), gui));
+    Assertions.assertTrue(
+        this.satisfied(this.widget(new WidgetTarget.BySlot(GuiFixtures.EMPTY_SLOT), null), gui));
+    Assertions.assertFalse(this.satisfied(this.widget(new WidgetTarget.BySlot(9), null), gui));
+    Assertions.assertTrue(
+        this.satisfied(this.widget(new WidgetTarget.ByPosition(15.0d, 25.0d), true), gui));
+    Assertions.assertFalse(
+        this.satisfied(this.widget(new WidgetTarget.ByPosition(15.0d, 205.0d), null), gui));
+  }
+
+  @Test
+  @DisplayName("A layout issue names a widget without text by its class")
+  void layoutIssueNamesTextlessWidgetByClass() {
+    GuiSnapshot gui =
+        new GuiSnapshot(
+            SnapshotFixtures.titleScreen(),
+            true,
+            List.of(
+                GuiFixtures.editBox("w:8", GuiFixtures.EDIT_BOX_BOUNDS, false, ""),
+                GuiFixtures.editBox("w:9", GuiFixtures.EDIT_BOX_BOUNDS, false, "")),
+            List.of(),
+            false,
+            true);
+    StateCondition layoutClean =
+        new StateCondition.LayoutClean(EnumSet.allOf(LayoutCheck.class), Set.of());
+
+    String actual =
+        ConditionEvaluator.inspect(
+                this.all(layoutClean), this.inWorld, gui, Set.of(), ConditionContext.EMPTY)
+            .get(0)
+            .actual();
+
+    Assertions.assertTrue(actual.contains("w:9 at 10,110 100x20 [EditBox]"), actual);
+  }
+
+  @Test
+  @DisplayName("A layout condition reports each issue and holds once they are ignored")
+  void layoutConditionReportsIssues() {
+    GuiSnapshot gui = GuiFixtures.screen();
+    StateCondition layoutClean =
+        new StateCondition.LayoutClean(EnumSet.allOf(LayoutCheck.class), Set.of());
+    StateCondition ignoringClipped =
+        new StateCondition.LayoutClean(
+            EnumSet.allOf(LayoutCheck.class), Set.of(GuiFixtures.CLIPPED_BUTTON_ID));
+
+    String actual =
+        ConditionEvaluator.inspect(
+                this.all(layoutClean), this.inWorld, gui, Set.of(), ConditionContext.EMPTY)
+            .get(0)
+            .actual();
+
+    Assertions.assertTrue(actual.contains("outside " + GuiFixtures.CLIPPED_BUTTON_ID + " at"));
+    Assertions.assertTrue(
+        actual.contains("textOverflow " + GuiFixtures.CLIPPED_BUTTON_ID + " at"));
+    Assertions.assertFalse(this.satisfied(layoutClean, gui));
+    Assertions.assertTrue(this.satisfied(ignoringClipped, gui));
+    Assertions.assertFalse(this.satisfied(ignoringClipped, null));
+  }
+
+  @Test
+  @DisplayName("A layout outcome names a cut widget list and an ignored id matching nothing")
+  void layoutOutcomeNamesTruncationAndUnmatchedIgnore() {
+    GuiSnapshot screen = GuiFixtures.screen();
+    GuiSnapshot truncated =
+        new GuiSnapshot(
+            screen.screen(), screen.closeOnEscape(), screen.widgets(), screen.slots(), true, true);
+    StateCondition layoutClean =
+        new StateCondition.LayoutClean(
+            EnumSet.allOf(LayoutCheck.class), Set.of(GuiFixtures.CLIPPED_BUTTON_ID, "w:99"));
+
+    String actual =
+        ConditionEvaluator.inspect(
+                this.all(layoutClean), this.inWorld, truncated, Set.of(), ConditionContext.EMPTY)
+            .get(0)
+            .actual();
+
+    Assertions.assertTrue(
+        actual.contains("only the first " + screen.widgets().size() + " widgets checked"), actual);
+    Assertions.assertTrue(actual.contains("ignore matches no widget: w:99"), actual);
   }
 
   @Test
@@ -375,7 +526,15 @@ class ConditionEvaluatorTest {
   }
 
   private StateCondition widget(String text) {
-    return new StateCondition.WidgetPresent(text, null);
+    return this.widget(this.text(text), null);
+  }
+
+  private StateCondition widget(WidgetTarget target, Boolean enabled) {
+    return new StateCondition.WidgetPresent(target, enabled);
+  }
+
+  private WidgetTarget text(String text) {
+    return new WidgetTarget.ByText(text, WidgetTarget.NO_INDEX);
   }
 
   private ConditionSet all(StateCondition... conditions) {

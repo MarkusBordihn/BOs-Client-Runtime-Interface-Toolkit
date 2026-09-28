@@ -85,6 +85,7 @@ public record ToolkitServices(
     RuntimeStateService runtimeStateService,
     LocalProfileService localProfileService,
     StatusService statusHandler,
+    SessionLabelService sessionLabelService,
     CommandDispatcher commandDispatcher,
     CaptureSchedule captureSchedule,
     ClientTaskExecutor clientTaskExecutor,
@@ -221,9 +222,11 @@ public record ToolkitServices(
         new CommandDispatcher(accessPolicy, new RunActionRecorder(runService));
     ContractCatalog contractCatalog = new ContractCatalog(commandDispatcher, capabilityRegistry);
     SessionSecretService sessionSecretService = new SessionSecretService();
+    SessionLabelService sessionLabelService = new SessionLabelService();
     ToolkitCommands.registerSession(
         commandDispatcher,
         statusHandler,
+        sessionLabelService,
         contractCatalog,
         sessionSecretService,
         originGrantService);
@@ -296,6 +299,7 @@ public record ToolkitServices(
         runtimeStateService,
         localProfileService,
         statusHandler,
+        sessionLabelService,
         commandDispatcher,
         captureSchedule,
         clientTaskExecutor,
@@ -388,6 +392,7 @@ public record ToolkitServices(
     this.recordingRegistry.sessionClosed(sessionId);
     this.runService.sessionClosed(sessionId);
     this.extensionHost.sessionClosed(sessionId);
+    this.sessionLabelService.sessionClosed(sessionId);
   }
 
   public void drainClientTick() {

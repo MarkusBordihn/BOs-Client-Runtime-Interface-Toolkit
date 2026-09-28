@@ -32,9 +32,11 @@ public final class StatusCommandHandler implements CommandHandler {
   public static final String COMMAND = "status.get";
 
   private final StatusService statusHandler;
+  private final SessionLabelService labelService;
 
-  public StatusCommandHandler(StatusService statusHandler) {
+  public StatusCommandHandler(StatusService statusHandler, SessionLabelService labelService) {
     this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
+    this.labelService = Objects.requireNonNull(labelService, "labelService");
   }
 
   @Override
@@ -44,6 +46,8 @@ public final class StatusCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    return CommandResult.ok(this.statusHandler.status(context.connectionMode()));
+    return CommandResult.ok(
+        this.statusHandler.status(
+            context.connectionMode(), this.labelService.label(context.session().id())));
   }
 }

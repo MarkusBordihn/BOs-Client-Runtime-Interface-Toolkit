@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.List;
+import java.util.Optional;
 
 public record StatusGetResult(
     String apiVersion,
@@ -32,6 +33,7 @@ public record StatusGetResult(
     String connectionMode,
     boolean worldLoaded,
     boolean playerAvailable,
+    Optional<String> sessionLabel,
     List<Capability> capabilities,
     Limits limits,
     List<GrantedOrigin> grantedOrigins,
@@ -48,6 +50,7 @@ public record StatusGetResult(
         value.string("connectionMode"),
         value.flag("worldLoaded"),
         value.flag("playerAvailable"),
+        value.optionalString("sessionLabel"),
         value.list("capabilities").stream().map(Capability::from).toList(),
         Limits.from(value.get("limits")),
         value.list("grantedOrigins").stream().map(GrantedOrigin::from).toList(),

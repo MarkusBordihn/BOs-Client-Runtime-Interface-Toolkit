@@ -24,6 +24,8 @@ import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
@@ -42,9 +44,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -59,6 +63,15 @@ class ScreenshotServiceTest {
   private static final WindowSnapshot WIDE_WINDOW =
       new WindowSnapshot(1280, 720, 1, 1280, 720, true, false, false);
   private static final long RESULT_TIMEOUT_SECONDS = 10L;
+  private static final ToolkitConfig UNTHROTTLED =
+      ToolkitConfig.DEFAULT.with(ConfigKey.SCREENSHOT_RATE_LIMIT_PER_SECOND, "1000");
+  private static final ScreenshotRequest WINDOW_RETAIN =
+      ScreenshotRequest.DEFAULT
+          .withSpace(CoordinateSpace.WINDOW)
+          .withTransfer(ImageTransfer.RETAIN);
+  private static final CapturedFrame WINDOW_FRAME =
+      CaptureFixtures.frame(WINDOW, ScreenSnapshot.CLOSED);
+  private static final CropRegion CHANGED_BLOCK = new CropRegion(40, 20, 20, 10);
 
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
@@ -71,6 +84,34 @@ class ScreenshotServiceTest {
             "/api/v1/evidence/captures/capture." + extension);
       };
   private ScreenshotService screenshotService = this.serviceOf(ToolkitConfig.DEFAULT, WINDOW);
+
+  private final Deque<CapturedFrame> queuedFrames = new ArrayDeque<>();
+  private int capturedFrames;
+
+  private static CapturedFrame withChangedBlock(CapturedFrame frame) {
+    int[] pixels = frame.argb().clone();
+    for (int y = CHANGED_BLOCK.y(); y < CHANGED_BLOCK.y() + CHANGED_BLOCK.height(); y++) {
+      for (int x = CHANGED_BLOCK.x(); x < CHANGED_BLOCK.x() + CHANGED_BLOCK.width(); x++) {
+        pixels[y * frame.width() + x] = 0xFFFFFFFF;
+      }
+    }
+
+    return frame.withPixels(frame.width(), frame.height(), pixels);
+  }
+
+  private static JsonObject imageOf(CommandResult result) {
+    return Assertions.assertInstanceOf(CommandResult.Ok.class, result)
+        .result()
+        .getAsJsonObject()
+        .getAsJsonObject("image");
+  }
+
+  private static JsonObject comparisonOf(CommandResult result) {
+    return Assertions.assertInstanceOf(CommandResult.Ok.class, result)
+        .result()
+        .getAsJsonObject()
+        .getAsJsonObject("comparison");
+  }
 
   private static ApiErrorCode errorCodeOf(CommandResult result) {
     return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
@@ -98,6 +139,40 @@ class ScreenshotServiceTest {
         this.runtimeStateService,
         () -> CaptureFixtures.frame(window, ScreenSnapshot.CLOSED),
         this.captureFileSink);
+  }
+
+  private void useQueuedFrames(CapturedFrame... frames) {
+    this.queuedFrames.addAll(List.of(frames));
+    this.screenshotService.stop();
+    this.screenshotService =
+        new ScreenshotService(
+            UNTHROTTLED,
+            this.clientTaskExecutor,
+            this.runtimeStateService,
+            () -> {
+              this.capturedFrames++;
+              return this.queuedFrames.size() > 1
+                  ? this.queuedFrames.poll()
+                  : this.queuedFrames.peek();
+            },
+            this.captureFileSink);
+  }
+
+  private String retainedFrameId(ScreenshotRequest request) throws Exception {
+    return imageOf(this.awaitResult(request)).get("frameId").getAsString();
+  }
+
+  private CommandResult awaitComparison(CompareRequest request) throws Exception {
+    CommandResult.Deferred deferred =
+        Assertions.assertInstanceOf(
+            CommandResult.Deferred.class, this.screenshotService.compare(request));
+    long deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(RESULT_TIMEOUT_SECONDS);
+    while (!deferred.future().isDone() && System.nanoTime() < deadlineNanos) {
+      this.clientTaskExecutor.drain(ThreadAffinity.RENDER_FRAME);
+      Thread.onSpinWait();
+    }
+
+    return deferred.future().get(RESULT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
   }
 
   private void useConfig(ToolkitConfig config) {
@@ -434,5 +509,179 @@ class ScreenshotServiceTest {
     Assertions.assertEquals(ApiErrorCode.RATE_LIMITED, errorCodeOf(results.get(2)));
 
     this.clientTaskExecutor.drain(ThreadAffinity.RENDER_FRAME);
+  }
+
+  @Test
+  @DisplayName("A retained screenshot keeps the frame and answers without image bytes")
+  void retainedScreenshotAnswersWithoutImageBytes() throws Exception {
+    JsonObject image =
+        imageOf(this.awaitResult(ScreenshotRequest.DEFAULT.withTransfer(ImageTransfer.RETAIN)));
+
+    Assertions.assertEquals("retain", image.get("transfer").getAsString());
+    Assertions.assertEquals("png", image.get("format").getAsString());
+    Assertions.assertEquals(WINDOW.guiWidth(), image.get("width").getAsInt());
+    Assertions.assertTrue(image.has("frameId"));
+    Assertions.assertFalse(image.has("byteCount"));
+    Assertions.assertFalse(image.has("base64"));
+  }
+
+  @Test
+  @DisplayName("A frameId encodes the retained frame without capturing a new one")
+  void frameIdEncodesTheRetainedFrame() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME);
+    String frameId = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject image =
+        imageOf(
+            this.awaitResult(
+                ScreenshotRequest.DEFAULT
+                    .withFrameId(frameId)
+                    .withTransfer(ImageTransfer.BASE64)));
+
+    Assertions.assertEquals(1, this.capturedFrames);
+    Assertions.assertEquals("window", image.get("space").getAsString());
+    Assertions.assertEquals(WINDOW.width(), image.get("width").getAsInt());
+    Assertions.assertEquals(
+        image.get("byteCount").getAsInt(),
+        Base64.getDecoder().decode(image.get("base64").getAsString()).length);
+  }
+
+  @Test
+  @DisplayName("Only the newest retained frames are kept")
+  void onlyTheNewestRetainedFramesAreKept() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME);
+    String evicted = this.retainedFrameId(WINDOW_RETAIN);
+    for (int i = 0; i < RetainedFrameStore.MAXIMUM_FRAMES; i++) {
+      this.retainedFrameId(WINDOW_RETAIN);
+    }
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.screenshotService.request(
+                CommandFixtures.context(),
+                ScreenshotRequest.DEFAULT
+                    .withFrameId(evicted)
+                    .withTransfer(ImageTransfer.BASE64))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(this.screenshotService.compare(CompareRequest.of(evicted))));
+  }
+
+  @Test
+  @DisplayName("An unchanged frame compares without changed pixels or bounds")
+  void unchangedFrameComparesWithoutChanges() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME);
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject comparison = comparisonOf(this.awaitComparison(CompareRequest.of(baseline)));
+
+    Assertions.assertEquals(0, comparison.get("changedPixels").getAsInt());
+    Assertions.assertEquals(
+        WINDOW.width() * WINDOW.height(), comparison.get("totalPixels").getAsInt());
+    Assertions.assertTrue(comparison.get("changedBounds").isJsonNull());
+    Assertions.assertFalse(comparison.has("frameId"));
+    Assertions.assertFalse(comparison.has("capturedFrames"));
+  }
+
+  @Test
+  @DisplayName("Changed bounds are reported in the space of the cropped baseline")
+  void changedBoundsAreReportedInTheSpaceOfTheBaseline() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME, withChangedBlock(WINDOW_FRAME));
+    String baseline = this.retainedFrameId(WINDOW_RETAIN.withCrop(new CropRegion(16, 8, 64, 36)));
+
+    JsonObject comparison = comparisonOf(this.awaitComparison(CompareRequest.of(baseline)));
+    JsonObject changedBounds = comparison.getAsJsonObject("changedBounds");
+
+    Assertions.assertEquals(
+        CHANGED_BLOCK.width() * CHANGED_BLOCK.height(),
+        comparison.get("changedPixels").getAsInt());
+    Assertions.assertEquals(64 * 36, comparison.get("totalPixels").getAsInt());
+    Assertions.assertEquals(CHANGED_BLOCK.x(), changedBounds.get("x").getAsInt());
+    Assertions.assertEquals(CHANGED_BLOCK.y(), changedBounds.get("y").getAsInt());
+    Assertions.assertEquals(CHANGED_BLOCK.width(), changedBounds.get("width").getAsInt());
+    Assertions.assertEquals(CHANGED_BLOCK.height(), changedBounds.get("height").getAsInt());
+  }
+
+  @Test
+  @DisplayName("A region limits the comparison and one outside the baseline is refused")
+  void regionLimitsTheComparison() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME, withChangedBlock(WINDOW_FRAME));
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject comparison =
+        comparisonOf(
+            this.awaitComparison(
+                CompareRequest.of(baseline).withRegion(new CropRegion(0, 0, 16, 16))));
+
+    Assertions.assertEquals(0, comparison.get("changedPixels").getAsInt());
+    Assertions.assertEquals(256, comparison.get("totalPixels").getAsInt());
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.screenshotService.compare(
+                CompareRequest.of(baseline)
+                    .withRegion(new CropRegion(WINDOW.width() - 8, 0, 16, 16)))));
+  }
+
+  @Test
+  @DisplayName("A new frame of a different size than the baseline is refused")
+  void differentSizeThanTheBaselineIsRefused() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME, CaptureFixtures.frame(WIDE_WINDOW, ScreenSnapshot.CLOSED));
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(this.awaitComparison(CompareRequest.of(baseline))));
+  }
+
+  @Test
+  @DisplayName("A retained comparison frame serves as a later baseline")
+  void retainedComparisonFrameServesAsBaseline() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME, withChangedBlock(WINDOW_FRAME));
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject changed =
+        comparisonOf(this.awaitComparison(CompareRequest.of(baseline).withRetain(true)));
+    JsonObject unchanged =
+        comparisonOf(this.awaitComparison(CompareRequest.of(changed.get("frameId").getAsString())));
+
+    Assertions.assertTrue(changed.get("changedPixels").getAsInt() > 0);
+    Assertions.assertEquals(0, unchanged.get("changedPixels").getAsInt());
+  }
+
+  @Test
+  @DisplayName("awaitStable compares once the frame held still for the requested frames")
+  void awaitStableComparesOnceTheFrameHeldStill() throws Exception {
+    CapturedFrame changed = withChangedBlock(WINDOW_FRAME);
+    this.useQueuedFrames(WINDOW_FRAME, WINDOW_FRAME, changed, changed, changed);
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject comparison =
+        comparisonOf(
+            this.awaitComparison(
+                CompareRequest.of(baseline)
+                    .withStableFrames(3, CompareRequest.DEFAULT_STABLE_TIMEOUT_MILLIS)));
+
+    Assertions.assertEquals(4, comparison.get("capturedFrames").getAsInt());
+    Assertions.assertEquals(
+        CHANGED_BLOCK.width() * CHANGED_BLOCK.height(),
+        comparison.get("changedPixels").getAsInt());
+  }
+
+  @Test
+  @DisplayName("awaitStable times out while the frame keeps changing")
+  void awaitStableTimesOutWhileTheFrameKeepsChanging() throws Exception {
+    CapturedFrame changed = withChangedBlock(WINDOW_FRAME);
+    this.useQueuedFrames(WINDOW_FRAME);
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+    for (int i = 0; i < 10_000; i++) {
+      this.queuedFrames.addFirst(i % 2 == 0 ? changed : WINDOW_FRAME);
+    }
+
+    Assertions.assertEquals(
+        ApiErrorCode.TIMEOUT,
+        errorCodeOf(
+            this.awaitComparison(CompareRequest.of(baseline).withStableFrames(2, 50))));
   }
 }

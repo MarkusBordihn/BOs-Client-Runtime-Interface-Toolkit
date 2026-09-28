@@ -45,6 +45,7 @@ public final class RenderProfileGuard {
   private static ParticleStatus particlePreference;
   private static CloudStatus cloudPreference;
   private static Boolean hudPreference;
+  private static boolean hudHiddenByProfile;
   private static CameraType perspectivePreference;
   private static boolean toastsSuppressed;
   private static volatile boolean fogSuppressed;
@@ -77,6 +78,10 @@ public final class RenderProfileGuard {
     }
 
     return FogOverride.NONE;
+  }
+
+  public static boolean hidesHud() {
+    return hudHiddenByProfile && Minecraft.getInstance().options.hideGui;
   }
 
   public static RenderProfileStatus restore() {
@@ -124,7 +129,8 @@ public final class RenderProfileGuard {
       if (hudPreference == null) {
         hudPreference = options.hideGui;
       }
-      options.hideGui = profile.hud().hidden();
+      hudHiddenByProfile = profile.hud().hidden();
+      options.hideGui = hudHiddenByProfile;
       log.info("Set the HUD to {} while a render profile is applied.", profile.hud().wireName());
     }
     if (profile.perspective() != null) {
@@ -142,6 +148,7 @@ public final class RenderProfileGuard {
     if (hudPreference != null) {
       minecraft.options.hideGui = hudPreference;
       hudPreference = null;
+      hudHiddenByProfile = false;
       log.info("Restored the HUD of the player.");
     }
     if (perspectivePreference != null) {

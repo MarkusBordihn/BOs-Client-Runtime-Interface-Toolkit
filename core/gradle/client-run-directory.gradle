@@ -5,6 +5,16 @@ ext.desktopWindow = [width: 1920, height: 1080, guiScale: 3]
 
 ext.vanillaPauseOnLostFocus = 'true'
 
+// The player's side of every value the performance limit lowers, so each run starts from the same
+// vanilla defaults and a killed run leaves no lowered value behind.
+ext.vanillaPerformanceOptions = [
+    maxFps: '120',
+    renderDistance: '12',
+    simulationDistance: '12',
+    graphicsMode: '1',
+    renderClouds: '"true"',
+    entityShadows: 'true']
+
 ext.requestedWindow = { Map window ->
   return [
       width: (project.findProperty('clientruntime.windowWidth') ?: window.width) as int,
@@ -13,8 +23,9 @@ ext.requestedWindow = { Map window ->
 }
 
 // Keeps the title screen quiet before a session attaches, which the sound limit of the test profile
-// cannot, and heals a pauseOnLostFocus left behind by a killed run.
-def writeClientOptions = { Map window ->
+// cannot, and heals a pauseOnLostFocus left behind by a killed run. Mipmaps stay off here and not
+// in the performance limit, because changing them at runtime reloads every resource.
+def writeClientOptions = { Map window, Map optionOverrides ->
   def optionsFile = project.clientOptionsFile
   def options = optionsFile.isFile()
       ? optionsFile.readLines().findAll { line -> line.contains(':') }.collectEntries { line ->
@@ -28,13 +39,16 @@ def writeClientOptions = { Map window ->
       pauseOnLostFocus: project.vanillaPauseOnLostFocus,
       overrideWidth: Integer.toString(window.width),
       overrideHeight: Integer.toString(window.height),
-      guiScale: Integer.toString(window.guiScale))
+      guiScale: Integer.toString(window.guiScale),
+      mipmapLevels: '0')
+  options.putAll(project.vanillaPerformanceOptions)
+  options.putAll(optionOverrides)
   optionsFile.text = options.collect { key, value -> "${key}:${value}" }
       .join(System.lineSeparator()) + System.lineSeparator()
 }
 
 // Only the commands the tests use for their setup are released.
-def pinRuntimeProfile = {
+def pinRuntimeProfile = { Map profileOverrides ->
   def toolkitPropertiesFile = project.clientToolkitPropertiesFile
   def properties = new Properties()
   if (toolkitPropertiesFile.isFile()) {
@@ -44,6 +58,7 @@ def pinRuntimeProfile = {
   properties.setProperty('runtime_profile', 'test')
   properties.setProperty('command_allowlist', 'time,summon,kill,setblock,tp')
   properties.setProperty('port', '0')
+  profileOverrides.each { key, value -> properties.setProperty(key, value) }
   toolkitPropertiesFile.parentFile.mkdirs()
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }
@@ -65,12 +80,13 @@ def pinEarlyWindowSize = { Map window ->
   fmlConfigFile.text = text
 }
 
-ext.prepareClientRunDirectory = { Map window ->
+ext.prepareClientRunDirectory = {
+    Map window, Map profileOverrides = [:], Map optionOverrides = [:] ->
   project.clientSmokeTestRunDirectory.mkdirs()
   // All test families share this directory, so older evidence would count for this run.
   project.clientEvidenceDirectory.deleteDir()
-  writeClientOptions(window)
-  pinRuntimeProfile()
+  writeClientOptions(window, optionOverrides)
+  pinRuntimeProfile(profileOverrides)
 
   if (project.name.equalsIgnoreCase('Forge')) {
     pinEarlyWindowSize(window)

@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import java.util.Objects;
@@ -26,13 +27,19 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.extension.AfterAllCallback;
+import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolver;
 
 public final class GameClientExtension extends GameClient
-    implements BeforeAllCallback, AfterAllCallback, ParameterResolver {
+    implements BeforeAllCallback,
+        AfterAllCallback,
+        BeforeEachCallback,
+        AfterEachCallback,
+        ParameterResolver {
 
   public static final String RESOURCE_KEY = "clientRuntimeInterfaceToolkitClient";
 
@@ -70,8 +77,10 @@ public final class GameClientExtension extends GameClient
   public static GameClientExtension shared(UnaryOperator<GameClientBuilder> configuration) {
     Objects.requireNonNull(configuration, "configuration");
 
-    return new GameClientExtension(
-        configuration.apply(GameClient.attach()), true, true, configuration);
+    GameClientBuilder attach =
+        configuration.apply(GameClient.attach().ignoringLaunchConfiguration());
+
+    return new GameClientExtension(attach.withQuitOnClose(false), true, true, configuration);
   }
 
   private static GameClient sharedClient(ExtensionContext context, GameClientBuilder launch) {
@@ -85,6 +94,7 @@ public final class GameClientExtension extends GameClient
 
   @Override
   public void beforeAll(ExtensionContext context) {
+    this.enterTestClass(context.getRequiredTestClass().getSimpleName());
     if (this.shareLaunchedClient) {
       Optional<GameClientBuilder> launch = GameClient.launchFromSystemProperties();
       if (launch.isPresent()) {
@@ -111,6 +121,20 @@ public final class GameClientExtension extends GameClient
   @Override
   public void afterAll(ExtensionContext context) {
     this.close();
+  }
+
+  @Override
+  public void beforeEach(ExtensionContext context) {
+    this.beginTest(
+        new TestIdentity(
+            context.getRequiredTestClass().getSimpleName(),
+            context.getRequiredTestMethod().getName(),
+            context.getDisplayName()));
+  }
+
+  @Override
+  public void afterEach(ExtensionContext context) {
+    this.enterTestClass(context.getRequiredTestClass().getSimpleName());
   }
 
   @Override

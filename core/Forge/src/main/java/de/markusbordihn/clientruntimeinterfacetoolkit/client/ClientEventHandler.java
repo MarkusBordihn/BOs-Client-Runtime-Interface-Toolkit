@@ -72,8 +72,15 @@ public final class ClientEventHandler {
   }
 
   @SubscribeEvent
+  public static void onRenderGuiStart(RenderGuiEvent.Pre event) {
+    if (ClientEvents.shouldSkipHudRender()) {
+      event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
   public static void onRenderGui(RenderGuiEvent.Post event) {
-    ClientEvents.handleRenderHudEvent(event.getGuiGraphics());
+    ClientEvents.handleRenderHudEvent();
   }
 
   @SubscribeEvent

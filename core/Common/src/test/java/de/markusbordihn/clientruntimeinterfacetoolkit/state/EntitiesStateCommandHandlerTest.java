@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityBoundsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
@@ -62,8 +63,15 @@ class EntitiesStateCommandHandlerTest {
         uuid,
         type,
         null,
+        false,
         new PositionSnapshot(distance, 64.0d, 0.0d),
         new RotationSnapshot(90.0f, 0.0f),
+        new EntityBoundsSnapshot(
+            new PositionSnapshot(distance - 0.3d, 64.0d, -0.3d),
+            new PositionSnapshot(distance + 0.3d, 65.95d, 0.3d)),
+        1.62d,
+        "standing",
+        false,
         distance);
   }
 
@@ -138,6 +146,26 @@ class EntitiesStateCommandHandlerTest {
     Assertions.assertTrue(npc.get("customName").isJsonNull());
     Assertions.assertEquals(6.25d, npc.getAsJsonObject("position").get("x").getAsDouble());
     Assertions.assertEquals(6.25d, npc.get("distance").getAsDouble());
+  }
+
+  @Test
+  @DisplayName("Each entity carries its bounding box, eye height, pose and visibility")
+  void entityCarriesBoundsEyeHeightPoseAndVisibility() throws Exception {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    JsonObject params = new JsonObject();
+    params.addProperty("uuid", NPC_UUID);
+
+    JsonObject result =
+        this.awaitResult(CommandFixtures.handled(this.handler(this::inspect), params));
+    JsonObject npc = result.getAsJsonArray("entities").get(0).getAsJsonObject();
+    JsonObject boundingBox = npc.getAsJsonObject("boundingBox");
+
+    Assertions.assertEquals(5.95d, boundingBox.getAsJsonObject("min").get("x").getAsDouble());
+    Assertions.assertEquals(65.95d, boundingBox.getAsJsonObject("max").get("y").getAsDouble());
+    Assertions.assertEquals(1.62d, npc.get("eyeHeight").getAsDouble());
+    Assertions.assertEquals("standing", npc.get("pose").getAsString());
+    Assertions.assertFalse(npc.get("invisible").getAsBoolean());
+    Assertions.assertFalse(npc.get("customNameVisible").getAsBoolean());
   }
 
   @Test

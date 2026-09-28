@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityBoundsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
@@ -26,12 +27,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapsho
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 
 public final class MinecraftEntityInspector {
 
@@ -64,13 +67,24 @@ public final class MinecraftEntityInspector {
     return !(entity instanceof Player);
   }
 
+  private static EntityBoundsSnapshot boundsOf(AABB box) {
+    return new EntityBoundsSnapshot(
+        new PositionSnapshot(box.minX, box.minY, box.minZ),
+        new PositionSnapshot(box.maxX, box.maxY, box.maxZ));
+  }
+
   private static EntitySnapshot describe(Entity entity, LocalPlayer player) {
     return new EntitySnapshot(
         entity.getUUID().toString(),
         BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString(),
         entity.hasCustomName() ? entity.getCustomName().getString() : null,
+        entity.isCustomNameVisible(),
         new PositionSnapshot(entity.getX(), entity.getY(), entity.getZ()),
         new RotationSnapshot(entity.getYRot(), entity.getXRot()),
+        boundsOf(entity.getBoundingBox()),
+        entity.getEyeHeight(),
+        entity.getPose().name().toLowerCase(Locale.ROOT),
+        entity.isInvisible(),
         Math.round(entity.distanceTo(player) * DISTANCE_PRECISION) / DISTANCE_PRECISION);
   }
 }

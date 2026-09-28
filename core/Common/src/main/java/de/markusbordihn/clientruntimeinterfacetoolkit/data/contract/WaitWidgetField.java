@@ -20,13 +20,28 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.INTEGER;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.NUMBER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
 public enum WaitWidgetField implements ShapeField {
+  ID(of(STRING).optional()),
   TEXT(of(STRING).optional()),
-  TRANSLATION_KEY(of(STRING).optional());
+  TRANSLATION_KEY(of(STRING).optional()),
+  INDEX(
+      of(INTEGER)
+          .optional()
+          .noting("Picks the nth visible match of text or translationKey, counting from 0.")),
+  SLOT(of(INTEGER).optional()),
+  X(of(NUMBER).optional()),
+  Y(of(NUMBER).optional()),
+  ENABLED(
+      of(BOOLEAN)
+          .optional()
+          .noting("Matches any enabled state when left out. Not allowed together with slot."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WAIT_WIDGET, values());
 

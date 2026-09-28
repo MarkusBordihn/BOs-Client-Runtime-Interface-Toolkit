@@ -63,6 +63,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   private static final int MAXIMUM_WAIT_MAX_TIMEOUT_MILLIS = 600000;
   private static final int MINIMUM_COMPANION_FEED_RATE = 1;
   private static final int MAXIMUM_COMPANION_FEED_RATE = 20;
+  private static final int MINIMUM_FRAME_RATE_LIMIT = 10;
+  private static final int MAXIMUM_FRAME_RATE_LIMIT = 260;
+  private static final int MINIMUM_RENDER_DISTANCE_LIMIT = 2;
+  private static final int MAXIMUM_RENDER_DISTANCE_LIMIT = 32;
 
   private static final String HEADER =
       """
@@ -75,9 +79,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  leaves every option below to this file. Every profile
       #                                  except custom sets mouse_grab_policy,
       #                                  disable_pause_on_lost_focus, control_overlay,
-      #                                  master_volume_limit_percent, mute_music and
-      #                                  skip_first_launch_hints itself and writes its values
-      #                                  back here. No profile ever changes a
+      #                                  master_volume_limit_percent, mute_music,
+      #                                  skip_first_launch_hints, frame_rate_limit,
+      #                                  render_distance_limit and reduced_graphics itself and
+      #                                  writes its values back here. No profile ever changes a
       #                                  port, an origin, a rate limit, a queue size,
       #                                  control_access or allow_multiplayer_control.
       # enabled                          Starts the local runtime interface on client start.
@@ -138,6 +143,17 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  tutorial and turns off the first join, multiplayer,
       #                                  bundle and Realms hints once while the client starts,
       #                                  and saves them into the client's own options.
+      # frame_rate_limit                 Ceiling for the frame rate while a session is attached or a
+      #                                  client test runs, 10 to 260. 0 leaves the player's limit
+      #                                  alone. A lower limit of the player stays as it is; the
+      #                                  player's own value returns when the session ends.
+      # render_distance_limit            Ceiling for the render distance in chunks while a session is
+      #                                  attached or a client test runs, 2 to 32. The simulation
+      #                                  distance follows it down to its own minimum of 5. 0 leaves
+      #                                  both alone.
+      # reduced_graphics                 Switches to fast graphics without clouds and entity shadows
+      #                                  while a session is attached or a client test runs, and
+      #                                  restores the player's choice when the session ends.
       # window_width                     Width the game window is resized to while the client
       # window_height                    starts, so an unattended run sets up its own window
       #                                  instead of inheriting the one the last player session
@@ -329,6 +345,16 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     properties.setProperty(key.wireName(), normalized.wireName());
   }
 
+  private static void normalizeOptionalLimit(
+      Properties properties, ConfigKey key, int fallback, int minimum, int maximum) {
+    normalizeInt(properties, key, fallback, ToolkitConfig.LIMIT_UNCHANGED, maximum);
+    int limit = Integer.parseInt(properties.getProperty(key.wireName()));
+    if (limit != ToolkitConfig.LIMIT_UNCHANGED && limit < minimum) {
+      log.warn("Ignoring out of range value for {}: {}", key, limit);
+      properties.setProperty(key.wireName(), Integer.toString(fallback));
+    }
+  }
+
   @Override
   public ToolkitConfig sanitize(ToolkitConfig config) {
     ToolkitConfig sanitized = applyControlAccess(applyRuntimeProfile(config));
@@ -433,6 +459,19 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     normalizeBoolean(properties, ConfigKey.MUTE_MUSIC, defaults.muteMusic());
     normalizeBoolean(
         properties, ConfigKey.SKIP_FIRST_LAUNCH_HINTS, defaults.skipFirstLaunchHints());
+    normalizeOptionalLimit(
+        properties,
+        ConfigKey.FRAME_RATE_LIMIT,
+        defaults.frameRateLimit(),
+        MINIMUM_FRAME_RATE_LIMIT,
+        MAXIMUM_FRAME_RATE_LIMIT);
+    normalizeOptionalLimit(
+        properties,
+        ConfigKey.RENDER_DISTANCE_LIMIT,
+        defaults.renderDistanceLimit(),
+        MINIMUM_RENDER_DISTANCE_LIMIT,
+        MAXIMUM_RENDER_DISTANCE_LIMIT);
+    normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS, defaults.reducedGraphics());
     normalizeInt(
         properties,
         ConfigKey.WINDOW_WIDTH,

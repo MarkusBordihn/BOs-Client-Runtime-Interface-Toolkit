@@ -181,4 +181,28 @@ class ScreenshotCommandHandlerTest {
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(emptyParams));
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(negativeParams));
   }
+
+  @Test
+  @DisplayName("A frameId together with space, maxWidth, crop or transfer retain is refused")
+  void frameIdWithCaptureParametersIsRefused() {
+    JsonObject withSpace = params("frameId", "1");
+    withSpace.addProperty("space", "window");
+    JsonObject withMaxWidth = params("frameId", "1");
+    withMaxWidth.addProperty("maxWidth", 16);
+    JsonObject withCrop = params("frameId", "1");
+    withCrop.add("crop", crop(0, 0, 8, 6));
+    JsonObject retainedAgain = params("frameId", "1");
+    retainedAgain.addProperty("transfer", "retain");
+
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(withSpace));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(withMaxWidth));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(withCrop));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(retainedAgain));
+  }
+
+  @Test
+  @DisplayName("A frameId that is not retained is refused")
+  void unknownFrameIdIsRefused() {
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(params("frameId", "1")));
+  }
 }

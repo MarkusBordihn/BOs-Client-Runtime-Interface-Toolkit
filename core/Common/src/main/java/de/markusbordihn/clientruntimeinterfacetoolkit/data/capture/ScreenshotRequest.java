@@ -27,10 +27,12 @@ public record ScreenshotRequest(
     Integer maxWidth,
     ImageFormat format,
     ImageTransfer transfer,
-    CropRegion crop) {
+    CropRegion crop,
+    String frameId) {
 
   public static final ScreenshotRequest DEFAULT =
-      new ScreenshotRequest(CoordinateSpace.GUI, null, ImageFormat.PNG, ImageTransfer.BINARY, null);
+      new ScreenshotRequest(
+          CoordinateSpace.GUI, null, ImageFormat.PNG, ImageTransfer.BINARY, null, null);
 
   public ScreenshotRequest {
     Objects.requireNonNull(space, "space");
@@ -42,22 +44,32 @@ public record ScreenshotRequest(
   }
 
   public ScreenshotRequest withSpace(CoordinateSpace space) {
-    return new ScreenshotRequest(space, this.maxWidth, this.format, this.transfer, this.crop);
+    return new ScreenshotRequest(
+        space, this.maxWidth, this.format, this.transfer, this.crop, this.frameId);
   }
 
   public ScreenshotRequest withMaxWidth(Integer maxWidth) {
-    return new ScreenshotRequest(this.space, maxWidth, this.format, this.transfer, this.crop);
+    return new ScreenshotRequest(
+        this.space, maxWidth, this.format, this.transfer, this.crop, this.frameId);
   }
 
   public ScreenshotRequest withFormat(ImageFormat format) {
-    return new ScreenshotRequest(this.space, this.maxWidth, format, this.transfer, this.crop);
+    return new ScreenshotRequest(
+        this.space, this.maxWidth, format, this.transfer, this.crop, this.frameId);
   }
 
   public ScreenshotRequest withTransfer(ImageTransfer transfer) {
-    return new ScreenshotRequest(this.space, this.maxWidth, this.format, transfer, this.crop);
+    return new ScreenshotRequest(
+        this.space, this.maxWidth, this.format, transfer, this.crop, this.frameId);
   }
 
   public ScreenshotRequest withCrop(CropRegion crop) {
-    return new ScreenshotRequest(this.space, this.maxWidth, this.format, this.transfer, crop);
+    return new ScreenshotRequest(
+        this.space, this.maxWidth, this.format, this.transfer, crop, this.frameId);
+  }
+
+  public ScreenshotRequest withFrameId(String frameId) {
+    return new ScreenshotRequest(
+        this.space, this.maxWidth, this.format, this.transfer, this.crop, frameId);
   }
 }
