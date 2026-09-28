@@ -51,32 +51,6 @@ public final class ClientTaskExecutor {
   private final LongAdder rejected = new LongAdder();
   private final LongAdder timeouts = new LongAdder();
   private final LongSupplier nanoTimeSource;
-String name
-long deadlineNanos, Callable
-CompletableFuture<T> future
-private record PendingTask
-
-{
-
-    private boolean expire(long nowNanos) {
-      if (nowNanos < this.deadlineNanos) {
-        return false;
-      }
-
-      this.future.completeExceptionally(
-          new TimeoutException("Task " + this.name + " expired before it ran."));
-      return true;
-    }
-
-    private void run() {
-      try {
-        this.future.complete(this.body.call());
-      } catch (Throwable throwable) {
-        log.error("Client task {} failed.", this.name, throwable);
-        this.future.completeExceptionally(throwable);
-      }
-    }
-  }
 
   public ClientTaskExecutor() {
     this(System::nanoTime);
@@ -132,16 +106,18 @@ private record PendingTask
     this.queues.values().forEach(queue -> queue.removeIf(task -> this.expire(task, nowNanos)));
   }
 
-    public int queueDepth(ThreadAffinity affinity) {
+  public int queueDepth(ThreadAffinity affinity) {
     return this.queues.get(affinity).size();
-  }<T>(
+  }
 
   public long rejectedCount() {
     return this.rejected.sum();
-  },
+  }
+
   public long timeoutCount() {
     return this.timeouts.sum();
-  }<T> body,
+  }
+
   private boolean expire(PendingTask<?> task, long nowNanos) {
     if (!task.expire(nowNanos)) {
       return false;
@@ -149,11 +125,35 @@ private record PendingTask
 
     this.timeouts.increment();
     return true;
-  })
+  }
+
   public void cancelAll() {
     List<PendingTask<?>> pending = new ArrayList<>();
     this.queues.values().forEach(queue -> queue.drainTo(pending));
     pending.forEach(
         task -> task.future.completeExceptionally(new CancellationException("Toolkit stopped.")));
+  }
+
+  private record PendingTask<T>(
+      String name, long deadlineNanos, Callable<T> body, CompletableFuture<T> future) {
+
+    private boolean expire(long nowNanos) {
+      if (nowNanos < this.deadlineNanos) {
+        return false;
+      }
+
+      this.future.completeExceptionally(
+          new TimeoutException("Task " + this.name + " expired before it ran."));
+      return true;
+    }
+
+    private void run() {
+      try {
+        this.future.complete(this.body.call());
+      } catch (Throwable throwable) {
+        log.error("Client task {} failed.", this.name, throwable);
+        this.future.completeExceptionally(throwable);
+      }
+    }
   }
 }
