@@ -263,11 +263,7 @@ public final class ActionParser {
     String screen = requiredString(params, param).trim();
     if (screen.isEmpty()) {
       throw new InvalidParameterException(
-          "Parameter "
-              + param
-              + " must name a screen or "
-              + StateCondition.NO_SCREEN
-              + ".");
+          "Parameter " + param + " must name a screen or " + StateCondition.NO_SCREEN + ".");
     }
 
     return screen;

@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.HotbarField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.InventoryField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemStackField;
@@ -47,6 +48,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
@@ -104,6 +107,17 @@ public final class StateResponses {
   public static JsonObject block(RuntimeSnapshot snapshot, BlockStateSnapshot block) {
     JsonObject result = envelope(snapshot, block.loaded());
     add(result, StateResultKey.BLOCK, describeBlockState(block));
+    return result;
+  }
+
+  public static JsonObject entities(RuntimeSnapshot snapshot, EntityListSnapshot entities) {
+    JsonObject result = envelope(snapshot, entities.worldLoaded());
+    result.addProperty(ResponseField.TRUNCATED.wireName(), entities.truncated());
+    JsonArray described = new JsonArray();
+    for (EntitySnapshot entity : entities.entities()) {
+      described.add(describeEntity(entity));
+    }
+    add(result, StateResultKey.ENTITIES, described);
     return result;
   }
 
@@ -356,10 +370,8 @@ public final class StateResponses {
 
   private static JsonObject describeBlockState(BlockStateSnapshot block) {
     JsonObject described = new JsonObject();
-    described.add(
-        BlockStateField.POSITION.wireName(), describeBlockPosition(block.position()));
-    described.addProperty(
-        BlockStateField.AVAILABILITY.wireName(), block.availability().wireName());
+    described.add(BlockStateField.POSITION.wireName(), describeBlockPosition(block.position()));
+    described.addProperty(BlockStateField.AVAILABILITY.wireName(), block.availability().wireName());
     described.addProperty(BlockStateField.ID.wireName(), block.id());
     if (!block.loaded()) {
       described.add(BlockStateField.PROPERTIES.wireName(), JsonNull.INSTANCE);
@@ -369,6 +381,17 @@ public final class StateResponses {
     JsonObject properties = new JsonObject();
     block.properties().forEach(properties::addProperty);
     described.add(BlockStateField.PROPERTIES.wireName(), properties);
+    return described;
+  }
+
+  private static JsonObject describeEntity(EntitySnapshot entity) {
+    JsonObject described = new JsonObject();
+    described.addProperty(EntityField.UUID.wireName(), entity.uuid());
+    described.addProperty(EntityField.TYPE.wireName(), entity.type());
+    described.addProperty(EntityField.CUSTOM_NAME.wireName(), entity.customName());
+    described.add(EntityField.POSITION.wireName(), describePosition(entity.position()));
+    described.add(EntityField.ROTATION.wireName(), describeRotation(entity.rotation()));
+    described.addProperty(EntityField.DISTANCE.wireName(), entity.distance());
     return described;
   }
 
@@ -386,6 +409,7 @@ public final class StateResponses {
   public static JsonObject describeScreen(ScreenSnapshot screen) {
     JsonObject described = new JsonObject();
     described.addProperty(ScreenField.OPEN.wireName(), screen.open());
+    described.addProperty(ScreenField.LOADING_OVERLAY.wireName(), screen.loadingOverlay());
     if (!screen.open()) {
       return described;
     }

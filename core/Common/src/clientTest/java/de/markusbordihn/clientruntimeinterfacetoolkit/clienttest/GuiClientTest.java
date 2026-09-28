@@ -473,4 +473,23 @@ class GuiClientTest {
     Assertions.assertEquals(WidgetRole.EDIT_BOX.wireName(), field.role());
     Assertions.assertEquals(TYPED_TEXT, field.value().orElseThrow());
   }
+
+  @Test
+  @DisplayName("Typing into a located field appends, and with clear replaces its content")
+  void typingIntoLocatedFieldAppendsOrReplaces() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+    By field = By.id(focusedWidget(guiState()).id().orElseThrow());
+
+    CLIENT.type(field, TYPED_TEXT);
+    CLIENT.type(field, TYPED_TEXT);
+    Assertions.assertEquals(
+        TYPED_TEXT + TYPED_TEXT, focusedWidget(guiState()).value().orElseThrow());
+
+    CLIENT.type(field, TYPED_TEXT, true);
+    Assertions.assertEquals(TYPED_TEXT, focusedWidget(guiState()).value().orElseThrow());
+  }
 }

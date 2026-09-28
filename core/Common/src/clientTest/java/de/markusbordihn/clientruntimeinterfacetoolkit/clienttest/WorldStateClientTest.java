@@ -34,8 +34,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErr
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CommandRunResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateBlockGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateEntitiesGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateTargetGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateWorldGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Target;
@@ -83,6 +85,20 @@ class WorldStateClientTest {
   private static final String LEVER_BLOCK_ID = "minecraft:lever";
   private static final String POWERED_PROPERTY = "powered";
   private static final int LEVER_OFFSET_BLOCKS = 2;
+  private static final String NPC_ENTITY_ID = "minecraft:armor_stand";
+  private static final String NPC_NAME = "CritNpc";
+  private static final String NPC_TAG = "clientruntimeentitiesnpc";
+  private static final String SUMMON_NPC_COMMAND =
+      "summon "
+          + NPC_ENTITY_ID
+          + " ~2 ~ ~ {NoGravity:1b,CustomName:'\""
+          + NPC_NAME
+          + "\"',Tags:[\""
+          + NPC_TAG
+          + "\"]}";
+  private static final String KILL_NPC_COMMAND = "kill @e[tag=" + NPC_TAG + "]";
+  private static final double NPC_AIM_HEIGHT_BLOCKS = 1.0d;
+  private static final String PLAYER_ENTITY_ID = "minecraft:player";
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
@@ -190,8 +206,7 @@ class WorldStateClientTest {
 
   private static void awaitLeverPowered(int x, int y, int z, boolean powered) {
     String value = Boolean.toString(powered);
-    Until leverPowered =
-        Until.blockState(x, y, z, LEVER_BLOCK_ID, Map.of(POWERED_PROPERTY, value));
+    Until leverPowered = Until.blockState(x, y, z, LEVER_BLOCK_ID, Map.of(POWERED_PROPERTY, value));
     Assertions.assertTrue(
         CLIENT.await(OBSERVATION_TIMEOUT, leverPowered).flag("satisfied"),
         "The lever never reported " + POWERED_PROPERTY + "=" + value + ".");
@@ -203,6 +218,28 @@ class WorldStateClientTest {
     Assertions.assertEquals(BlockAvailability.LOADED.wireName(), block.availability());
     Assertions.assertEquals(Optional.of(LEVER_BLOCK_ID), block.id());
     Assertions.assertEquals(value, block.properties().orElseThrow().string(POWERED_PROPERTY));
+  }
+
+  private static Entity awaitNamedNpc() throws InterruptedException {
+    Parameters byType = Parameters.of("type", NPC_ENTITY_ID);
+    long deadline = System.nanoTime() + OBSERVATION_TIMEOUT.toNanos();
+    StateEntitiesGetResult result = CLIENT.state().entitiesGet(byType);
+    while (result.entities().stream().noneMatch(WorldStateClientTest::isNamedNpc)) {
+      if (System.nanoTime() > deadline) {
+        return Assertions.fail("The summoned entity was never listed, last report " + result);
+      }
+
+      Thread.sleep(POLL_INTERVAL.toMillis());
+      result = CLIENT.state().entitiesGet(byType);
+    }
+
+    Assertions.assertTrue(result.available(), result.toString());
+
+    return result.entities().stream().filter(WorldStateClientTest::isNamedNpc).findFirst().get();
+  }
+
+  private static boolean isNamedNpc(Entity entity) {
+    return Optional.of(NPC_NAME).equals(entity.customName());
   }
 
   private static World worldState() {
@@ -302,8 +339,7 @@ class WorldStateClientTest {
               .look(
                   Parameters.of()
                       .with(
-                          "lookAtPoint",
-                          coordinates(AIMED_POINT_X, aimedY + 0.5d, AIMED_POINT_Z)));
+                          "lookAtPoint", coordinates(AIMED_POINT_X, aimedY + 0.5d, AIMED_POINT_Z)));
 
       Assertions.assertTrue(pointed.accepted(), pointed.toString());
       Position eye = pointed.eye().orElseThrow();
@@ -319,8 +355,7 @@ class WorldStateClientTest {
               .look(
                   Parameters.of()
                       .with(
-                          "lookAt",
-                          blockCoordinateParameters(AIMED_BLOCK_X, aimedY, AIMED_BLOCK_Z))
+                          "lookAt", blockCoordinateParameters(AIMED_BLOCK_X, aimedY, AIMED_BLOCK_Z))
                       .with("face", BlockSide.EAST.wireName()));
 
       Assertions.assertTrue(faced.accepted(), faced.toString());
@@ -350,6 +385,47 @@ class WorldStateClientTest {
       awaitLeverPowered(x, y, z, true);
     } finally {
       runGameCommand("setblock " + leverPosition + " " + AIR_BLOCK_ID);
+    }
+  }
+
+  @Test
+  @DisplayName("An entity read finds a named entity by type and uuid, and its position aims at it")
+  void entitiesReadFindsAndAimsAtANamedEntity() throws InterruptedException {
+    assumeInputScenario();
+    closeOpenScreen();
+    runGameCommand(SUMMON_NPC_COMMAND);
+    try {
+      Entity npc = awaitNamedNpc();
+
+      Assertions.assertEquals(NPC_ENTITY_ID, npc.type(), npc.toString());
+      Assertions.assertTrue(
+          npc.distance() > 0.0d && npc.distance() < MAXIMUM_REACH_BLOCKS, npc.toString());
+
+      StateEntitiesGetResult everything = CLIENT.state().entitiesGet();
+      boolean listsAPlayer =
+          everything.entities().stream().anyMatch(entity -> PLAYER_ENTITY_ID.equals(entity.type()));
+      Assertions.assertFalse(listsAPlayer, everything.toString());
+
+      StateEntitiesGetResult byUuid = CLIENT.state().entitiesGet(Parameters.of("uuid", npc.uuid()));
+      Assertions.assertEquals(
+          List.of(npc.uuid()), byUuid.entities().stream().map(Entity::uuid).toList());
+
+      Position position = npc.position();
+      CameraLookResult aimed =
+          CLIENT
+              .camera()
+              .look(
+                  Parameters.of()
+                      .with(
+                          "lookAtPoint",
+                          coordinates(
+                              position.x(), position.y() + NPC_AIM_HEIGHT_BLOCKS, position.z())));
+
+      Assertions.assertTrue(aimed.accepted(), aimed.toString());
+      Target target = awaitTarget(TargetKind.ENTITY, "the summoned entity");
+      Assertions.assertEquals(Optional.of(NPC_ENTITY_ID), target.id(), target.toString());
+    } finally {
+      runGameCommand(KILL_NPC_COMMAND);
     }
   }
 

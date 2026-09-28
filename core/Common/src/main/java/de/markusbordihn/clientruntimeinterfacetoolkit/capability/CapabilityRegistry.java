@@ -59,8 +59,7 @@ public final class CapabilityRegistry {
         .map(
             capability ->
                 new CapabilityDescriptor(
-                    capability,
-                    this.contributors.getOrDefault(capability.id(), Contributor.CORE)))
+                    capability, this.contributors.getOrDefault(capability.id(), Contributor.CORE)))
         .toList();
   }
 

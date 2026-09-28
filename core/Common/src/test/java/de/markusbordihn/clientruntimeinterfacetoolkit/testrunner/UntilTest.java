@@ -42,6 +42,7 @@ class UntilTest {
           Until.screen("minecraft:pause"),
           Until.noScreen(),
           Until.worldLoaded(true),
+          Until.resourcesLoaded(),
           Until.playerAvailable(true),
           Until.positionWithin(1, 2, 3, 4),
           Until.healthAtLeast(10),

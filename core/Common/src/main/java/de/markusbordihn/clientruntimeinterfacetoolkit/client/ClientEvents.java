@@ -47,6 +47,7 @@ public final class ClientEvents {
         RenderFrameCapture::capture,
         MinecraftScreenInspector::inspect,
         MinecraftBlockInspector::inspect,
+        MinecraftEntityInspector::inspect,
         config -> new MinecraftInputGateway(),
         MinecraftGameCommandSender::send,
         MinecraftClientShutdown::stop,

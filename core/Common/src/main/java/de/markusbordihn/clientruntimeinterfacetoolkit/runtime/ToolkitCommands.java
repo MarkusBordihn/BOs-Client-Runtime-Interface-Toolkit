@@ -79,6 +79,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretServ
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntitiesStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
@@ -185,7 +187,8 @@ final class ToolkitCommands {
       AccessPolicy accessPolicy,
       GuiInspectionService guiInspectionService,
       ClientTaskExecutor clientTaskExecutor,
-      BlockInspector blockInspector) {
+      BlockInspector blockInspector,
+      EntityInspector entityInspector) {
     commandDispatcher.register(
         CommandContracts.STATE_BUNDLE,
         new BundledStateCommandHandler(
@@ -204,6 +207,9 @@ final class ToolkitCommands {
     commandDispatcher.register(
         CommandContracts.STATE_BLOCK,
         new BlockStateCommandHandler(runtimeStateService, clientTaskExecutor, blockInspector));
+    commandDispatcher.register(
+        CommandContracts.STATE_ENTITIES,
+        new EntitiesStateCommandHandler(runtimeStateService, clientTaskExecutor, entityInspector));
     commandDispatcher.register(
         CommandContracts.STATE_PROFILE, new ProfileStateCommandHandler(localProfileService));
     commandDispatcher.register(
@@ -316,8 +322,7 @@ final class ToolkitCommands {
         new WorldCreateCommandHandler(clientTaskExecutor, worldCreator));
     commandDispatcher.register(
         CommandContracts.WORLD_LEAVE,
-        new WorldLeaveCommandHandler(
-            config, clientTaskExecutor, worldLeaver, coopControlGranted));
+        new WorldLeaveCommandHandler(config, clientTaskExecutor, worldLeaver, coopControlGranted));
     commandDispatcher.register(
         CommandContracts.COMMAND_RUN,
         new GameCommandRunCommandHandler(

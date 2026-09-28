@@ -125,4 +125,14 @@ public class SmokeTest {
   public void testRequestOfAPlayerOffThisServerIsRefused(GameTestHelper helper) {
     CooperationTestHelper.requestOfAPlayerOffThisServerIsRefused(helper);
   }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testTeleportBeyondTheWorldBorderIsRefused(GameTestHelper helper) {
+    CooperationTestHelper.teleportBeyondTheWorldBorderIsRefused(helper);
+  }
+
+  @GameTest(template = Constants.MOD_ID_PREFIX + "gametest.3x3x3")
+  public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
+  }
 }

@@ -48,7 +48,8 @@ class ConditionParserTest {
                 + "{\"healthAtLeast\":15.5},"
                 + "{\"widgetPresent\":{\"translationKey\":\"gui.done\"}},"
                 + "{\"eventReceived\":\"player.health\"},"
-                + "{\"dimension\":\"minecraft:the_end\"}]}");
+                + "{\"dimension\":\"minecraft:the_end\"},"
+                + "{\"resourcesLoaded\":true}]}");
 
     Assertions.assertTrue(conditions.requireAll());
     Assertions.assertEquals(new StateCondition.SequenceAbove(42L), conditions.conditions().get(0));
@@ -67,6 +68,8 @@ class ConditionParserTest {
         conditions.conditions().get(7));
     Assertions.assertEquals(
         new StateCondition.DimensionIs("minecraft:the_end"), conditions.conditions().get(8));
+    Assertions.assertEquals(
+        new StateCondition.ResourcesLoaded(true), conditions.conditions().get(9));
   }
 
   @Test
@@ -198,8 +201,7 @@ class ConditionParserTest {
   @DisplayName("A block condition needs a whole-number position and plain property values")
   void blockConditionNeedsPositionAndPlainPropertyValues() {
     this.assertRefused("{\"all\":[{\"blockState\":{\"id\":\"minecraft:lever\"}}]}");
-    this.assertRefused(
-        "{\"all\":[{\"blockState\":{\"position\":{\"x\":-4.5,\"y\":64,\"z\":7}}}]}");
+    this.assertRefused("{\"all\":[{\"blockState\":{\"position\":{\"x\":-4.5,\"y\":64,\"z\":7}}}]}");
     this.assertRefused(
         "{\"all\":[{\"blockState\":{\"position\":{\"x\":-4,\"y\":64,\"z\":7},"
             + "\"properties\":{\"powered\":{}}}}]}");

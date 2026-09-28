@@ -24,6 +24,7 @@ import java.util.Optional;
 
 public record Screen(
     boolean open,
+    boolean loadingOverlay,
     Optional<String> className,
     Optional<String> id,
     Optional<String> title,
@@ -34,6 +35,7 @@ public record Screen(
   public static Screen from(JsonValue value) {
     return new Screen(
         value.flag("open"),
+        value.flag("loadingOverlay"),
         value.optionalString("className"),
         value.optionalString("id"),
         value.optionalString("title"),

@@ -29,6 +29,7 @@ public record Until(Parameters condition) {
   private static final String SEQUENCE_ABOVE = "sequenceAbove";
   private static final String SCREEN = "screen";
   private static final String WORLD_LOADED = "worldLoaded";
+  private static final String RESOURCES_LOADED = "resourcesLoaded";
   private static final String PLAYER_AVAILABLE = "playerAvailable";
   private static final String POSITION_WITHIN = "positionWithin";
   private static final String HEALTH_AT_LEAST = "healthAtLeast";
@@ -63,6 +64,10 @@ public record Until(Parameters condition) {
 
   public static Until worldLoaded(boolean loaded) {
     return new Until(Parameters.of().with(WORLD_LOADED, loaded));
+  }
+
+  public static Until resourcesLoaded() {
+    return new Until(Parameters.of().with(RESOURCES_LOADED, true));
   }
 
   public static Until playerAvailable(boolean available) {

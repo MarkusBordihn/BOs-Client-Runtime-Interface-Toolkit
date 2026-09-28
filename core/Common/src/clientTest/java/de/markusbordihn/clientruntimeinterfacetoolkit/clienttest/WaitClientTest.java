@@ -169,6 +169,17 @@ class WaitClientTest {
   }
 
   @Test
+  @DisplayName("A wait for loaded resources resolves once the loading overlay is gone")
+  void waitForLoadedResourcesResolvesWithoutOverlay() {
+    awaitSatisfied(WAIT_TIMEOUT, Until.resourcesLoaded());
+
+    Assertions.assertFalse(CLIENT.state().screenGet().screen().loadingOverlay());
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.TIMEOUT),
+        timedOutCode(new Until(Parameters.of().with("resourcesLoaded", false))));
+  }
+
+  @Test
   @DisplayName("A wait for elapsed ticks resolves once they passed")
   void waitForElapsedTicksResolvesOnceTheyPassed() {
     long start = CLIENT.state().screenGet().sequence();

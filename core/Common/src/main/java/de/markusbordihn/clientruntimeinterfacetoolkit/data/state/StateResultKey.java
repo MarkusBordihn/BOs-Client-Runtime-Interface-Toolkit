@@ -28,6 +28,7 @@ public enum StateResultKey implements WireNamed {
   INVENTORY,
   TARGET,
   BLOCK,
+  ENTITIES,
   WORLD,
   SCREEN,
   WINDOW,

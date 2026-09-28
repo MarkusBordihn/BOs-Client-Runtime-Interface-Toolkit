@@ -86,7 +86,8 @@ class ScreenStateCommandHandlerTest {
 
     Assertions.assertTrue(result.get("available").getAsBoolean());
     Assertions.assertFalse(screen.get("open").getAsBoolean());
-    Assertions.assertEquals(1, screen.size());
+    Assertions.assertFalse(screen.get("loadingOverlay").getAsBoolean());
+    Assertions.assertEquals(2, screen.size());
   }
 
   @Test

@@ -585,7 +585,8 @@ class ToolkitConfigLoaderTest {
         companion_feed_max_rate_per_second=12
         """);
 
-    Assertions.assertEquals(12, ToolkitConfigLoader.INSTANCE.load().companionFeedMaxRatePerSecond());
+    Assertions.assertEquals(
+        12, ToolkitConfigLoader.INSTANCE.load().companionFeedMaxRatePerSecond());
   }
 
   @Test
@@ -604,8 +605,7 @@ class ToolkitConfigLoaderTest {
             this.toolkitDirectory.resolve(ToolkitConfigLoader.FILE_NAME), StandardCharsets.UTF_8);
     Assertions.assertTrue(written.contains("obs_websocket_url="), written);
     Assertions.assertEquals(
-        "ws://127.0.0.1:4455",
-        ToolkitConfigLoader.INSTANCE.load().property("obs_websocket_url"));
+        "ws://127.0.0.1:4455", ToolkitConfigLoader.INSTANCE.load().property("obs_websocket_url"));
   }
 
   @Test

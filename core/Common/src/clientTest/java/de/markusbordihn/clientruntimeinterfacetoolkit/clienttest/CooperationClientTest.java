@@ -54,6 +54,7 @@ class CooperationClientTest {
       List.of(
           ToolkitCapability.STATE_SERVER_PLAYER.capability().id(),
           ToolkitCapability.STATE_BLOCK.capability().id(),
+          ToolkitCapability.STATE_ENTITIES.capability().id(),
           ToolkitCapability.COOP_CONTROL.capability().id(),
           ToolkitCapability.WORLD_SETUP.capability().id());
 

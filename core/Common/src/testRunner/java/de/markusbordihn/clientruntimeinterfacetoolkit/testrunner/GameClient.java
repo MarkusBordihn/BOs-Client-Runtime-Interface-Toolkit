@@ -80,6 +80,7 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_ON_SCREEN = "onScreen";
   private static final String PARAM_EVENTS = "events";
   private static final String PARAM_TEXT = "text";
+  private static final String PARAM_CLEAR = "clear";
   private static final String RESULT_WIDGETS = "widgets";
   private static final String RESULT_SLOTS = "slots";
   private static final String RESULT_SCREEN = "screen";
@@ -162,6 +163,13 @@ public class GameClient implements AutoCloseable {
                 + " ms the client accepts for one wait.");
       }
     }
+  }
+
+  private static Parameters resolve(By locator, JsonValue widget) {
+    return widget
+        .optionalString(By.FIELD_ID)
+        .map(id -> Parameters.of(By.FIELD_ID, id))
+        .orElseGet(() -> locator.targetOf(widget));
   }
 
   void open() {
@@ -422,6 +430,11 @@ public class GameClient implements AutoCloseable {
     this.run(COMMAND_GUI_TYPE, this.targetOf(locator).with(PARAM_TEXT, text));
   }
 
+  public void type(By locator, String text, boolean clear) {
+    this.run(
+        COMMAND_GUI_TYPE, this.targetOf(locator).with(PARAM_TEXT, text).with(PARAM_CLEAR, clear));
+  }
+
   public void closeScreen() {
     this.run(COMMAND_GUI_CLOSE);
   }
@@ -562,8 +575,7 @@ public class GameClient implements AutoCloseable {
       }
     }
 
-    Parameters parameters =
-        Parameters.of().with(PARAM_TARGET, resolve(locator, located.widget()));
+    Parameters parameters = Parameters.of().with(PARAM_TARGET, resolve(locator, located.widget()));
     boolean screenOpen = screen.find(RESULT_SCREEN_OPEN).map(JsonValue::asBoolean).orElse(false);
     if (!screenOpen) {
       return parameters;
@@ -573,13 +585,6 @@ public class GameClient implements AutoCloseable {
         .optionalString(By.FIELD_ID)
         .map(screenId -> parameters.with(PARAM_ON_SCREEN, screenId))
         .orElse(parameters);
-  }
-
-  private static Parameters resolve(By locator, JsonValue widget) {
-    return widget
-        .optionalString(By.FIELD_ID)
-        .map(id -> Parameters.of(By.FIELD_ID, id))
-        .orElseGet(() -> locator.targetOf(widget));
   }
 
   private AssertStateResult assertState(String mode, Until... conditions) {

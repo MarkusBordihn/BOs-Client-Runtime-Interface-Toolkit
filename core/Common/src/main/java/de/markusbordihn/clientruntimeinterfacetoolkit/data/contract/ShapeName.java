@@ -34,6 +34,7 @@ public enum ShapeName implements WireNamed {
   INVENTORY,
   TARGET,
   BLOCK_STATE,
+  ENTITY,
   WORLD,
   SCREEN,
   WINDOW,

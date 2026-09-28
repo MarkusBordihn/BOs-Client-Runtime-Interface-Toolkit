@@ -33,6 +33,7 @@
     },
     "screen": {
       "open": true,
+      "loadingOverlay": false,
       "className": "net.minecraft.client.gui.screens.inventory.InventoryScreen",
       "id": "minecraft:inventory",
       "title": "Crafting",

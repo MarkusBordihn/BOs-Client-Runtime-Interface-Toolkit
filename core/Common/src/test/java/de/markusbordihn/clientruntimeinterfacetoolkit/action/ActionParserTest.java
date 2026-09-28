@@ -344,8 +344,7 @@ class ActionParserTest {
   void keepsTheFractionsOfACameraLookPoint() {
     CameraLookAction action =
         (CameraLookAction)
-            ActionParser.cameraLook(
-                params("{\"lookAtPoint\":{\"x\":-3.7,\"y\":64.25,\"z\":0.5}}"));
+            ActionParser.cameraLook(params("{\"lookAtPoint\":{\"x\":-3.7,\"y\":64.25,\"z\":0.5}}"));
 
     Assertions.assertEquals(new PositionSnapshot(-3.7d, 64.25d, 0.5d), action.lookAt());
   }

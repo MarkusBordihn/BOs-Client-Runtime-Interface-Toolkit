@@ -46,8 +46,7 @@ import org.junit.jupiter.api.Test;
 
 class ConditionEvaluatorTest {
 
-  private static final BlockPositionSnapshot LEVER_POSITION =
-      new BlockPositionSnapshot(-4, 64, 7);
+  private static final BlockPositionSnapshot LEVER_POSITION = new BlockPositionSnapshot(-4, 64, 7);
 
   private final RuntimeSnapshot inWorld = SnapshotFixtures.inWorld();
   private final RuntimeSnapshot atMenu = SnapshotFixtures.atMenu();
@@ -92,6 +91,26 @@ class ConditionEvaluatorTest {
             this.all(
                 new StateCondition.WorldLoaded(false), new StateCondition.PlayerAvailable(false)),
             this.atMenu,
+            null,
+            Set.of(),
+            ConditionContext.EMPTY));
+  }
+
+  @Test
+  @DisplayName("A resources condition follows the loading overlay, with or without a screen")
+  void resourcesConditionFollowsLoadingOverlay() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.ResourcesLoaded(true)));
+    Assertions.assertTrue(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.ResourcesLoaded(false)),
+            this.withScreen(ScreenSnapshot.CLOSED.withLoadingOverlay(true)),
+            null,
+            Set.of(),
+            ConditionContext.EMPTY));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.ResourcesLoaded(true)),
+            this.withScreen(SnapshotFixtures.titleScreen().withLoadingOverlay(true)),
             null,
             Set.of(),
             ConditionContext.EMPTY));
@@ -289,11 +308,9 @@ class ConditionEvaluatorTest {
             this.blockState("minecraft:lever", Map.of("powered", "true")), context));
     Assertions.assertTrue(this.satisfiedWithContext(this.blockState(null, Map.of()), context));
     Assertions.assertFalse(
-        this.satisfiedWithContext(
-            this.blockState("minecraft:stone_button", Map.of()), context));
+        this.satisfiedWithContext(this.blockState("minecraft:stone_button", Map.of()), context));
     Assertions.assertFalse(
-        this.satisfiedWithContext(
-            this.blockState(null, Map.of("powered", "false")), context));
+        this.satisfiedWithContext(this.blockState(null, Map.of("powered", "false")), context));
     Assertions.assertFalse(
         this.satisfiedWithContext(this.blockState(null, Map.of("age", "3")), context));
   }
@@ -307,8 +324,7 @@ class ConditionEvaluatorTest {
                 LEVER_POSITION,
                 BlockStateSnapshot.unavailable(LEVER_POSITION, BlockAvailability.UNLOADED)));
 
-    Assertions.assertFalse(
-        this.satisfiedWithContext(this.blockState(null, Map.of()), unloaded));
+    Assertions.assertFalse(this.satisfiedWithContext(this.blockState(null, Map.of()), unloaded));
     Assertions.assertFalse(
         this.satisfiedWithContext(this.blockState(null, Map.of()), ConditionContext.EMPTY));
   }
