@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "client_runtime_interface_toolkit:loader_constants_resolved",
+  "environment": "minecraft:default",
+  "structure": "client_runtime_interface_toolkit:gametest.3x3x3",
+  "max_ticks": 100
+}

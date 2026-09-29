@@ -23,11 +23,22 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.MinecraftCame
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = Constants.MOD_ID, dist = Dist.CLIENT)
 public class ClientRuntimeInterfaceToolkitAddonClient {
 
+  private final MinecraftCameraView cameraView = new MinecraftCameraView();
+
   public ClientRuntimeInterfaceToolkitAddonClient() {
-    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(new MinecraftCameraView()));
+    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(this.cameraView));
+    NeoForge.EVENT_BUS.addListener(RenderHandEvent.class, this::onRenderHand);
+  }
+
+  private void onRenderHand(RenderHandEvent event) {
+    if (this.cameraView.hidesHand()) {
+      event.setCanceled(true);
+    }
   }
 }

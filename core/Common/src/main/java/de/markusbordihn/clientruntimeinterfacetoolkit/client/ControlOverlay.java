@@ -19,9 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayBanner;
@@ -31,11 +30,11 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
-import org.lwjgl.opengl.GL11;
 
 public final class ControlOverlay {
 
@@ -51,9 +50,9 @@ public final class ControlOverlay {
   private static final int BACKGROUND_COLOR = 0x101010;
   private static final int BACKGROUND_OPACITY = 0xC0;
   private static final int MINIMUM_ALPHA = 4;
-  private static final float GUI_NEAR_PLANE = 1000.0F;
-  private static final float GUI_FAR_PLANE = 21000.0F;
-  private static final float GUI_DEPTH_OFFSET = -11000.0F;
+
+  private static GuiRenderState guiRenderState;
+  private static GuiRenderer guiRenderer;
 
   private ControlOverlay() {}
 
@@ -72,27 +71,27 @@ public final class ControlOverlay {
       return;
     }
 
-    Window window = minecraft.getWindow();
-    RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-    RenderSystem.setProjectionMatrix(
-        new Matrix4f()
-            .setOrtho(
-                0.0F,
-                (float) (window.getWidth() / window.getGuiScale()),
-                (float) (window.getHeight() / window.getGuiScale()),
-                0.0F,
-                GUI_NEAR_PLANE,
-                GUI_FAR_PLANE),
-        VertexSorting.ORTHOGRAPHIC_Z);
-    Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
-    modelViewStack.pushMatrix();
-    modelViewStack.translation(0.0F, 0.0F, GUI_DEPTH_OFFSET);
-    RenderSystem.applyModelViewMatrix();
-    GuiGraphics guiGraphics = new GuiGraphics(minecraft, minecraft.renderBuffers().bufferSource());
-    render(guiGraphics, minecraft.font, frame);
-    guiGraphics.flush();
-    modelViewStack.popMatrix();
-    RenderSystem.applyModelViewMatrix();
+    GpuBufferSlice fog = RenderSystem.getShaderFog();
+    if (fog == null) {
+      return;
+    }
+
+    // The game's own GUI renderer already drew and reset its state for this frame, so the overlay
+    // gets a renderer of its own instead of feeding a second pass into the game's.
+    if (guiRenderer == null) {
+      GameRenderer gameRenderer = minecraft.gameRenderer;
+      guiRenderState = new GuiRenderState();
+      guiRenderer =
+          new GuiRenderer(
+              guiRenderState,
+              minecraft.renderBuffers().bufferSource(),
+              gameRenderer.getSubmitNodeStorage(),
+              gameRenderer.getFeatureRenderDispatcher(),
+              List.of());
+    }
+    render(new GuiGraphics(minecraft, guiRenderState, 0, 0), minecraft.font, frame);
+    guiRenderer.render(fog);
+    guiRenderer.incrementFrameNumber();
   }
 
   // A render profile hiding the HUD must not hide an access notice, only F1 of the player does.

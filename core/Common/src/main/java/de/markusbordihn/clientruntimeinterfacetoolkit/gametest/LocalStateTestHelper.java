@@ -65,7 +65,7 @@ public final class LocalStateTestHelper {
     inventory.setItem(0, sword);
     inventory.setItem(1, new ItemStack(Items.STONE, STONE_COUNT));
     inventory.setItem(2, pickaxe);
-    inventory.selected = SELECTED_SLOT;
+    inventory.setSelectedSlot(SELECTED_SLOT);
 
     return inventory;
   }

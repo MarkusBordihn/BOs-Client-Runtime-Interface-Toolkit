@@ -34,10 +34,11 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -46,7 +47,6 @@ import net.minecraft.world.level.EmptyBlockGetter;
 
 public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
-  private static final int OPERATOR_PERMISSION_LEVEL = 2;
   private static final Set<Item> OPERATOR_ITEMS =
       Set.of(Items.DEBUG_STICK, Items.COMMAND_BLOCK_MINECART, Items.STRUCTURE_VOID);
 
@@ -58,7 +58,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
   private static CoopResponse snapshot(ServerPlayer player, ServerLevel level) {
     return new ServerPlayerSnapshot(
-        level.dimension().location().toString(),
+        level.dimension().identifier().toString(),
         player.getX(),
         player.getY(),
         player.getZ(),
@@ -94,7 +94,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   @Override
   public boolean isHost(UUID player) {
     ServerPlayer serverPlayer = this.server.getPlayerList().getPlayer(player);
-    return serverPlayer != null && this.server.isSingleplayerOwner(serverPlayer.getGameProfile());
+    return serverPlayer != null && this.server.isSingleplayerOwner(serverPlayer.nameAndId());
   }
 
   @Override
@@ -134,15 +134,15 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   }
 
   private CoopResponse give(ServerPlayer player, ServerLevel level, CoopGiveRequest request) {
-    ResourceLocation itemId = ResourceLocation.tryParse(request.itemId());
+    Identifier itemId = Identifier.tryParse(request.itemId());
     Optional<Item> item =
         itemId == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(itemId);
     if (item.isEmpty()) {
       return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown item " + request.itemId() + ".");
     }
     if (isOperatorItem(item.get())
-        && !player.hasPermissions(OPERATOR_PERMISSION_LEVEL)
-        && !this.server.isSingleplayerOwner(player.getGameProfile())) {
+        && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+        && !this.server.isSingleplayerOwner(player.nameAndId())) {
       return refusal(
           ApiErrorCode.POLICY_DENIED, "Item " + request.itemId() + " is reserved for operators.");
     }

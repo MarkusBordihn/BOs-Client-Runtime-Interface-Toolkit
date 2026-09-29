@@ -1,6 +1,7 @@
 plugins {
   id 'maven-publish'
-  id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+  id 'net.minecraftforge.accesstransformers' version '5.0.1'
+  id 'net.minecraftforge.gradle' version '7.0.0-beta.46'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
@@ -8,12 +9,8 @@ plugins {
 
 apply plugin: 'net.minecraftforge.gradle'
 
-archivesBaseName = "${mod_id}-forge-${minecraft_version}"
-
-configurations {
-  // Forge dev runs load mods on the transforming class loader, which only sees minecraft_classpath.
-  library
-  implementation.extendsFrom library
+base {
+  archivesName = "${mod_id}-forge-${minecraft_version}"
 }
 
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
@@ -23,151 +20,128 @@ println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getPro
 def jetBrainsRuntime = javaToolchains.launcherFor(java.toolchain)
     .map { launcher -> launcher.metadata.vendor.contains('JetBrains') }
     .getOrElse(false)
+
+// ForgeGradle 7 only inherits launch settings from the Forge metadata for runs named like one of
+// its own, so a custom client run has to repeat the ones of the "client" entry.
+def configureAsClient = { run ->
+  run.mainClass = 'net.minecraftforge.bootstrap.ForgeBootstrap'
+  run.args '--launchTarget', 'forge_userdev_client', '--version', 'MOD_DEV', '--assetIndex',
+      '{asset_index}', '--assetsDir', '{assets_root}', '--gameDir', '.'
+  run.jvmArgs '-Djava.net.preferIPv6Addresses=system'
+  run.environment(['MCP_MAPPINGS': '{mcp_mappings}'])
+  run.systemProperty 'forge.enableGameTest', 'true'
+}
+
 minecraft {
   mappings channel: 'official', version: "${project.minecraft_version}"
 
-  reobf = false
-  copyIdeResources = true
-
   // Access Transformer
-  accessTransformer = file("src/main/resources/META-INF/accesstransformer.cfg")
+  accessTransformers = true
 
   // Run configurations
   runs {
+    configureEach {
+      systemProperty 'forge.logging.markers', 'REGISTRIES'
+      systemProperty 'forge.logging.console.level', 'debug'
+      systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+      systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+    }
+
     client {
       if (jetBrainsRuntime) {
         jvmArgs "-XX:+AllowEnhancedClassRedefinition"
       }
-      workingDirectory project.file('run/client')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-      property 'clientruntime.testScenario',
+      workingDir = project.file('run/client')
+      systemProperty 'clientruntime.testScenario',
           (project.findProperty('clientruntime.testScenario') ?: '').toString()
-
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
-
-      // Mixin Support
-      property 'mixin.env.remapRefMap', 'true'
-      property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
     }
 
     client2 {
-      parent minecraft.runs.client
-      workingDirectory project.file('run/client2')
+      configureAsClient(it)
+      if (jetBrainsRuntime) {
+        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
+      }
+      workingDir = project.file('run/client2')
       args '--username', 'guest_player'
     }
 
     // The client tests rewrite their run directory, so it is never the one of a manual client.
     clientTest {
-      parent minecraft.runs.client
-      workingDirectory project.file('run/clienttest')
+      configureAsClient(it)
+      if (jetBrainsRuntime) {
+        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
+      }
+      workingDir = project.file('run/clienttest')
+      systemProperty 'clientruntime.testScenario',
+          (project.findProperty('clientruntime.testScenario') ?: '').toString()
     }
 
     server {
       if (jetBrainsRuntime) {
         jvmArgs "-XX:+AllowEnhancedClassRedefinition"
       }
-      workingDirectory project.file('run/server')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
-
-      // Mixin Support
-      property 'mixin.env.remapRefMap', 'true'
-      property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+      workingDir = project.file('run/server')
     }
 
     gameTestServer {
-      workingDirectory project.file('run/gametestserver')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
-
-      // Mixin Support
-      property 'mixin.env.remapRefMap', 'true'
-      property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+      workingDir = project.file('run/gametestserver')
+      systemProperty 'forge.enableGameTest', 'true'
     }
 
     data {
-      workingDirectory project.file('run/data')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-
+      workingDir = project.file('run/data')
       args '--mod', "${project.mod_id}", '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
     }
-  }
-}
-
-minecraft.runs.all {
-  lazyToken('minecraft_classpath') {
-    configurations.library.copyRecursive().resolve().collect { it.absolutePath }.join(File.pathSeparator)
   }
 }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
+repositories {
+  mavenCentral()
+  maven minecraft.mavenizer
+  maven fg.forgeMaven
+  maven fg.minecraftLibsMaven
+  maven {
+    name = 'Forge'
+    url = 'https://maven.minecraftforge.net'
+  }
+  maven {
+    name = 'Minecraft libraries'
+    url = 'https://libraries.minecraft.net'
+  }
+  exclusiveContent {
+    forRepository {
+      maven {
+        name = 'Sponge'
+        url = 'https://repo.spongepowered.org/repository/maven-public'
+      }
+    }
+    filter {
+      includeGroupAndSubgroups('org.spongepowered')
+    }
+  }
+}
+
 dependencies {
-  minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
+  implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+
+  annotationProcessor 'net.minecraftforge:eventbus-validator:7.0-beta.12'
 
   // Include Common code
   compileOnly project(":Common")
-
-  library("io.netty:netty-codec-http:${netty_version}") { transitive = false }
-  // jarJar reads the version as a Maven range, so the pin has to be expressed as an exact range.
-  jarJar("io.netty:netty-codec-http:[${netty_version}]") {
-    jarJar.pin(it, netty_version)
-    transitive = false
-  }
 
   // Mojang ships jopt-simple 5.0.4, some transitive dependencies ask for 6.0 and break the run.
   implementation('net.sf.jopt-simple:jopt-simple:5.0.4') { version { strictly '5.0.4' } }
 }
 
-jarJar.enable()
-
-tasks.jarJar {
-  archiveClassifier = ''
-  // jarJar builds the distributed artifact next to jar and inherits nothing from it.
-  from project(":Common").sourceSets.testRunner.output
-  manifest {
-    attributes([
-        "Specification-Title"     : "${project.mod_name}",
-        "Specification-Vendor"    : "${project.vendor_name}",
-        "Specification-Version"   : "1",
-        "Implementation-Title"    : project.name,
-        "Implementation-Version"  : "${project.version}",
-        "Implementation-Vendor"   : "${project.mod_id}",
-        "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
-    ])
-  }
-}
-
 tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
+}
+
+tasks.withType(Test).configureEach {
+  failOnNoDiscoveredTests = false
 }
 
 processResources {
@@ -180,8 +154,9 @@ ext.clientSmokeTestRunDirectory = file('run/clienttest')
 apply from: rootProject.file('gradle/client-smoke-test.gradle')
 
 jar {
-  // The jarJar task produces the distributable artifact, it carries the embedded netty-codec-http.
-  archiveClassifier = 'slim'
+  // Test instances are only needed by development game-test runs.
+  exclude 'data/*/test_instance/**'
+
   // Compiled in Common without Minecraft; compiling it here would put the game on its classpath.
   from project(":Common").sourceSets.testRunner.output
   manifest {
@@ -204,7 +179,7 @@ tasks.register('contractArtifact') {
   description = 'Copies the API contract next to the built jar.'
   File contract = project(":Common").file('src/main/resources/contract/api-v1.json')
   Provider<RegularFile> target =
-      layout.buildDirectory.file("libs/${project.archivesBaseName}-${project.version}-api.json")
+      layout.buildDirectory.file("libs/${base.archivesName.get()}-${project.version}-api.json")
   inputs.file(contract)
   outputs.file(target)
   doLast {
@@ -223,9 +198,9 @@ publishing {
   publications {
     mavenJava(MavenPublication) {
       groupId project.group
-      artifactId project.archivesBaseName
+      artifactId base.archivesName.get()
       version project.version
-      artifact tasks.jarJar
+      artifact jar
       artifact(project(":Common").file('src/main/resources/contract/api-v1.json')) {
         classifier = 'api'
         extension = 'json'
@@ -250,7 +225,7 @@ if (project.hasProperty('curseforge_project_id') && project.curseforge_project_i
     description = 'Uploads to CurseForge'
     apiToken = "${credentials.forKey('curseforge_api_token')}"
 
-    def mainFile = upload(project.curseforge_project_id, tasks.jarJar)
+    def mainFile = upload(project.curseforge_project_id, jar)
     mainFile.changelogType = 'markdown'
     mainFile.changelog = rootProject.file("../CHANGELOG.md").text
     mainFile.releaseType = "${project.curseforge_release_type}"
@@ -269,7 +244,7 @@ if (project.hasProperty('modrinth_project_id') && project.modrinth_project_id) {
     versionType = "${project.modrinth_release_type}"
     versionName = "${project.mod_name} ${project.version}"
     changelog = rootProject.file("../CHANGELOG.md").text
-    uploadFile = tasks.jarJar
+    uploadFile = jar
     gameVersions = ["${project.minecraft_version}"]
     loaders = ["forge"]
   }

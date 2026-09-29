@@ -1,12 +1,14 @@
 plugins {
-  id 'fabric-loom' version "${fabric_loom}"
+  id 'net.fabricmc.fabric-loom-remap' version "${fabric_loom}"
   id 'maven-publish'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
 }
 
-archivesBaseName = "${mod_id}-fabric-${minecraft_version}"
+base {
+  archivesName = "${mod_id}-fabric-${minecraft_version}"
+}
 
 dependencies {
   minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -16,10 +18,6 @@ dependencies {
 
   // Include Common code
   implementation project(":Common")
-
-  // Shipped inside the mod jar, linking against the game's own Netty core at runtime.
-  implementation("io.netty:netty-codec-http:${netty_version}") { transitive = false }
-  include("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 
   // The game provides Gson; the publication passes it on for the bundled test runner.
   implementation("com.google.code.gson:gson:${gson_version}") { transitive = false }
@@ -87,6 +85,14 @@ tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
 
+tasks.withType(Test).configureEach {
+  failOnNoDiscoveredTests = false
+}
+
+tasks.named('build') {
+  dependsOn 'remapJar'
+}
+
 // Compiled in Common without Minecraft; compiling it here would put the game on its classpath.
 jar {
   from project(":Common").sourceSets.testRunner.output
@@ -104,7 +110,7 @@ tasks.register('contractArtifact') {
   description = 'Copies the API contract next to the built jar.'
   File contract = project(":Common").file('src/main/resources/contract/api-v1.json')
   Provider<RegularFile> target =
-      layout.buildDirectory.file("libs/${project.archivesBaseName}-${project.version}-api.json")
+      layout.buildDirectory.file("libs/${base.archivesName.get()}-${project.version}-api.json")
   inputs.file(contract)
   outputs.file(target)
   doLast {
@@ -123,7 +129,7 @@ publishing {
   publications {
     mavenJava(MavenPublication) {
       groupId project.group
-      artifactId project.archivesBaseName
+      artifactId base.archivesName.get()
       version project.version
       from components.java
       artifact(project(":Common").file('src/main/resources/contract/api-v1.json')) {

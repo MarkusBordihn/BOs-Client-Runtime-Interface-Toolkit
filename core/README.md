@@ -1,4 +1,4 @@
-# 🧪 Client Runtime Interface Toolkit (1.21.1)
+# 🧪 Client Runtime Interface Toolkit (1.21.11)
 
 [![Client Runtime Interface Toolkit Versions](http://cf.way2muchnoise.eu/versions/Minecraft_1715018_all.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
 
@@ -49,7 +49,7 @@ Feature requests that weaken these protections will not be accepted.
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '1.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.21.11', version: '1.0.0'
 ```
 
 ```java

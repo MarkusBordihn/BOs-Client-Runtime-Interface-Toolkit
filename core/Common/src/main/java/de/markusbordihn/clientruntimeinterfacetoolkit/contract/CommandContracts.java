@@ -526,8 +526,7 @@ public final class CommandContracts {
                           + " every condition."),
               arrayOf("any", ShapeName.WAIT_CONDITION).optional())
           .withResult(
-              of(ResponseField.SEQUENCE, INTEGER),
-              arrayOf("conditions", ShapeName.ASSERT_OUTCOME))
+              of(ResponseField.SEQUENCE, INTEGER), arrayOf("conditions", ShapeName.ASSERT_OUTCOME))
           .withErrors(INVALID_PARAMS, ASSERTION_FAILED, TIMEOUT);
 
   public static final CommandContract RUN_BEGIN =
@@ -724,7 +723,7 @@ public final class CommandContracts {
               of(WorldCreateCommandHandler.PARAM_GAME_RULES, OBJECT)
                   .optional()
                   .noting(
-                      "Maps a game rule id such as doDaylightCycle to a boolean or a whole number,"
+                      "Maps a game rule id such as advance_time to a boolean or a whole number,"
                           + " at most "
                           + WorldCreateCommandHandler.MAXIMUM_GAME_RULES
                           + " rules. An unknown rule is rejected."))

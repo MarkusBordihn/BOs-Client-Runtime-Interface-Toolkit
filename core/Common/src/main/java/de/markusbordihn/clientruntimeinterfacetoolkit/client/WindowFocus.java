@@ -27,7 +27,7 @@ public final class WindowFocus {
   private WindowFocus() {}
 
   public static boolean isFocusedAccordingToOperatingSystem(Minecraft minecraft) {
-    long windowHandle = minecraft.getWindow().getWindow();
+    long windowHandle = minecraft.getWindow().handle();
     return windowHandle != 0L
         && GLFW.glfwGetWindowAttrib(windowHandle, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
   }

@@ -92,9 +92,9 @@ class WorldStateClientTest {
   private static final String SUMMON_NPC_COMMAND =
       "summon "
           + NPC_ENTITY_ID
-          + " ~2 ~ ~ {NoGravity:1b,CustomName:'\""
+          + " ~2 ~ ~ {NoGravity:1b,CustomName:\""
           + NPC_NAME
-          + "\"',Tags:[\""
+          + "\",Tags:[\""
           + NPC_TAG
           + "\"]}";
   private static final String KILL_NPC_COMMAND = "kill @e[tag=" + NPC_TAG + "]";

@@ -20,11 +20,12 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.ModGameTests;
 import net.minecraft.SharedConstants;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -35,6 +36,8 @@ public class ClientRuntimeInterfaceToolkitMain {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   public ClientRuntimeInterfaceToolkitMain(FMLJavaModLoadingContext context) {
+    BusGroup modBusGroup = context.getModBusGroup();
+
     log.info("Initializing {} (Forge) ...", Constants.MOD_NAME);
 
     log.debug("{} Constants ...", Constants.LOG_REGISTER_PREFIX);
@@ -42,12 +45,16 @@ public class ClientRuntimeInterfaceToolkitMain {
     Constants.CONFIG_DIR = FMLPaths.CONFIGDIR.get();
     Constants.LOADER_NAME = "forge";
     Constants.MOD_VERSION = context.getContainer().getModInfo().getVersion().toString();
-    Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().getName();
+    Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().name();
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents();
 
-    DistExecutor.unsafeRunWhenOn(
-        Dist.CLIENT, () -> () -> new ClientRuntimeInterfaceToolkitClient(context.getModEventBus()));
+    log.debug("{} Game Test Functions ...", Constants.LOG_REGISTER_PREFIX);
+    ModGameTests.register(modBusGroup);
+
+    if (FMLEnvironment.dist.isClient()) {
+      new ClientRuntimeInterfaceToolkitClient(modBusGroup);
+    }
   }
 }

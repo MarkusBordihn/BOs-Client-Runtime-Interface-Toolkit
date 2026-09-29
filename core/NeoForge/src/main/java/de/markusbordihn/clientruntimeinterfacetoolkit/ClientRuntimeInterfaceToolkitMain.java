@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.ModGameTests;
 import net.minecraft.SharedConstants;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -41,9 +42,12 @@ public class ClientRuntimeInterfaceToolkitMain {
     Constants.CONFIG_DIR = FMLPaths.CONFIGDIR.get();
     Constants.LOADER_NAME = "neoforge";
     Constants.MOD_VERSION = modContainer.getModInfo().getVersion().toString();
-    Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().getName();
+    Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().name();
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents(modEventBus);
+
+    log.debug("{} Game Test Functions ...", Constants.LOG_REGISTER_PREFIX);
+    ModGameTests.register(modEventBus);
   }
 }

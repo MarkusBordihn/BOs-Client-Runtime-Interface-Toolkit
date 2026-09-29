@@ -49,6 +49,7 @@ class CooperationClientTest {
   static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private static final Duration GRANT_TIMEOUT = Duration.ofMinutes(3);
+  private static final Duration POLL_TIMEOUT = Duration.ofSeconds(15);
 
   private static final List<String> SERVER_GRANTED_CAPABILITIES =
       List.of(
@@ -81,7 +82,7 @@ class CooperationClientTest {
     Instant deadline = Instant.now().plus(GRANT_TIMEOUT);
     List<String> granted = serverCapabilityIds(CLIENT.status());
     while (granted.isEmpty() && Instant.now().isBefore(deadline)) {
-      CLIENT.await(GRANT_TIMEOUT, Until.ticksElapsed(2L));
+      CLIENT.await(POLL_TIMEOUT, Until.ticksElapsed(2L));
       granted = serverCapabilityIds(CLIENT.status());
     }
 

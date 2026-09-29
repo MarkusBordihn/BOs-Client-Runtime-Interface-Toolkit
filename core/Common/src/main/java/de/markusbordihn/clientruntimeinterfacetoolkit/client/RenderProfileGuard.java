@@ -28,12 +28,12 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gamerules.GameRules;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -68,7 +68,7 @@ public final class RenderProfileGuard {
   // Options.notificationDisplayTime only shortens a toast, 1.20.1 has no option turning them off.
   public static void tick() {
     if (toastsSuppressed) {
-      Minecraft.getInstance().getToasts().clear();
+      Minecraft.getInstance().getToastManager().clear();
     }
   }
 
@@ -114,7 +114,7 @@ public final class RenderProfileGuard {
     }
     if (profile.toastsOff() && !toastsSuppressed) {
       toastsSuppressed = true;
-      Minecraft.getInstance().getToasts().clear();
+      Minecraft.getInstance().getToastManager().clear();
       log.info("Suppressed the toasts while a render profile is applied.");
     }
     if (profile.fogOff() && !fogSuppressed) {
@@ -218,7 +218,7 @@ public final class RenderProfileGuard {
       return;
     }
 
-    GameRules gameRules = server.getGameRules();
+    GameRules gameRules = level.getGameRules();
     if (worldPreference == null) {
       worldPreference =
           new WorldPreference(
@@ -226,18 +226,18 @@ public final class RenderProfileGuard {
               level.getDayTime(),
               level.isRaining(),
               level.isThundering(),
-              gameRules.getBoolean(GameRules.RULE_DAYLIGHT),
-              gameRules.getBoolean(GameRules.RULE_WEATHER_CYCLE));
+              gameRules.get(GameRules.ADVANCE_TIME),
+              gameRules.get(GameRules.ADVANCE_WEATHER));
     }
-    gameRules.getRule(GameRules.RULE_DAYLIGHT).set(false, server);
-    gameRules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
+    gameRules.set(GameRules.ADVANCE_TIME, false, server);
+    gameRules.set(GameRules.ADVANCE_WEATHER, false, server);
     if (profile.dayTime() != null) {
       level.setDayTime(profile.dayTime());
     }
     if (profile.weather() != null) {
       level.setWeatherParameters(0, 0, profile.weather().raining(), profile.weather().thundering());
     }
-    log.info("Froze the day time and the weather of {}.", dimension.location());
+    log.info("Froze the day time and the weather of {}.", dimension.identifier());
   }
 
   private static boolean restoreWorld(Minecraft minecraft) {
@@ -262,12 +262,12 @@ public final class RenderProfileGuard {
       return;
     }
 
-    GameRules gameRules = server.getGameRules();
-    gameRules.getRule(GameRules.RULE_DAYLIGHT).set(preference.daylightCycle(), server);
-    gameRules.getRule(GameRules.RULE_WEATHER_CYCLE).set(preference.weatherCycle(), server);
+    GameRules gameRules = level.getGameRules();
+    gameRules.set(GameRules.ADVANCE_TIME, preference.daylightCycle(), server);
+    gameRules.set(GameRules.ADVANCE_WEATHER, preference.weatherCycle(), server);
     level.setDayTime(preference.dayTime());
     level.setWeatherParameters(0, 0, preference.raining(), preference.thundering());
-    log.info("Restored the day time and the weather of {}.", preference.dimension().location());
+    log.info("Restored the day time and the weather of {}.", preference.dimension().identifier());
   }
 
   private static RenderProfile effectiveProfile(Minecraft minecraft, RenderProfile profile) {

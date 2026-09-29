@@ -18,5 +18,5 @@
   "text.client_runtime_interface_toolkit.disconnect.toast.title": "Toolkit getrennt",
   "text.client_runtime_interface_toolkit.disconnect.toast.description": "Bis zum Neustart von Minecraft kann sich kein Tool verbinden",
   "key.client_runtime_interface_toolkit.disconnect": "Toolkit bis zum Neustart trennen",
-  "key.categories.client_runtime_interface_toolkit": "Client Runtime Interface Toolkit"
+  "key.category.client_runtime_interface_toolkit.general": "Client Runtime Interface Toolkit"
 }

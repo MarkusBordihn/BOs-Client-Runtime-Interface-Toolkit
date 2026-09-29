@@ -79,8 +79,8 @@ class WorldCreateCommandHandlerTest {
     params.addProperty("seed", -42);
     params.addProperty("cheats", false);
     JsonObject gameRules = new JsonObject();
-    gameRules.addProperty("doDaylightCycle", false);
-    gameRules.addProperty("randomTickSpeed", 0);
+    gameRules.addProperty("advance_time", false);
+    gameRules.addProperty("random_tick_speed", 0);
     params.add("gameRules", gameRules);
 
     this.createdWith(params);
@@ -93,7 +93,7 @@ class WorldCreateCommandHandlerTest {
             Difficulty.HARD,
             -42,
             false,
-            Map.of("doDaylightCycle", "false", "randomTickSpeed", "0")),
+            Map.of("advance_time", "false", "random_tick_speed", "0")),
         this.creations.get(0));
   }
 
@@ -124,7 +124,7 @@ class WorldCreateCommandHandlerTest {
   @DisplayName("A fractional game rule value or a seed beyond 2^53 is an invalid parameter")
   void malformedValuesAreInvalid() {
     JsonObject gameRules = new JsonObject();
-    gameRules.addProperty("randomTickSpeed", 1.5);
+    gameRules.addProperty("random_tick_speed", 1.5);
     JsonObject fractionalRule = new JsonObject();
     fractionalRule.add("gameRules", gameRules);
     JsonObject hugeSeed = new JsonObject();

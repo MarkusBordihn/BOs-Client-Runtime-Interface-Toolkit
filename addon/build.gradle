@@ -32,31 +32,29 @@ if (gradle.startParameter.taskNames.any { taskName ->
   gradle.startParameter.continueOnFailure = true
 }
 
-// Client runs share a run directory and the window focus, so they never overlap under --parallel.
+def clientTestRuns = [
+    [loader: 'Fabric', task: 'clientSmokeTest'],
+    [loader: 'Forge', task: 'clientSmokeTest'],
+    [loader: 'NeoForge', task: 'clientSmokeTest'],
+    [loader: 'Fabric', task: 'clientCameraTest'],
+    [loader: 'Forge', task: 'clientCameraTest'],
+    [loader: 'NeoForge', task: 'clientCameraTest'],
+    [loader: 'Fabric', task: 'clientObsTest'],
+    [loader: 'Forge', task: 'clientObsTest'],
+    [loader: 'NeoForge', task: 'clientObsTest']
+]
+
+// Client runs share a run directory and the window focus, so a client only starts once every
+// earlier client has been stopped, even under --parallel. Ordering the test tasks alone lets
+// their start tasks run side by side.
 gradle.projectsEvaluated {
-  project(':Forge').tasks.named('clientSmokeTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
-  }
-  project(':NeoForge').tasks.named('clientSmokeTest') {
-    mustRunAfter project(':Forge').tasks.named('clientSmokeTest')
-  }
-  project(':Fabric').tasks.named('clientCameraTest') {
-    mustRunAfter project(':NeoForge').tasks.named('clientSmokeTest')
-  }
-  project(':Forge').tasks.named('clientCameraTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientCameraTest')
-  }
-  project(':NeoForge').tasks.named('clientCameraTest') {
-    mustRunAfter project(':Forge').tasks.named('clientCameraTest')
-  }
-  project(':Fabric').tasks.named('clientObsTest') {
-    mustRunAfter project(':NeoForge').tasks.named('clientCameraTest')
-  }
-  project(':Forge').tasks.named('clientObsTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientObsTest')
-  }
-  project(':NeoForge').tasks.named('clientObsTest') {
-    mustRunAfter project(':Forge').tasks.named('clientObsTest')
+  clientTestRuns.eachWithIndex { run, index ->
+    project(":${run.loader}").tasks.named("start${run.task.capitalize()}") {
+      clientTestRuns.take(index).each { earlierRun ->
+        mustRunAfter project(":${earlierRun.loader}").tasks
+            .named("collect${earlierRun.task.capitalize()}Artifacts")
+      }
+    }
   }
 }
 
@@ -75,8 +73,8 @@ subprojects {
 
   dependencies {
     configurations.configureEach {
-      resolutionStrategy.force 'org.ow2.asm:asm-analysis:9.7'
-      resolutionStrategy.force 'org.ow2.asm:asm-util:9.7'
+      resolutionStrategy.force 'org.ow2.asm:asm:9.8'
+      resolutionStrategy.force 'org.ow2.asm:asm-commons:9.8'
     }
   }
 
@@ -87,7 +85,7 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.14.5'
+    gradleVersion = '9.7.1'
     distributionType = Wrapper.DistributionType.BIN
   }
 

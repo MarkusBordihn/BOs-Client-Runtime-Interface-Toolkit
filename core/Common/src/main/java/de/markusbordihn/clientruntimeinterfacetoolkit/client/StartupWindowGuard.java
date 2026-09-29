@@ -73,7 +73,7 @@ public final class StartupWindowGuard {
       return false;
     }
 
-    GLFW.glfwSetWindowSize(window.getWindow(), startupWindow.width(), startupWindow.height());
+    GLFW.glfwSetWindowSize(window.handle(), startupWindow.width(), startupWindow.height());
     log.info("Resized the game window to {}x{}.", startupWindow.width(), startupWindow.height());
     return true;
   }

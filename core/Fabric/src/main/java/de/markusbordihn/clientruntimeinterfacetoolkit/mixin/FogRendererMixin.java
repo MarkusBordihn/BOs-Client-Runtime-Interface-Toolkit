@@ -19,36 +19,27 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.mixin;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
-import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.FogRenderer;
+import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.fog.FogRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(FogRenderer.class)
 public class FogRendererMixin {
 
-  @Inject(
-      method =
-          "setupFog(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/FogRenderer$FogMode;FZF)V",
-      at = @At("TAIL"))
-  private static void clientruntimeinterfacetoolkit$onSetupFog(
-      Camera camera,
-      FogRenderer.FogMode fogMode,
-      float farPlaneDistance,
-      boolean thickFog,
-      float partialTick,
-      CallbackInfo callbackInfo) {
-    FogOverride fogOverride = ClientEvents.fogOverride();
-    if (!fogOverride.suppressed()) {
-      return;
-    }
-
-    RenderSystem.setShaderFogStart(fogOverride.nearPlaneDistance());
-    RenderSystem.setShaderFogEnd(fogOverride.farPlaneDistance());
+  // The only RenderSystem.getDevice() call in setupFog maps the fog buffer, after every fog
+  // environment and the render distance have written into the FogData.
+  @ModifyVariable(
+      method = "setupFog",
+      at =
+          @At(
+              value = "INVOKE",
+              target =
+                  "Lcom/mojang/blaze3d/systems/RenderSystem;getDevice()Lcom/mojang/blaze3d/systems/GpuDevice;"))
+  private FogData clientruntimeinterfacetoolkit$onSetupFog(FogData fogData) {
+    ClientEvents.handleRenderFogEvent(fogData);
+    return fogData;
   }
 }

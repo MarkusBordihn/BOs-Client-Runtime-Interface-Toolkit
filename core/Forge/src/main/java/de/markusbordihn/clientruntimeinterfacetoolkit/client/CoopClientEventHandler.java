@@ -23,7 +23,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientChannel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.common.MinecraftForge;
 
 public final class CoopClientEventHandler {
 
@@ -32,8 +31,8 @@ public final class CoopClientEventHandler {
   private CoopClientEventHandler() {}
 
   public static void registerClientEvents() {
-    MinecraftForge.EVENT_BUS.addListener(CoopClientEventHandler::onLoggingIn);
-    MinecraftForge.EVENT_BUS.addListener(CoopClientEventHandler::onLoggingOut);
+    ClientPlayerNetworkEvent.LoggingIn.BUS.addListener(CoopClientEventHandler::onLoggingIn);
+    ClientPlayerNetworkEvent.LoggingOut.BUS.addListener(CoopClientEventHandler::onLoggingOut);
   }
 
   private static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {

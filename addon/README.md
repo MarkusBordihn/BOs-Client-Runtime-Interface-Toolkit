@@ -1,4 +1,4 @@
-# 🎬 Client Runtime Interface Toolkit Add-on (1.21.1)
+# 🎬 Client Runtime Interface Toolkit Add-on (1.21.11)
 
 [![Client Runtime Interface Toolkit Add-on Versions](http://cf.way2muchnoise.eu/versions/Minecraft_CURSEFORGE_PROJECT_ID_all.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit-addon)
 
@@ -54,9 +54,9 @@ The add-on follows every rule of the core toolkit and adds none of its own excep
 ## Installation and Compatibility 📦
 
 - Requires the **Client Runtime Interface Toolkit** core mod.
-- Minecraft **1.21.1**, Java 21, **Fabric**, **Forge** and **NeoForge**.
+- Minecraft **1.21.11**, Java 21, **Fabric**, **Forge** and **NeoForge**.
 - Client only. OBS and ReplayMod are optional; without them the add-on reports the recorder as
-  unavailable. ReplayMod exists for Fabric only on 1.21.1.
+  unavailable. ReplayMod exists for Fabric only on 1.21.11.
 
 ## For developers 🧑‍💻
 
@@ -83,6 +83,6 @@ assets are explicitly excluded.
 
 [core]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit
 
-[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/1.21.1/CHANGELOG.md
+[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/1.21.11/CHANGELOG.md
 
-[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/1.21.1/LICENSE.md
+[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/1.21.11/LICENSE.md

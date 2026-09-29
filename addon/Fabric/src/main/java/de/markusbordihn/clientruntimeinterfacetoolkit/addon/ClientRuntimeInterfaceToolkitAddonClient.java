@@ -25,8 +25,10 @@ import net.fabricmc.api.ClientModInitializer;
 
 public class ClientRuntimeInterfaceToolkitAddonClient implements ClientModInitializer {
 
+  public static final MinecraftCameraView CAMERA_VIEW = new MinecraftCameraView();
+
   @Override
   public void onInitializeClient() {
-    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(new MinecraftCameraView()));
+    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(CAMERA_VIEW));
   }
 }

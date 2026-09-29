@@ -236,7 +236,7 @@ public final class MinecraftScreenInspector {
                 widget.isHovered(),
                 this.clipped(bounds),
                 widgetValue(widget)),
-            widget.getTooltip());
+            widget.tooltip.get());
       }
 
       WidgetBounds bounds = boundsOf(element.getRectangle());

@@ -20,14 +20,16 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientChannel;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPayloadMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
 
 public final class CoopClientEventHandler {
 
-  private static final CoopClientChannel CLIENT_CHANNEL = CoopEventHandler::sendToServer;
+  private static final CoopClientChannel CLIENT_CHANNEL =
+      payload -> ClientPacketDistributor.sendToServer(new CoopPayloadMessage(payload));
 
   private CoopClientEventHandler() {}
 

@@ -24,13 +24,13 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public record CoopPayload(byte[] payload) implements CustomPacketPayload {
 
   public static final Type<CoopPayload> TYPE =
       new Type<>(
-          ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH));
+          Identifier.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH));
 
   public static final StreamCodec<FriendlyByteBuf, CoopPayload> STREAM_CODEC =
       StreamCodec.of(CoopPayload::write, CoopPayload::read);

@@ -15,6 +15,25 @@ ext.clientGameLogFile = new File(clientSmokeTestRunDirectory, 'logs/latest.log')
 
 ext.clientRunSecrets = []
 
+// Gradle 9 refuses to resolve a configuration of ':Common' from a task of this project, so the
+// client test classpath is resolved here through a project dependency instead.
+configurations {
+  commonClientTestRuntimeClasspath {
+    canBeConsumed = false
+    attributes {
+      attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+      attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+      attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+          objects.named(LibraryElements, LibraryElements.JAR))
+      attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+    }
+  }
+}
+
+dependencies {
+  commonClientTestRuntimeClasspath project(path: ':Common', configuration: 'clientTestRuntimeElements')
+}
+
 apply from: new File(buildscript.sourceFile.parentFile, 'client-process.gradle')
 apply from: new File(buildscript.sourceFile.parentFile, 'client-run-directory.gradle')
 apply from: new File(buildscript.sourceFile.parentFile, 'client-log-checks.gradle')
@@ -201,7 +220,7 @@ def registerClientRun = {
     finalizedBy stopClient, verifyShutdown, collectArtifacts
 
     testClassesDirs = project(':Common').sourceSets.clientTest.output.classesDirs
-    classpath = project(':Common').sourceSets.clientTest.runtimeClasspath
+    classpath = configurations.commonClientTestRuntimeClasspath
     useJUnitPlatform()
     outputs.upToDateWhen { false }
     if (runSettings.testFilter != null) {

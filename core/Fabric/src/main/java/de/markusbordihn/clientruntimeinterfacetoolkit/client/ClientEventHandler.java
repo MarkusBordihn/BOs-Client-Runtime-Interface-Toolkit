@@ -25,13 +25,18 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.KeyMapping;
 
 public final class ClientEventHandler {
 
   private ClientEventHandler() {}
 
   public static void registerClientEvents() {
-    KeyBindingHelper.registerKeyBinding(ClientEvents.disconnectKeyMapping());
+    // Fabric API registers key mappings but not their category, and an unregistered category
+    // sorts before every vanilla category in the controls screen.
+    KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
+    KeyMapping.Category.register(keyMapping.getCategory().id());
+    KeyBindingHelper.registerKeyBinding(keyMapping);
     ClientLifecycleEvents.CLIENT_STARTED.register(ClientEvents::handleClientStartedEvent);
     ClientTickEvents.END_CLIENT_TICK.register(client -> ClientEvents.handleClientTickEvent());
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);

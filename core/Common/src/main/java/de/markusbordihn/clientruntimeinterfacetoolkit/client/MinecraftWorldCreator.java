@@ -19,24 +19,26 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import com.mojang.serialization.Dynamic;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldCreation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.FileUtil;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FileUtil;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRuleType;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldOptions;
@@ -60,7 +62,7 @@ public final class MinecraftWorldCreator {
     String levelId = freeFolderOf(minecraft, creation.levelName());
 
     // WorldOpenFlows.createFreshLevel blocks until the world is loaded, far past the task deadline.
-    minecraft.tell(() -> createFresh(minecraft, levelId, creation, gameRules));
+    minecraft.schedule(() -> createFresh(minecraft, levelId, creation, gameRules));
     return levelId;
   }
 
@@ -83,7 +85,7 @@ public final class MinecraftWorldCreator {
                 gameRules,
                 WorldDataConfiguration.DEFAULT),
             new WorldOptions(creation.seed(), creation.worldType() == WorldType.NORMAL, false),
-            registryAccess -> dimensionsOf(registryAccess, creation.worldType()),
+            registries -> dimensionsOf(registries, creation.worldType()),
             minecraft.screen);
   }
 
@@ -95,11 +97,12 @@ public final class MinecraftWorldCreator {
     }
   }
 
-  private static WorldDimensions dimensionsOf(RegistryAccess registryAccess, WorldType worldType) {
+  private static WorldDimensions dimensionsOf(
+      HolderLookup.Provider registries, WorldType worldType) {
     WorldDimensions dimensions =
-        registryAccess
-            .registryOrThrow(Registries.WORLD_PRESET)
-            .getHolderOrThrow(worldType == WorldType.NORMAL ? WorldPresets.NORMAL : WorldPresets.FLAT)
+        registries
+            .lookupOrThrow(Registries.WORLD_PRESET)
+            .getOrThrow(worldType == WorldType.NORMAL ? WorldPresets.NORMAL : WorldPresets.FLAT)
             .value()
             .createWorldDimensions();
     if (worldType != WorldType.VOID) {
@@ -107,52 +110,46 @@ public final class MinecraftWorldCreator {
     }
 
     return dimensions.replaceOverworldGenerator(
-        registryAccess,
+        registries,
         new FlatLevelSource(
-            registryAccess
-                .registryOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET)
-                .getHolderOrThrow(FlatLevelGeneratorPresets.THE_VOID)
+            registries
+                .lookupOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET)
+                .getOrThrow(FlatLevelGeneratorPresets.THE_VOID)
                 .value()
                 .settings()));
   }
 
   private static GameRules gameRulesOf(Map<String, String> values) {
-    Map<String, RuleKind> knownRules = knownRules();
-    CompoundTag tag = new CompoundTag();
+    GameRules gameRules = new GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures());
+    Set<GameRule<?>> availableRules = gameRules.availableRules().collect(Collectors.toSet());
     for (Map.Entry<String, String> value : values.entrySet()) {
-      RuleKind kind = knownRules.get(value.getKey());
-      if (kind == null) {
+      Identifier ruleId = Identifier.tryParse(value.getKey());
+      GameRule<?> rule = ruleId == null ? null : BuiltInRegistries.GAME_RULE.getValue(ruleId);
+      if (rule == null || !availableRules.contains(rule)) {
         throw new IllegalArgumentException("Unknown game rule " + value.getKey() + ".");
       }
-      if (!kind.accepts(value.getValue())) {
-        throw new IllegalArgumentException(
-            "Game rule " + value.getKey() + " must be " + kind.expectation + ".");
-      }
-      tag.putString(value.getKey(), value.getValue());
+      setRule(gameRules, rule, value.getKey(), value.getValue());
     }
 
-    return new GameRules(new Dynamic<>(NbtOps.INSTANCE, tag));
+    return gameRules;
   }
 
-  private static Map<String, RuleKind> knownRules() {
-    Map<String, RuleKind> knownRules = new HashMap<>();
-    GameRules.visitGameRuleTypes(
-        new GameRules.GameRuleTypeVisitor() {
-          @Override
-          public void visitBoolean(
-              GameRules.Key<GameRules.BooleanValue> key,
-              GameRules.Type<GameRules.BooleanValue> type) {
-            knownRules.put(key.getId(), RuleKind.BOOLEAN);
-          }
+  private static <T> void setRule(
+      GameRules gameRules, GameRule<T> rule, String ruleName, String value) {
+    T parsedValue =
+        rule.deserialize(value)
+            .result()
+            .orElseThrow(
+                () ->
+                    new IllegalArgumentException(
+                        "Game rule " + ruleName + " must be " + expectationOf(rule) + "."));
+    gameRules.set(rule, parsedValue, null);
+  }
 
-          @Override
-          public void visitInteger(
-              GameRules.Key<GameRules.IntegerValue> key,
-              GameRules.Type<GameRules.IntegerValue> type) {
-            knownRules.put(key.getId(), RuleKind.INTEGER);
-          }
-        });
-    return knownRules;
+  private static String expectationOf(GameRule<?> rule) {
+    return rule.gameRuleType() == GameRuleType.BOOL
+        ? "true or false"
+        : "a whole number in its allowed range";
   }
 
   private static GameType gameTypeOf(WorldCreation creation) {
@@ -171,29 +168,5 @@ public final class MinecraftWorldCreator {
       case NORMAL -> Difficulty.NORMAL;
       case HARD -> Difficulty.HARD;
     };
-  }
-
-  private enum RuleKind {
-    BOOLEAN("true or false"),
-    INTEGER("a whole number");
-
-    private final String expectation;
-
-    RuleKind(String expectation) {
-      this.expectation = expectation;
-    }
-
-    private boolean accepts(String value) {
-      if (this == BOOLEAN) {
-        return value.equals("true") || value.equals("false");
-      }
-
-      try {
-        Integer.parseInt(value);
-        return true;
-      } catch (NumberFormatException e) {
-        return false;
-      }
-    }
   }
 }

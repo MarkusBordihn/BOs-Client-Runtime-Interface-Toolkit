@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "client_runtime_interface_toolkit:contract_resource_is_readable_from_the_mod_jar",
+  "environment": "minecraft:default",
+  "structure": "client_runtime_interface_toolkit:gametest.3x3x3",
+  "max_ticks": 100
+}

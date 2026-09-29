@@ -30,6 +30,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.network.chat.Component;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -111,8 +112,18 @@ public final class ClientEvents {
     ScreenRenderObservation.observe(guiGraphics.guiWidth(), guiGraphics.guiHeight());
   }
 
-  public static FogOverride fogOverride() {
-    return RenderProfileGuard.fogOverride();
+  public static void handleRenderFogEvent(FogData fogData) {
+    FogOverride fogOverride = RenderProfileGuard.fogOverride();
+    if (!fogOverride.suppressed()) {
+      return;
+    }
+
+    fogData.environmentalStart = fogOverride.nearPlaneDistance();
+    fogData.environmentalEnd = fogOverride.farPlaneDistance();
+    fogData.renderDistanceStart = fogOverride.nearPlaneDistance();
+    fogData.renderDistanceEnd = fogOverride.farPlaneDistance();
+    fogData.skyEnd = fogOverride.farPlaneDistance();
+    fogData.cloudEnd = fogOverride.farPlaneDistance();
   }
 
   public static void handleRenderFrameStartEvent(float partialTick) {
@@ -151,7 +162,7 @@ public final class ClientEvents {
     }
 
     SystemToast.add(
-        Minecraft.getInstance().getToasts(),
+        Minecraft.getInstance().getToastManager(),
         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
         Component.translatable(Constants.TEXT_PREFIX + "disconnect.toast.title"),
         Component.translatable(Constants.TEXT_PREFIX + "disconnect.toast.description"));

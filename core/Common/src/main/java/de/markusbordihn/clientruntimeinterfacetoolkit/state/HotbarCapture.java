@@ -35,6 +35,6 @@ public final class HotbarCapture {
       slots.add(ItemStackCapture.capture(slot, inventory.getItem(slot)));
     }
 
-    return new HotbarSnapshot(inventory.selected, slots);
+    return new HotbarSnapshot(inventory.getSelectedSlot(), slots);
   }
 }

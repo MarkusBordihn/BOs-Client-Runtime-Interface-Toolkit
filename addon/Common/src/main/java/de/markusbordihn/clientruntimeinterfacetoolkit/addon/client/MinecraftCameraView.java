@@ -76,6 +76,12 @@ public final class MinecraftCameraView implements CameraView {
     return this.placement.get();
   }
 
+  // Minecraft 1.21.11 dropped GameRenderer.setRenderHand, so each loader cancels the hand
+  // rendering while this returns true.
+  public boolean hidesHand() {
+    return this.swapped;
+  }
+
   @Override
   public void renderFrameStarting(float partialTick) {
     CameraPlacement current = this.placement.get();
@@ -97,7 +103,7 @@ public final class MinecraftCameraView implements CameraView {
     }
 
     Marker marker = this.viewpointIn(level);
-    marker.moveTo(
+    marker.snapTo(
         current.eyeX(),
         current.eyeY() - player.getEyeHeight(),
         current.eyeZ(),
@@ -106,9 +112,8 @@ public final class MinecraftCameraView implements CameraView {
 
     this.replacedCameraType = minecraft.options.getCameraType();
     minecraft.options.setCameraType(CameraType.FIRST_PERSON);
-    minecraft.gameRenderer.setRenderHand(false);
-    this.replacedCameraEntity = minecraft.cameraEntity;
-    minecraft.cameraEntity = marker;
+    this.replacedCameraEntity = minecraft.getCameraEntity();
+    minecraft.setCameraEntity(marker);
     this.framePartialTick = partialTick;
     this.swapped = true;
   }
@@ -120,9 +125,8 @@ public final class MinecraftCameraView implements CameraView {
     }
 
     Minecraft minecraft = Minecraft.getInstance();
-    minecraft.cameraEntity = this.replacedCameraEntity;
+    minecraft.setCameraEntity(this.replacedCameraEntity);
     minecraft.options.setCameraType(this.replacedCameraType);
-    minecraft.gameRenderer.setRenderHand(true);
     minecraft.gameRenderer.pick(this.framePartialTick);
     this.replacedCameraEntity = null;
     this.replacedCameraType = null;

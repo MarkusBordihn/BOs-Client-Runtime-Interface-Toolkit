@@ -151,7 +151,7 @@ public final class ClientScenarioRunner {
       player.connection.sendCommand(ClientScenarios.hotbarCommand(slot));
     }
 
-    player.getInventory().selected = scenario.selectedSlot();
+    player.getInventory().setSelectedSlot(scenario.selectedSlot());
     player.connection.send(new ServerboundSetCarriedItemPacket(scenario.selectedSlot()));
 
     enter(scenario.observableChanges() ? Stage.CHANGING : Stage.IDLE);

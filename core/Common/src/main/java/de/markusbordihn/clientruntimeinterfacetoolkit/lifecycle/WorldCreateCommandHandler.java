@@ -76,7 +76,8 @@ public final class WorldCreateCommandHandler implements CommandHandler {
   private final ClientTaskExecutor clientTaskExecutor;
   private final WorldCreator worldCreator;
 
-  public WorldCreateCommandHandler(ClientTaskExecutor clientTaskExecutor, WorldCreator worldCreator) {
+  public WorldCreateCommandHandler(
+      ClientTaskExecutor clientTaskExecutor, WorldCreator worldCreator) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.worldCreator = worldCreator;
   }
@@ -145,11 +146,7 @@ public final class WorldCreateCommandHandler implements CommandHandler {
     }
 
     throw new InvalidParameterException(
-        "Parameter "
-            + PARAM_GAME_RULES
-            + " must map "
-            + name
-            + " to a boolean or a whole number.");
+        "Parameter " + PARAM_GAME_RULES + " must map " + name + " to a boolean or a whole number.");
   }
 
   private static ApiError failureOf(Throwable throwable) {

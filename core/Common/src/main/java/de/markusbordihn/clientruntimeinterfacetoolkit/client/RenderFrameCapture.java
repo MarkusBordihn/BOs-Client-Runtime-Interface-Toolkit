@@ -19,20 +19,28 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuFence;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 
 public final class RenderFrameCapture {
+
+  private static final long GPU_COPY_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(5);
 
   private RenderFrameCapture() {}
 
   public static CapturedFrame capture() {
     Minecraft minecraft = Minecraft.getInstance();
     RenderTarget renderTarget = minecraft.getMainRenderTarget();
-    NativeImage image = Screenshot.takeScreenshot(renderTarget);
+    NativeImage image = readColorTexture(renderTarget);
     try {
       return new CapturedFrame(
           renderTarget.width,
@@ -42,6 +50,44 @@ public final class RenderFrameCapture {
           ScreenStateCapture.captureScreen(minecraft));
     } finally {
       image.close();
+    }
+  }
+
+  // Screenshot.takeScreenshot only answers through a callback on a later frame since 1.21.5, but
+  // the capture has to return the frame it was asked for, so it waits for the copy on a fence.
+  private static NativeImage readColorTexture(RenderTarget renderTarget) {
+    GpuTexture colorTexture = renderTarget.getColorTexture();
+    if (colorTexture == null) {
+      throw new IllegalStateException("The main render target has no color texture yet.");
+    }
+
+    int width = renderTarget.width;
+    int height = renderTarget.height;
+    int pixelSize = colorTexture.getFormat().pixelSize();
+    GpuDevice device = RenderSystem.getDevice();
+    CommandEncoder commandEncoder = device.createCommandEncoder();
+    try (GpuBuffer buffer =
+        device.createBuffer(
+            () -> "Frame capture buffer",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            (long) width * height * pixelSize)) {
+      commandEncoder.copyTextureToBuffer(colorTexture, buffer, 0L, () -> {}, 0);
+      try (GpuFence fence = commandEncoder.createFence()) {
+        if (!fence.awaitCompletion(GPU_COPY_TIMEOUT_NANOS)) {
+          throw new IllegalStateException("The GPU did not finish copying the frame in time.");
+        }
+      }
+
+      NativeImage image = new NativeImage(width, height, false);
+      try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(buffer, true, false)) {
+        for (int y = 0; y < height; y++) {
+          for (int x = 0; x < width; x++) {
+            int color = mappedView.data().getInt((x + y * width) * pixelSize);
+            image.setPixelABGR(x, height - y - 1, color | 0xFF000000);
+          }
+        }
+      }
+      return image;
     }
   }
 }

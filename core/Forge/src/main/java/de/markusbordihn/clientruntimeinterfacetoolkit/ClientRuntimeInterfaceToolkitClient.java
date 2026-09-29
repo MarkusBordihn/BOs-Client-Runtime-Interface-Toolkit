@@ -21,7 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEventHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.CoopClientEventHandler;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.bus.BusGroup;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -29,11 +29,11 @@ public class ClientRuntimeInterfaceToolkitClient {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
-  public ClientRuntimeInterfaceToolkitClient(IEventBus modEventBus) {
+  public ClientRuntimeInterfaceToolkitClient(BusGroup modBusGroup) {
     log.info("Initializing {} (Forge-Client) ...", Constants.MOD_NAME);
 
     log.debug("{} Client Event Handler ...", Constants.LOG_REGISTER_PREFIX);
-    ClientEventHandler.registerClientEvents(modEventBus);
+    ClientEventHandler.registerClientEvents(modBusGroup);
 
     log.debug("{} Cooperation Client Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopClientEventHandler.registerClientEvents();

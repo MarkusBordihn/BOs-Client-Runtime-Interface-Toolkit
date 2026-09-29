@@ -37,7 +37,8 @@ public final class InventoryCapture {
   private InventorySnapshot captured;
 
   public InventorySnapshot capture(Inventory inventory, ItemStack carried) {
-    boolean changed = this.captured == null || this.captured.selectedSlot() != inventory.selected;
+    boolean changed =
+        this.captured == null || this.captured.selectedSlot() != inventory.getSelectedSlot();
     for (int slot = 0; slot < InventorySnapshot.SLOT_COUNT; slot++) {
       changed |= this.refresh(slot, slot, inventory.getItem(slot));
     }
@@ -50,7 +51,8 @@ public final class InventoryCapture {
     List<ItemStackSnapshot> slots =
         List.of(Arrays.copyOf(this.capturedSnapshots, InventorySnapshot.SLOT_COUNT));
     this.captured =
-        new InventorySnapshot(inventory.selected, slots, this.capturedSnapshots[CURSOR_INDEX]);
+        new InventorySnapshot(
+            inventory.getSelectedSlot(), slots, this.capturedSnapshots[CURSOR_INDEX]);
     return this.captured;
   }
 

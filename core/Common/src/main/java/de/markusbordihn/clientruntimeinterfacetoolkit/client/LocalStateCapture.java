@@ -142,7 +142,7 @@ public final class LocalStateCapture {
             player.onGround(),
             player.getAbilities().flying,
             pose(player.getPose())),
-        level.dimension().location().toString(),
+        level.dimension().identifier().toString(),
         gameMode(gameMode));
   }
 
@@ -187,7 +187,7 @@ public final class LocalStateCapture {
       return null;
     }
 
-    Collection<Property> textures = playerInfo.getProfile().getProperties().get(TEXTURES_PROPERTY);
+    Collection<Property> textures = playerInfo.getProfile().properties().get(TEXTURES_PROPERTY);
     if (textures.isEmpty()) {
       return null;
     }

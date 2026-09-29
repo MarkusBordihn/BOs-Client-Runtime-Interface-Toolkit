@@ -30,9 +30,9 @@
   ],
   "accessWidener": "clientruntimeinterfacetoolkit.accesswidener",
   "depends": {
-    "fabricloader": ">=0.15",
+    "fabricloader": ">=0.18",
     "fabric": "*",
-    "minecraft": "1.21.1",
+    "minecraft": "1.21.11",
     "java": ">=21"
   }
 }

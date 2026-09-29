@@ -21,10 +21,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.network.CustomPayloadEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -35,8 +34,8 @@ import net.minecraftforge.network.SimpleChannel;
 
 public final class CoopEventHandler {
 
-  private static final ResourceLocation CHANNEL_NAME =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
+  private static final Identifier CHANNEL_NAME =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
 
   // Forge rejects a peer without a non-optional channel, so a vanilla server could not be joined.
   private static final SimpleChannel CHANNEL =
@@ -55,9 +54,9 @@ public final class CoopEventHandler {
         .consumerMainThread(CoopEventHandler::handle)
         .add();
 
-    MinecraftForge.EVENT_BUS.addListener(CoopEventHandler::onServerStarted);
-    MinecraftForge.EVENT_BUS.addListener(CoopEventHandler::onServerStopping);
-    MinecraftForge.EVENT_BUS.addListener(CoopEventHandler::onPlayerLoggedOut);
+    ServerStartedEvent.BUS.addListener(CoopEventHandler::onServerStarted);
+    ServerStoppingEvent.BUS.addListener(CoopEventHandler::onServerStopping);
+    PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(CoopEventHandler::onPlayerLoggedOut);
   }
 
   public static void sendToServer(byte[] payload) {
@@ -71,8 +70,7 @@ public final class CoopEventHandler {
       return;
     }
 
-    CoopServerEvents.receive(
-        sender.getUUID(), sender.getGameProfile().getName(), message.payload());
+    CoopServerEvents.receive(sender.getUUID(), sender.getGameProfile().name(), message.payload());
   }
 
   private static void onServerStarted(ServerStartedEvent event) {

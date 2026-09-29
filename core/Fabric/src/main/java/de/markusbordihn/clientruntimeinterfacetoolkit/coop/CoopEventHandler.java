@@ -42,7 +42,7 @@ public final class CoopEventHandler {
   private static void receive(CoopPayload message, ServerPlayNetworking.Context context) {
     ServerPlayer player = context.player();
     CoopServerEvents.receive(
-        player.getUUID(), player.getGameProfile().getName(), message.payload());
+        player.getUUID(), player.getGameProfile().name(), message.payload());
   }
 
   private static CoopServerChannel channelOf(MinecraftServer server) {

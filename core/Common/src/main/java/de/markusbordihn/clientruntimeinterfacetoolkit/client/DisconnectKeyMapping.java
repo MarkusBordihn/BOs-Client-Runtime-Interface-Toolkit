@@ -20,21 +20,26 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import java.util.Optional;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public final class DisconnectKeyMapping {
+
+  public static final KeyMapping.Category CATEGORY =
+      new KeyMapping.Category(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "general"));
 
   public static final KeyMapping KEY_MAPPING =
       new KeyMapping(
           "key." + Constants.MOD_ID + ".disconnect",
           InputConstants.Type.KEYSYM,
           GLFW.GLFW_KEY_PAUSE,
-          "key.categories." + Constants.MOD_ID);
+          CATEGORY);
 
   private static boolean wasPhysicallyDown;
 
@@ -60,10 +65,10 @@ public final class DisconnectKeyMapping {
       return false;
     }
 
-    long window = Minecraft.getInstance().getWindow().getWindow();
+    Window window = Minecraft.getInstance().getWindow();
     InputConstants.Key key = InputConstants.getKey(KEY_MAPPING.saveString());
     if (key.getType() == InputConstants.Type.MOUSE) {
-      return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
+      return GLFW.glfwGetMouseButton(window.handle(), key.getValue()) == GLFW.GLFW_PRESS;
     }
 
     return key.getType() == InputConstants.Type.KEYSYM

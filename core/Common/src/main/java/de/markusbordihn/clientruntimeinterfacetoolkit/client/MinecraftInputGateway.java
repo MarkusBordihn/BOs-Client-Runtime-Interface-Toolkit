@@ -33,18 +33,31 @@ import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.ScrollWheelHandler;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractCommandBlockEditScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.client.gui.screens.inventory.BookEditScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Util;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 
 public final class MinecraftInputGateway implements InputGateway {
 
   private static final String KEY_BINDING_NAME_PREFIX = "key.";
+  private static final long DOUBLE_CLICK_MILLIS = 250L;
+
+  // Since 1.21.9 the caller detects a double click, no longer the widget; mirrors MouseHandler.
+  private static Screen lastClickScreen;
+  private static int lastClickButton;
+  private static long lastClickTime;
 
   private static boolean isPublicTextScreen(Screen screen) {
     return screen instanceof ChatScreen
@@ -59,17 +72,18 @@ public final class MinecraftInputGateway implements InputGateway {
 
   private static boolean deliverToScreen(Screen screen, InputDelivery delivery) {
     if (delivery instanceof InputDelivery.ScreenKey screenKey) {
+      KeyEvent keyEvent =
+          new KeyEvent(screenKey.keyCode(), screenKey.scanCode(), screenKey.glfwModifiers());
       if (screenKey.pressed()) {
-        screen.keyPressed(screenKey.keyCode(), screenKey.scanCode(), screenKey.glfwModifiers());
+        screen.keyPressed(keyEvent);
       } else {
-        screen.keyReleased(screenKey.keyCode(), screenKey.scanCode(), screenKey.glfwModifiers());
+        screen.keyReleased(keyEvent);
       }
       return true;
     }
     if (delivery instanceof InputDelivery.ScreenCharacter screenCharacter) {
-      for (char character : Character.toChars(screenCharacter.codePoint())) {
-        screen.charTyped(character, screenCharacter.glfwModifiers());
-      }
+      screen.charTyped(
+          new CharacterEvent(screenCharacter.codePoint(), screenCharacter.glfwModifiers()));
       return true;
     }
     if (delivery instanceof InputDelivery.ScreenMouseMove screenMouseMove) {
@@ -77,12 +91,15 @@ public final class MinecraftInputGateway implements InputGateway {
       return true;
     }
     if (delivery instanceof InputDelivery.ScreenMouseButton screenMouseButton) {
+      MouseButtonEvent mouseButtonEvent =
+          new MouseButtonEvent(
+              screenMouseButton.guiX(),
+              screenMouseButton.guiY(),
+              new MouseButtonInfo(screenMouseButton.button(), 0));
       if (screenMouseButton.pressed()) {
-        screen.mouseClicked(
-            screenMouseButton.guiX(), screenMouseButton.guiY(), screenMouseButton.button());
+        clickScreen(screen, mouseButtonEvent);
       } else {
-        screen.mouseReleased(
-            screenMouseButton.guiX(), screenMouseButton.guiY(), screenMouseButton.button());
+        screen.mouseReleased(mouseButtonEvent);
       }
       return true;
     }
@@ -93,6 +110,19 @@ public final class MinecraftInputGateway implements InputGateway {
     }
 
     return false;
+  }
+
+  private static void clickScreen(Screen screen, MouseButtonEvent mouseButtonEvent) {
+    long now = Util.getMillis();
+    boolean doubleClick =
+        lastClickScreen == screen
+            && lastClickButton == mouseButtonEvent.button()
+            && now - lastClickTime < DOUBLE_CLICK_MILLIS;
+    if (screen.mouseClicked(mouseButtonEvent, doubleClick)) {
+      lastClickScreen = screen;
+      lastClickButton = mouseButtonEvent.button();
+      lastClickTime = now;
+    }
   }
 
   private static void deliverToContainer(
@@ -121,11 +151,14 @@ public final class MinecraftInputGateway implements InputGateway {
       return;
     }
     if (delivery instanceof InputDelivery.SwapHotbarPaint swapHotbarPaint) {
-      player.getInventory().swapPaint(swapHotbarPaint.delta());
+      Inventory inventory = player.getInventory();
+      inventory.setSelectedSlot(
+          ScrollWheelHandler.getNextScrollWheelSelection(
+              swapHotbarPaint.delta(), inventory.getSelectedSlot(), Inventory.getSelectionSize()));
       return;
     }
     if (delivery instanceof InputDelivery.SelectHotbarSlot selectHotbarSlot) {
-      player.getInventory().selected = selectHotbarSlot.slot();
+      player.getInventory().setSelectedSlot(selectHotbarSlot.slot());
     }
   }
 

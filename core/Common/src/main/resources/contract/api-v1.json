@@ -1239,7 +1239,7 @@
         },
         {
           "name": "gameRules", "type": "object", "optional": true,
-          "notes": "Maps a game rule id such as doDaylightCycle to a boolean or a whole number, at most 64 rules. An unknown rule is rejected."
+          "notes": "Maps a game rule id such as advance_time to a boolean or a whole number, at most 64 rules. An unknown rule is rejected."
         }
       ],
       "result": [

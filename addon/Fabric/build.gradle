@@ -1,12 +1,14 @@
 plugins {
-  id 'fabric-loom' version "${fabric_loom}"
+  id 'net.fabricmc.fabric-loom-remap' version "${fabric_loom}"
   id 'maven-publish'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
 }
 
-archivesBaseName = "${mod_id}-fabric-${minecraft_version}"
+base {
+  archivesName = "${mod_id}-fabric-${minecraft_version}"
+}
 
 dependencies {
   minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -20,9 +22,6 @@ dependencies {
 
   // Include Common code
   implementation project(":Common")
-
-  compileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
-  testCompileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 }
 
 loom {
@@ -67,6 +66,14 @@ tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
 
+tasks.withType(Test).configureEach {
+  failOnNoDiscoveredTests = false
+}
+
+tasks.named('build') {
+  dependsOn 'remapJar'
+}
+
 ext.clientManualRunDirectory = file('run')
 ext.clientSmokeTestRunTask = 'runClientTest'
 ext.clientSmokeTestRunDirectory = file('run/clienttest')
@@ -77,7 +84,7 @@ publishing {
   publications {
     mavenJava(MavenPublication) {
       groupId project.group
-      artifactId project.archivesBaseName
+      artifactId base.archivesName.get()
       version project.version
       from components.java
 

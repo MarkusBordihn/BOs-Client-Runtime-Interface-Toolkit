@@ -292,7 +292,10 @@ public final class ConditionEvaluator {
     StringBuilder description =
         new StringBuilder(describeLayoutIssues(LayoutInspection.inspect(layoutClean, gui)));
     if (gui.truncated()) {
-      description.append("\nonly the first ").append(gui.widgets().size()).append(" widgets checked");
+      description
+          .append("\nonly the first ")
+          .append(gui.widgets().size())
+          .append(" widgets checked");
     }
     List<String> unmatchedIgnoredWidgetIds =
         LayoutInspection.unmatchedIgnoredWidgetIds(layoutClean, gui);
@@ -357,7 +360,8 @@ public final class ConditionEvaluator {
       return widget.role().wireName();
     }
 
-    return className.substring(Math.max(className.lastIndexOf('.'), className.lastIndexOf('$')) + 1);
+    return className.substring(
+        Math.max(className.lastIndexOf('.'), className.lastIndexOf('$')) + 1);
   }
 
   private static String describeEvents(Set<EventName> events) {

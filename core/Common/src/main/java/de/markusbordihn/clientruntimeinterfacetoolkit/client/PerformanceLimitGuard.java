@@ -22,7 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.PerformanceLimit;
 import net.minecraft.client.CloudStatus;
-import net.minecraft.client.GraphicsStatus;
+import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
@@ -40,7 +40,9 @@ public final class PerformanceLimitGuard {
   private static Integer frameRatePreference;
   private static Integer renderDistancePreference;
   private static Integer simulationDistancePreference;
-  private static GraphicsStatus graphicsModePreference;
+  private static GraphicsPreset graphicsPresetPreference;
+  private static Boolean improvedTransparencyPreference;
+  private static Boolean cutoutLeavesPreference;
   private static CloudStatus cloudStatusPreference;
   private static Boolean entityShadowsPreference;
 
@@ -69,20 +71,27 @@ public final class PerformanceLimitGuard {
     restorePreference(options.framerateLimit(), frameRatePreference);
     restorePreference(options.renderDistance(), renderDistancePreference);
     restorePreference(options.simulationDistance(), simulationDistancePreference);
-    restorePreference(options.graphicsMode(), graphicsModePreference);
+    restorePreference(options.improvedTransparency(), improvedTransparencyPreference);
+    restorePreference(options.cutoutLeaves(), cutoutLeavesPreference);
     restorePreference(options.cloudStatus(), cloudStatusPreference);
     restorePreference(options.entityShadows(), entityShadowsPreference);
+    // Changing any option a preset covers switches the preset to CUSTOM since 1.21.11.
+    if (graphicsPresetPreference != GraphicsPreset.CUSTOM) {
+      restorePreference(options.graphicsPreset(), graphicsPresetPreference);
+    }
     options.save();
     log.info(
         "Restored frame rate {}, render distance {}, simulation distance {} and graphics {}.",
         options.framerateLimit().get(),
         options.renderDistance().get(),
         options.simulationDistance().get(),
-        options.graphicsMode().get());
+        options.graphicsPreset().get());
     frameRatePreference = null;
     renderDistancePreference = null;
     simulationDistancePreference = null;
-    graphicsModePreference = null;
+    graphicsPresetPreference = null;
+    improvedTransparencyPreference = null;
+    cutoutLeavesPreference = null;
     cloudStatusPreference = null;
     entityShadowsPreference = null;
   }
@@ -94,6 +103,7 @@ public final class PerformanceLimitGuard {
 
     limiting = true;
     Options options = Minecraft.getInstance().options;
+    graphicsPresetPreference = options.graphicsPreset().get();
     if (performanceLimit.limitsFrameRate()) {
       frameRatePreference = lower(options.framerateLimit(), performanceLimit.frameRateLimit());
     }
@@ -106,7 +116,8 @@ public final class PerformanceLimitGuard {
               Math.max(MINIMUM_SIMULATION_DISTANCE, renderDistanceLimit));
     }
     if (performanceLimit.reducedGraphics()) {
-      graphicsModePreference = replace(options.graphicsMode(), GraphicsStatus.FAST);
+      improvedTransparencyPreference = replace(options.improvedTransparency(), false);
+      cutoutLeavesPreference = replace(options.cutoutLeaves(), false);
       cloudStatusPreference = replace(options.cloudStatus(), CloudStatus.OFF);
       entityShadowsPreference = replace(options.entityShadows(), false);
     }
@@ -117,7 +128,7 @@ public final class PerformanceLimitGuard {
           options.framerateLimit().get(),
           options.renderDistance().get(),
           options.simulationDistance().get(),
-          options.graphicsMode().get());
+          options.graphicsPreset().get());
     }
   }
 
@@ -149,7 +160,8 @@ public final class PerformanceLimitGuard {
     return frameRatePreference != null
         || renderDistancePreference != null
         || simulationDistancePreference != null
-        || graphicsModePreference != null
+        || improvedTransparencyPreference != null
+        || cutoutLeavesPreference != null
         || cloudStatusPreference != null
         || entityShadowsPreference != null;
   }

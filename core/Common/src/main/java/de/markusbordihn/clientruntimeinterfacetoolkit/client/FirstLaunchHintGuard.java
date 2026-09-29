@@ -57,11 +57,9 @@ public final class FirstLaunchHintGuard {
     }
     if (!options.joinedFirstServer
         || !options.skipMultiplayerWarning
-        || !options.hideBundleTutorial
         || options.realmsNotifications().get()) {
       options.joinedFirstServer = true;
       options.skipMultiplayerWarning = true;
-      options.hideBundleTutorial = true;
       options.realmsNotifications().set(false);
       changed = true;
     }

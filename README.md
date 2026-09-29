@@ -28,7 +28,7 @@ toolkit and writes ordinary JUnit 5 tests - no external runner, no scenario form
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '1.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.21.11', version: '1.0.0'
 ```
 
 ```java
@@ -62,19 +62,19 @@ class. It reads the run task from system properties, so the test task names it o
 // Fabric Loom
 dependencies {
   modImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-      name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '1.0.0'
+      name: 'client_runtime_interface_toolkit-fabric-1.21.11', version: '1.0.0'
 }
 
-// ForgeGradle
-dependencies {
-  implementation fg.deobf('de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-forge-1.21.1:1.0.0')
-}
-
-// NeoGradle
+// ForgeGradle 7
 dependencies {
   implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-neoforge-1.21.1:1.0.0'
+      + 'client_runtime_interface_toolkit-forge-1.21.11:1.0.0'
+}
+
+// ModDevGradle
+dependencies {
+  implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:'
+      + 'client_runtime_interface_toolkit-neoforge-1.21.11:1.0.0'
 }
 
 test {
@@ -123,9 +123,10 @@ writes the size into `config/fml.toml`, because the early loading window ignores
 ### Naming a run and keeping its screenshots
 
 ```java
+
 @RegisterExtension
 static final GameClientExtension CLIENT =
-    GameClientExtension.shared(builder -> builder.withSuiteName("Easy NPC config-ui"));
+  GameClientExtension.shared(builder -> builder.withSuiteName("Easy NPC config-ui"));
 
 @Test
 void skinTabShowsThePreview() {

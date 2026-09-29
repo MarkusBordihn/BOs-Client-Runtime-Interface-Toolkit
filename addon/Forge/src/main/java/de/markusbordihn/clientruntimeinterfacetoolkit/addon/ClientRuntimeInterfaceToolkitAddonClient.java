@@ -21,10 +21,18 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.MinecraftCameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
+import net.minecraftforge.client.event.RenderHandEvent;
 
 public class ClientRuntimeInterfaceToolkitAddonClient {
 
+  private final MinecraftCameraView cameraView = new MinecraftCameraView();
+
   public ClientRuntimeInterfaceToolkitAddonClient() {
-    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(new MinecraftCameraView()));
+    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(this.cameraView));
+    RenderHandEvent.BUS.addListener(this::onRenderHand);
+  }
+
+  private boolean onRenderHand(RenderHandEvent event) {
+    return this.cameraView.hidesHand();
   }
 }

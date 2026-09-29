@@ -29,7 +29,6 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.DirectionalPayloadHandler;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public final class CoopEventHandler {
@@ -44,10 +43,6 @@ public final class CoopEventHandler {
     NeoForge.EVENT_BUS.addListener(CoopEventHandler::onPlayerLoggedOut);
   }
 
-  public static void sendToServer(byte[] payload) {
-    PacketDistributor.sendToServer(new CoopPayloadMessage(payload));
-  }
-
   private static void onRegisterPayloadHandlers(RegisterPayloadHandlersEvent event) {
     event
         .registrar(CoopProtocol.NETWORK_VERSION)
@@ -55,8 +50,8 @@ public final class CoopEventHandler {
         .playBidirectional(
             CoopPayloadMessage.TYPE,
             CoopPayloadMessage.STREAM_CODEC,
-            new DirectionalPayloadHandler<>(
-                CoopEventHandler::handleOnClient, CoopEventHandler::handleOnServer));
+            CoopEventHandler::handleOnServer,
+            CoopEventHandler::handleOnClient);
   }
 
   private static void handleOnClient(CoopPayloadMessage message, IPayloadContext context) {
@@ -69,7 +64,7 @@ public final class CoopEventHandler {
     }
 
     CoopServerEvents.receive(
-        sender.getUUID(), sender.getGameProfile().getName(), message.payload());
+        sender.getUUID(), sender.getGameProfile().name(), message.payload());
   }
 
   private static void onServerStarted(ServerStartedEvent event) {

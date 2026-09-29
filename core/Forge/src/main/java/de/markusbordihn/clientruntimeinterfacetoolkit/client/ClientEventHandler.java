@@ -20,59 +20,56 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 public final class ClientEventHandler {
 
   private ClientEventHandler() {}
 
-  public static void registerClientEvents(IEventBus modEventBus) {
-    modEventBus.addListener(ClientEventHandler::onClientSetup);
-    modEventBus.addListener(ClientEventHandler::onAddGuiOverlayLayers);
-    modEventBus.addListener(ClientEventHandler::onRegisterKeyMappings);
-    MinecraftForge.EVENT_BUS.register(ClientEventHandler.class);
+  public static void registerClientEvents(BusGroup modBusGroup) {
+    FMLClientSetupEvent.getBus(modBusGroup).addListener(ClientEventHandler::onClientSetup);
+    AddGuiOverlayLayersEvent.BUS.addListener(ClientEventHandler::onAddGuiOverlayLayers);
+    RegisterKeyMappingsEvent.BUS.addListener(ClientEventHandler::onRegisterKeyMappings);
+    ScreenEvent.Init.Post.BUS.addListener(ClientEventHandler::onScreenInit);
+    ScreenEvent.Render.Post.BUS.addListener(ClientEventHandler::onScreenRender);
+    TickEvent.ClientTickEvent.Post.BUS.addListener(event -> ClientEvents.handleClientTickEvent());
+    TickEvent.RenderTickEvent.Pre.BUS.addListener(ClientEventHandler::onRenderFrameStart);
+    TickEvent.RenderTickEvent.Post.BUS.addListener(
+        event -> ClientEvents.handleRenderFrameEndEvent());
+    ViewportEvent.RenderFog.BUS.addListener(ClientEventHandler::onRenderFog);
+    GameShuttingDownEvent.BUS.addListener(
+        event -> ClientEvents.handleClientStoppingEvent(Minecraft.getInstance()));
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
     event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
   }
 
+  // Forge 61 has no key category registration of its own, and an unregistered category sorts
+  // before every vanilla category in the controls screen.
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
-    event.register(ClientEvents.disconnectKeyMapping());
+    KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
+    KeyMapping.Category.register(keyMapping.getCategory().id());
+    event.register(keyMapping);
   }
 
-  @SubscribeEvent
-  public static void onScreenInit(ScreenEvent.Init.Post event) {
+  private static void onScreenInit(ScreenEvent.Init.Post event) {
     ClientEvents.pauseScreenDisconnectButton(event.getScreen()).ifPresent(event::addListener);
   }
 
-  @SubscribeEvent
-  public static void onClientTick(TickEvent.ClientTickEvent event) {
-    if (event.phase == TickEvent.Phase.END) {
-      ClientEvents.handleClientTickEvent();
-    }
-  }
-
-  @SubscribeEvent
-  public static void onRenderTick(TickEvent.RenderTickEvent event) {
-    if (event.phase == TickEvent.Phase.START) {
-      ClientEvents.handleRenderFrameStartEvent(event.getTimer().getGameTimeDeltaPartialTick(true));
-    } else {
-      ClientEvents.handleRenderFrameEndEvent();
-    }
+  private static void onRenderFrameStart(TickEvent.RenderTickEvent.Pre event) {
+    ClientEvents.handleRenderFrameStartEvent(event.timer().getGameTimeDeltaPartialTick(true));
   }
 
   // Forge 52 dropped RenderGuiEvent; a layer appended to ForgeLayeredDraw draws last instead. Both
@@ -82,29 +79,15 @@ public final class ClientEventHandler {
         .getLayeredDraw()
         .addConditionTo(ForgeLayeredDraw.SLEEP_OVERLAY, () -> !ClientEvents.shouldSkipHudRender())
         .add(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
             (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
   }
 
-  @SubscribeEvent
-  public static void onScreenRender(ScreenEvent.Render.Post event) {
+  private static void onScreenRender(ScreenEvent.Render.Post event) {
     ClientEvents.handleRenderScreenEvent(event.getGuiGraphics());
   }
 
-  @SubscribeEvent
-  public static void onRenderFog(ViewportEvent.RenderFog event) {
-    FogOverride fogOverride = ClientEvents.fogOverride();
-    if (!fogOverride.suppressed()) {
-      return;
-    }
-
-    event.setNearPlaneDistance(fogOverride.nearPlaneDistance());
-    event.setFarPlaneDistance(fogOverride.farPlaneDistance());
-    event.setCanceled(true);
-  }
-
-  @SubscribeEvent
-  public static void onGameShuttingDown(GameShuttingDownEvent event) {
-    ClientEvents.handleClientStoppingEvent(Minecraft.getInstance());
+  private static void onRenderFog(ViewportEvent.RenderFog event) {
+    ClientEvents.handleRenderFogEvent(event.getData());
   }
 }

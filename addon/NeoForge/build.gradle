@@ -1,6 +1,6 @@
 plugins {
   id 'maven-publish'
-  id 'net.neoforged.gradle.userdev' version '7.0.145'
+  id 'net.neoforged.moddev' version '2.0.126'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
@@ -10,53 +10,56 @@ base {
   archivesName = "${mod_id}-neoforge-${minecraft_version}"
 }
 
-runs {
-  configureEach {
-    systemProperty 'forge.logging.console.level', 'debug'
-    systemProperty 'clientruntime.testScenario',
-        (project.findProperty('clientruntime.testScenario') ?: '').toString()
-    modSource project.sourceSets.main
+neoForge {
+  version = project.neoforge_version
+
+  runs {
+    configureEach {
+      systemProperty 'clientruntime.testScenario',
+          (project.findProperty('clientruntime.testScenario') ?: '').toString()
+      logLevel = org.slf4j.event.Level.DEBUG
+    }
+
+    client {
+      client()
+      gameDirectory = project.file('run/client')
+    }
+
+    // The client tests rewrite their run directory, so it is never the one of a manual client.
+    clientTest {
+      client()
+      gameDirectory = project.file('run/clienttest')
+    }
+
+    server {
+      server()
+      gameDirectory = project.file('run/server')
+      programArgument '--nogui'
+    }
   }
 
-  client {
-    workingDirectory project.file('run/client')
-  }
-
-  // The client tests rewrite their run directory, so it is never the one of a manual client.
-  clientTest {
-    configure('client')
-    workingDirectory project.file('run/clienttest')
-  }
-
-  server {
-    workingDirectory project.file('run/server')
-    programArgument '--nogui'
+  mods {
+    "${project.mod_id}" {
+      sourceSet sourceSets.main
+    }
   }
 }
 
 dependencies {
-  implementation "net.neoforged:neoforge:${project.neoforge_version}"
-
   implementation("${core_group}:${core_mod_id}-neoforge-${minecraft_version}:${core_version}") {
     changing = true
   }
 
   // Include Common code
   compileOnly project(":Common")
-
-  // Compile only: the core jar embeds it, and a second copy fails the module resolution.
-  compileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
-  testCompileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
 }
 
-// NeoGradle boots the game for the test task even without test sources, and the game refuses to
-// start without the core mod this add-on requires.
-tasks.named('test') {
-  onlyIf { !sourceSets.test.allSource.isEmpty() }
+tasks.withType(Test).configureEach {
+  failOnNoDiscoveredTests = false
 }
 
-// NeoGradle compiles the game itself, and the Common sources must not join that compilation.
-Spec<Task> notNeoTask = { Task task -> !task.name.startsWith("neo") } as Spec<Task>
+// ModDevGradle compiles the game itself, and the Common sources must not join that compilation.
+Spec<Task> notNeoTask = { Task task -> !task.name.startsWith("neo") && !task.name.contains("Test") } as Spec<Task>
 
 tasks.withType(JavaCompile).matching(notNeoTask).configureEach {
   source(project(":Common").sourceSets.main.allSource)

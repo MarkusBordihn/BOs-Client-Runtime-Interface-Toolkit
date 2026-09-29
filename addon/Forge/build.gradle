@@ -1,69 +1,119 @@
 plugins {
   id 'maven-publish'
-  id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+  id 'net.minecraftforge.gradle' version '7.0.0-beta.46'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
 }
 
-archivesBaseName = "${mod_id}-forge-${minecraft_version}"
+apply plugin: 'net.minecraftforge.gradle'
+
+base {
+  archivesName = "${mod_id}-forge-${minecraft_version}"
+}
+
+// JetBrains Runtime only; Temurin on CI refuses to start with it. The run tasks use the toolchain
+// launcher, so its vendor decides, not the JVM running this build.
+def jetBrainsRuntime = javaToolchains.launcherFor(java.toolchain)
+    .map { launcher -> launcher.metadata.vendor.contains('JetBrains') }
+    .getOrElse(false)
+
+// ForgeGradle 7 only inherits launch settings from the Forge metadata for runs named like one of
+// its own, so a custom client run has to repeat the ones of the "client" entry.
+def configureAsClient = { run ->
+  run.mainClass = 'net.minecraftforge.bootstrap.ForgeBootstrap'
+  run.args '--launchTarget', 'forge_userdev_client', '--version', 'MOD_DEV', '--assetIndex',
+      '{asset_index}', '--assetsDir', '{assets_root}', '--gameDir', '.'
+  run.jvmArgs '-Djava.net.preferIPv6Addresses=system'
+  run.environment(['MCP_MAPPINGS': '{mcp_mappings}'])
+}
 
 minecraft {
   mappings channel: 'official', version: "${project.minecraft_version}"
 
-  reobf = false
-
   // Run configurations
   runs {
-    client {
-      workingDirectory project.file('run/client')
-      property 'forge.logging.console.level', 'debug'
-      property 'clientruntime.testScenario',
-          (project.findProperty('clientruntime.testScenario') ?: '').toString()
+    configureEach {
+      systemProperty 'forge.logging.console.level', 'debug'
+      systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+    }
 
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
+    client {
+      if (jetBrainsRuntime) {
+        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
       }
+      workingDir = project.file('run/client')
+      systemProperty 'clientruntime.testScenario',
+          (project.findProperty('clientruntime.testScenario') ?: '').toString()
     }
 
     // The client tests rewrite their run directory, so it is never the one of a manual client.
     clientTest {
-      parent minecraft.runs.client
-      workingDirectory project.file('run/clienttest')
+      configureAsClient(it)
+      if (jetBrainsRuntime) {
+        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
+      }
+      workingDir = project.file('run/clienttest')
+      systemProperty 'clientruntime.testScenario',
+          (project.findProperty('clientruntime.testScenario') ?: '').toString()
     }
 
     server {
-      workingDirectory project.file('run/server')
-      property 'forge.logging.console.level', 'debug'
-
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
+      if (jetBrainsRuntime) {
+        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
       }
+      workingDir = project.file('run/server')
+    }
+  }
+}
+
+repositories {
+  maven minecraft.mavenizer
+  maven fg.forgeMaven
+  maven fg.minecraftLibsMaven
+  maven {
+    name = 'Forge'
+    url = 'https://maven.minecraftforge.net'
+  }
+  maven {
+    name = 'Minecraft libraries'
+    url = 'https://libraries.minecraft.net'
+  }
+  exclusiveContent {
+    forRepository {
+      maven {
+        name = 'Sponge'
+        url = 'https://repo.spongepowered.org/repository/maven-public'
+      }
+    }
+    filter {
+      includeGroupAndSubgroups('org.spongepowered')
     }
   }
 }
 
 dependencies {
-  minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
+  implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
 
-  implementation(fg.deobf("${core_group}:${core_mod_id}-forge-${minecraft_version}:${core_version}")) {
+  annotationProcessor 'net.minecraftforge:eventbus-validator:7.0-beta.12'
+
+  implementation("${core_group}:${core_mod_id}-forge-${minecraft_version}:${core_version}") {
     changing = true
   }
 
   // Include Common code
   compileOnly project(":Common")
 
-  // Compile only: the core jar embeds it, and a second copy fails Forge's module resolution.
-  compileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
-  testCompileOnly("io.netty:netty-codec-http:${netty_version}") { transitive = false }
+  // Mojang ships jopt-simple 5.0.4, some transitive dependencies ask for 6.0 and break the run.
+  implementation('net.sf.jopt-simple:jopt-simple:5.0.4') { version { strictly '5.0.4' } }
 }
 
 tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
+}
+
+tasks.withType(Test).configureEach {
+  failOnNoDiscoveredTests = false
 }
 
 processResources {
@@ -94,7 +144,7 @@ publishing {
   publications {
     mavenJava(MavenPublication) {
       groupId project.group
-      artifactId project.archivesBaseName
+      artifactId base.archivesName.get()
       version project.version
       artifact jar
     }

@@ -19,7 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -48,7 +48,9 @@ public final class ClientEventHandler {
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
-    event.register(ClientEvents.disconnectKeyMapping());
+    KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
+    event.registerCategory(keyMapping.getCategory());
+    event.register(keyMapping);
   }
 
   @SubscribeEvent
@@ -91,14 +93,7 @@ public final class ClientEventHandler {
 
   @SubscribeEvent
   public static void onRenderFog(ViewportEvent.RenderFog event) {
-    FogOverride fogOverride = ClientEvents.fogOverride();
-    if (!fogOverride.suppressed()) {
-      return;
-    }
-
-    event.setNearPlaneDistance(fogOverride.nearPlaneDistance());
-    event.setFarPlaneDistance(fogOverride.farPlaneDistance());
-    event.setCanceled(true);
+    ClientEvents.handleRenderFogEvent(event.getFogData());
   }
 
   @SubscribeEvent

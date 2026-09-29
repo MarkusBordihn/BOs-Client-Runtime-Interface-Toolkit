@@ -20,13 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.multiplayer.ClientLevel;
 
 public final class MinecraftWorldLeaver {
-
-  private static final Component SAVING_LEVEL = Component.translatable("menu.savingLevel");
 
   private MinecraftWorldLeaver() {}
 
@@ -37,11 +34,11 @@ public final class MinecraftWorldLeaver {
     }
 
     boolean localServer = minecraft.isLocalServer();
-    minecraft.level.disconnect();
+    minecraft.level.disconnect(ClientLevel.DEFAULT_QUIT_MESSAGE);
     if (localServer) {
-      minecraft.disconnect(new GenericMessageScreen(SAVING_LEVEL));
+      minecraft.disconnectWithSavingScreen();
     } else {
-      minecraft.disconnect();
+      minecraft.disconnectWithProgressScreen();
     }
     minecraft.setScreen(new TitleScreen());
     return true;
