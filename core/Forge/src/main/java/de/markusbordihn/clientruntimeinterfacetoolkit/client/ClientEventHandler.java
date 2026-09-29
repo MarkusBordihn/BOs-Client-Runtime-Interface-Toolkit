@@ -27,6 +27,7 @@ import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
@@ -74,13 +75,15 @@ public final class ClientEventHandler {
     }
   }
 
-  // Forge 52 dropped RenderGuiEvent; a layer appended to ForgeLayeredDraw draws last instead.
+  // Forge 52 dropped RenderGuiEvent; a layer appended to ForgeLayeredDraw draws last instead. Both
+  // vanilla stacks already follow hideGui, only the sleep overlay is drawn regardless.
   private static void onAddGuiOverlayLayers(AddGuiOverlayLayersEvent event) {
     event
         .getLayeredDraw()
+        .addConditionTo(ForgeLayeredDraw.SLEEP_OVERLAY, () -> !ClientEvents.shouldSkipHudRender())
         .add(
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
-            (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent(guiGraphics));
+            (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
   }
 
   @SubscribeEvent

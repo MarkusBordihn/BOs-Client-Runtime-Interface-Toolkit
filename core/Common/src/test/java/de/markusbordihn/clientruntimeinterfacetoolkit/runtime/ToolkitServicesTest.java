@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
@@ -201,6 +202,7 @@ class ToolkitServicesTest {
             ScreenStateCommandHandler.COMMAND,
             GuiStateCommandHandler.COMMAND,
             ScreenshotCommandHandler.COMMAND,
+            CompareCommandHandler.COMMAND,
             EventSubscribeCommandHandler.COMMAND,
             EventUnsubscribeCommandHandler.COMMAND,
             CompanionSubscribeCommandHandler.COMMAND,
@@ -227,6 +229,7 @@ class ToolkitServicesTest {
             ContractCommandHandler.COMMAND,
             DiagnosticsCommandHandler.COMMAND,
             SessionRotateCommandHandler.COMMAND,
+            SessionLabelCommandHandler.COMMAND,
             BrowserPairCommandHandler.COMMAND,
             BrowserRevokeCommandHandler.COMMAND,
             AssertStateCommandHandler.COMMAND,

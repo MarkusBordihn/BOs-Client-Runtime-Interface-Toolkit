@@ -28,7 +28,8 @@ def announcedSession = {
 
 // All runs share one run directory, so the root project keeps their tasks apart.
 def registerClientRun = {
-  String testTaskName, String scenario, Map runWindow, String testDescription ->
+  String testTaskName, String scenario, Map runWindow, String testDescription,
+  Map runSettings = [:] ->
   def suffix = testTaskName.capitalize()
   def runName = "${project.name.toLowerCase(Locale.ROOT)}-${testTaskName}".toString()
   def artifactDirectory = rootProject.runArtifactsDirectoryOf(runName)
@@ -52,7 +53,8 @@ def registerClientRun = {
           guiScale: window.guiScale,
           minecraftVersion: project.minecraft_version,
           modVersion: project.version])
-      project.prepareClientRunDirectory(window)
+      project.prepareClientRunDirectory(
+          window, runSettings.profileOverrides ?: [:], runSettings.optionOverrides ?: [:])
 
       logger.lifecycle("Starting the ${project.name} client at ${window.width}x${window.height}"
           + " with GUI scale ${window.guiScale}, output goes to ${consoleLogFile}.")
@@ -202,6 +204,9 @@ def registerClientRun = {
     classpath = project(':Common').sourceSets.clientTest.runtimeClasspath
     useJUnitPlatform()
     outputs.upToDateWhen { false }
+    if (runSettings.testFilter != null) {
+      filter { includeTestsMatching runSettings.testFilter }
+    }
 
     testLogging {
       events 'passed', 'skipped', 'failed'
@@ -213,10 +218,17 @@ def registerClientRun = {
       systemProperty 'clientruntime.expectedLoader', project.name.toLowerCase(Locale.ROOT)
       systemProperty 'clientruntime.expectedMinecraftVersion', project.minecraft_version
       systemProperty 'clientruntime.testScenario', scenario
+      systemProperty 'clientruntime.suiteName', project.name
       systemProperty 'clientruntime.screenshotDirectory',
           new File(artifactDirectory, 'screenshots').absolutePath
-      systemProperty 'clientruntime.goldenDirectory',
-          new File(artifactDirectory, 'golden').absolutePath
+      systemProperty 'clientruntime.recordedResponsesFile',
+          new File(artifactDirectory, 'cross-loader-menu.json').absolutePath
+      systemProperty 'clientruntime.benchmarkFile',
+          new File(artifactDirectory, 'benchmark.json').absolutePath
+      if (project.hasProperty('clientruntime.benchmarkSeconds')) {
+        systemProperty 'clientruntime.benchmarkSeconds',
+            project.property('clientruntime.benchmarkSeconds')
+      }
     }
   }
 }
@@ -238,3 +250,29 @@ registerClientRun('clientScenarioTest', 'hotbar', developmentWindow,
 registerClientRun('clientInputTest', 'input', developmentWindow,
     "Starts the ${project.name} client, lets it create a world that changes nothing on its own," +
         " drives it with synthetic input through the toolkit and stops it again.")
+
+// The baseline keeps every other value of the test profile, so both runs differ only in the
+// performance limit and the mipmaps.
+def benchmarkBaselineProfile = [
+    runtime_profile: 'custom',
+    mouse_grab_policy: 'never',
+    disable_pause_on_lost_focus: 'true',
+    control_overlay: 'intro',
+    master_volume_limit_percent: '10',
+    mute_music: 'true',
+    skip_first_launch_hints: 'true',
+    frame_rate_limit: '0',
+    render_distance_limit: '0',
+    reduced_graphics: 'false']
+def benchmarkTestFilter = '*PerformanceBenchmarkClientTest'
+
+registerClientRun('clientBenchmarkBaseline', 'benchmark', developmentWindow,
+    "Measures the CPU time of the ${project.name} client in a fixed world without the" +
+        " performance limit of the test profile.",
+    [testFilter: benchmarkTestFilter,
+     profileOverrides: benchmarkBaselineProfile,
+     optionOverrides: [mipmapLevels: '4']])
+
+registerClientRun('clientBenchmark', 'benchmark', developmentWindow,
+    "Measures the CPU time of the ${project.name} client in the same world with the test profile.",
+    [testFilter: benchmarkTestFilter])

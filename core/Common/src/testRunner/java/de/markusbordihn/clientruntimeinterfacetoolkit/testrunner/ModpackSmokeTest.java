@@ -112,6 +112,8 @@ public abstract class ModpackSmokeTest {
     Assertions.assertTrue(screenshot.image().width() > 0L, screenshot.toString());
     Assertions.assertTrue(screenshot.image().height() > 0L, screenshot.toString());
     Assertions.assertEquals(
-        screenshot.image().byteCount(), screenshot.imageBytes().length, screenshot.toString());
+        screenshot.image().byteCount().orElseThrow(),
+        screenshot.imageBytes().length,
+        screenshot.toString());
   }
 }

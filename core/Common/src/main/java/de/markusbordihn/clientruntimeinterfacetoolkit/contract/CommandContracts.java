@@ -38,6 +38,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
@@ -103,6 +104,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCo
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.SessionLabelCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.SessionLabelService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
@@ -139,6 +142,9 @@ public final class CommandContracts {
               of("connectionMode", STRING),
               of("worldLoaded", BOOLEAN),
               of("playerAvailable", BOOLEAN),
+              of("sessionLabel", STRING)
+                  .orNull()
+                  .noting("Set by session.label for the asking session, null over plain HTTP."),
               arrayOf("capabilities", ShapeName.CAPABILITY),
               object("limits", ShapeName.LIMITS),
               arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN),
@@ -184,6 +190,21 @@ public final class CommandContracts {
               SessionRotateCommandHandler.COMMAND,
               "Replaces the session secret and rewrites the discovery file.")
           .withResult(of("secret", STRING), of("rotatedAt", STRING));
+
+  public static final CommandContract SESSION_LABEL =
+      CommandContract.of(
+              SessionLabelCommandHandler.COMMAND,
+              "Names this session, for example after the test suite, in the profile banner and in"
+                  + " status.get. The name is display text only and never grants anything.")
+          .withParams(
+              of(SessionLabelCommandHandler.PARAM_NAME, STRING)
+                  .noting(
+                      "At most "
+                          + SessionLabelService.MAXIMUM_LENGTH
+                          + " characters; formatting codes, control, bidirectional and invisible"
+                          + " characters are removed. A granted browser page is refused."))
+          .withResult(of(SessionLabelCommandHandler.PARAM_NAME, STRING))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED);
 
   public static final CommandContract BROWSER_PAIR =
       CommandContract.of(
@@ -359,17 +380,25 @@ public final class CommandContracts {
               of("format", STRING).optional().allowing("png", "jpeg", "auto"),
               of("transfer", STRING)
                   .optional()
-                  .allowing("binary", "base64", "file")
+                  .allowing("binary", "base64", "file", "retain")
                   .noting(
                       "file stores the image in evidence/captures next to the run bundles and"
                           + " answers with its path below the game directory and a url for GET"
                           + " /api/v1/evidence; it needs evidence enabled, never joins the bundle"
-                          + " of a running run, and the newest 200 are kept."),
+                          + " of a running run, and the newest 200 are kept. retain encodes"
+                          + " nothing and keeps the frame in the client for "
+                          + CompareCommandHandler.COMMAND
+                          + ", the newest 8 are kept."),
               object("crop", ShapeName.CAPTURE_CROP)
                   .optional()
                   .noting(
                       "Cuts a region out of the frame, read in the space of the request, so GUI"
-                          + " pixels unless space is window."))
+                          + " pixels unless space is window."),
+              of("frameId", STRING)
+                  .optional()
+                  .noting(
+                      "Encodes a frame kept with transfer retain instead of capturing a new one;"
+                          + " refuses space, maxWidth and crop."))
           .withResult(
               of(ResponseField.SEQUENCE, INTEGER),
               of(ResponseField.GAME_TICK, INTEGER).orNull(),
@@ -378,6 +407,34 @@ public final class CommandContracts {
               object("window", ShapeName.CAPTURE_WINDOW),
               object("screen", ShapeName.CAPTURE_SCREEN))
           .withErrors(INVALID_PARAMS, PAYLOAD_TOO_LARGE, TIMEOUT);
+
+  public static final CommandContract CAPTURE_COMPARE =
+      CommandContract.of(
+              CompareCommandHandler.COMMAND,
+              "Compares a new frame with a retained one and reports where it changed.")
+          .withParams(
+              of("baseline", STRING)
+                  .noting(
+                      "The frameId of a capture.screenshot with transfer retain; the new frame is"
+                          + " captured with its space, crop and maxWidth."),
+              of("tolerance", INTEGER)
+                  .optional()
+                  .noting("Allowed difference per color channel, 0 to 255, defaults to 0."),
+              object("region", ShapeName.CAPTURE_CROP)
+                  .optional()
+                  .noting("Limits the comparison, read in the space of the baseline like crop."),
+              object("awaitStable", ShapeName.CAPTURE_STABLE)
+                  .optional()
+                  .noting("Captures until this many frames in a row are equal, then compares."),
+              of("retain", BOOLEAN)
+                  .optional()
+                  .noting("Keeps the new frame as well, as a later baseline or as evidence."))
+          .withResult(
+              of(ResponseField.SEQUENCE, INTEGER),
+              of(ResponseField.GAME_TICK, INTEGER).orNull(),
+              of(ResponseField.CAPTURED_AT, STRING),
+              object("comparison", ShapeName.CAPTURE_COMPARISON))
+          .withErrors(INVALID_PARAMS, TIMEOUT);
 
   public static final CommandContract EVENTS_SUBSCRIBE =
       CommandContract.of(
@@ -469,7 +526,6 @@ public final class CommandContracts {
                           + " every condition."),
               arrayOf("any", ShapeName.WAIT_CONDITION).optional())
           .withResult(
-              of("passed", BOOLEAN),
               of(ResponseField.SEQUENCE, INTEGER),
               arrayOf("conditions", ShapeName.ASSERT_OUTCOME))
           .withErrors(INVALID_PARAMS, ASSERTION_FAILED, TIMEOUT);
@@ -719,7 +775,9 @@ public final class CommandContracts {
               of(RenderProfileCommandHandler.PARAM_HUD, STRING)
                   .optional()
                   .allowing(HudVisibility.class)
-                  .noting("hidden hides the HUD as F1 does. Without it the HUD stays as it is."),
+                  .noting(
+                      "hidden hides the HUD as F1 does, also behind an open screen, chat"
+                          + " included. Without it the HUD stays as it is."),
               of(RenderProfileCommandHandler.PARAM_PERSPECTIVE, STRING)
                   .optional()
                   .allowing(CameraPerspective.class)

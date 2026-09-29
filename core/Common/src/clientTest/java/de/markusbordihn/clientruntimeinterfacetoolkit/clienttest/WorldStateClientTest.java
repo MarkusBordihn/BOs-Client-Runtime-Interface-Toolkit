@@ -35,6 +35,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockS
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CommandRunResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.EntityBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateBlockGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateEntitiesGetResult;
@@ -98,6 +99,7 @@ class WorldStateClientTest {
           + "\"]}";
   private static final String KILL_NPC_COMMAND = "kill @e[tag=" + NPC_TAG + "]";
   private static final double NPC_AIM_HEIGHT_BLOCKS = 1.0d;
+  private static final double BOUNDS_TOLERANCE_BLOCKS = 1.0E-6d;
   private static final String PLAYER_ENTITY_ID = "minecraft:player";
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
@@ -220,22 +222,11 @@ class WorldStateClientTest {
     Assertions.assertEquals(value, block.properties().orElseThrow().string(POWERED_PROPERTY));
   }
 
-  private static Entity awaitNamedNpc() throws InterruptedException {
-    Parameters byType = Parameters.of("type", NPC_ENTITY_ID);
-    long deadline = System.nanoTime() + OBSERVATION_TIMEOUT.toNanos();
-    StateEntitiesGetResult result = CLIENT.state().entitiesGet(byType);
-    while (result.entities().stream().noneMatch(WorldStateClientTest::isNamedNpc)) {
-      if (System.nanoTime() > deadline) {
-        return Assertions.fail("The summoned entity was never listed, last report " + result);
-      }
-
-      Thread.sleep(POLL_INTERVAL.toMillis());
-      result = CLIENT.state().entitiesGet(byType);
-    }
-
-    Assertions.assertTrue(result.available(), result.toString());
-
-    return result.entities().stream().filter(WorldStateClientTest::isNamedNpc).findFirst().get();
+  private static Entity awaitNamedNpc() {
+    return CLIENT.awaitEntity(
+        Parameters.of("type", NPC_ENTITY_ID),
+        WorldStateClientTest::isNamedNpc,
+        OBSERVATION_TIMEOUT);
   }
 
   private static boolean isNamedNpc(Entity entity) {
@@ -400,6 +391,14 @@ class WorldStateClientTest {
       Assertions.assertEquals(NPC_ENTITY_ID, npc.type(), npc.toString());
       Assertions.assertTrue(
           npc.distance() > 0.0d && npc.distance() < MAXIMUM_REACH_BLOCKS, npc.toString());
+
+      EntityBounds boundingBox = npc.boundingBox();
+      double height = boundingBox.max().y() - boundingBox.min().y();
+      Assertions.assertEquals(
+          npc.position().y(), boundingBox.min().y(), BOUNDS_TOLERANCE_BLOCKS, npc.toString());
+      Assertions.assertTrue(npc.eyeHeight() > 0.0d && npc.eyeHeight() < height, npc.toString());
+      Assertions.assertEquals("standing", npc.pose(), npc.toString());
+      Assertions.assertFalse(npc.invisible(), npc.toString());
 
       StateEntitiesGetResult everything = CLIENT.state().entitiesGet();
       boolean listsAPlayer =

@@ -34,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class StatusService {
@@ -80,6 +81,10 @@ public final class StatusService {
   }
 
   public JsonObject status(ConnectionMode connectionMode) {
+    return this.status(connectionMode, Optional.empty());
+  }
+
+  public JsonObject status(ConnectionMode connectionMode, Optional<String> sessionLabel) {
     RuntimeSnapshot snapshot = this.runtimeStateService.latest();
 
     JsonObject status = new JsonObject();
@@ -92,6 +97,7 @@ public final class StatusService {
     status.addProperty("connectionMode", connectionMode.name());
     status.addProperty("worldLoaded", connectionMode.hasWorld());
     status.addProperty("playerAvailable", snapshot.playerAvailable());
+    status.addProperty("sessionLabel", sessionLabel.orElse(null));
 
     JsonArray capabilities = new JsonArray();
     for (Capability capability : this.capabilityRegistry.active(connectionMode)) {

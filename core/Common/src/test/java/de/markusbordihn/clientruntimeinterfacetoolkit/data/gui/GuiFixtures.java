@@ -153,7 +153,7 @@ public final class GuiFixtures {
         null);
   }
 
-  private static WidgetDescriptor editBox(
+  public static WidgetDescriptor editBox(
       String id, WidgetBounds bounds, boolean focused, String value) {
     return new WidgetDescriptor(
         id,

@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverla
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -170,6 +171,33 @@ class ControlOverlayStateTest {
     Assertions.assertEquals(ControlOverlayBanner.BROWSER_GRANT, notice.banner());
     Assertions.assertEquals(List.of("https://overlay.example"), notice.arguments());
     Assertions.assertTrue(notice.isVisible());
+  }
+
+  @Test
+  @DisplayName("A new session label replays the introduction and names the label")
+  void newSessionLabelReplaysTheIntroduction() {
+    this.state.start(RuntimeProfile.TEST, ControlOverlayMode.INTRO, ControlAccess.NONE);
+    this.frame(true, false, START_MILLIS);
+    Assertions.assertFalse(this.frame(true, false, START_MILLIS + 5_000L).isVisible());
+
+    this.state.showSessionLabel(Optional.of("Easy NPC config-ui"));
+
+    ControlOverlayFrame replayed = this.frame(true, false, START_MILLIS + 6_000L);
+    Assertions.assertEquals(ControlOverlayBanner.PROFILE, replayed.banner());
+    Assertions.assertEquals(List.of("Easy NPC config-ui"), replayed.arguments());
+  }
+
+  @Test
+  @DisplayName("The same session label does not replay the introduction")
+  void sameSessionLabelDoesNotReplay() {
+    this.state.start(RuntimeProfile.TEST, ControlOverlayMode.INTRO, ControlAccess.NONE);
+    this.state.showSessionLabel(Optional.of("suite"));
+    this.frame(true, false, START_MILLIS);
+    Assertions.assertFalse(this.frame(true, false, START_MILLIS + 5_000L).isVisible());
+
+    this.state.showSessionLabel(Optional.of("suite"));
+
+    Assertions.assertFalse(this.frame(true, false, START_MILLIS + 6_000L).isVisible());
   }
 
   private ControlOverlayFrame frame(

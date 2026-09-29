@@ -22,10 +22,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
@@ -62,7 +66,9 @@ class ConditionParserTest {
     Assertions.assertEquals(
         new StateCondition.HealthAtLeast(15.5f), conditions.conditions().get(5));
     Assertions.assertEquals(
-        new StateCondition.WidgetPresent(null, "gui.done"), conditions.conditions().get(6));
+        new StateCondition.WidgetPresent(
+            new WidgetTarget.ByTranslationKey("gui.done", WidgetTarget.NO_INDEX), null),
+        conditions.conditions().get(6));
     Assertions.assertEquals(
         new StateCondition.EventReceived(EventName.of(EventFamily.PLAYER_HEALTH)),
         conditions.conditions().get(7));
@@ -255,10 +261,80 @@ class ConditionParserTest {
   }
 
   @Test
-  @DisplayName("A widget condition needs a text or a translation key")
-  void widgetConditionNeedsTextOrTranslationKey() {
+  @DisplayName("A widget condition needs exactly one target")
+  void widgetConditionNeedsExactlyOneTarget() {
     this.assertRefused("{\"all\":[{\"widgetPresent\":{}}]}");
     this.assertRefused("{\"all\":[{\"widgetPresent\":{\"text\":7}}]}");
+    this.assertRefused("{\"all\":[{\"widgetPresent\":{\"text\":\"Done\",\"enabled\":\"yes\"}}]}");
+    this.assertRefused(
+        "{\"all\":[{\"widgetPresent\":{\"text\":\"Done\",\"translationKey\":\"gui.done\"}}]}");
+    this.assertRefused("{\"all\":[{\"widgetPresent\":{\"id\":\"w:0\",\"index\":1}}]}");
+    this.assertRefused("{\"all\":[{\"widgetPresent\":{\"slot\":0,\"enabled\":true}}]}");
+    this.assertRefused("{\"all\":[{\"widgetPresent\":{\"x\":10}}]}");
+  }
+
+  @Test
+  @DisplayName("A widget condition takes id, indexed text, slot and position")
+  void widgetConditionTakesEveryTarget() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":["
+                + "{\"widgetPresent\":{\"id\":\"w:0\"}},"
+                + "{\"widgetPresent\":{\"text\":\"Reset\",\"index\":1,\"enabled\":true}},"
+                + "{\"widgetPresent\":{\"slot\":3}},"
+                + "{\"widgetPresent\":{\"x\":12.5,\"y\":30}}]}");
+
+    Assertions.assertEquals(
+        List.of(
+            new StateCondition.WidgetPresent(new WidgetTarget.ById("w:0"), null),
+            new StateCondition.WidgetPresent(new WidgetTarget.ByText("Reset", 1), true),
+            new StateCondition.WidgetPresent(new WidgetTarget.BySlot(3), null),
+            new StateCondition.WidgetPresent(new WidgetTarget.ByPosition(12.5d, 30.0d), null)),
+        conditions.conditions());
+  }
+
+  @Test
+  @DisplayName("Negated screen, enabled widget and layout conditions are parsed")
+  void screenNotWidgetEnabledAndLayoutConditionsAreParsed() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":["
+                + "{\"screenNot\":\"minecraft:title\"},"
+                + "{\"widgetPresent\":{\"text\":\"Done\",\"enabled\":true}},"
+                + "{\"layoutClean\":{\"checks\":[\"overlap\",\"textOverflow\"],"
+                + "\"ignore\":[\"w:3\"]}},"
+                + "{\"layoutClean\":{}}]}");
+
+    Assertions.assertEquals(
+        new StateCondition.ScreenNot("minecraft:title"), conditions.conditions().get(0));
+    Assertions.assertEquals(
+        new StateCondition.WidgetPresent(new WidgetTarget.ByText("Done", WidgetTarget.NO_INDEX), true),
+        conditions.conditions().get(1));
+    Assertions.assertEquals(
+        new StateCondition.LayoutClean(
+            Set.of(LayoutCheck.OVERLAP, LayoutCheck.TEXT_OVERFLOW), Set.of("w:3")),
+        conditions.conditions().get(2));
+    Assertions.assertEquals(
+        new StateCondition.LayoutClean(EnumSet.allOf(LayoutCheck.class), Set.of()),
+        conditions.conditions().get(3));
+    Assertions.assertTrue(conditions.requiresScreenInspection());
+  }
+
+  @Test
+  @DisplayName("A layout condition refuses an unknown check, no check and a non-list ignore")
+  void layoutConditionRefusesUnknownCheckAndMalformedIgnore() {
+    this.assertRefused("{\"all\":[{\"layoutClean\":{\"checks\":[\"colour\"]}}]}");
+    this.assertRefused("{\"all\":[{\"layoutClean\":{\"checks\":[]}}]}");
+    this.assertRefused("{\"all\":[{\"layoutClean\":{\"checks\":\"overlap\"}}]}");
+    this.assertRefused("{\"all\":[{\"layoutClean\":{\"ignore\":\"w:3\"}}]}");
+    this.assertRefused("{\"all\":[{\"layoutClean\":true}]}");
+  }
+
+  @Test
+  @DisplayName("A blank screen id is refused")
+  void blankScreenIdIsRefused() {
+    this.assertRefused("{\"all\":[{\"screenNot\":\"\"}]}");
+    this.assertRefused("{\"all\":[{\"screen\":\" \"}]}");
   }
 
   private StateCondition.PositionWithin positionWithin(ConditionSet conditions, int index) {

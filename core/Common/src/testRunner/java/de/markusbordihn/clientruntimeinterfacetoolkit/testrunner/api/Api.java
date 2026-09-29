@@ -20,8 +20,68 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
+import java.util.Set;
 
 public final class Api {
+
+  public static final Set<String> COMMANDS =
+      Set.of(
+          "assert.state",
+          "browser.pair",
+          "browser.revoke",
+          "camera.look",
+          "capture.compare",
+          "capture.screenshot",
+          "client.quit",
+          "command.run",
+          "companion.subscribe",
+          "companion.unsubscribe",
+          "contract.get",
+          "control.hotbar.select",
+          "control.inventory.give",
+          "control.player.move",
+          "control.player.teleport",
+          "control.releaseAll",
+          "control.world.time",
+          "diagnostics.get",
+          "events.subscribe",
+          "events.unsubscribe",
+          "gui.click",
+          "gui.close",
+          "gui.hover",
+          "gui.type",
+          "input.key",
+          "input.mouse.button",
+          "input.mouse.move",
+          "input.mouse.scroll",
+          "input.text",
+          "recording.marker",
+          "recording.providers",
+          "recording.select",
+          "recording.start",
+          "recording.stop",
+          "render.profile",
+          "run.begin",
+          "run.checkpoint",
+          "run.end",
+          "session.label",
+          "session.rotate",
+          "state.block.get",
+          "state.entities.get",
+          "state.get",
+          "state.gui.get",
+          "state.hotbar.get",
+          "state.inventory.get",
+          "state.player.get",
+          "state.profile.get",
+          "state.screen.get",
+          "state.server.player.get",
+          "state.target.get",
+          "state.world.get",
+          "status.get",
+          "wait.until",
+          "world.create",
+          "world.leave");
 
   private final AssertApi assertions;
   private final BrowserApi browser;

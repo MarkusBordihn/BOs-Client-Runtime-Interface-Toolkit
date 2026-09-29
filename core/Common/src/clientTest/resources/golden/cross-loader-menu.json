@@ -9,6 +9,7 @@
     "connectionMode": "MENU",
     "worldLoaded": false,
     "playerAvailable": false,
+    "sessionLabel": null,
     "capabilities": [
       {
         "id": "assert",

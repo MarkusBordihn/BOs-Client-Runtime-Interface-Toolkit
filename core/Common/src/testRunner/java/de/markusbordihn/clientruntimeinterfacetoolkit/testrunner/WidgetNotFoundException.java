@@ -24,8 +24,6 @@ import java.time.Duration;
 
 public class WidgetNotFoundException extends RuntimeException {
 
-  public static final String NO_SCREEN = "none";
-
   private final By locator;
   private final Duration timeout;
   private final JsonValue screen;
@@ -45,7 +43,7 @@ public class WidgetNotFoundException extends RuntimeException {
   }
 
   private static String screenName(JsonValue screen) {
-    return screen.optionalString(By.FIELD_ID).orElse(NO_SCREEN);
+    return screen.optionalString(By.FIELD_ID).orElse(Until.NO_SCREEN_ID);
   }
 
   public By locator() {

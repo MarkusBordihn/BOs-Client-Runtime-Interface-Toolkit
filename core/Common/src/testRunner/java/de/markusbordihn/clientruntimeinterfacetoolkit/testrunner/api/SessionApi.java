@@ -21,16 +21,22 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.SessionLabelResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.SessionRotateResult;
 
 public final class SessionApi {
 
+  public static final String COMMAND_LABEL = "session.label";
   public static final String COMMAND_ROTATE = "session.rotate";
 
   private final GameClient client;
 
   SessionApi(GameClient client) {
     this.client = client;
+  }
+
+  public SessionLabelResult label(Parameters parameters) {
+    return SessionLabelResult.from(this.client.run(COMMAND_LABEL, parameters));
   }
 
   public SessionRotateResult rotate(Parameters parameters) {

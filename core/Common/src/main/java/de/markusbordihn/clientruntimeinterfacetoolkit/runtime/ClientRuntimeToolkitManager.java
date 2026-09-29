@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.BrowserAccess
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.PerformanceLimit;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.SoundLimit;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.StartupWindow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -77,6 +78,7 @@ public final class ClientRuntimeToolkitManager {
   private static volatile MouseGrabPolicy mouseGrabPolicy = MouseGrabPolicy.VANILLA;
   private static volatile StartupWindow startupWindow = StartupWindow.NONE;
   private static volatile SoundLimit soundLimit = SoundLimit.NONE;
+  private static volatile PerformanceLimit performanceLimit = PerformanceLimit.NONE;
   private static volatile boolean skipFirstLaunchHints;
 
   private ClientRuntimeToolkitManager() {}
@@ -116,6 +118,7 @@ public final class ClientRuntimeToolkitManager {
     pauseOnLostFocusDisabled = config.disablePauseOnLostFocus();
     startupWindow = StartupWindow.of(config);
     soundLimit = SoundLimit.of(config);
+    performanceLimit = PerformanceLimit.of(config);
     skipFirstLaunchHints = config.skipFirstLaunchHints();
     controlOverlayState.start(
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
@@ -224,6 +227,10 @@ public final class ClientRuntimeToolkitManager {
     return soundLimit;
   }
 
+  public static PerformanceLimit performanceLimit() {
+    return performanceLimit;
+  }
+
   public static boolean skipFirstLaunchHints() {
     return skipFirstLaunchHints;
   }
@@ -231,6 +238,10 @@ public final class ClientRuntimeToolkitManager {
   public static ControlOverlayFrame controlOverlayFrame(
       boolean toolkitDrivesClient, boolean toolkitHoldsMouse) {
     ToolkitServices runningServices = services;
+    if (runningServices != null) {
+      controlOverlayState.showSessionLabel(runningServices.sessionLabelService().latest());
+    }
+
     return controlOverlayState.frame(
         toolkitDrivesClient,
         toolkitHoldsMouse,
@@ -289,6 +300,7 @@ public final class ClientRuntimeToolkitManager {
     mouseGrabPolicy = MouseGrabPolicy.VANILLA;
     startupWindow = StartupWindow.NONE;
     soundLimit = SoundLimit.NONE;
+    performanceLimit = PerformanceLimit.NONE;
     skipFirstLaunchHints = false;
     controlOverlayState.stop();
     if (transport == null) {

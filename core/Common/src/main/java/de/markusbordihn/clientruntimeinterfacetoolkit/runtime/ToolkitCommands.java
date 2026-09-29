@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionRuntime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
@@ -165,14 +166,18 @@ final class ToolkitCommands {
   static void registerSession(
       CommandDispatcher commandDispatcher,
       StatusService statusService,
+      SessionLabelService sessionLabelService,
       ContractCatalog contractCatalog,
       SessionSecretService sessionSecretService,
       OriginGrantService originGrantService) {
-    commandDispatcher.register(CommandContracts.STATUS, new StatusCommandHandler(statusService));
+    commandDispatcher.register(
+        CommandContracts.STATUS, new StatusCommandHandler(statusService, sessionLabelService));
     commandDispatcher.register(
         CommandContracts.CONTRACT, new ContractCommandHandler(contractCatalog));
     commandDispatcher.register(
         CommandContracts.SESSION_ROTATE, new SessionRotateCommandHandler(sessionSecretService));
+    commandDispatcher.register(
+        CommandContracts.SESSION_LABEL, new SessionLabelCommandHandler(sessionLabelService));
     commandDispatcher.register(
         CommandContracts.BROWSER_PAIR, new BrowserPairCommandHandler(originGrantService));
     commandDispatcher.register(
@@ -225,6 +230,8 @@ final class ToolkitCommands {
       CompanionFeedService companionFeedService) {
     commandDispatcher.register(
         CommandContracts.CAPTURE_SCREENSHOT, new ScreenshotCommandHandler(screenshotService));
+    commandDispatcher.register(
+        CommandContracts.CAPTURE_COMPARE, new CompareCommandHandler(screenshotService));
     commandDispatcher.register(
         CommandContracts.EVENTS_SUBSCRIBE, new EventSubscribeCommandHandler(eventDispatcher));
     commandDispatcher.register(

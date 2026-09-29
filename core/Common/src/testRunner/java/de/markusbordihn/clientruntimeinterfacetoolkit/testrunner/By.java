@@ -73,6 +73,10 @@ public sealed interface By {
     return new ByPackage(packageName);
   }
 
+  static By className(String className) {
+    return new ByClassName(className);
+  }
+
   private static boolean fieldEquals(JsonValue candidate, String field, String expected) {
     return candidate.optionalString(field).filter(expected::equals).isPresent();
   }
@@ -244,6 +248,28 @@ public sealed interface By {
           .optionalString(FIELD_CLASS_NAME)
           .filter(className -> className.startsWith(this.packageName + "."))
           .isPresent();
+    }
+  }
+
+  record ByClassName(String className) implements By {
+
+    public ByClassName {
+      Objects.requireNonNull(className, "className");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      throw clientSideOnly(this);
+    }
+
+    @Override
+    public Parameters targetOf(JsonValue widget) {
+      return centerOf(widget);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return fieldEquals(candidate, FIELD_CLASS_NAME, this.className);
     }
   }
 

@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotFiles;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ClientProcess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.FmlConfiguration;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
@@ -44,12 +45,15 @@ public final class GameClientBuilder {
   public static final String RUN_TASK_PROPERTY = "clientruntime.runTask";
   public static final String GAME_DIRECTORY_PROPERTY = "clientruntime.gameDirectory";
   public static final String LOADER_PROPERTY = "clientruntime.loader";
+  public static final String SUITE_NAME_PROPERTY = "clientruntime.suiteName";
   public static final String LAUNCH_LOG_FILE_NAME = "launch.log";
   public static final int EPHEMERAL_PORT = 0;
   public static final Duration DEFAULT_STARTUP_TIMEOUT = Duration.ofMinutes(3);
   public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
   public static final Duration DEFAULT_WAIT_TIMEOUT = Duration.ofSeconds(60);
   public static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
+
+  private static final System.Logger log = System.getLogger(GameClientBuilder.class.getName());
 
   private final boolean launching;
   private final Map<String, String> configuration = new LinkedHashMap<>();
@@ -60,12 +64,15 @@ public final class GameClientBuilder {
   private Path sessionFile;
   private Path workingDirectory;
   private Path logFile;
+  private Path screenshotDirectory;
+  private String suiteName;
   private Loader loader;
   private Duration startupTimeout = DEFAULT_STARTUP_TIMEOUT;
   private Duration requestTimeout = DEFAULT_REQUEST_TIMEOUT;
   private Duration waitTimeout = DEFAULT_WAIT_TIMEOUT;
   private Duration shutdownTimeout = DEFAULT_SHUTDOWN_TIMEOUT;
   private boolean quitOnClose;
+  private boolean ignoresLaunchConfiguration;
 
   GameClientBuilder(boolean launching) {
     this.launching = launching;
@@ -187,6 +194,23 @@ public final class GameClientBuilder {
     return this;
   }
 
+  public GameClientBuilder withSuiteName(String suiteName) {
+    String strippedSuiteName = Objects.requireNonNull(suiteName, "suiteName").strip();
+    if (strippedSuiteName.isEmpty()) {
+      throw new IllegalArgumentException("A suite name needs printable text.");
+    }
+
+    this.suiteName = strippedSuiteName;
+
+    return this;
+  }
+
+  public GameClientBuilder withScreenshotDirectory(Path screenshotDirectory) {
+    this.screenshotDirectory = Objects.requireNonNull(screenshotDirectory, "screenshotDirectory");
+
+    return this;
+  }
+
   public GameClientBuilder withWindowSize(int width, int height) {
     if (width <= 0 || height <= 0) {
       throw new IllegalArgumentException("A window size needs a positive width and height.");
@@ -224,6 +248,14 @@ public final class GameClientBuilder {
   }
 
   public GameClientBuilder withConfiguration(String key, String value) {
+    if (!this.launching && this.ignoresLaunchConfiguration) {
+      log.log(
+          System.Logger.Level.WARNING,
+          "Ignoring {0}, the attached client is already configured.",
+          key);
+      return this;
+    }
+
     if (!this.launching) {
       throw new IllegalStateException(
           "An attached client is already configured, " + key + " would be ignored.");
@@ -264,6 +296,14 @@ public final class GameClientBuilder {
     return this;
   }
 
+  // One configuration serves both the launched and the attached shared client, so an option only a
+  // launch can honor must not fail the attached one.
+  GameClientBuilder ignoringLaunchConfiguration() {
+    this.ignoresLaunchConfiguration = true;
+
+    return this;
+  }
+
   public Duration requestTimeout() {
     return this.requestTimeout;
   }
@@ -278,6 +318,21 @@ public final class GameClientBuilder {
 
   public boolean quitOnClose() {
     return this.quitOnClose;
+  }
+
+  public Optional<String> suiteName() {
+    return Optional.ofNullable(this.suiteName)
+        .or(() -> Optional.ofNullable(System.getProperty(SUITE_NAME_PROPERTY)))
+        .map(String::strip)
+        .filter(name -> !name.isEmpty());
+  }
+
+  public Path screenshotDirectory() {
+    if (this.screenshotDirectory != null) {
+      return this.screenshotDirectory;
+    }
+
+    return ScreenshotFiles.defaultDirectory();
   }
 
   public SessionDiscovery discovery() {

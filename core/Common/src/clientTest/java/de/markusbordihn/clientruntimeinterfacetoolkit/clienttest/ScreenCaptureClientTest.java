@@ -31,6 +31,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureComparison;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureCrop;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureWindow;
@@ -71,6 +73,16 @@ class ScreenCaptureClientTest {
   private static final String PARAMETER_FORMAT = "format";
   private static final String PARAMETER_MAX_WIDTH = "maxWidth";
   private static final String PARAMETER_KEY = "key";
+  private static final String PARAMETER_BASELINE = "baseline";
+  private static final String PARAMETER_TOLERANCE = "tolerance";
+  private static final String PARAMETER_AWAIT_STABLE = "awaitStable";
+  private static final String PARAMETER_FRAMES = "frames";
+  private static final String PARAMETER_RETAIN = "retain";
+  private static final String PARAMETER_REGION = "region";
+  private static final String PARAMETER_X = "x";
+  private static final String PARAMETER_Y = "y";
+  private static final String PARAMETER_WIDTH = "width";
+  private static final String PARAMETER_HEIGHT = "height";
 
   private static final int BURST_REQUEST_COUNT = 10;
   private static final int RATE_LIMIT_RETRY_COUNT = 20;
@@ -87,6 +99,14 @@ class ScreenCaptureClientTest {
   private static final String WINDOW_BINARY_REQUEST_ID = "window-binary";
   private static final int PIXEL_CHANGE_THRESHOLD = 24;
   private static final double CHANGED_PIXEL_RATIO_MINIMUM = 0.5d;
+  private static final double HELD_STILL_RATIO_MAXIMUM = 0.05d;
+  private static final int STABLE_FRAME_COUNT = 3;
+
+  // Vanilla InventoryScreen panel size. The slot grid starts below the player model, whose arms bob
+  // with the game tick; the recipe book, if open, only moves the panel sideways.
+  private static final int INVENTORY_PANEL_WIDTH = 176;
+  private static final int INVENTORY_PANEL_HEIGHT = 166;
+  private static final int INVENTORY_SLOT_GRID_TOP = 84;
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
 
@@ -265,6 +285,19 @@ class ScreenCaptureClientTest {
             + ClientScenarios.INPUT.id());
 
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
+  }
+
+  private static CaptureImage retainedGuiFrame() {
+    return CLIENT.capture().screenshot(params(CoordinateSpace.GUI, ImageTransfer.RETAIN)).image();
+  }
+
+  private static Parameters inventorySlotGrid(CaptureImage image) {
+    long panelTop = (image.height() - INVENTORY_PANEL_HEIGHT) / 2;
+    return Parameters.of()
+        .with(PARAMETER_X, (image.width() - INVENTORY_PANEL_WIDTH) / 2)
+        .with(PARAMETER_Y, panelTop + INVENTORY_SLOT_GRID_TOP)
+        .with(PARAMETER_WIDTH, INVENTORY_PANEL_WIDTH)
+        .with(PARAMETER_HEIGHT, INVENTORY_PANEL_HEIGHT - INVENTORY_SLOT_GRID_TOP);
   }
 
   private static Screen screen() {
@@ -447,7 +480,8 @@ class ScreenCaptureClientTest {
 
     Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
     Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
-    Assertions.assertEquals(screenshot.image().byteCount(), screenshot.imageBytes().length);
+    Assertions.assertEquals(
+        screenshot.image().byteCount().orElseThrow(), screenshot.imageBytes().length);
   }
 
   @ParameterizedTest
@@ -469,7 +503,8 @@ class ScreenCaptureClientTest {
     BufferedImage decoded = decode(screenshot.imageBytes());
     Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
     Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
-    Assertions.assertEquals(screenshot.image().byteCount(), screenshot.imageBytes().length);
+    Assertions.assertEquals(
+        screenshot.image().byteCount().orElseThrow(), screenshot.imageBytes().length);
   }
 
   @Test
@@ -545,5 +580,47 @@ class ScreenCaptureClientTest {
           acceptedCount < BURST_REQUEST_COUNT,
           "The burst was answered " + acceptedCount + " times without a refusal.");
     }
+  }
+
+  @Test
+  @DisplayName("TC-012 A comparison with a retained frame reports where the inventory opened")
+  void comparisonReportsWhereTheInventoryOpened() {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    CaptureImage baseline = retainedGuiFrame();
+    Assertions.assertTrue(baseline.byteCount().isEmpty(), baseline.toString());
+
+    openInventory();
+
+    CaptureComparison opened =
+        CLIENT
+            .capture()
+            .compare(
+                Parameters.of(PARAMETER_BASELINE, baseline.frameId().orElseThrow())
+                    .with(PARAMETER_RETAIN, true))
+            .comparison();
+    CaptureCrop changedBounds = opened.changedBounds().orElseThrow();
+    Assertions.assertTrue(opened.changedRatio() >= CHANGED_PIXEL_RATIO_MINIMUM, opened.toString());
+    Assertions.assertTrue(
+        changedBounds.x() + changedBounds.width() <= baseline.width(), opened.toString());
+    Assertions.assertTrue(
+        changedBounds.y() + changedBounds.height() <= baseline.height(), opened.toString());
+
+    CaptureComparison heldStill =
+        CLIENT
+            .capture()
+            .compare(
+                Parameters.of(PARAMETER_BASELINE, opened.frameId().orElseThrow())
+                    .with(PARAMETER_TOLERANCE, PIXEL_CHANGE_THRESHOLD)
+                    .with(PARAMETER_REGION, inventorySlotGrid(baseline))
+                    .with(
+                        PARAMETER_AWAIT_STABLE,
+                        Parameters.of().with(PARAMETER_FRAMES, STABLE_FRAME_COUNT)))
+            .comparison();
+    Assertions.assertTrue(
+        heldStill.capturedFrames().orElseThrow() >= STABLE_FRAME_COUNT, heldStill.toString());
+    Assertions.assertTrue(
+        heldStill.changedRatio() <= HELD_STILL_RATIO_MAXIMUM, heldStill.toString());
   }
 }

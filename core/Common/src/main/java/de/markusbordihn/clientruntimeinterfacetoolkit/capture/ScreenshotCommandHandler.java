@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
@@ -43,6 +44,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
   private static final String PARAM_FORMAT = "format";
   private static final String PARAM_TRANSFER = "transfer";
   private static final String PARAM_CROP = "crop";
+  private static final String PARAM_FRAME_ID = "frameId";
 
   private final ScreenshotService screenshotService;
 
@@ -57,39 +59,61 @@ public final class ScreenshotCommandHandler implements CommandHandler {
             .withSpace(Parameters.optionalEnum(params, PARAM_SPACE, request.space()))
             .withMaxWidth(Parameters.boxedIntAtLeast(params, PARAM_MAX_WIDTH, 1))
             .withTransfer(Parameters.optionalEnum(params, PARAM_TRANSFER, request.transfer()))
-            .withCrop(crop(Parameters.optionalObject(params, PARAM_CROP)));
+            .withCrop(region(params, PARAM_CROP))
+            .withFrameId(Parameters.optionalString(params, PARAM_FRAME_ID, null));
     if (!Parameters.isAbsent(params, PARAM_FORMAT)) {
       request = request.withFormat(format(Parameters.requiredString(params, PARAM_FORMAT)));
+    }
+
+    if (request.frameId() != null) {
+      requireRetainedFrameParameters(params, request);
     }
 
     return request;
   }
 
-  private static CropRegion crop(JsonObject crop) {
-    if (crop == null) {
+  private static void requireRetainedFrameParameters(JsonObject params, ScreenshotRequest request) {
+    if (!Parameters.isAbsent(params, PARAM_SPACE)
+        || !Parameters.isAbsent(params, PARAM_MAX_WIDTH)
+        || !Parameters.isAbsent(params, PARAM_CROP)) {
+      throw new InvalidParameterException(
+          "Parameter frameId encodes the retained frame as it is and refuses space, maxWidth and"
+              + " crop.");
+    }
+
+    if (request.transfer() == ImageTransfer.RETAIN) {
+      throw new InvalidParameterException(
+          "Parameter frameId needs transfer binary, base64 or file, the frame is retained"
+              + " already.");
+    }
+  }
+
+  static CropRegion region(JsonObject params, String name) {
+    JsonObject region = Parameters.optionalObject(params, name);
+    if (region == null) {
       return null;
     }
 
     return InvalidParameterException.rejecting(
         () ->
             new CropRegion(
-                cropValue(crop, CaptureCropField.X),
-                cropValue(crop, CaptureCropField.Y),
-                cropValue(crop, CaptureCropField.WIDTH),
-                cropValue(crop, CaptureCropField.HEIGHT)));
+                regionValue(region, name, CaptureCropField.X),
+                regionValue(region, name, CaptureCropField.Y),
+                regionValue(region, name, CaptureCropField.WIDTH),
+                regionValue(region, name, CaptureCropField.HEIGHT)));
   }
 
-  private static int cropValue(JsonObject crop, CaptureCropField field) {
-    JsonElement value = crop.get(field.wireName());
+  private static int regionValue(JsonObject region, String name, CaptureCropField field) {
+    JsonElement value = region.get(field.wireName());
     if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
       throw new InvalidParameterException(
-          "Parameter crop." + field.wireName() + " must be a number.");
+          "Parameter " + name + "." + field.wireName() + " must be a number.");
     }
     double number = value.getAsDouble();
     int whole = (int) number;
     if (whole != number) {
       throw new InvalidParameterException(
-          "Parameter crop." + field.wireName() + " must be a whole number.");
+          "Parameter " + name + "." + field.wireName() + " must be a whole number.");
     }
 
     return whole;

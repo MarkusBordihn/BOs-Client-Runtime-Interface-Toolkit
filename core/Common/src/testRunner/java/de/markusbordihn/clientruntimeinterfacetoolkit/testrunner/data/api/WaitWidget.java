@@ -22,9 +22,25 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.Optional;
 
-public record WaitWidget(Optional<String> text, Optional<String> translationKey) {
+public record WaitWidget(
+    Optional<String> id,
+    Optional<String> text,
+    Optional<String> translationKey,
+    Optional<Long> index,
+    Optional<Long> slot,
+    Optional<Double> x,
+    Optional<Double> y,
+    Optional<Boolean> enabled) {
 
   public static WaitWidget from(JsonValue value) {
-    return new WaitWidget(value.optionalString("text"), value.optionalString("translationKey"));
+    return new WaitWidget(
+        value.optionalString("id"),
+        value.optionalString("text"),
+        value.optionalString("translationKey"),
+        value.find("index").map(JsonValue::asLong),
+        value.find("slot").map(JsonValue::asLong),
+        value.find("x").map(JsonValue::asDouble),
+        value.find("y").map(JsonValue::asDouble),
+        value.find("enabled").map(JsonValue::asBoolean));
   }
 }

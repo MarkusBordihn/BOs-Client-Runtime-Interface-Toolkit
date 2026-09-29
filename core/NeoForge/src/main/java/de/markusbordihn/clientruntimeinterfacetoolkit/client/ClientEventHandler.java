@@ -19,17 +19,15 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -41,7 +39,6 @@ public final class ClientEventHandler {
 
   public static void registerClientEvents(IEventBus modEventBus) {
     modEventBus.addListener(ClientEventHandler::onClientSetup);
-    modEventBus.addListener(ClientEventHandler::onRegisterGuiLayers);
     modEventBus.addListener(ClientEventHandler::onRegisterKeyMappings);
     NeoForge.EVENT_BUS.register(ClientEventHandler.class);
   }
@@ -75,10 +72,16 @@ public final class ClientEventHandler {
     ClientEvents.handleRenderFrameEndEvent();
   }
 
-  private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
-    event.registerAboveAll(
-        ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
-        (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent(guiGraphics));
+  @SubscribeEvent
+  public static void onRenderGuiStart(RenderGuiEvent.Pre event) {
+    if (ClientEvents.shouldSkipHudRender()) {
+      event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onRenderGui(RenderGuiEvent.Post event) {
+    ClientEvents.handleRenderHudEvent();
   }
 
   @SubscribeEvent

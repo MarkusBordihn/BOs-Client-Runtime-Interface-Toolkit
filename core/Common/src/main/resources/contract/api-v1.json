@@ -26,7 +26,6 @@
         }
       ],
       "result": [
-        {"name": "passed", "type": "boolean"},
         {"name": "sequence", "type": "integer"},
         {"name": "conditions", "type": "array", "itemType": "object", "shape": "assertOutcome"}
       ],
@@ -124,6 +123,40 @@
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
+      "command": "capture.compare",
+      "summary": "Compares a new frame with a retained one and reports where it changed.",
+      "capability": "capture.screenshot",
+      "params": [
+        {
+          "name": "baseline", "type": "string",
+          "notes": "The frameId of a capture.screenshot with transfer retain; the new frame is captured with its space, crop and maxWidth."
+        },
+        {
+          "name": "tolerance", "type": "integer", "optional": true,
+          "notes": "Allowed difference per color channel, 0 to 255, defaults to 0."
+        },
+        {
+          "name": "region", "type": "object", "shape": "captureCrop", "optional": true,
+          "notes": "Limits the comparison, read in the space of the baseline like crop."
+        },
+        {
+          "name": "awaitStable", "type": "object", "shape": "captureStable", "optional": true,
+          "notes": "Captures until this many frames in a row are equal, then compares."
+        },
+        {
+          "name": "retain", "type": "boolean", "optional": true,
+          "notes": "Keeps the new frame as well, as a later baseline or as evidence."
+        }
+      ],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "comparison", "type": "object", "shape": "captureComparison"}
+      ],
+      "errors": ["INVALID_PARAMS", "TIMEOUT"]
+    },
+    {
       "command": "capture.screenshot",
       "summary": "Captures the current frame as an image.",
       "capability": "capture.screenshot",
@@ -138,12 +171,16 @@
         },
         {
           "name": "transfer", "type": "string", "optional": true,
-          "allowedValues": ["binary", "base64", "file"],
-          "notes": "file stores the image in evidence/captures next to the run bundles and answers with its path below the game directory and a url for GET /api/v1/evidence; it needs evidence enabled, never joins the bundle of a running run, and the newest 200 are kept."
+          "allowedValues": ["binary", "base64", "file", "retain"],
+          "notes": "file stores the image in evidence/captures next to the run bundles and answers with its path below the game directory and a url for GET /api/v1/evidence; it needs evidence enabled, never joins the bundle of a running run, and the newest 200 are kept. retain encodes nothing and keeps the frame in the client for capture.compare, the newest 8 are kept."
         },
         {
           "name": "crop", "type": "object", "shape": "captureCrop", "optional": true,
           "notes": "Cuts a region out of the frame, read in the space of the request, so GUI pixels unless space is window."
+        },
+        {
+          "name": "frameId", "type": "string", "optional": true,
+          "notes": "Encodes a frame kept with transfer retain instead of capturing a new one; refuses space, maxWidth and crop."
         }
       ],
       "result": [
@@ -770,7 +807,7 @@
         },
         {
           "name": "hud", "type": "string", "optional": true, "allowedValues": ["shown", "hidden"],
-          "notes": "hidden hides the HUD as F1 does. Without it the HUD stays as it is."
+          "notes": "hidden hides the HUD as F1 does, also behind an open screen, chat included. Without it the HUD stays as it is."
         },
         {
           "name": "perspective", "type": "string", "optional": true,
@@ -851,6 +888,21 @@
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "TIMEOUT"]
+    },
+    {
+      "command": "session.label",
+      "summary": "Names this session, for example after the test suite, in the profile banner and in status.get. The name is display text only and never grants anything.",
+      "capability": "session",
+      "params": [
+        {
+          "name": "name", "type": "string",
+          "notes": "At most 128 characters; formatting codes, control, bidirectional and invisible characters are removed. A granted browser page is refused."
+        }
+      ],
+      "result": [
+        {"name": "name", "type": "string"}
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
     },
     {
       "command": "session.rotate",
@@ -1106,6 +1158,10 @@
         {"name": "connectionMode", "type": "string"},
         {"name": "worldLoaded", "type": "boolean"},
         {"name": "playerAvailable", "type": "boolean"},
+        {
+          "name": "sessionLabel", "type": "string", "nullable": true,
+          "notes": "Set by session.label for the asking session, null over plain HTTP."
+        },
         {"name": "capabilities", "type": "array", "itemType": "object", "shape": "capability"},
         {"name": "limits", "type": "object", "shape": "limits"},
         {"name": "grantedOrigins", "type": "array", "itemType": "object", "shape": "grantedOrigin"},
@@ -1562,9 +1618,24 @@
         "notes": "The entity type id, for example minecraft:villager."
       },
       {"name": "customName", "type": "string", "nullable": true},
+      {"name": "customNameVisible", "type": "boolean"},
       {"name": "position", "type": "object", "shape": "position"},
       {"name": "rotation", "type": "object", "shape": "rotation"},
+      {"name": "boundingBox", "type": "object", "shape": "entityBounds"},
+      {
+        "name": "eyeHeight", "type": "number",
+        "notes": "Blocks between the entity position and its eyes."
+      },
+      {
+        "name": "pose", "type": "string",
+        "notes": "The lower-case pose name, for example standing or crouching."
+      },
+      {"name": "invisible", "type": "boolean"},
       {"name": "distance", "type": "number", "notes": "Blocks between the player and the entity."}
+    ],
+    "entityBounds": [
+      {"name": "min", "type": "object", "shape": "position"},
+      {"name": "max", "type": "object", "shape": "position"}
     ],
     "world": [
       {"name": "dimension", "type": "string"},
@@ -1740,15 +1811,27 @@
       {"name": "height", "type": "integer"}
     ],
     "captureImage": [
-      {"name": "format", "type": "string"},
+      {
+        "name": "format", "type": "string",
+        "notes": "With transfer retain the requested format, nothing is encoded yet."
+      },
       {"name": "width", "type": "integer"},
       {"name": "height", "type": "integer"},
       {"name": "space", "type": "string", "allowedValues": ["gui", "window"]},
       {"name": "scale", "type": "number"},
-      {"name": "transfer", "type": "string", "allowedValues": ["binary", "base64", "file"]},
-      {"name": "byteCount", "type": "integer"},
+      {
+        "name": "transfer", "type": "string",
+        "allowedValues": ["binary", "base64", "file", "retain"]
+      },
+      {
+        "name": "byteCount", "type": "integer", "optional": true,
+        "notes": "Absent with transfer retain."
+      },
       {"name": "base64", "type": "string", "optional": true},
-      {"name": "frameId", "type": "string", "optional": true},
+      {
+        "name": "frameId", "type": "string", "optional": true,
+        "notes": "Names the binary frame, or with transfer retain the frame for capture.compare and capture.screenshot frameId."
+      },
       {"name": "path", "type": "string", "optional": true},
       {"name": "url", "type": "string", "optional": true}
     ],
@@ -1762,6 +1845,33 @@
     "captureScreen": [
       {"name": "open", "type": "boolean"},
       {"name": "id", "type": "string", "optional": true, "nullable": true}
+    ],
+    "captureComparison": [
+      {
+        "name": "changedPixels", "type": "integer",
+        "notes": "Counted in pixels of the retained image."
+      },
+      {"name": "totalPixels", "type": "integer", "notes": "The pixels inside the compared region."},
+      {"name": "changedRatio", "type": "number"},
+      {
+        "name": "changedBounds", "type": "object", "shape": "captureCrop", "nullable": true,
+        "notes": "Encloses every changed pixel, read in the space of the baseline like crop."
+      },
+      {
+        "name": "frameId", "type": "string", "optional": true,
+        "notes": "The retained new frame, present with retain."
+      },
+      {
+        "name": "capturedFrames", "type": "integer", "optional": true,
+        "notes": "Present with awaitStable."
+      }
+    ],
+    "captureStable": [
+      {"name": "frames", "type": "integer", "notes": "Consecutive equal frames, 2 to 20."},
+      {
+        "name": "timeoutMillis", "type": "integer", "optional": true,
+        "notes": "Defaults to 3000 and may not exceed 10000."
+      }
     ],
     "event": [
       {"name": "name", "type": "string"},
@@ -1782,8 +1892,20 @@
       {"name": "radius", "type": "number"}
     ],
     "waitWidget": [
+      {"name": "id", "type": "string", "optional": true},
       {"name": "text", "type": "string", "optional": true},
-      {"name": "translationKey", "type": "string", "optional": true}
+      {"name": "translationKey", "type": "string", "optional": true},
+      {
+        "name": "index", "type": "integer", "optional": true,
+        "notes": "Picks the nth visible match of text or translationKey, counting from 0."
+      },
+      {"name": "slot", "type": "integer", "optional": true},
+      {"name": "x", "type": "number", "optional": true},
+      {"name": "y", "type": "number", "optional": true},
+      {
+        "name": "enabled", "type": "boolean", "optional": true,
+        "notes": "Matches any enabled state when left out. Not allowed together with slot."
+      }
     ],
     "waitTargetBlock": [
       {"name": "id", "type": "string", "optional": true},
@@ -1809,18 +1931,37 @@
     "waitSettle": [
       {"name": "ticks", "type": "integer"}
     ],
+    "waitLayout": [
+      {
+        "name": "checks", "type": "array", "itemType": "string", "optional": true,
+        "allowedValues": ["outside", "overlap", "textOverflow", "rawTranslationKey"],
+        "notes": "Runs every check when left out; an empty list is refused."
+      },
+      {
+        "name": "ignore", "type": "array", "itemType": "string", "optional": true,
+        "notes": "Widget ids as reported by gui.inspect; an ignored widget also hides its children. An id matching no widget is named in actual and never fails."
+      }
+    ],
     "waitCondition": [
       {"name": "sequenceAbove", "type": "integer", "optional": true},
       {"name": "screen", "type": "string", "optional": true},
+      {
+        "name": "screenNot", "type": "string", "optional": true,
+        "notes": "Holds while another screen or no screen is open; none waits for any screen."
+      },
       {"name": "worldLoaded", "type": "boolean", "optional": true},
       {
         "name": "resourcesLoaded", "type": "boolean", "optional": true,
-        "notes": "False while the resource loading overlay is shown, see loadingOverlay."
+        "notes": "False until the first state capture and while the resource loading overlay is shown, see loadingOverlay."
       },
       {"name": "playerAvailable", "type": "boolean", "optional": true},
       {"name": "positionWithin", "type": "object", "shape": "waitArea", "optional": true},
       {"name": "healthAtLeast", "type": "number", "optional": true},
       {"name": "widgetPresent", "type": "object", "shape": "waitWidget", "optional": true},
+      {
+        "name": "layoutClean", "type": "object", "shape": "waitLayout", "optional": true,
+        "notes": "Checks the widgets gui.inspect reports; text drawn without a widget and the background of a container screen are not seen."
+      },
       {
         "name": "eventReceived", "type": "string", "optional": true, "allowedValues": [
         "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory", "target",
@@ -1862,7 +2003,6 @@
       {"name": "matched", "type": "boolean"}
     ],
     "assertionFailure": [
-      {"name": "passed", "type": "boolean"},
       {"name": "sequence", "type": "integer"},
       {"name": "requireAll", "type": "boolean"},
       {"name": "conditions", "type": "array", "itemType": "object", "shape": "assertOutcome"}

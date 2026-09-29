@@ -43,6 +43,7 @@ public final class ToolkitConfig {
   public static final int GUI_SCALE_UNCHANGED = -1;
   public static final int GUI_SCALE_AUTOMATIC = 0;
   public static final int MAXIMUM_VOLUME_PERCENT = 100;
+  public static final int LIMIT_UNCHANGED = 0;
 
   public static final List<String> DEFAULT_COMMAND_BLOCKLIST =
       List.of(
@@ -95,6 +96,9 @@ public final class ToolkitConfig {
     values.put(ConfigKey.MASTER_VOLUME_LIMIT_PERCENT, Integer.toString(MAXIMUM_VOLUME_PERCENT));
     values.put(ConfigKey.MUTE_MUSIC, "false");
     values.put(ConfigKey.SKIP_FIRST_LAUNCH_HINTS, "false");
+    values.put(ConfigKey.FRAME_RATE_LIMIT, Integer.toString(LIMIT_UNCHANGED));
+    values.put(ConfigKey.RENDER_DISTANCE_LIMIT, Integer.toString(LIMIT_UNCHANGED));
+    values.put(ConfigKey.REDUCED_GRAPHICS, "false");
     values.put(ConfigKey.WINDOW_WIDTH, Integer.toString(WINDOW_SIZE_UNCHANGED));
     values.put(ConfigKey.WINDOW_HEIGHT, Integer.toString(WINDOW_SIZE_UNCHANGED));
     values.put(ConfigKey.GUI_SCALE, Integer.toString(GUI_SCALE_UNCHANGED));
@@ -203,6 +207,18 @@ public final class ToolkitConfig {
 
   public boolean skipFirstLaunchHints() {
     return Boolean.parseBoolean(this.value(ConfigKey.SKIP_FIRST_LAUNCH_HINTS));
+  }
+
+  public int frameRateLimit() {
+    return this.intValue(ConfigKey.FRAME_RATE_LIMIT);
+  }
+
+  public int renderDistanceLimit() {
+    return this.intValue(ConfigKey.RENDER_DISTANCE_LIMIT);
+  }
+
+  public boolean reducedGraphics() {
+    return Boolean.parseBoolean(this.value(ConfigKey.REDUCED_GRAPHICS));
   }
 
   public int windowWidth() {

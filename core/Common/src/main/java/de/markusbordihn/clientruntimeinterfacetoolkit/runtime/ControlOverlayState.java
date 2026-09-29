@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverla
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.List;
+import java.util.Optional;
 
 public final class ControlOverlayState {
 
@@ -37,17 +38,30 @@ public final class ControlOverlayState {
   private volatile ControlOverlayMode mode = ControlOverlayMode.OFF;
   private volatile RuntimeProfile profile = RuntimeProfile.ATTENDED;
   private volatile ControlAccess controlAccess = ControlAccess.NONE;
+  private volatile Optional<String> sessionLabel = Optional.empty();
 
   public void start(RuntimeProfile profile, ControlOverlayMode mode, ControlAccess controlAccess) {
     this.profile = profile;
     this.mode = mode;
     this.controlAccess = controlAccess;
+    this.sessionLabel = Optional.empty();
     this.controlAccessTimer.reset();
     this.introductionTimer.reset();
   }
 
   public void stop() {
     this.start(RuntimeProfile.ATTENDED, ControlOverlayMode.OFF, ControlAccess.NONE);
+  }
+
+  public void showSessionLabel(Optional<String> sessionLabel) {
+    if (sessionLabel.equals(this.sessionLabel)) {
+      return;
+    }
+
+    this.sessionLabel = sessionLabel;
+    if (sessionLabel.isPresent()) {
+      this.introductionTimer.reset();
+    }
   }
 
   public ControlOverlayFrame frame(
@@ -98,7 +112,7 @@ public final class ControlOverlayState {
     }
 
     return this.controlAccessTimer.frame(
-        ControlOverlayBanner.CONTROL_ACCESS, this.profile, nowMillis);
+        ControlOverlayBanner.CONTROL_ACCESS, this.profile, List.of(), nowMillis);
   }
 
   private ControlOverlayFrame introductionFrame(boolean toolkitDrivesClient, long nowMillis) {
@@ -106,7 +120,8 @@ public final class ControlOverlayState {
       return ControlOverlayFrame.NONE;
     }
 
-    return this.introductionTimer.frame(ControlOverlayBanner.PROFILE, this.profile, nowMillis);
+    return this.introductionTimer.frame(
+        ControlOverlayBanner.PROFILE, this.profile, this.sessionLabel.stream().toList(), nowMillis);
   }
 
   private static final class BannerTimer {
@@ -127,7 +142,10 @@ public final class ControlOverlayState {
     }
 
     private ControlOverlayFrame frame(
-        ControlOverlayBanner banner, RuntimeProfile profile, long nowMillis) {
+        ControlOverlayBanner banner,
+        RuntimeProfile profile,
+        List<String> arguments,
+        long nowMillis) {
       if (this.finished) {
         return ControlOverlayFrame.NONE;
       }
@@ -143,7 +161,8 @@ public final class ControlOverlayState {
         return ControlOverlayFrame.NONE;
       }
 
-      return new ControlOverlayFrame(banner, profile, this.fadeOutOpacity(remainingMillis));
+      return new ControlOverlayFrame(
+          banner, profile, this.fadeOutOpacity(remainingMillis), arguments);
     }
 
     private float fadeOutOpacity(long remainingMillis) {

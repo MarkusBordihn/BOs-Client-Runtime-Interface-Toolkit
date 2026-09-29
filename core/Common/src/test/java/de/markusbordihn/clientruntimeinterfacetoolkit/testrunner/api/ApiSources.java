@@ -150,7 +150,7 @@ public final class ApiSources {
     }
 
     groups.forEach((group, commands) -> putFacade(sources, license, group, commands));
-    putHolder(sources, license, groups.keySet());
+    putHolder(sources, license, groups);
     putEnum(sources, license, "ApiErrorCode", constants(document.getAsJsonArray("errors"), "code"));
     putEnum(sources, license, "ApiEvent", constants(document.getAsJsonArray("events"), "name"));
 
@@ -266,14 +266,25 @@ public final class ApiSources {
     }
   }
 
-  private static void putHolder(Map<String, String> sources, String license, Set<String> groups) {
+  private static void putHolder(
+      Map<String, String> sources, String license, Map<String, List<JsonObject>> commandGroups) {
+    Set<String> groups = commandGroups.keySet();
     StringBuilder text = new StringBuilder(license);
     text.append('\n')
         .append("package ")
         .append(API_PACKAGE)
         .append(";\n\nimport ")
         .append(GAME_CLIENT_IMPORT)
-        .append(";\n\npublic final class Api {\n\n");
+        .append(";\nimport java.util.Set;\n\npublic final class Api {\n\n")
+        .append("  public static final Set<String> COMMANDS =\n      Set.of(");
+    String separator = "\n          ";
+    for (List<JsonObject> commands : commandGroups.values()) {
+      for (JsonObject command : commands) {
+        text.append(separator).append('"').append(command.get("command").getAsString()).append('"');
+        separator = ",\n          ";
+      }
+    }
+    text.append(");\n\n");
     for (String group : groups) {
       text.append("  private final ")
           .append(facadeName(group))

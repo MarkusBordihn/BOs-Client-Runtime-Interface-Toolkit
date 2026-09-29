@@ -38,9 +38,17 @@ public final class ClientEvents {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
-  private static boolean drainedInRenderPass;
+  // Under lag several ticks run before the next frame, and a capture drained there would read the
+  // previous frame with the control overlay already drawn into it.
+  private static final int STALLED_RENDER_TICKS = 20;
+
+  private static int ticksWithoutRenderFrame = STALLED_RENDER_TICKS;
 
   private ClientEvents() {}
+
+  static boolean isToolkitAttached() {
+    return ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive();
+  }
 
   public static void handleClientStartedEvent(Minecraft client) {
     if (!ClientRuntimeToolkitManager.start(
@@ -65,23 +73,20 @@ public final class ClientEvents {
     if (DisconnectKeyMapping.consumePhysicalPress()) {
       disconnectByPlayer();
     }
-    MouseGrabGuard.apply(
-        ClientRuntimeToolkitManager.mouseGrabPolicy(),
-        ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive());
+    MouseGrabGuard.apply(ClientRuntimeToolkitManager.mouseGrabPolicy(), isToolkitAttached());
     ClientScenarioRunner.tick();
     RenderProfileGuard.tick();
-    if (!drainedInRenderPass) {
+    if (++ticksWithoutRenderFrame > STALLED_RENDER_TICKS) {
       ClientRuntimeToolkitManager.drainRenderFrame();
     }
-    drainedInRenderPass = false;
     ClientRuntimeToolkitManager.drainClientTick();
     FocusPauseGuard.apply(
         ClientRuntimeToolkitManager.shouldSuppressPauseOnLostFocus()
             || ClientScenarioRunner.isActive()
             || MouseGrabGuard.isSuppressing());
-    SoundLevelGuard.apply(
-        ClientRuntimeToolkitManager.soundLimit(),
-        ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive());
+    SoundLevelGuard.apply(ClientRuntimeToolkitManager.soundLimit(), isToolkitAttached());
+    PerformanceLimitGuard.apply(
+        ClientRuntimeToolkitManager.performanceLimit(), isToolkitAttached());
     FirstLaunchHintGuard.apply(ClientRuntimeToolkitManager.skipFirstLaunchHints());
 
     CaptureDemand demand = ClientRuntimeToolkitManager.captureDemand();
@@ -93,17 +98,17 @@ public final class ClientEvents {
         LocalStateCapture.captureSnapshot(demand), LocalStateCapture.captureProfileSource());
   }
 
-  public static void handleRenderHudEvent(GuiGraphics guiGraphics) {
+  public static void handleRenderHudEvent() {
     MouseGrabGuard.keepGrabsSuppressed();
-    if (Minecraft.getInstance().screen == null) {
-      ControlOverlay.render(guiGraphics);
-    }
+  }
+
+  public static boolean shouldSkipHudRender() {
+    return RenderProfileGuard.hidesHud();
   }
 
   public static void handleRenderScreenEvent(GuiGraphics guiGraphics) {
     MouseGrabGuard.keepGrabsSuppressed();
     ScreenRenderObservation.observe(guiGraphics.guiWidth(), guiGraphics.guiHeight());
-    ControlOverlay.render(guiGraphics);
   }
 
   public static FogOverride fogOverride() {
@@ -115,9 +120,10 @@ public final class ClientEvents {
   }
 
   public static void handleRenderFrameEndEvent() {
-    drainedInRenderPass = true;
+    ticksWithoutRenderFrame = 0;
     ClientRuntimeToolkitManager.renderFrameEnded();
     ClientRuntimeToolkitManager.drainRenderFrame();
+    ControlOverlay.renderAtFrameEnd();
   }
 
   public static void handleClientStoppingEvent(Minecraft client) {
@@ -156,6 +162,7 @@ public final class ClientEvents {
     MouseGrabGuard.restore();
     FocusPauseGuard.restore();
     SoundLevelGuard.restore();
+    PerformanceLimitGuard.restore();
     RenderProfileGuard.restore();
   }
 }

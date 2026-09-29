@@ -34,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
@@ -249,7 +250,7 @@ class WaitServiceTest {
   @Test
   @DisplayName("The open screen is inspected only every fifth tick")
   void openScreenIsInspectedOnlyEveryFifthTick() {
-    this.submit(new StateCondition.WidgetPresent("Nowhere", null), TIMEOUT_MILLIS);
+    this.submit(this.widgetWithText("Nowhere"), TIMEOUT_MILLIS);
     for (int tick = 0; tick < 10; tick++) {
       this.evaluate(List.of());
     }
@@ -306,7 +307,12 @@ class WaitServiceTest {
   }
 
   private StateCondition presentWidget() {
-    return new StateCondition.WidgetPresent(GuiFixtures.BUTTON_TEXT, null);
+    return this.widgetWithText(GuiFixtures.BUTTON_TEXT);
+  }
+
+  private StateCondition widgetWithText(String text) {
+    return new StateCondition.WidgetPresent(
+        new WidgetTarget.ByText(text, WidgetTarget.NO_INDEX), null);
   }
 
   private void evaluate(List<ToolkitEvent> events) {

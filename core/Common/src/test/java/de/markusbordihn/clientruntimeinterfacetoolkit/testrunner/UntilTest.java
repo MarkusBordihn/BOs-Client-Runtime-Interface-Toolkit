@@ -41,6 +41,7 @@ class UntilTest {
           Until.sequenceAbove(12),
           Until.screen("minecraft:pause"),
           Until.noScreen(),
+          Until.screenNot("minecraft:pause"),
           Until.worldLoaded(true),
           Until.resourcesLoaded(),
           Until.playerAvailable(true),
@@ -48,6 +49,9 @@ class UntilTest {
           Until.healthAtLeast(10),
           Until.widgetPresent(By.text("Done")),
           Until.widgetPresent(By.translationKey("gui.done")),
+          Until.widgetEnabled(By.text("Done")),
+          Until.layoutClean(),
+          Until.layoutClean(List.of("overlap"), List.of("w:3")),
           Until.eventReceived("screen.changed"),
           Until.dimension("minecraft:overworld"),
           Until.hotbarSlot(3),
@@ -118,19 +122,27 @@ class UntilTest {
   @Test
   @DisplayName("No open screen uses the marker the client compares against")
   void noScreenUsesTheMarker() {
-    Assertions.assertEquals(StateCondition.NO_SCREEN, Until.NO_SCREEN);
+    Assertions.assertEquals(StateCondition.NO_SCREEN, Until.NO_SCREEN_ID);
     Assertions.assertEquals("{\"screen\":\"none\"}", Until.noScreen().condition().toJson());
   }
 
   @Test
   @DisplayName("A widget condition accepts only what the client can look up")
-  void widgetConditionNeedsTextOrTranslationKey() {
+  void widgetConditionAcceptsClientLocators() {
     Assertions.assertEquals(
         "{\"widgetPresent\":{\"text\":\"Done\"}}",
         Until.widgetPresent(By.text("Done")).condition().toJson());
+    Assertions.assertEquals(
+        "{\"widgetPresent\":{\"id\":\"w:1\",\"enabled\":true}}",
+        Until.widgetEnabled(By.id("w:1")).condition().toJson());
+    Assertions.assertEquals(
+        "{\"widgetPresent\":{\"text\":\"Reset\",\"index\":1}}",
+        Until.widgetPresent(By.text("Reset", 1)).condition().toJson());
+    Assertions.assertEquals(
+        "{\"widgetPresent\":{\"slot\":0}}", Until.widgetPresent(By.slot(0)).condition().toJson());
+    Assertions.assertThrows(IllegalArgumentException.class, () -> Until.widgetEnabled(By.slot(0)));
     Assertions.assertThrows(
-        IllegalArgumentException.class, () -> Until.widgetPresent(By.id("button_1")));
-    Assertions.assertThrows(IllegalArgumentException.class, () -> Until.widgetPresent(By.slot(0)));
+        UnsupportedOperationException.class, () -> Until.widgetEnabled(By.className("Button")));
   }
 
   @Test
@@ -156,5 +168,12 @@ class UntilTest {
         "{\"itemInSlot\":{\"slot\":0,\"item\":\"minecraft:stone\",\"count\":3}}",
         Until.itemInSlot(0, "minecraft:stone", 3).condition().toJson());
     Assertions.assertEquals("{\"settled\":{\"ticks\":5}}", Until.settled(5).condition().toJson());
+    Assertions.assertEquals(
+        "{\"widgetPresent\":{\"text\":\"Done\",\"enabled\":true}}",
+        Until.widgetEnabled(By.text("Done")).condition().toJson());
+    Assertions.assertEquals("{\"layoutClean\":{}}", Until.layoutClean().condition().toJson());
+    Assertions.assertEquals(
+        "{\"layoutClean\":{\"checks\":[\"overlap\"],\"ignore\":[\"w:3\"]}}",
+        Until.layoutClean(List.of("overlap"), List.of("w:3")).condition().toJson());
   }
 }

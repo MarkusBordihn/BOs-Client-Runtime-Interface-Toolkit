@@ -19,16 +19,22 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.EncodedImage;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.FrameDifference;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.RetainedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureCompareField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureCropField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImageField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureWindowField;
@@ -42,6 +48,7 @@ import java.util.Base64;
 public final class CaptureResponses {
 
   public static final String IMAGE = "image";
+  public static final String COMPARISON = "comparison";
 
   private CaptureResponses() {}
 
@@ -53,6 +60,68 @@ public final class CaptureResponses {
       ImageFormat format,
       ImageTransfer transfer,
       int byteCount) {
+    JsonObject result = describe(snapshot, scaledFrame, sourceWidth, space, format, transfer);
+    result.getAsJsonObject(IMAGE).addProperty(CaptureImageField.BYTE_COUNT.wireName(), byteCount);
+    return result;
+  }
+
+  public static JsonObject retained(RuntimeSnapshot snapshot, RetainedFrame retained) {
+    JsonObject result =
+        describe(
+            snapshot,
+            retained.frame(),
+            retained.sourceWidth(),
+            retained.request().space(),
+            retained.request().format(),
+            ImageTransfer.RETAIN);
+    result
+        .getAsJsonObject(IMAGE)
+        .addProperty(CaptureImageField.FRAME_ID.wireName(), retained.frameId());
+    return result;
+  }
+
+  public static JsonObject comparison(
+      RuntimeSnapshot snapshot,
+      FrameDifference difference,
+      String frameId,
+      Integer capturedFrames) {
+    JsonObject comparison = new JsonObject();
+    comparison.addProperty(
+        CaptureCompareField.CHANGED_PIXELS.wireName(), difference.changedPixels());
+    comparison.addProperty(CaptureCompareField.TOTAL_PIXELS.wireName(), difference.totalPixels());
+    comparison.addProperty(CaptureCompareField.CHANGED_RATIO.wireName(), difference.changedRatio());
+    comparison.add(
+        CaptureCompareField.CHANGED_BOUNDS.wireName(),
+        difference.changedBounds() == null
+            ? JsonNull.INSTANCE
+            : describeRegion(difference.changedBounds()));
+    if (frameId != null) {
+      comparison.addProperty(CaptureCompareField.FRAME_ID.wireName(), frameId);
+    }
+    if (capturedFrames != null) {
+      comparison.addProperty(CaptureCompareField.CAPTURED_FRAMES.wireName(), capturedFrames);
+    }
+
+    JsonObject result = stamped(snapshot);
+    result.add(COMPARISON, comparison);
+    return result;
+  }
+
+  private static JsonObject stamped(RuntimeSnapshot snapshot) {
+    JsonObject result = new JsonObject();
+    result.addProperty(ResponseField.SEQUENCE.wireName(), snapshot.sequence());
+    result.addProperty(ResponseField.GAME_TICK.wireName(), snapshot.gameTick());
+    result.addProperty(ResponseField.CAPTURED_AT.wireName(), Instant.now().toString());
+    return result;
+  }
+
+  private static JsonObject describe(
+      RuntimeSnapshot snapshot,
+      CapturedFrame scaledFrame,
+      int sourceWidth,
+      CoordinateSpace space,
+      ImageFormat format,
+      ImageTransfer transfer) {
     JsonObject image = new JsonObject();
     image.addProperty(CaptureImageField.FORMAT.wireName(), format.wireName());
     image.addProperty(CaptureImageField.WIDTH.wireName(), scaledFrame.width());
@@ -61,12 +130,8 @@ public final class CaptureResponses {
     image.addProperty(
         CaptureImageField.SCALE.wireName(), (double) scaledFrame.width() / sourceWidth);
     image.addProperty(CaptureImageField.TRANSFER.wireName(), transfer.wireName());
-    image.addProperty(CaptureImageField.BYTE_COUNT.wireName(), byteCount);
 
-    JsonObject result = new JsonObject();
-    result.addProperty(ResponseField.SEQUENCE.wireName(), snapshot.sequence());
-    result.addProperty(ResponseField.GAME_TICK.wireName(), snapshot.gameTick());
-    result.addProperty(ResponseField.CAPTURED_AT.wireName(), Instant.now().toString());
+    JsonObject result = stamped(snapshot);
     result.add(IMAGE, image);
     result.add("window", describeWindow(scaledFrame.window()));
     result.add("screen", describeCapturedScreen(scaledFrame.screen()));
@@ -113,6 +178,15 @@ public final class CaptureResponses {
                 + " bytes and exceeds the binary frame limit of "
                 + limitBytes
                 + " bytes, retry with a smaller maxWidth."));
+  }
+
+  private static JsonObject describeRegion(CropRegion region) {
+    JsonObject described = new JsonObject();
+    described.addProperty(CaptureCropField.X.wireName(), region.x());
+    described.addProperty(CaptureCropField.Y.wireName(), region.y());
+    described.addProperty(CaptureCropField.WIDTH.wireName(), region.width());
+    described.addProperty(CaptureCropField.HEIGHT.wireName(), region.height());
+    return described;
   }
 
   private static JsonObject describeWindow(WindowSnapshot window) {

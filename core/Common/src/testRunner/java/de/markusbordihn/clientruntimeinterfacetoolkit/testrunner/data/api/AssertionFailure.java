@@ -22,12 +22,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.List;
 
-public record AssertionFailure(
-    boolean passed, long sequence, boolean requireAll, List<AssertOutcome> conditions) {
+public record AssertionFailure(long sequence, boolean requireAll, List<AssertOutcome> conditions) {
 
   public static AssertionFailure from(JsonValue value) {
     return new AssertionFailure(
-        value.flag("passed"),
         value.integer("sequence"),
         value.flag("requireAll"),
         value.list("conditions").stream().map(AssertOutcome::from).toList());

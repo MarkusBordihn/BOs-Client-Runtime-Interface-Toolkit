@@ -35,15 +35,27 @@ import java.util.stream.Stream;
 public enum WaitConditionField implements ShapeField {
   SEQUENCE_ABOVE(of(INTEGER).optional()),
   SCREEN(of(STRING).optional()),
+  SCREEN_NOT(
+      of(STRING)
+          .optional()
+          .noting("Holds while another screen or no screen is open; none waits for any screen.")),
   WORLD_LOADED(of(BOOLEAN).optional()),
   RESOURCES_LOADED(
       of(BOOLEAN)
           .optional()
-          .noting("False while the resource loading overlay is shown, see loadingOverlay.")),
+          .noting(
+              "False until the first state capture and while the resource loading overlay is"
+                  + " shown, see loadingOverlay.")),
   PLAYER_AVAILABLE(of(BOOLEAN).optional()),
   POSITION_WITHIN(object(ShapeName.WAIT_AREA).optional()),
   HEALTH_AT_LEAST(of(NUMBER).optional()),
   WIDGET_PRESENT(object(ShapeName.WAIT_WIDGET).optional()),
+  LAYOUT_CLEAN(
+      object(ShapeName.WAIT_LAYOUT)
+          .optional()
+          .noting(
+              "Checks the widgets gui.inspect reports; text drawn without a widget and the"
+                  + " background of a container screen are not seen.")),
   EVENT_RECEIVED(eventReceived()),
   DIMENSION(of(STRING).optional()),
   HOTBAR_SLOT(of(INTEGER).optional()),

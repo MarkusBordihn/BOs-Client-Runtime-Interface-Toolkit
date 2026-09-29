@@ -133,7 +133,7 @@ class CaptureFileClientTest {
     CaptureImage image = captureToFile(fileCapture());
 
     Assertions.assertTrue(image.base64().isEmpty(), image.toString());
-    Assertions.assertTrue(image.byteCount() > 0L, image.toString());
+    Assertions.assertTrue(image.byteCount().orElseThrow() > 0L, image.toString());
     Assertions.assertTrue(
         image.path().orElseThrow().contains(CAPTURES_DIRECTORY_SEGMENT), image.toString());
     Assertions.assertTrue(
@@ -149,7 +149,7 @@ class CaptureFileClientTest {
     Assertions.assertEquals(HTTP_OK, response.statusCode());
     Assertions.assertEquals(
         Optional.of(PNG_CONTENT_TYPE), response.headers().firstValue(CONTENT_TYPE_HEADER));
-    Assertions.assertEquals(image.byteCount(), response.body().length);
+    Assertions.assertEquals(image.byteCount().orElseThrow(), response.body().length);
     Assertions.assertArrayEquals(readOnDisk(image), response.body());
   }
 

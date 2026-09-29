@@ -29,15 +29,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 
 public enum CaptureImageField implements ShapeField {
-  FORMAT(of(STRING)),
+  FORMAT(of(STRING).noting("With transfer retain the requested format, nothing is encoded yet.")),
   WIDTH(of(INTEGER)),
   HEIGHT(of(INTEGER)),
   SPACE(of(STRING).allowing(CoordinateSpace.class)),
   SCALE(of(NUMBER)),
   TRANSFER(of(STRING).allowing(ImageTransfer.class)),
-  BYTE_COUNT(of(INTEGER)),
+  BYTE_COUNT(of(INTEGER).optional().noting("Absent with transfer retain.")),
   BASE64(of(STRING).optional()),
-  FRAME_ID(of(STRING).optional()),
+  FRAME_ID(
+      of(STRING)
+          .optional()
+          .noting(
+              "Names the binary frame, or with transfer retain the frame for capture.compare and"
+                  + " capture.screenshot frameId.")),
   PATH(of(STRING).optional()),
   URL(of(STRING).optional());
 

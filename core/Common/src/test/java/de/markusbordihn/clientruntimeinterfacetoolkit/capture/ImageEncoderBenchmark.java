@@ -40,7 +40,7 @@ class ImageEncoderBenchmark {
 
   private static final int WARMUP_ROUNDS = 3;
   private static final int MEASURED_ROUNDS = 10;
-  private static final String RUN_ARTIFACTS_DIRECTORY = ".client_runtime_interface_toolkit";
+  private static final String RUN_ARTIFACTS_DIRECTORY = ".client_test";
 
   private static EncodedImage encode(CapturedFrame frame, ImageFormat format) throws IOException {
     return ImageEncoder.encode(frame, format, ScreenshotService.BASE64_IMAGE_BUDGET_BYTES);

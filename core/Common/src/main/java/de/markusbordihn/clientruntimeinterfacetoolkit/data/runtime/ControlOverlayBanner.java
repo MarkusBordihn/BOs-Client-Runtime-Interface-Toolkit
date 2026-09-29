@@ -20,10 +20,20 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime;
 
 public enum ControlOverlayBanner {
-  NONE,
-  CONTROL_ACCESS,
-  BROWSER_PAIRING,
-  BROWSER_GRANT,
-  PROFILE,
-  TAKE_CONTROL
+  NONE(false),
+  CONTROL_ACCESS(true),
+  BROWSER_PAIRING(true),
+  BROWSER_GRANT(true),
+  PROFILE(false),
+  TAKE_CONTROL(false);
+
+  private final boolean accessNotice;
+
+  ControlOverlayBanner(boolean accessNotice) {
+    this.accessNotice = accessNotice;
+  }
+
+  public boolean accessNotice() {
+    return this.accessNotice;
+  }
 }

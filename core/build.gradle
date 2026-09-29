@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 // ForgeGradle and NeoGradle each apply their own gradle-idea-ext copy to the root project, which
 // clashes over the "settings" extension unless the root project owns the plugin.
 plugins {
@@ -43,6 +45,16 @@ tasks.register('allClientTests') {
   dependsOn 'allClientSmokeTests', 'allClientScenarioTests', 'allClientInputTests'
 }
 
+// Not part of allClientTests or fullCheck: a benchmark only measures and adds minutes per loader.
+tasks.register('allClientBenchmarks') {
+  group = 'verification'
+  description = 'Measures the CPU time of the Fabric, Forge and NeoForge clients with and without' +
+      ' the performance limit of the test profile.'
+  dependsOn ':Fabric:clientBenchmarkBaseline', ':Fabric:clientBenchmark',
+      ':Forge:clientBenchmarkBaseline', ':Forge:clientBenchmark',
+      ':NeoForge:clientBenchmarkBaseline', ':NeoForge:clientBenchmark'
+}
+
 def clientTestRuns = [
     [loader: 'Fabric', task: 'clientSmokeTest'],
     [loader: 'Forge', task: 'clientSmokeTest'],
@@ -52,8 +64,16 @@ def clientTestRuns = [
     [loader: 'NeoForge', task: 'clientScenarioTest'],
     [loader: 'Fabric', task: 'clientInputTest'],
     [loader: 'Forge', task: 'clientInputTest'],
-    [loader: 'NeoForge', task: 'clientInputTest']
+    [loader: 'NeoForge', task: 'clientInputTest'],
+    [loader: 'Fabric', task: 'clientBenchmarkBaseline'],
+    [loader: 'Fabric', task: 'clientBenchmark'],
+    [loader: 'Forge', task: 'clientBenchmarkBaseline'],
+    [loader: 'Forge', task: 'clientBenchmark'],
+    [loader: 'NeoForge', task: 'clientBenchmarkBaseline'],
+    [loader: 'NeoForge', task: 'clientBenchmark']
 ]
+
+def clientBenchmarkRuns = clientTestRuns.findAll { run -> run.task.startsWith('clientBenchmark') }
 
 def artifactRunName = { String loader, String task ->
   return "${loader.toLowerCase(Locale.ROOT)}-${task}".toString()
@@ -73,9 +93,12 @@ def clientTestEntryPoints = [
     'allClientSmokeTests',
     'allClientScenarioTests',
     'allClientInputTests',
+    'allClientBenchmarks',
     'clientSmokeTest',
     'clientScenarioTest',
     'clientInputTest',
+    'clientBenchmarkBaseline',
+    'clientBenchmark',
     'fullCheck',
     'publishMods'
 ]
@@ -162,31 +185,84 @@ tasks.register('clientTestReport') {
   }
 }
 
-// Client runs share a run directory and the window focus, so they never overlap under --parallel.
+tasks.register('clientBenchmarkReport') {
+  group = 'verification'
+  description = 'Compares the CPU time and memory of every requested client benchmark run.'
+  doLast {
+    def measurementOf = { String loader, String task ->
+      def benchmarkFile =
+          new File(runArtifactsDirectoryOf(artifactRunName(loader, task)), 'benchmark.json')
+      return benchmarkFile.isFile() ? new JsonSlurper().parse(benchmarkFile) as Map : null
+    }
+    def change = { baseline, limited ->
+      return baseline == null || limited == null || baseline == 0
+          ? '-'
+          : String.format(Locale.ROOT, '%+.0f %%', (limited - baseline) * 100.0d / baseline)
+    }
+    def valueOf = { Map measurement, String key ->
+      return measurement == null ? '-' : measurement[key].toString()
+    }
+
+    def lines = [
+        '# Client benchmark',
+        '',
+        'CPU time and resident memory of the client idling in the same fixed world, without',
+        '(`clientBenchmarkBaseline`) and with (`clientBenchmark`) the performance limit of the',
+        'test profile.',
+        '',
+        '| Loader | Run | CPU seconds | Average cores | Resident MiB | Peak resident MiB' +
+            ' | Seconds to world | Measured seconds |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- |']
+    clientBenchmarkRuns.collect { run -> run.loader }.unique().each { loader ->
+      def baseline = measurementOf(loader, 'clientBenchmarkBaseline')
+      def limited = measurementOf(loader, 'clientBenchmark')
+      if (baseline == null && limited == null) {
+        return
+      }
+
+      [clientBenchmarkBaseline: baseline, clientBenchmark: limited].each { task, measurement ->
+        lines << ("| ${loader} | ${task} | ${valueOf(measurement, 'cpuSeconds')}" +
+            " | ${valueOf(measurement, 'averageCores')}" +
+            " | ${valueOf(measurement, 'residentMegabytes')}" +
+            " | ${valueOf(measurement, 'peakResidentMegabytes')}" +
+            " | ${valueOf(measurement, 'secondsToWorld')}" +
+            " | ${valueOf(measurement, 'measuredSeconds')} |")
+      }
+      lines << ("| ${loader} | change | ${change(baseline?.cpuSeconds, limited?.cpuSeconds)}" +
+          " | ${change(baseline?.averageCores, limited?.averageCores)}" +
+          " | ${change(baseline?.residentMegabytes, limited?.residentMegabytes)}" +
+          " | ${change(baseline?.peakResidentMegabytes, limited?.peakResidentMegabytes)}" +
+          " | ${change(baseline?.secondsToWorld, limited?.secondsToWorld)} | - |")
+    }
+
+    def reportFile = new File(runArtifactsDirectoryOf('benchmark').parentFile, 'benchmark.md')
+    reportFile.parentFile.mkdirs()
+    reportFile.text = lines.join(System.lineSeparator()) + System.lineSeparator()
+    logger.quiet('')
+    lines.each { line -> logger.quiet(line) }
+    logger.quiet("Benchmark report: ${reportFile}")
+  }
+}
+
+// Client runs share a run directory and the window focus, so a client only starts once every
+// earlier client has been stopped, even under --parallel.
 gradle.projectsEvaluated {
-  project(':Forge').tasks.named('clientSmokeTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
+  clientTestRuns.eachWithIndex { run, index ->
+    project(":${run.loader}").tasks.named("start${run.task.capitalize()}") {
+      clientTestRuns.take(index).each { earlierRun ->
+        mustRunAfter project(":${earlierRun.loader}").tasks
+            .named("collect${earlierRun.task.capitalize()}Artifacts")
+      }
+    }
   }
-  project(':NeoForge').tasks.named('clientSmokeTest') {
-    mustRunAfter project(':Forge').tasks.named('clientSmokeTest')
-  }
-  project(':Fabric').tasks.named('clientScenarioTest') {
-    mustRunAfter project(':NeoForge').tasks.named('clientSmokeTest')
-  }
-  project(':Forge').tasks.named('clientScenarioTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientScenarioTest')
-  }
-  project(':NeoForge').tasks.named('clientScenarioTest') {
-    mustRunAfter project(':Forge').tasks.named('clientScenarioTest')
-  }
-  project(':Fabric').tasks.named('clientInputTest') {
-    mustRunAfter project(':NeoForge').tasks.named('clientScenarioTest')
-  }
-  project(':Forge').tasks.named('clientInputTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientInputTest')
-  }
-  project(':NeoForge').tasks.named('clientInputTest') {
-    mustRunAfter project(':Forge').tasks.named('clientInputTest')
+
+  clientBenchmarkRuns.each { run ->
+    project(":${run.loader}").tasks.named(run.task) {
+      finalizedBy rootProject.tasks.named('clientBenchmarkReport')
+    }
+    rootProject.tasks.named('clientBenchmarkReport') {
+      mustRunAfter project(":${run.loader}").tasks.named("collect${run.task.capitalize()}Artifacts")
+    }
   }
 
   clientTestRuns.each { run ->

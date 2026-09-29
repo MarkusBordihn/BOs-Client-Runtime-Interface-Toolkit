@@ -36,13 +36,21 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.StateCheckResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.AssertStateResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.AssertionFailure;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreenshotResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.transport.RuntimeEvent;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.PngTextMetadata;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotFiles;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotMetadata;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ClientProcess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
@@ -53,10 +61,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class GameClient implements AutoCloseable {
@@ -81,6 +92,16 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_EVENTS = "events";
   private static final String PARAM_TEXT = "text";
   private static final String PARAM_CLEAR = "clear";
+  private static final String PARAM_NAME = "name";
+  private static final String PARAM_FORMAT = "format";
+  private static final String PARAM_TRANSFER = "transfer";
+  private static final String FORMAT_PNG = "png";
+  private static final String TRANSFER_BINARY = "binary";
+  private static final String SESSION_LABEL_SEPARATOR = " · ";
+  private static final String SESSION_LABEL_ELLIPSIS = "…";
+  private static final int SESSION_LABEL_MAXIMUM_LENGTH = 128;
+  private static final String CONTRACT_COMMANDS = "commands";
+  private static final String CONTRACT_COMMAND = "command";
   private static final String RESULT_WIDGETS = "widgets";
   private static final String RESULT_SLOTS = "slots";
   private static final String RESULT_SCREEN = "screen";
@@ -93,13 +114,24 @@ public class GameClient implements AutoCloseable {
       "The client is not connected yet. Register the GameClientExtension as a static field, so"
           + " JUnit connects it before the first test, or call start() on a GameClientBuilder.";
 
+  private static final System.Logger log = System.getLogger(GameClient.class.getName());
+
   private final GameClientBuilder builder;
   private final Duration requestTimeout;
   private final Duration waitTimeout;
   private final Duration shutdownTimeout;
   private final boolean quitOnClose;
   private final Api api;
-  private final AtomicLong maxWaitTimeoutMillis = new AtomicLong();
+  private final Optional<String> suiteName;
+  private final ScreenshotFiles screenshotFiles;
+
+  // Parallel test methods each run their callbacks and body on one thread, the fallback serves
+  // every other thread and the session label.
+  private final ThreadLocal<TestIdentity> testOfThread = new ThreadLocal<>();
+  private volatile TestIdentity latestTest = TestIdentity.UNNAMED;
+  private volatile StatusGetResult clientStatus;
+  private volatile String lastSessionLabel;
+  private volatile boolean sessionLabelRefusalLogged;
 
   private volatile SessionFile session;
   private volatile SessionDiscovery discovery;
@@ -114,6 +146,8 @@ public class GameClient implements AutoCloseable {
     this.shutdownTimeout = builder.shutdownTimeout();
     this.quitOnClose = builder.quitOnClose();
     this.api = new Api(this);
+    this.suiteName = builder.suiteName();
+    this.screenshotFiles = new ScreenshotFiles(builder.screenshotDirectory());
   }
 
   private GameClient(
@@ -122,13 +156,19 @@ public class GameClient implements AutoCloseable {
       RuntimeConnection connection,
       Duration requestTimeout,
       Duration waitTimeout,
-      Duration shutdownTimeout) {
+      Duration shutdownTimeout,
+      Optional<String> suiteName,
+      ScreenshotFiles screenshotFiles,
+      TestIdentity latestTest) {
     this.builder = null;
     this.requestTimeout = requestTimeout;
     this.waitTimeout = waitTimeout;
     this.shutdownTimeout = shutdownTimeout;
     this.quitOnClose = false;
     this.api = new Api(this);
+    this.suiteName = suiteName;
+    this.screenshotFiles = screenshotFiles;
+    this.latestTest = latestTest;
     this.connect(session, discovery, connection, null);
   }
 
@@ -202,6 +242,81 @@ public class GameClient implements AutoCloseable {
     this.httpClient = new RuntimeHttpClient(session, this.requestTimeout);
     this.process = process;
     this.connection = connection;
+    this.lastSessionLabel = null;
+    this.sessionLabelRefusalLogged = false;
+    try {
+      this.requireCompatibleClient();
+      this.relabelSession();
+    } catch (RuntimeException e) {
+      try {
+        this.close();
+      } catch (RuntimeException closeFailure) {
+        e.addSuppressed(closeFailure);
+      }
+      throw e;
+    }
+  }
+
+  private void requireCompatibleClient() {
+    Set<String> offeredCommands =
+        this.contract().list(CONTRACT_COMMANDS).stream()
+            .map(command -> command.string(CONTRACT_COMMAND))
+            .collect(Collectors.toSet());
+    List<String> missingCommands =
+        Api.COMMANDS.stream().filter(command -> !offeredCommands.contains(command)).toList();
+    if (missingCommands.isEmpty()) {
+      return;
+    }
+
+    throw new IncompatibleClientException(
+        "The client runs toolkit "
+            + this.session.toolkitVersion()
+            + ", which lacks "
+            + String.join(", ", missingCommands)
+            + ". Install the toolkit version of this test runner in the client's mods folder.");
+  }
+
+  Optional<String> sessionLabel() {
+    TestIdentity test = this.currentTest();
+    String label =
+        Stream.concat(this.suiteName.stream(), Stream.of(test.testClass(), test.testName()))
+            .filter(part -> !part.isEmpty())
+            .collect(Collectors.joining(SESSION_LABEL_SEPARATOR));
+    if (label.isEmpty()) {
+      return Optional.empty();
+    }
+
+    if (label.length() <= SESSION_LABEL_MAXIMUM_LENGTH) {
+      return Optional.of(label);
+    }
+
+    int cutIndex = SESSION_LABEL_MAXIMUM_LENGTH - SESSION_LABEL_ELLIPSIS.length();
+    if (Character.isHighSurrogate(label.charAt(cutIndex - 1))) {
+      cutIndex--;
+    }
+
+    return Optional.of(label.substring(0, cutIndex) + SESSION_LABEL_ELLIPSIS);
+  }
+
+  private void relabelSession() {
+    String sessionLabel = this.sessionLabel().orElse("");
+    if (sessionLabel.isEmpty() || sessionLabel.equals(this.lastSessionLabel)) {
+      return;
+    }
+
+    try {
+      this.api.session().label(Parameters.of(PARAM_NAME, sessionLabel));
+      this.lastSessionLabel = sessionLabel;
+    } catch (CommandFailedException e) {
+      if (!this.sessionLabelRefusalLogged) {
+        this.sessionLabelRefusalLogged = true;
+        log.log(
+            System.Logger.Level.WARNING,
+            "The client refused the session label {0}, the banner keeps its previous label: {1}",
+            sessionLabel,
+            e.getMessage());
+      }
+    }
   }
 
   boolean isSessionAvailable() {
@@ -243,7 +358,43 @@ public class GameClient implements AutoCloseable {
         RuntimeConnection.open(this.session(), this.requestTimeout),
         this.requestTimeout,
         this.waitTimeout,
-        this.shutdownTimeout);
+        this.shutdownTimeout,
+        this.suiteName,
+        this.screenshotFiles,
+        this.currentTest());
+  }
+
+  public Optional<String> suiteName() {
+    return this.suiteName;
+  }
+
+  public TestIdentity currentTest() {
+    TestIdentity test = this.testOfThread.get();
+    if (test == null) {
+      return this.latestTest;
+    }
+
+    return test;
+  }
+
+  public void beginTest(TestIdentity test) {
+    Objects.requireNonNull(test, "test");
+    this.testOfThread.set(test);
+    this.latestTest = test;
+    if (test.testName().isBlank() || !this.isOpen()) {
+      return;
+    }
+
+    this.relabelSession();
+  }
+
+  public void renameTest(String testName) {
+    this.beginTest(this.currentTest().withTestName(Objects.requireNonNull(testName, "testName")));
+  }
+
+  void enterTestClass(String testClass) {
+    this.testOfThread.remove();
+    this.latestTest = TestIdentity.ofClass(testClass);
   }
 
   private RuntimeConnection connection() {
@@ -360,8 +511,39 @@ public class GameClient implements AutoCloseable {
     return this.assertState(PARAM_ANY, conditions);
   }
 
+  public StateCheckResult checkState(Until... conditions) {
+    return this.checkState(PARAM_ALL, conditions);
+  }
+
+  public StateCheckResult checkAnyState(Until... conditions) {
+    return this.checkState(PARAM_ANY, conditions);
+  }
+
+  public List<String> layoutIssues() {
+    return this.checkState(Until.layoutClean()).failures().stream()
+        .flatMap(outcome -> outcome.actual().lines())
+        .toList();
+  }
+
+  public void assertLayoutClean() {
+    this.assertState(Until.layoutClean());
+  }
+
   public JsonValue screen() {
     return this.guiState().find(RESULT_SCREEN).orElse(JsonValue.EMPTY);
+  }
+
+  public String screenId() {
+    return openScreenId(this.screen()).orElse(Until.NO_SCREEN_ID);
+  }
+
+  private static Optional<String> openScreenId(JsonValue screen) {
+    boolean screenOpen = screen.find(RESULT_SCREEN_OPEN).map(JsonValue::asBoolean).orElse(false);
+    if (!screenOpen) {
+      return Optional.empty();
+    }
+
+    return screen.optionalString(By.FIELD_ID);
   }
 
   public JsonValue guiState() {
@@ -409,6 +591,26 @@ public class GameClient implements AutoCloseable {
         locator, timeout, gui.find(RESULT_SCREEN).orElse(JsonValue.EMPTY));
   }
 
+  public Entity awaitEntity(Parameters query, Predicate<Entity> condition) {
+    return this.awaitEntity(query, condition, this.waitTimeout);
+  }
+
+  public Entity awaitEntity(Parameters query, Predicate<Entity> condition, Duration timeout) {
+    long deadline = System.nanoTime() + timeout.toNanos();
+    List<Entity> entities = List.of();
+    do {
+      entities = this.state().entitiesGet(query).entities();
+      Optional<Entity> match = entities.stream().filter(condition).findFirst();
+      if (match.isPresent()) {
+        return match.get();
+      }
+
+      this.sleep(LOCATOR_POLL_INTERVAL);
+    } while (System.nanoTime() < deadline);
+
+    throw new EntityNotFoundException(query, timeout, entities);
+  }
+
   public void click(By locator) {
     this.click(locator, null);
   }
@@ -420,6 +622,18 @@ public class GameClient implements AutoCloseable {
         expectedScreenId == null
             ? parameters
             : parameters.with(PARAM_EXPECT_SCREEN, expectedScreenId));
+  }
+
+  public JsonValue clickAndAwaitScreen(By locator) {
+    return this.clickAndAwaitScreen(locator, this.waitTimeout);
+  }
+
+  public JsonValue clickAndAwaitScreen(By locator, Duration timeout) {
+    String previousScreenId = this.screenId();
+    this.click(locator);
+
+    return this.await(
+        timeout, Until.screenNot(previousScreenId), Until.screenNot(Until.NO_SCREEN_ID));
   }
 
   public void hover(By locator) {
@@ -448,6 +662,59 @@ public class GameClient implements AutoCloseable {
         CaptureScreenshotResult.from(this.run(CaptureApi.COMMAND_SCREENSHOT, parameters));
 
     return new Screenshot(result, this.imageBytesOf(result));
+  }
+
+  public Path saveScreenshot() {
+    return this.saveScreenshot("");
+  }
+
+  public Path saveScreenshot(String label) {
+    return this.saveScreenshot(label, Parameters.of());
+  }
+
+  public Path saveScreenshot(String label, Parameters parameters) {
+    Objects.requireNonNull(label, "label");
+
+    return this.saveScreenshot(
+        label,
+        this.screenshot(
+            parameters.with(PARAM_FORMAT, FORMAT_PNG).with(PARAM_TRANSFER, TRANSFER_BINARY)));
+  }
+
+  public Path saveScreenshot(String label, Screenshot screenshot) {
+    Objects.requireNonNull(label, "label");
+    if (!FORMAT_PNG.equals(screenshot.format())) {
+      throw new IllegalArgumentException(
+          "saveScreenshot writes PNG files only, take the screenshot with format "
+              + FORMAT_PNG
+              + " instead of "
+              + screenshot.format()
+              + ".");
+    }
+
+    TestIdentity test = this.currentTest();
+    byte[] imageBytes =
+        PngTextMetadata.withText(
+            screenshot.imageBytes(),
+            ScreenshotMetadata.of(
+                this.clientStatus(), screenshot.result(), this.suiteName, test, label));
+
+    return new Screenshot(screenshot.result(), imageBytes)
+        .writeTo(this.screenshotFiles.next(test, label));
+  }
+
+  public Path screenshotDirectory() {
+    return this.screenshotFiles.directory();
+  }
+
+  private StatusGetResult clientStatus() {
+    StatusGetResult status = this.clientStatus;
+    if (status == null) {
+      status = this.api.status().get();
+      this.clientStatus = status;
+    }
+
+    return status;
   }
 
   private byte[] imageBytesOf(CaptureScreenshotResult result) {
@@ -528,13 +795,22 @@ public class GameClient implements AutoCloseable {
       return;
     }
 
-    if (this.quitOnClose && this.isOpen()) {
-      this.quit();
-    }
-
-    this.connection.close();
-    if (this.process != null) {
-      this.process.stop(this.shutdownTimeout);
+    try {
+      if (this.quitOnClose && this.isOpen()) {
+        this.quit();
+      }
+    } finally {
+      try {
+        this.connection.close();
+      } finally {
+        if (this.process != null) {
+          this.process.stop(this.shutdownTimeout);
+        }
+        this.connection = null;
+        this.httpClient = null;
+        this.process = null;
+        this.clientStatus = null;
+      }
     }
   }
 
@@ -576,13 +852,8 @@ public class GameClient implements AutoCloseable {
     }
 
     Parameters parameters = Parameters.of().with(PARAM_TARGET, resolve(locator, located.widget()));
-    boolean screenOpen = screen.find(RESULT_SCREEN_OPEN).map(JsonValue::asBoolean).orElse(false);
-    if (!screenOpen) {
-      return parameters;
-    }
 
-    return screen
-        .optionalString(By.FIELD_ID)
+    return openScreenId(screen)
         .map(screenId -> parameters.with(PARAM_ON_SCREEN, screenId))
         .orElse(parameters);
   }
@@ -597,6 +868,18 @@ public class GameClient implements AutoCloseable {
             COMMAND_ASSERT_STATE,
             Parameters.of()
                 .withObjects(mode, Stream.of(conditions).map(Until::condition).toList())));
+  }
+
+  private StateCheckResult checkState(String mode, Until... conditions) {
+    try {
+      return StateCheckResult.of(this.assertState(mode, conditions));
+    } catch (CommandFailedException e) {
+      if (e.errorCode().filter(ApiErrorCode.ASSERTION_FAILED::equals).isEmpty()) {
+        throw e;
+      }
+
+      return StateCheckResult.of(AssertionFailure.from(e.data()));
+    }
   }
 
   private JsonValue wait(String mode, Duration timeout, Until... conditions) {
@@ -630,15 +913,7 @@ public class GameClient implements AutoCloseable {
   }
 
   private long maxWaitTimeoutMillis() {
-    long published = this.maxWaitTimeoutMillis.get();
-    if (published > 0L) {
-      return published;
-    }
-
-    published = this.api.status().get().limits().maxWaitTimeoutMillis();
-    this.maxWaitTimeoutMillis.set(published);
-
-    return published;
+    return this.clientStatus().limits().maxWaitTimeoutMillis();
   }
 
   private JsonValue waitOnce(String mode, Duration timeout, Until... conditions) {

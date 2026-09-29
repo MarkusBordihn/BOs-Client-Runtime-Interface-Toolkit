@@ -25,8 +25,13 @@ public record EntitySnapshot(
     String uuid,
     String type,
     String customName,
+    boolean customNameVisible,
     PositionSnapshot position,
     RotationSnapshot rotation,
+    EntityBoundsSnapshot boundingBox,
+    double eyeHeight,
+    String pose,
+    boolean invisible,
     double distance) {
 
   public EntitySnapshot {
@@ -34,5 +39,7 @@ public record EntitySnapshot(
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(position, "position");
     Objects.requireNonNull(rotation, "rotation");
+    Objects.requireNonNull(boundingBox, "boundingBox");
+    Objects.requireNonNull(pose, "pose");
   }
 }

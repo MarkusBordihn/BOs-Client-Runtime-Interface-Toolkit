@@ -45,7 +45,7 @@ class AssertionResponsesTest {
     List<ConditionOutcome> outcomes = this.outcomes(new StateCondition.PlayerAvailable(true));
     JsonObject result = AssertionResponses.passed(this.inWorld.sequence(), outcomes);
 
-    Assertions.assertTrue(result.get("passed").getAsBoolean());
+    Assertions.assertFalse(result.has("passed"));
     Assertions.assertEquals(SnapshotFixtures.SEQUENCE, result.get("sequence").getAsLong());
 
     JsonObject condition = result.getAsJsonArray("conditions").get(0).getAsJsonObject();
@@ -69,7 +69,7 @@ class AssertionResponsesTest {
         error.message());
 
     JsonObject data = error.data().getAsJsonObject();
-    Assertions.assertFalse(data.get("passed").getAsBoolean());
+    Assertions.assertFalse(data.has("passed"));
     Assertions.assertTrue(data.get("requireAll").getAsBoolean());
 
     JsonObject condition = data.getAsJsonArray("conditions").get(0).getAsJsonObject();

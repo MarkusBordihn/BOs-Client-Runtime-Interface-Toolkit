@@ -102,14 +102,18 @@ testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
   JUnit. Gson comes with the publication, JUnit does not; a test brings its own.
 - `GameClientExtension` is a `GameClient` that hangs its lifecycle on JUnit, held per test class as
   a static `@RegisterExtension` field; it connects before the first test and closes after the last.
-  `GameClientExtension.of(GameClient.launch()…)` wraps a configured client, `attachIfAvailable()`
+  `GameClientExtension.of(GameClient.launch()...)` wraps a configured client, `attachIfAvailable()`
   skips the class when no client is running. `GameClientExtension.RESOURCE_KEY` is the
   `@ResourceLock` key for exclusive access: one client cannot serve two tests that both press keys.
 - `-Dclientruntime.sessionFile=<path to session.json>` points a run at an already started client;
   without it the runner looks in the game directory it was given.
 - `ModpackSmokeTest` is a class a pack author extends and hands a client; its checks only read, so
-  it
-  is safe against a client someone is watching.
+  it is safe against a client someone is watching.
+- `withSuiteName` and the running test label the session (`session.label`), `saveScreenshot` writes
+  PNG files with the test in their text chunks, and `assertLayoutClean`, `checkState`,
+  `clickAndAwaitScreen`, `Until.screenNot`, `Until.widgetEnabled` and `By.className` complete the
+  runner. The runner refuses a client lacking one of its commands with
+  `IncompatibleClientException`.
 - The runner in a shipped jar is inert: it binds no socket and starts no thread unless a test
   constructs a `GameClient`.
 
