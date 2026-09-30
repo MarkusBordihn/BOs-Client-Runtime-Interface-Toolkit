@@ -26,7 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolk
 import java.util.Optional;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
@@ -107,7 +107,7 @@ public final class ClientEvents {
     return RenderProfileGuard.hidesHud();
   }
 
-  public static void handleRenderScreenEvent(GuiGraphics guiGraphics) {
+  public static void handleRenderScreenEvent(GuiGraphicsExtractor guiGraphics) {
     MouseGrabGuard.keepGrabsSuppressed();
     ScreenRenderObservation.observe(guiGraphics.guiWidth(), guiGraphics.guiHeight());
   }

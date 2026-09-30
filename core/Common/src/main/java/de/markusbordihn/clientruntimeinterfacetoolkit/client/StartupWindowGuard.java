@@ -53,7 +53,7 @@ public final class StartupWindowGuard {
 
     boolean resized = startupWindow.resizesWindow() && resize(minecraft, startupWindow);
     if (resized || startupWindow.changesGuiScale()) {
-      minecraft.resizeDisplay();
+      minecraft.resizeGui();
     }
 
     if (startupWindow.persistent()) {

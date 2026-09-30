@@ -112,7 +112,7 @@ public final class MouseGrabGuard {
   }
 
   private static void makeGrabMouseANoOp(Minecraft minecraft) {
-    minecraft.setWindowActive(false);
+    minecraft.getWindow().focused = false;
   }
 
   private static void handBackToVanilla(
@@ -122,7 +122,7 @@ public final class MouseGrabGuard {
     }
 
     suppressing = false;
-    minecraft.setWindowActive(windowFocused);
+    minecraft.getWindow().focused = windowFocused;
     log.info("Handing mouse grabs back to the game.");
     grabMouseForTheSwallowedClick(minecraft, mouseButtonPressed);
   }

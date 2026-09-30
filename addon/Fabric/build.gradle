@@ -1,5 +1,5 @@
 plugins {
-  id 'net.fabricmc.fabric-loom-remap' version "${fabric_loom}"
+  id 'net.fabricmc.fabric-loom' version "${fabric_loom}"
   id 'maven-publish'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
@@ -12,11 +12,10 @@ base {
 
 dependencies {
   minecraft "com.mojang:minecraft:${minecraft_version}"
-  mappings loom.officialMojangMappings()
-  modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-  modApi "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+  implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+  api "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 
-  modImplementation("${core_group}:${core_mod_id}-fabric-${minecraft_version}:${core_version}") {
+  implementation("${core_group}:${core_mod_id}-fabric-${minecraft_version}:${core_version}") {
     changing = true
   }
 
@@ -70,10 +69,6 @@ tasks.withType(Test).configureEach {
   failOnNoDiscoveredTests = false
 }
 
-tasks.named('build') {
-  dependsOn 'remapJar'
-}
-
 ext.clientManualRunDirectory = file('run')
 ext.clientSmokeTestRunTask = 'runClientTest'
 ext.clientSmokeTestRunDirectory = file('run/clienttest')
@@ -107,7 +102,7 @@ if (project.hasProperty('curseforge_project_id') && project.curseforge_project_i
     description = 'Uploads to CurseForge'
     apiToken = "${credentials.forKey('curseforge_api_token')}"
 
-    def mainFile = upload(project.curseforge_project_id, remapJar)
+    def mainFile = upload(project.curseforge_project_id, jar)
     mainFile.changelogType = 'markdown'
     mainFile.changelog = rootProject.file("../CHANGELOG.md").text
     mainFile.releaseType = "${project.curseforge_release_type}"
@@ -129,7 +124,7 @@ if (project.hasProperty('modrinth_project_id') && project.modrinth_project_id) {
     versionType = "${project.modrinth_release_type}"
     versionName = "${project.mod_name} ${project.version}"
     changelog = rootProject.file("../CHANGELOG.md").text
-    uploadFile = remapJar
+    uploadFile = jar
     gameVersions = ["${minecraft_version}"]
     loaders = ["fabric", "quilt"]
     dependencies {

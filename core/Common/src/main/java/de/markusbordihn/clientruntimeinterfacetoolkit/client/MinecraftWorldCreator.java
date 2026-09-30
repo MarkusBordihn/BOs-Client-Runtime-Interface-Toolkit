@@ -19,19 +19,32 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldCreation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.WorldLoader;
+import net.minecraft.server.WorldStem;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.util.FileUtil;
+import net.minecraft.util.Util;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -41,11 +54,20 @@ import net.minecraft.world.level.gamerules.GameRuleType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldGenSettings;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.storage.LevelDataAndDimensions;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.PrimaryLevelData;
+import net.minecraft.world.level.validation.ContentValidationException;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public final class MinecraftWorldCreator {
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private MinecraftWorldCreator() {}
 
@@ -70,23 +92,76 @@ public final class MinecraftWorldCreator {
     createFresh(minecraft, levelId, creation, gameRulesOf(creation.gameRules()));
   }
 
+  // 26.1 WorldOpenFlows.createFreshLevel no longer takes game rules, only the integrated server does.
   private static void createFresh(
       Minecraft minecraft, String levelId, WorldCreation creation, GameRules gameRules) {
-    minecraft
-        .createWorldOpenFlows()
-        .createFreshLevel(
-            levelId,
-            new LevelSettings(
-                creation.levelName(),
-                gameTypeOf(creation),
-                false,
-                difficultyOf(creation),
-                creation.allowCheats(),
-                gameRules,
-                WorldDataConfiguration.DEFAULT),
-            new WorldOptions(creation.seed(), creation.worldType() == WorldType.NORMAL, false),
-            registries -> dimensionsOf(registries, creation.worldType()),
-            minecraft.screen);
+    Screen parentScreen = minecraft.screen;
+    minecraft.setScreenAndShow(
+        new GenericMessageScreen(Component.translatable("selectWorld.data_read")));
+    LevelStorageSource.LevelStorageAccess levelAccess;
+    try {
+      levelAccess = minecraft.getLevelSource().validateAndCreateAccess(levelId);
+    } catch (IOException | ContentValidationException e) {
+      log.warn("Unable to create the level folder {}:", levelId, e);
+      minecraft.setScreen(parentScreen);
+      return;
+    }
+
+    LevelSettings levelSettings =
+        new LevelSettings(
+            creation.levelName(),
+            gameTypeOf(creation),
+            new LevelSettings.DifficultySettings(difficultyOf(creation), false, false),
+            creation.allowCheats(),
+            WorldDataConfiguration.DEFAULT);
+    WorldOptions worldOptions =
+        new WorldOptions(creation.seed(), creation.worldType() == WorldType.NORMAL, false);
+    PackRepository packRepository = ServerPacksSource.createPackRepository(levelAccess);
+    try {
+      WorldStem worldStem =
+          loadWorldStem(minecraft, packRepository, levelSettings, worldOptions, creation.worldType());
+      minecraft.doWorldLoad(levelAccess, packRepository, worldStem, Optional.of(gameRules), true);
+    } catch (Exception e) {
+      log.warn("Unable to load the data packs of the new level {}:", levelId, e);
+      levelAccess.safeClose();
+      minecraft.setScreen(parentScreen);
+    }
+  }
+
+  private static WorldStem loadWorldStem(
+      Minecraft minecraft,
+      PackRepository packRepository,
+      LevelSettings levelSettings,
+      WorldOptions worldOptions,
+      WorldType worldType)
+      throws Exception {
+    WorldLoader.InitConfig initConfig =
+        new WorldLoader.InitConfig(
+            new WorldLoader.PackConfig(
+                packRepository, levelSettings.dataConfiguration(), false, false),
+            Commands.CommandSelection.INTEGRATED,
+            LevelBasedPermissionSet.GAMEMASTER);
+    CompletableFuture<WorldStem> worldStem =
+        WorldLoader.load(
+            initConfig,
+            context -> {
+              WorldDimensions dimensions = dimensionsOf(context.datapackWorldgen(), worldType);
+              WorldDimensions.Complete completeDimensions =
+                  dimensions.bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
+              return new WorldLoader.DataLoadOutput<>(
+                  new LevelDataAndDimensions.WorldDataAndGenSettings(
+                      new PrimaryLevelData(
+                          levelSettings,
+                          completeDimensions.specialWorldProperty(),
+                          completeDimensions.lifecycle()),
+                      new WorldGenSettings(worldOptions, dimensions)),
+                  completeDimensions.dimensionsRegistryAccess());
+            },
+            WorldStem::new,
+            Util.backgroundExecutor(),
+            minecraft);
+    minecraft.managedBlock(worldStem::isDone);
+    return worldStem.get();
   }
 
   private static String freeFolderOf(Minecraft minecraft, String levelName) {

@@ -26,7 +26,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.VanillaClassNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.WidgetRoleMapper;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemStackCapture;
 import java.util.ArrayList;
@@ -126,7 +125,7 @@ public final class MinecraftScreenInspector {
       for (Class<?> type = element.getClass();
           type != null && type != Object.class;
           type = type.getSuperclass()) {
-        superclassNames.add(VanillaClassNames.officialSimpleNameOf(type.getName()));
+        superclassNames.add(type.getSimpleName());
       }
 
       return WidgetRoleMapper.roleOf(superclassNames, element instanceof ContainerEventHandler);
@@ -223,7 +222,7 @@ public final class MinecraftScreenInspector {
             new WidgetDescriptor(
                 id,
                 roleOf(widget),
-                VanillaClassNames.officialNameOf(widget.getClass().getName()),
+                widget.getClass().getName(),
                 message.getString(),
                 this.font.width(message),
                 ScreenStateCapture.translationKeyOf(message),
@@ -243,7 +242,7 @@ public final class MinecraftScreenInspector {
       return new WidgetDescriptor(
           id,
           roleOf(element),
-          VanillaClassNames.officialNameOf(element.getClass().getName()),
+          element.getClass().getName(),
           null,
           0,
           null,
@@ -322,7 +321,7 @@ public final class MinecraftScreenInspector {
           new WidgetDescriptor(
               id,
               WidgetRole.LIST_ENTRY,
-              VanillaClassNames.officialNameOf(entry.getClass().getName()),
+              entry.getClass().getName(),
               text,
               0,
               translationKey,

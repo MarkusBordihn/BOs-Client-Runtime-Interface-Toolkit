@@ -35,7 +35,7 @@ public final class WorldCapture {
     BlockPos spawnPosition = levelData.getRespawnData().pos();
     return new WorldSnapshot(
         level.dimension().identifier().toString(),
-        level.getDayTime() % WorldSnapshot.TICKS_PER_DAY,
+        level.getOverworldClockTime() % WorldSnapshot.TICKS_PER_DAY,
         level.getGameTime(),
         level.isRaining(),
         level.isThundering(),

@@ -32,6 +32,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.phys.EntityHitResult;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -127,10 +128,24 @@ public final class MinecraftCameraView implements CameraView {
     Minecraft minecraft = Minecraft.getInstance();
     minecraft.setCameraEntity(this.replacedCameraEntity);
     minecraft.options.setCameraType(this.replacedCameraType);
-    minecraft.gameRenderer.pick(this.framePartialTick);
+    this.pickFromPlayer(minecraft);
     this.replacedCameraEntity = null;
     this.replacedCameraType = null;
     this.swapped = false;
+  }
+
+  // 26.1 made Minecraft.pick private; this repeats it, as the frame picked from the viewpoint.
+  private void pickFromPlayer(Minecraft minecraft) {
+    if (minecraft.level == null || minecraft.player == null || minecraft.getCameraEntity() == null) {
+      return;
+    }
+
+    minecraft.hitResult =
+        minecraft.player.raycastHitResult(this.framePartialTick, minecraft.getCameraEntity());
+    minecraft.crosshairPickEntity =
+        minecraft.hitResult instanceof EntityHitResult entityHitResult
+            ? entityHitResult.getEntity()
+            : null;
   }
 
   private Marker viewpointIn(ClientLevel level) {

@@ -78,6 +78,9 @@ public final class ModGameTests {
         "teleport_beyond_the_world_border_is_refused",
         SMOKE_TESTS::testTeleportBeyondTheWorldBorderIsRefused);
     register(
+        "time_request_from_the_nether_sets_the_overworld_time",
+        SMOKE_TESTS::testTimeRequestFromTheNetherSetsTheOverworldTime);
+    register(
         "operator_items_are_refused_to_a_guest", SMOKE_TESTS::testOperatorItemsAreRefusedToAGuest);
   }
 

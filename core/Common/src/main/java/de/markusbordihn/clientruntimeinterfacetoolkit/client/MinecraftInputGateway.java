@@ -47,7 +47,7 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 public final class MinecraftInputGateway implements InputGateway {
 
@@ -82,8 +82,7 @@ public final class MinecraftInputGateway implements InputGateway {
       return true;
     }
     if (delivery instanceof InputDelivery.ScreenCharacter screenCharacter) {
-      screen.charTyped(
-          new CharacterEvent(screenCharacter.codePoint(), screenCharacter.glfwModifiers()));
+      screen.charTyped(new CharacterEvent(screenCharacter.codePoint()));
       return true;
     }
     if (delivery instanceof InputDelivery.ScreenMouseMove screenMouseMove) {
@@ -133,11 +132,11 @@ public final class MinecraftInputGateway implements InputGateway {
       return;
     }
 
-    minecraft.gameMode.handleInventoryMouseClick(
+    minecraft.gameMode.handleContainerInput(
         containerScreen.getMenu().containerId,
         slotClick.slotIndex(),
         slotClick.button(),
-        slotClick.quickMove() ? ClickType.QUICK_MOVE : ClickType.PICKUP,
+        slotClick.quickMove() ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP,
         minecraft.player);
   }
 

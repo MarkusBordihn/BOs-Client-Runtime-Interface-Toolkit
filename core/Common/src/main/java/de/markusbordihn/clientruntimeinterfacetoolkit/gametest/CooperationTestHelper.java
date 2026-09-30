@@ -42,10 +42,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequ
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class CooperationTestHelper {
@@ -62,6 +67,7 @@ public final class CooperationTestHelper {
   private static final String BEDROCK_ITEM_ID = "minecraft:bedrock";
   private static final String COMMAND_BLOCK_ITEM_ID = "minecraft:command_block";
   private static final String STONE_ITEM_ID = "minecraft:stone";
+  private static final long NETHER_TIME_OFFSET = 6000L;
 
   private CooperationTestHelper() {}
 
@@ -128,7 +134,7 @@ public final class CooperationTestHelper {
     CoopServerCoordinator coordinator = coordinator(helper, sent, config(false));
     hello(coordinator, PLAYER);
     String grantId = grantOf(helper, sent).grantId();
-    long dayTime = helper.getLevel().getDayTime();
+    long dayTime = helper.getLevel().getOverworldClockTime();
 
     request(coordinator, PLAYER, grantId, new CoopTimeRequest(1234L));
 
@@ -137,7 +143,7 @@ public final class CooperationTestHelper {
         helper,
         "A refused request still changed the world!",
         dayTime,
-        helper.getLevel().getDayTime());
+        helper.getLevel().getOverworldClockTime());
 
     helper.succeed();
   }
@@ -166,6 +172,38 @@ public final class CooperationTestHelper {
           helper, "A refused teleport still moved the player!", start, guest.position());
     } finally {
       helper.getLevel().getServer().getPlayerList().remove(guest);
+    }
+
+    helper.succeed();
+  }
+
+  public static void timeRequestFromTheNetherSetsTheOverworldTime(GameTestHelper helper) {
+    MinecraftServer server = helper.getLevel().getServer();
+    ServerLevel overworld = server.overworld();
+    long dayTime = overworld.getOverworldClockTime();
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      guest.teleportTo(
+          server.getLevel(Level.NETHER), guest.getX(), 64.0d, guest.getZ(), Set.of(), 0, 0, false);
+
+      CoopResponse response =
+          new MinecraftCoopServerBridge(server)
+              .apply(guest.getUUID(), new CoopTimeRequest(dayTime + NETHER_TIME_OFFSET));
+
+      GameTestHelpers.assertTrue(
+          helper,
+          "The server refused the time request with " + response + "!",
+          response instanceof CoopAcknowledgement);
+      GameTestHelpers.assertEquals(
+          helper,
+          "A time request from the Nether left the overworld time unchanged!",
+          dayTime + NETHER_TIME_OFFSET,
+          overworld.getOverworldClockTime());
+    } finally {
+      overworld
+          .clockManager()
+          .setTotalTicks(overworld.registryAccess().getOrThrow(WorldClocks.OVERWORLD), dayTime);
+      server.getPlayerList().remove(guest);
     }
 
     helper.succeed();

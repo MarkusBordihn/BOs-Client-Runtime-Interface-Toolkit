@@ -30,7 +30,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
-  @Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("HEAD"))
+  // 26.1 split a frame into update, extract and render; the camera moves in update.
+  @Inject(method = "update(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("HEAD"))
   private void clientruntimeinterfacetoolkit$onFrameStart(
       DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
     ClientEvents.handleRenderFrameStartEvent(deltaTracker.getGameTimeDeltaPartialTick(true));

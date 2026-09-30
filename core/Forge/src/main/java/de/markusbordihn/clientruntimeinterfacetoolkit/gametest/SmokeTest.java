@@ -30,7 +30,7 @@ public class SmokeTest {
     GameTestHelpers.assertTrue(
         helper,
         "Mod " + Constants.MOD_ID + " is not available!",
-        ModList.get().isLoaded(Constants.MOD_ID));
+        ModList.isLoaded(Constants.MOD_ID));
     helper.succeed();
   }
 
@@ -108,6 +108,10 @@ public class SmokeTest {
 
   public void testTeleportBeyondTheWorldBorderIsRefused(GameTestHelper helper) {
     CooperationTestHelper.teleportBeyondTheWorldBorderIsRefused(helper);
+  }
+
+  public void testTimeRequestFromTheNetherSetsTheOverworldTime(GameTestHelper helper) {
+    CooperationTestHelper.timeRequestFromTheNetherSetsTheOverworldTime(helper);
   }
 
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {

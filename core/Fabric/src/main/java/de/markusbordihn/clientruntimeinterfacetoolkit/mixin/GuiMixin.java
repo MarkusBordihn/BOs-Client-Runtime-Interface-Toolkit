@@ -22,19 +22,19 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.mixin;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// GameRenderer.render draws the HUD behind an open screen even with hideGui set.
+// GameRenderer.extractGui draws the HUD behind an open screen even with hideGui set.
 @Mixin(Gui.class)
 public class GuiMixin {
 
-  @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+  @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRender(
-      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipHudRender()) {
       callbackInfo.cancel();
     }

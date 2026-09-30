@@ -27,7 +27,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PresentationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.VanillaClassNames;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -47,7 +46,7 @@ public final class ScreenStateCapture {
       return ScreenSnapshot.CLOSED.withLoadingOverlay(loadingOverlay);
     }
 
-    String className = VanillaClassNames.officialNameOf(screen.getClass().getName());
+    String className = screen.getClass().getName();
     return new ScreenSnapshot(
         true,
         className,

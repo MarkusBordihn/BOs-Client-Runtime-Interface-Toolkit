@@ -19,9 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -32,7 +31,8 @@ public class ClientRuntimeInterfaceToolkitAddonMain {
 
   public ClientRuntimeInterfaceToolkitAddonMain() {
     log.info("Initializing {} (Forge) ...", Constants.MOD_NAME);
-    DistExecutor.unsafeRunWhenOn(
-        Dist.CLIENT, () -> () -> new ClientRuntimeInterfaceToolkitAddonClient());
+    if (FMLEnvironment.dist.isClient()) {
+      new ClientRuntimeInterfaceToolkitAddonClient();
+    }
   }
 }

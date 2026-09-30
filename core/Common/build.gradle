@@ -1,6 +1,6 @@
 plugins {
   id 'maven-publish'
-  id 'net.neoforged.moddev' version '2.0.126'
+  id 'net.neoforged.moddev' version '2.0.141'
 }
 
 base {
@@ -50,7 +50,7 @@ dependencies {
   testRunnerCompileOnly 'org.junit.jupiter:junit-jupiter-api:5.10.2'
 
   testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
-  testImplementation 'org.mockito:mockito-core:5.11.0'
+  testImplementation 'org.mockito:mockito-core:5.20.0'
   testImplementation "com.google.code.gson:gson:${gson_version}"
   testImplementation 'org.apache.logging.log4j:log4j-api:2.19.0'
   testRuntimeOnly 'org.apache.logging.log4j:log4j-core:2.19.0'

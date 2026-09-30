@@ -24,22 +24,16 @@ import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(FogRenderer.class)
 public class FogRendererMixin {
 
-  // The only RenderSystem.getDevice() call in setupFog maps the fog buffer, after every fog
-  // environment and the render distance have written into the FogData.
-  @ModifyVariable(
-      method = "setupFog",
-      at =
-          @At(
-              value = "INVOKE",
-              target =
-                  "Lcom/mojang/blaze3d/systems/RenderSystem;getDevice()Lcom/mojang/blaze3d/systems/GpuDevice;"))
-  private FogData clientruntimeinterfacetoolkit$onSetupFog(FogData fogData) {
-    ClientEvents.handleRenderFogEvent(fogData);
-    return fogData;
+  // 26.1 returns the finished FogData from setupFog and uploads it later in updateBuffer.
+  @Inject(method = "setupFog", at = @At("RETURN"))
+  private void clientruntimeinterfacetoolkit$onSetupFog(
+      CallbackInfoReturnable<FogData> callbackInfo) {
+    ClientEvents.handleRenderFogEvent(callbackInfo.getReturnValue());
   }
 }

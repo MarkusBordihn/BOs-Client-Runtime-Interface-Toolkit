@@ -29,10 +29,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolk
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -60,7 +60,7 @@ public final class ControlOverlay {
   // recorder like OBS still records it.
   public static void renderAtFrameEnd() {
     Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.noRender || minecraft.getOverlay() != null) {
+    if (minecraft.getOverlay() != null) {
       return;
     }
 
@@ -89,9 +89,9 @@ public final class ControlOverlay {
               gameRenderer.getFeatureRenderDispatcher(),
               List.of());
     }
-    render(new GuiGraphics(minecraft, guiRenderState, 0, 0), minecraft.font, frame);
+    render(new GuiGraphicsExtractor(minecraft, guiRenderState, 0, 0), minecraft.font, frame);
     guiRenderer.render(fog);
-    guiRenderer.incrementFrameNumber();
+    guiRenderer.endFrame();
   }
 
   // A render profile hiding the HUD must not hide an access notice, only F1 of the player does.
@@ -100,7 +100,7 @@ public final class ControlOverlay {
         && !(frame.banner().accessNotice() && RenderProfileGuard.hidesHud());
   }
 
-  private static void render(GuiGraphics guiGraphics, Font font, ControlOverlayFrame frame) {
+  private static void render(GuiGraphicsExtractor guiGraphics, Font font, ControlOverlayFrame frame) {
     int maximumLineWidth = guiGraphics.guiWidth() - 2 * (SIDE_MARGIN + HORIZONTAL_PADDING);
     List<FormattedCharSequence> lines =
         lines(frame).stream().flatMap(line -> font.split(line, maximumLineWidth).stream()).toList();
@@ -117,7 +117,7 @@ public final class ControlOverlay {
 
     for (int i = 0; i < lines.size(); i++) {
       FormattedCharSequence line = lines.get(i);
-      guiGraphics.drawString(
+      guiGraphics.text(
           font,
           line,
           left + (widestLine - font.width(line)) / 2,

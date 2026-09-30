@@ -39,6 +39,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -116,7 +117,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       return this.give(serverPlayer, level, give);
     }
     if (request instanceof CoopTimeRequest time) {
-      return this.setDayTime(level, time);
+      return this.setDayTime(time);
     }
 
     return snapshot(serverPlayer, level);
@@ -155,8 +156,12 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     return new CoopAcknowledgement(level.getGameTime());
   }
 
-  private CoopResponse setDayTime(ServerLevel level, CoopTimeRequest request) {
-    level.setDayTime(request.dayTime());
-    return new CoopAcknowledgement(level.getGameTime());
+  private CoopResponse setDayTime(CoopTimeRequest request) {
+    ServerLevel overworld = this.server.overworld();
+    overworld
+        .clockManager()
+        .setTotalTicks(
+            overworld.registryAccess().getOrThrow(WorldClocks.OVERWORLD), request.dayTime());
+    return new CoopAcknowledgement(overworld.getGameTime());
   }
 }

@@ -36,8 +36,8 @@ public record CoopPayload(byte[] payload) implements CustomPacketPayload {
       StreamCodec.of(CoopPayload::write, CoopPayload::read);
 
   public static void register() {
-    PayloadTypeRegistry.playC2S().register(TYPE, STREAM_CODEC);
-    PayloadTypeRegistry.playS2C().register(TYPE, STREAM_CODEC);
+    PayloadTypeRegistry.serverboundPlay().register(TYPE, STREAM_CODEC);
+    PayloadTypeRegistry.clientboundPlay().register(TYPE, STREAM_CODEC);
   }
 
   private static void write(FriendlyByteBuf buffer, CoopPayload message) {
