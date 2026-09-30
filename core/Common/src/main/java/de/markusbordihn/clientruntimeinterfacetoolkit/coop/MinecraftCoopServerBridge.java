@@ -116,7 +116,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       return this.give(serverPlayer, level, give);
     }
     if (request instanceof CoopTimeRequest time) {
-      return this.setDayTime(level, time);
+      return this.setDayTime(time);
     }
 
     return snapshot(serverPlayer, level);
@@ -155,8 +155,10 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     return new CoopAcknowledgement(level.getGameTime());
   }
 
-  private CoopResponse setDayTime(ServerLevel level, CoopTimeRequest request) {
-    level.setDayTime(request.dayTime());
-    return new CoopAcknowledgement(level.getGameTime());
+  // DerivedLevelData.setDayTime of the Nether and the End is a no-op.
+  private CoopResponse setDayTime(CoopTimeRequest request) {
+    ServerLevel overworld = this.server.overworld();
+    overworld.setDayTime(request.dayTime());
+    return new CoopAcknowledgement(overworld.getGameTime());
   }
 }

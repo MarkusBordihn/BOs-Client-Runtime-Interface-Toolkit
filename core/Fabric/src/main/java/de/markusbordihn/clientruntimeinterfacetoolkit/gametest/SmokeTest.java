@@ -132,6 +132,11 @@ public class SmokeTest {
   }
 
   @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  public void testTimeRequestFromTheNetherSetsTheOverworldTime(GameTestHelper helper) {
+    CooperationTestHelper.timeRequestFromTheNetherSetsTheOverworldTime(helper);
+  }
+
+  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }

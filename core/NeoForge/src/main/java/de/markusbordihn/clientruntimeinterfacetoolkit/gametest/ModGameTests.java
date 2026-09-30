@@ -74,6 +74,7 @@ public final class ModGameTests {
     register("world_setup_off_refuses_a_setup_request", SMOKE_TESTS::testWorldSetupOffRefusesASetupRequest);
     register("request_of_a_player_off_this_server_is_refused", SMOKE_TESTS::testRequestOfAPlayerOffThisServerIsRefused);
     register("teleport_beyond_the_world_border_is_refused", SMOKE_TESTS::testTeleportBeyondTheWorldBorderIsRefused);
+    register("time_request_from_the_nether_sets_the_overworld_time", SMOKE_TESTS::testTimeRequestFromTheNetherSetsTheOverworldTime);
     register("operator_items_are_refused_to_a_guest", SMOKE_TESTS::testOperatorItemsAreRefusedToAGuest);
   }
 

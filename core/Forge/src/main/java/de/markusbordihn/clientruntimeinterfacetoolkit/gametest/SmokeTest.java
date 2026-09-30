@@ -110,6 +110,10 @@ public class SmokeTest {
     CooperationTestHelper.teleportBeyondTheWorldBorderIsRefused(helper);
   }
 
+  public void testTimeRequestFromTheNetherSetsTheOverworldTime(GameTestHelper helper) {
+    CooperationTestHelper.timeRequestFromTheNetherSetsTheOverworldTime(helper);
+  }
+
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }
