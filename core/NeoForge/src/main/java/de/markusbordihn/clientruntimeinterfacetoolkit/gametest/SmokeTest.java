@@ -137,6 +137,11 @@ public class SmokeTest {
   }
 
   @GameTest(template = "gametest.3x3x3")
+  public void testTimeRequestFromTheNetherSetsTheOverworldTime(GameTestHelper helper) {
+    CooperationTestHelper.timeRequestFromTheNetherSetsTheOverworldTime(helper);
+  }
+
+  @GameTest(template = "gametest.3x3x3")
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }

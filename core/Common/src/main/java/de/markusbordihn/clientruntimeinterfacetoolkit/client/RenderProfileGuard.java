@@ -30,10 +30,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -206,38 +204,33 @@ public final class RenderProfileGuard {
       return "A server owns the day time and the weather, only the client side was pinned.";
     }
 
-    ResourceKey<Level> dimension = minecraft.level.dimension();
-    server.execute(() -> freezeWorld(server, dimension, profile));
+    server.execute(() -> freezeWorld(server, profile));
     return null;
   }
 
-  private static void freezeWorld(
-      IntegratedServer server, ResourceKey<Level> dimension, RenderProfile profile) {
-    ServerLevel level = server.getLevel(dimension);
-    if (level == null) {
-      return;
-    }
-
+  // DerivedLevelData (Nether, End) drops time and weather writes, and Level.isRaining is false.
+  private static void freezeWorld(IntegratedServer server, RenderProfile profile) {
+    ServerLevel overworld = server.overworld();
     GameRules gameRules = server.getGameRules();
     if (worldPreference == null) {
       worldPreference =
           new WorldPreference(
-              dimension,
-              level.getDayTime(),
-              level.isRaining(),
-              level.isThundering(),
+              overworld.getDayTime(),
+              overworld.isRaining(),
+              overworld.isThundering(),
               gameRules.getBoolean(GameRules.RULE_DAYLIGHT),
               gameRules.getBoolean(GameRules.RULE_WEATHER_CYCLE));
     }
     gameRules.getRule(GameRules.RULE_DAYLIGHT).set(false, server);
     gameRules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
     if (profile.dayTime() != null) {
-      level.setDayTime(profile.dayTime());
+      overworld.setDayTime(profile.dayTime());
     }
     if (profile.weather() != null) {
-      level.setWeatherParameters(0, 0, profile.weather().raining(), profile.weather().thundering());
+      overworld.setWeatherParameters(
+          0, 0, profile.weather().raining(), profile.weather().thundering());
     }
-    log.info("Froze the day time and the weather of {}.", dimension.location());
+    log.info("Froze the day time and the weather.");
   }
 
   private static boolean restoreWorld(Minecraft minecraft) {
@@ -257,17 +250,13 @@ public final class RenderProfileGuard {
   }
 
   private static void thawWorld(IntegratedServer server, WorldPreference preference) {
-    ServerLevel level = server.getLevel(preference.dimension());
-    if (level == null) {
-      return;
-    }
-
+    ServerLevel overworld = server.overworld();
     GameRules gameRules = server.getGameRules();
     gameRules.getRule(GameRules.RULE_DAYLIGHT).set(preference.daylightCycle(), server);
     gameRules.getRule(GameRules.RULE_WEATHER_CYCLE).set(preference.weatherCycle(), server);
-    level.setDayTime(preference.dayTime());
-    level.setWeatherParameters(0, 0, preference.raining(), preference.thundering());
-    log.info("Restored the day time and the weather of {}.", preference.dimension().location());
+    overworld.setDayTime(preference.dayTime());
+    overworld.setWeatherParameters(0, 0, preference.raining(), preference.thundering());
+    log.info("Restored the day time and the weather.");
   }
 
   private static RenderProfile effectiveProfile(Minecraft minecraft, RenderProfile profile) {
@@ -279,7 +268,6 @@ public final class RenderProfileGuard {
   }
 
   private record WorldPreference(
-      ResourceKey<Level> dimension,
       long dayTime,
       boolean raining,
       boolean thundering,

@@ -44,8 +44,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class CooperationTestHelper {
@@ -62,6 +65,7 @@ public final class CooperationTestHelper {
   private static final String BEDROCK_ITEM_ID = "minecraft:bedrock";
   private static final String COMMAND_BLOCK_ITEM_ID = "minecraft:command_block";
   private static final String STONE_ITEM_ID = "minecraft:stone";
+  private static final long NETHER_TIME_OFFSET = 6000L;
 
   private CooperationTestHelper() {}
 
@@ -166,6 +170,35 @@ public final class CooperationTestHelper {
           helper, "A refused teleport still moved the player!", start, guest.position());
     } finally {
       helper.getLevel().getServer().getPlayerList().remove(guest);
+    }
+
+    helper.succeed();
+  }
+
+  public static void timeRequestFromTheNetherSetsTheOverworldTime(GameTestHelper helper) {
+    MinecraftServer server = helper.getLevel().getServer();
+    ServerLevel overworld = server.overworld();
+    long dayTime = overworld.getDayTime();
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      guest.teleportTo(server.getLevel(Level.NETHER), guest.getX(), 64.0d, guest.getZ(), 0, 0);
+
+      CoopResponse response =
+          new MinecraftCoopServerBridge(server)
+              .apply(guest.getUUID(), new CoopTimeRequest(dayTime + NETHER_TIME_OFFSET));
+
+      GameTestHelpers.assertTrue(
+          helper,
+          "The server refused the time request with " + response + "!",
+          response instanceof CoopAcknowledgement);
+      GameTestHelpers.assertEquals(
+          helper,
+          "A time request from the Nether left the overworld time unchanged!",
+          dayTime + NETHER_TIME_OFFSET,
+          overworld.getDayTime());
+    } finally {
+      overworld.setDayTime(dayTime);
+      server.getPlayerList().remove(guest);
     }
 
     helper.succeed();
