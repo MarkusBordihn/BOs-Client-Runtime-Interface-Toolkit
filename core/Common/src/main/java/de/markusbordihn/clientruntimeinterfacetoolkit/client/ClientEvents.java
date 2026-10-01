@@ -162,7 +162,7 @@ public final class ClientEvents {
     }
 
     SystemToast.add(
-        Minecraft.getInstance().getToastManager(),
+        Minecraft.getInstance().gui.toastManager(),
         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
         Component.translatable(Constants.TEXT_PREFIX + "disconnect.toast.title"),
         Component.translatable(Constants.TEXT_PREFIX + "disconnect.toast.description"));

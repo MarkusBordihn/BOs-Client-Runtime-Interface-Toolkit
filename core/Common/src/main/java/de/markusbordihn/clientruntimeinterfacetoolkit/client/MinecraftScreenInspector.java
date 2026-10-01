@@ -41,6 +41,7 @@ import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -62,7 +63,7 @@ public final class MinecraftScreenInspector {
 
   public static GuiSnapshot inspect(GuiQuery query) {
     Minecraft minecraft = Minecraft.getInstance();
-    Screen screen = minecraft.screen;
+    Screen screen = minecraft.gui.screen();
     if (screen == null) {
       return GuiSnapshot.CLOSED;
     }
@@ -224,7 +225,7 @@ public final class MinecraftScreenInspector {
                 roleOf(widget),
                 widget.getClass().getName(),
                 message.getString(),
-                this.font.width(message),
+                this.drawnTextWidth(widget, message),
                 ScreenStateCapture.translationKeyOf(message),
                 null,
                 null,
@@ -255,6 +256,15 @@ public final class MinecraftScreenInspector {
           element.isMouseOver(this.cursorX, this.cursorY),
           this.clipped(bounds),
           null);
+    }
+
+    // SpriteIconButton.CenteredIcon draws only its sprite, the message is narration.
+    private int drawnTextWidth(AbstractWidget widget, Component message) {
+      if (widget instanceof SpriteIconButton.CenteredIcon) {
+        return 0;
+      }
+
+      return this.font.width(message);
     }
 
     private boolean clipped(WidgetBounds bounds) {

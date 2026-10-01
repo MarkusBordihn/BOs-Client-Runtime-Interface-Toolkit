@@ -40,7 +40,7 @@ public final class MinecraftWorldLeaver {
     } else {
       minecraft.disconnectWithProgressScreen();
     }
-    minecraft.setScreen(new TitleScreen());
+    minecraft.gui.setScreen(new TitleScreen());
     return true;
   }
 }

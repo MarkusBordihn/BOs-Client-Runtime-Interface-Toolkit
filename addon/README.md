@@ -1,4 +1,4 @@
-# 🎬 Client Runtime Interface Toolkit Add-on (26.1.2)
+# 🎬 Client Runtime Interface Toolkit Add-on (26.2)
 
 [![Client Runtime Interface Toolkit Add-on Versions](http://cf.way2muchnoise.eu/versions/Minecraft_CURSEFORGE_PROJECT_ID_all.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit-addon)
 
@@ -54,7 +54,7 @@ The add-on follows every rule of the core toolkit and adds none of its own excep
 ## Installation and Compatibility 📦
 
 - Requires the **Client Runtime Interface Toolkit** core mod.
-- Minecraft **26.1.2**, Java 25, **Fabric**, **Forge** and **NeoForge**.
+- Minecraft **26.2**, Java 25, **Fabric**, **Forge** and **NeoForge**.
 - Client only. OBS and ReplayMod are optional; without them the add-on reports the recorder as
   unavailable. ReplayMod exists for Fabric only.
 
@@ -83,6 +83,6 @@ assets are explicitly excluded.
 
 [core]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit
 
-[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.1.2/CHANGELOG.md
+[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.2/CHANGELOG.md
 
-[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.1.2/LICENSE.md
+[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.2/LICENSE.md

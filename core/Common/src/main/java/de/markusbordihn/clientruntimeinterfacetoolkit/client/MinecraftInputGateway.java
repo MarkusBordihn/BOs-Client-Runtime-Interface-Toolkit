@@ -126,7 +126,7 @@ public final class MinecraftInputGateway implements InputGateway {
 
   private static void deliverToContainer(
       Minecraft minecraft, InputDelivery.ContainerSlotClick slotClick) {
-    if (!(minecraft.screen instanceof AbstractContainerScreen<?> containerScreen)
+    if (!(minecraft.gui.screen() instanceof AbstractContainerScreen<?> containerScreen)
         || minecraft.gameMode == null
         || minecraft.player == null) {
       return;
@@ -227,7 +227,7 @@ public final class MinecraftInputGateway implements InputGateway {
       return InputEnvironment.UNAVAILABLE;
     }
 
-    Screen screen = minecraft.screen;
+    Screen screen = minecraft.gui.screen();
     LocalPlayer player = minecraft.player;
     Window window = minecraft.getWindow();
     double yawDegrees = 0.0d;
@@ -287,7 +287,7 @@ public final class MinecraftInputGateway implements InputGateway {
       return;
     }
 
-    Screen screen = minecraft.screen;
+    Screen screen = minecraft.gui.screen();
     if (screen != null && deliverToScreen(screen, delivery)) {
       return;
     }

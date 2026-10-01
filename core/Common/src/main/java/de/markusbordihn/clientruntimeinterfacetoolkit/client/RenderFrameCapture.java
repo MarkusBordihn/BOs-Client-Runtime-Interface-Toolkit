@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.GpuFence;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -39,7 +40,7 @@ public final class RenderFrameCapture {
 
   public static CapturedFrame capture() {
     Minecraft minecraft = Minecraft.getInstance();
-    RenderTarget renderTarget = minecraft.getMainRenderTarget();
+    RenderTarget renderTarget = minecraft.gameRenderer.mainRenderTarget();
     NativeImage image = readColorTexture(renderTarget);
     try {
       return new CapturedFrame(
@@ -63,7 +64,7 @@ public final class RenderFrameCapture {
 
     int width = renderTarget.width;
     int height = renderTarget.height;
-    int pixelSize = colorTexture.getFormat().pixelSize();
+    int pixelSize = colorTexture.getFormat().blockSize();
     GpuDevice device = RenderSystem.getDevice();
     CommandEncoder commandEncoder = device.createCommandEncoder();
     try (GpuBuffer buffer =
@@ -73,13 +74,15 @@ public final class RenderFrameCapture {
             (long) width * height * pixelSize)) {
       commandEncoder.copyTextureToBuffer(colorTexture, buffer, 0L, () -> {}, 0);
       try (GpuFence fence = commandEncoder.createFence()) {
+        // 26.2 GlCommandEncoder.awaitSubmit refuses a fence on work that was not submitted yet.
+        commandEncoder.submit();
         if (!fence.awaitCompletion(GPU_COPY_TIMEOUT_NANOS)) {
           throw new IllegalStateException("The GPU did not finish copying the frame in time.");
         }
       }
 
       NativeImage image = new NativeImage(width, height, false);
-      try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(buffer, true, false)) {
+      try (GpuBufferSlice.MappedView mappedView = buffer.map(true, false)) {
         for (int y = 0; y < height; y++) {
           for (int x = 0; x < width; x++) {
             int color = mappedView.data().getInt((x + y * width) * pixelSize);

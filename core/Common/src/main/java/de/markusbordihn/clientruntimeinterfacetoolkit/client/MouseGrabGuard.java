@@ -130,7 +130,7 @@ public final class MouseGrabGuard {
   private static void grabMouseForTheSwallowedClick(
       Minecraft minecraft, boolean mouseButtonPressed) {
     if (mouseButtonPressed
-        && minecraft.screen == null
+        && minecraft.gui.screen() == null
         && !minecraft.mouseHandler.isMouseGrabbed()) {
       minecraft.mouseHandler.grabMouse();
     }

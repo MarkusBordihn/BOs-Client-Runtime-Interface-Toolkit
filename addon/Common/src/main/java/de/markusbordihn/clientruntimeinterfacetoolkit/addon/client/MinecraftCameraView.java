@@ -30,7 +30,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.phys.EntityHitResult;
 import org.apache.logging.log4j.LogManager;
@@ -48,9 +48,11 @@ public final class MinecraftCameraView implements CameraView {
   private boolean swapped;
 
   private static boolean isLoaded(ClientLevel level, CameraPlacement placement) {
-    return level.getChunkSource().hasChunk(
-        SectionPos.blockToSectionCoord(placement.eyeX()),
-        SectionPos.blockToSectionCoord(placement.eyeZ()));
+    return level
+        .getChunkSource()
+        .hasChunk(
+            SectionPos.blockToSectionCoord(placement.eyeX()),
+            SectionPos.blockToSectionCoord(placement.eyeZ()));
   }
 
   @Override
@@ -136,7 +138,9 @@ public final class MinecraftCameraView implements CameraView {
 
   // 26.1 made Minecraft.pick private; this repeats it, as the frame picked from the viewpoint.
   private void pickFromPlayer(Minecraft minecraft) {
-    if (minecraft.level == null || minecraft.player == null || minecraft.getCameraEntity() == null) {
+    if (minecraft.level == null
+        || minecraft.player == null
+        || minecraft.getCameraEntity() == null) {
       return;
     }
 
@@ -150,7 +154,7 @@ public final class MinecraftCameraView implements CameraView {
 
   private Marker viewpointIn(ClientLevel level) {
     if (this.viewpoint == null || this.viewpoint.level() != level) {
-      this.viewpoint = new Marker(EntityType.MARKER, level);
+      this.viewpoint = new Marker(EntityTypes.MARKER, level);
     }
 
     return this.viewpoint;

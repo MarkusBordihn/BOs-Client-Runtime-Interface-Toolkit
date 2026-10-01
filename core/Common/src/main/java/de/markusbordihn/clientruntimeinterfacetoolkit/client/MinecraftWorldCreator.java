@@ -76,7 +76,7 @@ public final class MinecraftWorldCreator {
     if (minecraft.level != null) {
       throw new IllegalStateException("A world is loaded, leave it before creating another one.");
     }
-    if (minecraft.getOverlay() != null) {
+    if (minecraft.gui.overlay() != null) {
       throw new IllegalStateException("The client is still loading its resources.");
     }
 
@@ -92,10 +92,10 @@ public final class MinecraftWorldCreator {
     createFresh(minecraft, levelId, creation, gameRulesOf(creation.gameRules()));
   }
 
-  // 26.1 WorldOpenFlows.createFreshLevel no longer takes game rules, only the integrated server does.
+  // 26.1 WorldOpenFlows.createFreshLevel no longer takes game rules, the integrated server does.
   private static void createFresh(
       Minecraft minecraft, String levelId, WorldCreation creation, GameRules gameRules) {
-    Screen parentScreen = minecraft.screen;
+    Screen parentScreen = minecraft.gui.screen();
     minecraft.setScreenAndShow(
         new GenericMessageScreen(Component.translatable("selectWorld.data_read")));
     LevelStorageSource.LevelStorageAccess levelAccess;
@@ -103,7 +103,7 @@ public final class MinecraftWorldCreator {
       levelAccess = minecraft.getLevelSource().validateAndCreateAccess(levelId);
     } catch (IOException | ContentValidationException e) {
       log.warn("Unable to create the level folder {}:", levelId, e);
-      minecraft.setScreen(parentScreen);
+      minecraft.gui.setScreen(parentScreen);
       return;
     }
 
@@ -119,12 +119,13 @@ public final class MinecraftWorldCreator {
     PackRepository packRepository = ServerPacksSource.createPackRepository(levelAccess);
     try {
       WorldStem worldStem =
-          loadWorldStem(minecraft, packRepository, levelSettings, worldOptions, creation.worldType());
+          loadWorldStem(
+              minecraft, packRepository, levelSettings, worldOptions, creation.worldType());
       minecraft.doWorldLoad(levelAccess, packRepository, worldStem, Optional.of(gameRules), true);
     } catch (Exception e) {
       log.warn("Unable to load the data packs of the new level {}:", levelId, e);
       levelAccess.safeClose();
-      minecraft.setScreen(parentScreen);
+      minecraft.gui.setScreen(parentScreen);
     }
   }
 
@@ -147,7 +148,8 @@ public final class MinecraftWorldCreator {
             context -> {
               WorldDimensions dimensions = dimensionsOf(context.datapackWorldgen(), worldType);
               WorldDimensions.Complete completeDimensions =
-                  dimensions.bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
+                  dimensions.bake(
+                      context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
               return new WorldLoader.DataLoadOutput<>(
                   new LevelDataAndDimensions.WorldDataAndGenSettings(
                       new PrimaryLevelData(

@@ -67,7 +67,7 @@ public final class RenderProfileGuard {
   // Options.notificationDisplayTime only shortens a toast, 1.20.1 has no option turning them off.
   public static void tick() {
     if (toastsSuppressed) {
-      Minecraft.getInstance().getToastManager().clear();
+      Minecraft.getInstance().gui.toastManager().clear();
     }
   }
 
@@ -80,7 +80,7 @@ public final class RenderProfileGuard {
   }
 
   public static boolean hidesHud() {
-    return hudHiddenByProfile && Minecraft.getInstance().options.hideGui;
+    return hudHiddenByProfile && Minecraft.getInstance().gui.hud.isHidden();
   }
 
   public static RenderProfileStatus restore() {
@@ -113,7 +113,7 @@ public final class RenderProfileGuard {
     }
     if (profile.toastsOff() && !toastsSuppressed) {
       toastsSuppressed = true;
-      Minecraft.getInstance().getToastManager().clear();
+      Minecraft.getInstance().gui.toastManager().clear();
       log.info("Suppressed the toasts while a render profile is applied.");
     }
     if (profile.fogOff() && !fogSuppressed) {
@@ -126,10 +126,10 @@ public final class RenderProfileGuard {
     Options options = minecraft.options;
     if (profile.hud() != null) {
       if (hudPreference == null) {
-        hudPreference = options.hideGui;
+        hudPreference = minecraft.gui.hud.isHidden();
       }
       hudHiddenByProfile = profile.hud().hidden();
-      options.hideGui = hudHiddenByProfile;
+      setHudHidden(minecraft, hudHiddenByProfile);
       log.info("Set the HUD to {} while a render profile is applied.", profile.hud().wireName());
     }
     if (profile.perspective() != null) {
@@ -145,7 +145,7 @@ public final class RenderProfileGuard {
 
   private static void restorePresentation(Minecraft minecraft) {
     if (hudPreference != null) {
-      minecraft.options.hideGui = hudPreference;
+      setHudHidden(minecraft, hudPreference);
       hudPreference = null;
       hudHiddenByProfile = false;
       log.info("Restored the HUD of the player.");
@@ -166,7 +166,13 @@ public final class RenderProfileGuard {
     } else if (previous.isFirstPerson() && !cameraType.isFirstPerson()) {
       minecraft.gameRenderer.checkEntityPostEffect(null);
     }
-    minecraft.levelRenderer.needsUpdate();
+  }
+
+  // 26.2 moved the F1 state from Options.hideGui into Hud, which only offers toggle().
+  private static void setHudHidden(Minecraft minecraft, boolean hidden) {
+    if (minecraft.gui.hud.isHidden() != hidden) {
+      minecraft.gui.hud.toggle();
+    }
   }
 
   private static CameraType cameraTypeOf(CameraPerspective perspective) {

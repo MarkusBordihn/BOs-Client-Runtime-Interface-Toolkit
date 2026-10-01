@@ -40,8 +40,8 @@ public final class ScreenStateCapture {
   private ScreenStateCapture() {}
 
   public static ScreenSnapshot captureScreen(Minecraft minecraft) {
-    Screen screen = minecraft.screen;
-    boolean loadingOverlay = minecraft.getOverlay() != null;
+    Screen screen = minecraft.gui.screen();
+    boolean loadingOverlay = minecraft.gui.overlay() != null;
     if (screen == null) {
       return ScreenSnapshot.CLOSED.withLoadingOverlay(loadingOverlay);
     }
@@ -86,7 +86,7 @@ public final class ScreenStateCapture {
 
   public static PresentationSnapshot capturePresentation(Minecraft minecraft) {
     return new PresentationSnapshot(
-        HudVisibility.of(minecraft.options.hideGui),
+        HudVisibility.of(minecraft.gui.hud.isHidden()),
         perspectiveOf(minecraft.options.getCameraType()));
   }
 

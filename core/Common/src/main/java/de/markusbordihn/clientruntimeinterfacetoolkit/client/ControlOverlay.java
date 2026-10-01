@@ -19,8 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.systems.RenderSystem;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayBanner;
@@ -60,7 +58,7 @@ public final class ControlOverlay {
   // recorder like OBS still records it.
   public static void renderAtFrameEnd() {
     Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.getOverlay() != null) {
+    if (minecraft.gui.overlay() != null) {
       return;
     }
 
@@ -71,36 +69,27 @@ public final class ControlOverlay {
       return;
     }
 
-    GpuBufferSlice fog = RenderSystem.getShaderFog();
-    if (fog == null) {
-      return;
-    }
-
     // The game's own GUI renderer already drew and reset its state for this frame, so the overlay
     // gets a renderer of its own instead of feeding a second pass into the game's.
     if (guiRenderer == null) {
       GameRenderer gameRenderer = minecraft.gameRenderer;
       guiRenderState = new GuiRenderState();
       guiRenderer =
-          new GuiRenderer(
-              guiRenderState,
-              minecraft.renderBuffers().bufferSource(),
-              gameRenderer.getSubmitNodeStorage(),
-              gameRenderer.getFeatureRenderDispatcher(),
-              List.of());
+          new GuiRenderer(guiRenderState, gameRenderer.featureRenderDispatcher(), List.of());
     }
     render(new GuiGraphicsExtractor(minecraft, guiRenderState, 0, 0), minecraft.font, frame);
-    guiRenderer.render(fog);
+    guiRenderer.render();
     guiRenderer.endFrame();
   }
 
   // A render profile hiding the HUD must not hide an access notice, only F1 of the player does.
   private static boolean isHiddenWithHud(Minecraft minecraft, ControlOverlayFrame frame) {
-    return minecraft.options.hideGui
+    return minecraft.gui.hud.isHidden()
         && !(frame.banner().accessNotice() && RenderProfileGuard.hidesHud());
   }
 
-  private static void render(GuiGraphicsExtractor guiGraphics, Font font, ControlOverlayFrame frame) {
+  private static void render(
+      GuiGraphicsExtractor guiGraphics, Font font, ControlOverlayFrame frame) {
     int maximumLineWidth = guiGraphics.guiWidth() - 2 * (SIDE_MARGIN + HORIZONTAL_PADDING);
     List<FormattedCharSequence> lines =
         lines(frame).stream().flatMap(line -> font.split(line, maximumLineWidth).stream()).toList();

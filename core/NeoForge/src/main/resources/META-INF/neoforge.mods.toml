@@ -8,7 +8,7 @@ modId = "client_runtime_interface_toolkit"
 version = "${file.jarVersion}"
 displayName = "Client Runtime Interface Toolkit"
 displayURL = "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit"
-logoFile = "logo.png"
+iconFile = "logo.png"
 credits = ""
 authors = "Markus Bordihn"
 description = '''Client Runtime Interface Toolkit is a modular Minecraft client toolkit that exposes runtime
@@ -17,13 +17,13 @@ information, events and controlled interaction capabilities to external tools.''
 [[dependencies.client_runtime_interface_toolkit]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.1.2,)"
+versionRange = "[26.2,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.client_runtime_interface_toolkit]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.1.2]"
+versionRange = "[26.2]"
 ordering = "NONE"
 side = "BOTH"

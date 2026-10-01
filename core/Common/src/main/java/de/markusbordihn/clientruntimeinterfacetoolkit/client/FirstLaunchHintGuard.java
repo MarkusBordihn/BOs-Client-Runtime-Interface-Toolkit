@@ -44,7 +44,7 @@ public final class FirstLaunchHintGuard {
     Minecraft minecraft = Minecraft.getInstance();
     Options options = minecraft.options;
     boolean changed = false;
-    if (minecraft.screen instanceof AccessibilityOnboardingScreen onboardingScreen) {
+    if (minecraft.gui.screen() instanceof AccessibilityOnboardingScreen onboardingScreen) {
       onboardingScreen.onClose();
       changed = true;
     } else if (options.onboardAccessibility) {

@@ -45,8 +45,8 @@ public enum GuiWidgetField implements ShapeField {
       of(INTEGER)
           .noting(
               "The width of the label in GUI pixels as the client font measures it, so a label"
-                  + " wider than the bounds overflows; a list entry reports 0, its text is the"
-                  + " narration and not a drawn label.")),
+                  + " wider than the bounds overflows; a list entry and an icon-only button report"
+                  + " 0, their text is the narration and not a drawn label.")),
   TRANSLATION_KEY(of(STRING).orNull()),
   TOOLTIP(of(STRING).orNull()),
   TOOLTIP_TRANSLATION_KEY(of(STRING).orNull()),

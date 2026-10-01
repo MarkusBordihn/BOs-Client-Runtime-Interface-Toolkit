@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemInHandRenderer.class)
 public class ItemInHandRendererMixin {
 
-  @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
+  @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkitaddon$onRenderArmWithItem(CallbackInfo callbackInfo) {
     if (ClientRuntimeInterfaceToolkitAddonClient.CAMERA_VIEW.hidesHand()) {
       callbackInfo.cancel();

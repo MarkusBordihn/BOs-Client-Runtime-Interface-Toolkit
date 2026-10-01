@@ -87,13 +87,13 @@ public final class ClientScenarioRunner {
 
   private static void createScenarioLevel() {
     Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.screen instanceof AccessibilityOnboardingScreen onboardingScreen) {
+    if (minecraft.gui.screen() instanceof AccessibilityOnboardingScreen onboardingScreen) {
       log.info("Skipping the accessibility onboarding screen of a fresh client ...");
       onboardingScreen.onClose();
       return;
     }
 
-    if (!(minecraft.screen instanceof TitleScreen)) {
+    if (!(minecraft.gui.screen() instanceof TitleScreen)) {
       return;
     }
 
@@ -130,7 +130,7 @@ public final class ClientScenarioRunner {
 
   private static void awaitLoadedWorld() {
     Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.player == null || minecraft.level == null || minecraft.screen != null) {
+    if (minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null) {
       return;
     }
 
@@ -183,13 +183,13 @@ public final class ClientScenarioRunner {
 
   private static void toggleContainerScreen(LocalPlayer player) {
     Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.screen instanceof InventoryScreen) {
-      minecraft.setScreen(null);
+    if (minecraft.gui.screen() instanceof InventoryScreen) {
+      minecraft.gui.setScreen(null);
       return;
     }
 
-    if (minecraft.screen == null) {
-      minecraft.setScreen(new InventoryScreen(player));
+    if (minecraft.gui.screen() == null) {
+      minecraft.gui.setScreen(new InventoryScreen(player));
     }
   }
 

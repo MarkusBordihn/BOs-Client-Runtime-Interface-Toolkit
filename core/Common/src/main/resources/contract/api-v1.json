@@ -1742,7 +1742,7 @@
       {"name": "text", "type": "string", "nullable": true},
       {
         "name": "textWidth", "type": "integer",
-        "notes": "The width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry reports 0, its text is the narration and not a drawn label."
+        "notes": "The width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry and an icon-only button report 0, their text is the narration and not a drawn label."
       },
       {"name": "translationKey", "type": "string", "nullable": true},
       {"name": "tooltip", "type": "string", "nullable": true},
