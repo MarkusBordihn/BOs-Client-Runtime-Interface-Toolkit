@@ -61,7 +61,7 @@ class ActionParserTest {
     KeyInputAction action = (KeyInputAction) ActionParser.keyInput(params("{\"key\":\"E\"}"));
 
     Assertions.assertEquals("e", action.keyName());
-    Assertions.assertEquals(KeyNames.glfwCodeOf("e"), action.keyCode());
+    Assertions.assertEquals(KeyNames.keyCodeOf("e"), action.keyCode());
     Assertions.assertEquals(KeyAction.TAP, action.keyAction());
     Assertions.assertEquals(List.of(), action.modifiers());
     Assertions.assertEquals(0, action.holdTicks());
@@ -73,7 +73,7 @@ class ActionParserTest {
     KeyInputAction action =
         (KeyInputAction) ActionParser.keyInput(params("{\"key\":\"nonexistent\"}"));
 
-    Assertions.assertEquals(KeyNames.UNKNOWN_GLFW_KEY_CODE, action.keyCode());
+    Assertions.assertEquals(KeyNames.UNKNOWN_KEY_CODE, action.keyCode());
   }
 
   @Test
@@ -84,7 +84,7 @@ class ActionParserTest {
 
     Assertions.assertEquals("key.chat", action.keyName());
     Assertions.assertEquals(KeySource.BINDING, action.keySource());
-    Assertions.assertEquals(KeyNames.UNKNOWN_GLFW_KEY_CODE, action.keyCode());
+    Assertions.assertEquals(KeyNames.UNKNOWN_KEY_CODE, action.keyCode());
   }
 
   @Test

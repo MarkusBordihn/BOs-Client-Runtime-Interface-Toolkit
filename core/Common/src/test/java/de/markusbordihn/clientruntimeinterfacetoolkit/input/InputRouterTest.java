@@ -66,12 +66,12 @@ import org.junit.jupiter.api.Test;
 class InputRouterTest {
 
   private static final double TOLERANCE = 1.0e-9d;
-  private static final int ESCAPE = KeyNames.glfwCodeOf(KeyNames.KEY_ESCAPE);
-  private static final int KEY_E = KeyNames.glfwCodeOf("e");
-  private static final int LEFT_SHIFT = KeyNames.glfwCodeOf(KeyModifier.SHIFT);
-  private static final int ENTER = KeyNames.glfwCodeOf(KeyNames.KEY_ENTER);
-  private static final int END = KeyNames.glfwCodeOf(KeyNames.KEY_END);
-  private static final int BACKSPACE = KeyNames.glfwCodeOf(KeyNames.KEY_BACKSPACE);
+  private static final int ESCAPE = KeyNames.keyCodeOf(KeyNames.KEY_ESCAPE);
+  private static final int KEY_E = KeyNames.keyCodeOf("e");
+  private static final int LEFT_SHIFT = KeyNames.keyCodeOf(KeyModifier.SHIFT);
+  private static final int ENTER = KeyNames.keyCodeOf(KeyNames.KEY_ENTER);
+  private static final int END = KeyNames.keyCodeOf(KeyNames.KEY_END);
+  private static final int BACKSPACE = KeyNames.keyCodeOf(KeyNames.KEY_BACKSPACE);
   private static final WidgetTarget DONE_BUTTON = new WidgetTarget.ById(GuiFixtures.BUTTON_ID);
   private static final WidgetTarget FILLED_SLOT = new WidgetTarget.BySlot(GuiFixtures.FILLED_SLOT);
   private static final double BUTTON_CENTER_X = GuiFixtures.BUTTON_BOUNDS.centerX();
@@ -150,7 +150,7 @@ class InputRouterTest {
         route(
             key(
                 KeyNames.KEY_FULLSCREEN,
-                KeyNames.glfwCodeOf(KeyNames.KEY_FULLSCREEN),
+                KeyNames.keyCodeOf(KeyNames.KEY_FULLSCREEN),
                 KeyAction.TAP),
             InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
@@ -163,12 +163,12 @@ class InputRouterTest {
         new InputContext(
             InputFixtures.world(),
             CursorSnapshot.ORIGIN,
-            Set.of(HeldInputKey.boundKey(KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG))));
+            Set.of(HeldInputKey.boundKey(KeyNames.keyCodeOf(KeyNames.KEY_DEBUG))));
     InputPlan plan =
         InputRouter.route(
             key(
                 KeyNames.KEY_DEBUG_QUICK_ACTION,
-                KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION),
+                KeyNames.keyCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION),
                 KeyAction.TAP),
             context);
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
@@ -181,7 +181,7 @@ class InputRouterTest {
         route(
             key(
                 KeyNames.KEY_DEBUG_QUICK_ACTION,
-                KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION),
+                KeyNames.keyCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION),
                 KeyAction.TAP),
             InputFixtures.world());
     Assertions.assertFalse(plan.isRefused());
@@ -192,7 +192,7 @@ class InputRouterTest {
   void refusesTheHideGuiKeyInTheWorld() {
     InputPlan plan =
         route(
-            key(KeyNames.KEY_HIDE_GUI, KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP),
+            key(KeyNames.KEY_HIDE_GUI, KeyNames.keyCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP),
             InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
   }
@@ -202,7 +202,7 @@ class InputRouterTest {
   void refusesTheScreenshotBindingInTheWorld() {
     InputPlan plan =
         route(
-            binding("key.screenshot", KeyNames.glfwCodeOf(KeyNames.KEY_SCREENSHOT)),
+            binding("key.screenshot", KeyNames.keyCodeOf(KeyNames.KEY_SCREENSHOT)),
             InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
   }
@@ -212,7 +212,7 @@ class InputRouterTest {
   void passesTheHideGuiKeyToAnOpenScreen() {
     InputPlan plan =
         route(
-            key(KeyNames.KEY_HIDE_GUI, KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP),
+            key(KeyNames.KEY_HIDE_GUI, KeyNames.keyCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP),
             InputFixtures.screen());
     Assertions.assertFalse(plan.isRefused());
   }
@@ -222,7 +222,7 @@ class InputRouterTest {
   void refusesAnUnknownKeyName() {
     InputPlan plan =
         route(
-            key("nonexistent", KeyNames.UNKNOWN_GLFW_KEY_CODE, KeyAction.TAP),
+            key("nonexistent", KeyNames.UNKNOWN_KEY_CODE, KeyAction.TAP),
             InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
   }
@@ -231,7 +231,7 @@ class InputRouterTest {
   @DisplayName("Refuses a key binding that stayed unresolved and names it")
   void refusesAnUnresolvedKeyBinding() {
     InputPlan plan =
-        route(binding("key.chat", KeyNames.UNKNOWN_GLFW_KEY_CODE), InputFixtures.world());
+        route(binding("key.chat", KeyNames.UNKNOWN_KEY_CODE), InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
     Assertions.assertTrue(plan.refusal().message().contains("key.chat"));
   }
@@ -697,10 +697,10 @@ class InputRouterTest {
   void holdsTheModifiersAroundAWidgetClick() {
     InputPlan plan = routeGui(click(DONE_BUTTON, List.of(KeyModifier.SHIFT)), GuiFixtures.screen());
     Assertions.assertEquals(
-        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, KeyModifier.SHIFT.glfwModifierBit(), true),
+        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, KeyModifier.SHIFT.modifierBit(), true),
         plan.deliveries().get(1));
     Assertions.assertEquals(
-        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, KeyModifier.SHIFT.glfwModifierBit(), false),
+        new InputDelivery.ScreenKey(LEFT_SHIFT, 0, KeyModifier.SHIFT.modifierBit(), false),
         plan.deliveries().get(4));
   }
 
@@ -721,7 +721,7 @@ class InputRouterTest {
     Assertions.assertEquals(
         List.of(
             new InputDelivery.ContainerSlotClick(
-                GuiFixtures.FILLED_SLOT, MouseButton.LEFT.code(), false)),
+                GuiFixtures.FILLED_SLOT, MouseButton.LEFT.containerButton(), false)),
         plan.deliveries());
   }
 
@@ -733,7 +733,7 @@ class InputRouterTest {
     Assertions.assertEquals(
         List.of(
             new InputDelivery.ContainerSlotClick(
-                GuiFixtures.FILLED_SLOT, MouseButton.LEFT.code(), true)),
+                GuiFixtures.FILLED_SLOT, MouseButton.LEFT.containerButton(), true)),
         plan.deliveries());
   }
 

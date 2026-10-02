@@ -17,13 +17,13 @@ information, events and controlled interaction capabilities to external tools.''
 [[dependencies.client_runtime_interface_toolkit]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.2,)"
+versionRange = "[26.3,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.client_runtime_interface_toolkit]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.2]"
+versionRange = "[26.3]"
 ordering = "NONE"
 side = "BOTH"

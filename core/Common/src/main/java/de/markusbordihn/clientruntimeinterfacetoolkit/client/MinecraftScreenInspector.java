@@ -48,6 +48,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.narration.NarrationThunk;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -368,6 +369,11 @@ public final class MinecraftScreenInspector {
     @Override
     public NarrationElementOutput nest() {
       return this;
+    }
+
+    @Override
+    public NarrationTrigger narrationTrigger() {
+      return NarrationTrigger.MOUSE;
     }
   }
 }

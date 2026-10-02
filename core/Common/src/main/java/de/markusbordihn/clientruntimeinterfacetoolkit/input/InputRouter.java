@@ -66,19 +66,19 @@ public final class InputRouter {
 
   private static final int NO_SCAN_CODE = 0;
   private static final int NO_MODIFIERS = 0;
-  private static final int ESCAPE_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_ESCAPE);
-  private static final int ENTER_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_ENTER);
-  private static final int END_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_END);
-  private static final int BACKSPACE_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_BACKSPACE);
-  private static final int FULLSCREEN_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_FULLSCREEN);
-  private static final int DEBUG_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG);
+  private static final int ESCAPE_KEY_CODE = KeyNames.keyCodeOf(KeyNames.KEY_ESCAPE);
+  private static final int ENTER_KEY_CODE = KeyNames.keyCodeOf(KeyNames.KEY_ENTER);
+  private static final int END_KEY_CODE = KeyNames.keyCodeOf(KeyNames.KEY_END);
+  private static final int BACKSPACE_KEY_CODE = KeyNames.keyCodeOf(KeyNames.KEY_BACKSPACE);
+  private static final int FULLSCREEN_KEY_CODE = KeyNames.keyCodeOf(KeyNames.KEY_FULLSCREEN);
+  private static final int DEBUG_KEY_CODE = KeyNames.keyCodeOf(KeyNames.KEY_DEBUG);
   private static final int DEBUG_QUICK_ACTION_KEY_CODE =
-      KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION);
+      KeyNames.keyCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION);
   private static final Set<KeyModifier> SLOT_MODIFIERS = Set.of(KeyModifier.SHIFT);
   private static final Set<Integer> KEYBOARD_HANDLER_KEY_CODES =
       Set.of(
-          KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI),
-          KeyNames.glfwCodeOf(KeyNames.KEY_SCREENSHOT),
+          KeyNames.keyCodeOf(KeyNames.KEY_HIDE_GUI),
+          KeyNames.keyCodeOf(KeyNames.KEY_SCREENSHOT),
           DEBUG_KEY_CODE);
   private static final Set<String> KEYBOARD_HANDLER_BINDINGS =
       Set.of("key.screenshot", "key.fullscreen");
@@ -121,7 +121,7 @@ public final class InputRouter {
   }
 
   private static InputPlan routeKeyInput(KeyInputAction action, InputContext context) {
-    if (action.keyCode() == KeyNames.UNKNOWN_GLFW_KEY_CODE) {
+    if (action.keyCode() == KeyNames.UNKNOWN_KEY_CODE) {
       if (action.keySource() == KeySource.BINDING) {
         return InputPlan.refusedWith(
             ApiError.invalidParams("Unknown or unbound key binding: " + action.keyName()));
@@ -164,7 +164,7 @@ public final class InputRouter {
 
   private static InputPlan screenKeyPlan(KeyInputAction action) {
     int keyCode = action.keyCode();
-    int modifiers = action.glfwModifiers();
+    int modifiers = action.modifierBits();
     InputDelivery press = new InputDelivery.ScreenKey(keyCode, NO_SCAN_CODE, modifiers, true);
     InputDelivery release = new InputDelivery.ScreenKey(keyCode, NO_SCAN_CODE, modifiers, false);
     List<InputDelivery> deliveries = new ArrayList<>();
@@ -200,7 +200,7 @@ public final class InputRouter {
     List<HeldInput> holds = new ArrayList<>();
     if (keyAction != KeyAction.RELEASE) {
       for (KeyModifier modifier : action.modifiers()) {
-        int modifierKeyCode = KeyNames.glfwCodeOf(modifier);
+        int modifierKeyCode = KeyNames.keyCodeOf(modifier);
         deliveries.add(new InputDelivery.BoundKey(modifierKeyCode, true));
         if (holding) {
           holds.add(heldBoundKey(modifierKeyCode, action.holdTicks()));
@@ -221,7 +221,7 @@ public final class InputRouter {
     }
     if (keyAction != KeyAction.PRESS) {
       for (KeyModifier modifier : action.modifiers()) {
-        deliveries.add(new InputDelivery.BoundKey(KeyNames.glfwCodeOf(modifier), false));
+        deliveries.add(new InputDelivery.BoundKey(KeyNames.keyCodeOf(modifier), false));
       }
     }
 
@@ -512,20 +512,20 @@ public final class InputRouter {
     }
     double x = clampedToGui(target.bounds().centerX(), environment.guiWidth());
     double y = clampedToGui(target.bounds().centerY(), environment.guiHeight());
-    int modifiers = action.glfwModifiers();
+    int modifiers = action.modifierBits();
     List<InputDelivery> deliveries = new ArrayList<>();
     deliveries.add(new InputDelivery.ScreenMouseMove(x, y));
     for (KeyModifier modifier : action.modifiers()) {
       deliveries.add(
           new InputDelivery.ScreenKey(
-              KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, modifiers, true));
+              KeyNames.keyCodeOf(modifier), NO_SCAN_CODE, modifiers, true));
     }
     deliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), true));
     deliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), false));
     for (KeyModifier modifier : action.modifiers()) {
       deliveries.add(
           new InputDelivery.ScreenKey(
-              KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, modifiers, false));
+              KeyNames.keyCodeOf(modifier), NO_SCAN_CODE, modifiers, false));
     }
 
     return InputPlan.of(deliveries)
@@ -542,7 +542,7 @@ public final class InputRouter {
     return InputPlan.of(
             new InputDelivery.ContainerSlotClick(
                 target.slotIndex(),
-                action.button().code(),
+                action.button().containerButton(),
                 action.modifiers().contains(KeyModifier.SHIFT)))
         .withTarget(target);
   }

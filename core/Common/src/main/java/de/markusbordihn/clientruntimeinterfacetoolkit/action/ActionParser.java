@@ -82,7 +82,7 @@ public final class ActionParser {
     if (hasBinding) {
       return new KeyInputAction(
           requiredString(params, ActionParam.BINDING),
-          KeyNames.UNKNOWN_GLFW_KEY_CODE,
+          KeyNames.UNKNOWN_KEY_CODE,
           KeySource.BINDING,
           keyAction,
           modifiers(params),
@@ -92,7 +92,7 @@ public final class ActionParser {
     String keyName = requiredString(params, ActionParam.KEY).toLowerCase(Locale.ROOT);
     return new KeyInputAction(
         keyName,
-        KeyNames.glfwCodeOf(keyName),
+        KeyNames.keyCodeOf(keyName),
         KeySource.PHYSICAL,
         keyAction,
         modifiers(params),

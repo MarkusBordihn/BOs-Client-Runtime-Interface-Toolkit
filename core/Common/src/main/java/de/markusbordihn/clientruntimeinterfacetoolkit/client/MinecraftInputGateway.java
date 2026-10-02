@@ -48,6 +48,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
+import org.lwjgl.sdl.SDLKeyboard;
 
 public final class MinecraftInputGateway implements InputGateway {
 
@@ -73,7 +74,11 @@ public final class MinecraftInputGateway implements InputGateway {
   private static boolean deliverToScreen(Screen screen, InputDelivery delivery) {
     if (delivery instanceof InputDelivery.ScreenKey screenKey) {
       KeyEvent keyEvent =
-          new KeyEvent(screenKey.keyCode(), screenKey.scanCode(), screenKey.glfwModifiers());
+          new KeyEvent(
+              screenKey.keyCode(),
+              SDLKeyboard.SDL_GetKeyFromScancode(
+                  screenKey.keyCode(), (short) screenKey.modifierBits(), false),
+              screenKey.modifierBits());
       if (screenKey.pressed()) {
         screen.keyPressed(keyEvent);
       } else {
@@ -174,7 +179,7 @@ public final class MinecraftInputGateway implements InputGateway {
   }
 
   private static InputConstants.Key keyboardKey(int keyCode) {
-    return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
+    return InputConstants.Type.KEYBOARD.getOrCreate(keyCode);
   }
 
   private static InputConstants.Key mouseKey(int button) {
@@ -188,8 +193,8 @@ public final class MinecraftInputGateway implements InputGateway {
 
   private static int keyboardCodeOf(KeyMapping keyMapping) {
     InputConstants.Key key = InputConstants.getKey(keyMapping.saveString());
-    if (key.getType() != InputConstants.Type.KEYSYM) {
-      return KeyNames.UNKNOWN_GLFW_KEY_CODE;
+    if (key.getType() != InputConstants.Type.KEYBOARD) {
+      return KeyNames.UNKNOWN_KEY_CODE;
     }
 
     return key.getValue();
@@ -197,7 +202,7 @@ public final class MinecraftInputGateway implements InputGateway {
 
   private static List<String> bindingsSharing(
       Minecraft minecraft, KeyMapping resolved, int keyCode) {
-    if (keyCode == KeyNames.UNKNOWN_GLFW_KEY_CODE) {
+    if (keyCode == KeyNames.UNKNOWN_KEY_CODE) {
       return List.of();
     }
 
@@ -262,7 +267,7 @@ public final class MinecraftInputGateway implements InputGateway {
   public KeyBindingResolution resolveKeyBinding(String bindingName) {
     Minecraft minecraft = Minecraft.getInstance();
     if (!onClientThread(minecraft)) {
-      return KeyBindingResolution.of(KeyNames.UNKNOWN_GLFW_KEY_CODE);
+      return KeyBindingResolution.of(KeyNames.UNKNOWN_KEY_CODE);
     }
 
     for (KeyMapping keyMapping : minecraft.options.keyMappings) {
@@ -272,7 +277,7 @@ public final class MinecraftInputGateway implements InputGateway {
       }
     }
 
-    return KeyBindingResolution.of(KeyNames.UNKNOWN_GLFW_KEY_CODE);
+    return KeyBindingResolution.of(KeyNames.UNKNOWN_KEY_CODE);
   }
 
   @Override

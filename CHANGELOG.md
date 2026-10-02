@@ -5,6 +5,6 @@ the [GitHub History][history] instead.
 
 ### 1.0.0 (beta)
 
-- Added the initial release for Minecraft 26.2.
+- Added the initial release for Minecraft 26.3.
 
 [history]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit

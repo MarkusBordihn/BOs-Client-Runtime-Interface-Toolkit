@@ -23,15 +23,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Locale;
 
 public enum MouseButton implements WireNamed {
-  LEFT(0),
-  RIGHT(1),
-  MIDDLE(2);
+  LEFT(1, 0),
+  RIGHT(3, 1),
+  MIDDLE(2, 2);
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
   private final int code;
+  private final int containerButton;
 
-  MouseButton(int code) {
+  MouseButton(int code, int containerButton) {
     this.code = code;
+    this.containerButton = containerButton;
   }
 
   @Override
@@ -41,5 +43,9 @@ public enum MouseButton implements WireNamed {
 
   public int code() {
     return this.code;
+  }
+
+  public int containerButton() {
+    return this.containerButton;
   }
 }

@@ -58,10 +58,10 @@ public record KeyInputAction(
     return this.holdTicks <= 0;
   }
 
-  public int glfwModifiers() {
+  public int modifierBits() {
     int bits = 0;
     for (KeyModifier modifier : this.modifiers) {
-      bits |= modifier.glfwModifierBit();
+      bits |= modifier.modifierBit();
     }
 
     return bits;

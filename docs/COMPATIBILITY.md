@@ -20,6 +20,9 @@ long as the API version in `GET /api/v1/status` and `GET /api/v1/contract` stays
 | 26.2      | Fabric   | 0.19.5+        | 25   | 4.2.15.Final  | bundled by the game |
 | 26.2      | Forge    | 65.1.3+        | 25   | 4.2.15.Final  | bundled by the game |
 | 26.2      | NeoForge | 26.2.0.88+     | 25   | 4.2.15.Final  | bundled by the game |
+| 26.3      | Fabric   | 0.19.5+        | 25   | 4.2.16.Final  | bundled by the game |
+| 26.3      | Forge    | 66.0.9+        | 25   | 4.2.16.Final  | bundled by the game |
+| 26.3      | NeoForge | 26.3.0.39+     | 25   | 4.2.16.Final  | bundled by the game |
 
 Every loader has its own jar; the Forge jar is not a NeoForge jar.
 
@@ -39,6 +42,7 @@ different minor version would load a second Netty core on Forge and break the ga
 | 1.21.11   | 4.2.7.Final  | yes                       | no                |
 | 26.1.2    | 4.2.7.Final  | yes                       | no                |
 | 26.2      | 4.2.15.Final | yes                       | no                |
+| 26.3      | 4.2.16.Final | yes                       | no                |
 
 ## What a tool may rely on
 
@@ -106,7 +110,7 @@ tests.
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-26.2', version: '1.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-26.3', version: '1.0.0'
 ```
 
 - `GameClient` launches a prepared client or attaches to a running one, speaks the API and needs no

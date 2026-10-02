@@ -20,15 +20,13 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 public final class WindowFocus {
 
   private WindowFocus() {}
 
+  // 26.3 Window.isFocused only follows the SDL focus events, unlike Minecraft.isWindowActive.
   public static boolean isFocusedAccordingToOperatingSystem(Minecraft minecraft) {
-    long windowHandle = minecraft.getWindow().handle();
-    return windowHandle != 0L
-        && GLFW.glfwGetWindowAttrib(windowHandle, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
+    return minecraft.getWindow().isFocused();
   }
 }

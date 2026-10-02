@@ -37,9 +37,8 @@ public class GameRendererMixin {
     ClientEvents.handleRenderFrameStartEvent(deltaTracker.getGameTimeDeltaPartialTick(true));
   }
 
-  @Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("TAIL"))
-  private void clientruntimeinterfacetoolkit$onFrameEnd(
-      DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
+  @Inject(method = "render()V", at = @At("TAIL"))
+  private void clientruntimeinterfacetoolkit$onFrameEnd(CallbackInfo callbackInfo) {
     ClientEvents.handleRenderFrameEndEvent();
   }
 }

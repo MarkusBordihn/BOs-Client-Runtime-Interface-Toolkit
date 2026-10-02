@@ -20,14 +20,12 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import java.util.Optional;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 
 public final class DisconnectKeyMapping {
 
@@ -37,8 +35,8 @@ public final class DisconnectKeyMapping {
   public static final KeyMapping KEY_MAPPING =
       new KeyMapping(
           "key." + Constants.MOD_ID + ".disconnect",
-          InputConstants.Type.KEYSYM,
-          GLFW.GLFW_KEY_PAUSE,
+          InputConstants.Type.KEYBOARD,
+          InputConstants.KEY_PAUSE,
           CATEGORY);
 
   private static boolean wasPhysicallyDown;
@@ -65,13 +63,16 @@ public final class DisconnectKeyMapping {
       return false;
     }
 
-    Window window = Minecraft.getInstance().getWindow();
     InputConstants.Key key = InputConstants.getKey(KEY_MAPPING.saveString());
     if (key.getType() == InputConstants.Type.MOUSE) {
-      return GLFW.glfwGetMouseButton(window.handle(), key.getValue()) == GLFW.GLFW_PRESS;
+      return (SDLMouse.SDL_GetMouseState(null, null) & sdlMouseButtonMask(key.getValue())) != 0;
     }
 
-    return key.getType() == InputConstants.Type.KEYSYM
-        && InputConstants.isKeyDown(window, key.getValue());
+    return key.getType() == InputConstants.Type.KEYBOARD
+        && InputConstants.isKeyDown(key.getValue());
+  }
+
+  private static int sdlMouseButtonMask(int sdlButton) {
+    return 1 << (sdlButton - 1);
   }
 }

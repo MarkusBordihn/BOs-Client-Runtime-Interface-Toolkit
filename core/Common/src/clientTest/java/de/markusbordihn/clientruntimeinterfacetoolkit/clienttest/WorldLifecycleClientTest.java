@@ -52,6 +52,7 @@ class WorldLifecycleClientTest {
     Assumptions.assumeFalse(
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
 
+    CLIENT.await(WORLD_TIMEOUT, Until.resourcesLoaded());
     WorldCreateResult created =
         world().create(Parameters.of("name", LEVEL_NAME).with("type", "void"));
     Assertions.assertTrue(created.creating(), created.toString());

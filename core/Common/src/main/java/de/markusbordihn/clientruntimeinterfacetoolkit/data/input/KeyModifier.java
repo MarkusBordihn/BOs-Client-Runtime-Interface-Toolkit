@@ -26,18 +26,18 @@ import java.util.Locale;
 import java.util.Set;
 
 public enum KeyModifier implements WireNamed {
-  SHIFT("shift", 0x0001),
-  CONTROL("ctrl", 0x0002, "control"),
-  ALT("alt", 0x0004),
-  SUPER("super", 0x0008);
+  SHIFT("shift", 0x0003),
+  CONTROL("ctrl", 0x00C0, "control"),
+  ALT("alt", 0x0300),
+  SUPER("super", 0x0C00);
 
   private final String wireName;
-  private final int glfwModifierBit;
+  private final int modifierBit;
   private final Set<String> acceptedWireNames;
 
-  KeyModifier(String wireName, int glfwModifierBit, String... alternateWireNames) {
+  KeyModifier(String wireName, int modifierBit, String... alternateWireNames) {
     this.wireName = wireName;
-    this.glfwModifierBit = glfwModifierBit;
+    this.modifierBit = modifierBit;
     Set<String> acceptedNames = new HashSet<>(List.of(alternateWireNames));
     acceptedNames.add(wireName);
     this.acceptedWireNames = Set.copyOf(acceptedNames);
@@ -62,7 +62,7 @@ public enum KeyModifier implements WireNamed {
     return this.wireName;
   }
 
-  public int glfwModifierBit() {
-    return this.glfwModifierBit;
+  public int modifierBit() {
+    return this.modifierBit;
   }
 }

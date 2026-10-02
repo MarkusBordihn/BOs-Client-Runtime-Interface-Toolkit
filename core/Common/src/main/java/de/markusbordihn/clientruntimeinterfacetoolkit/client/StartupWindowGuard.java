@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import com.mojang.blaze3d.platform.Window;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.StartupWindow;
@@ -27,7 +26,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.lwjgl.glfw.GLFW;
 
 public final class StartupWindowGuard {
 
@@ -64,8 +62,7 @@ public final class StartupWindowGuard {
   }
 
   private static boolean resize(Minecraft minecraft, StartupWindow startupWindow) {
-    Window window = minecraft.getWindow();
-    if (window.isFullscreen()) {
+    if (minecraft.options.fullscreen().get()) {
       log.warn(
           "The game window is fullscreen, {} and {} stay unused.",
           ConfigKey.WINDOW_WIDTH,
@@ -73,7 +70,8 @@ public final class StartupWindowGuard {
       return false;
     }
 
-    GLFW.glfwSetWindowSize(window.handle(), startupWindow.width(), startupWindow.height());
+    // 26.3 Window.setWindowed also leaves fullscreen, hence the option check above.
+    minecraft.getWindow().setWindowed(startupWindow.width(), startupWindow.height());
     log.info("Resized the game window to {}x{}.", startupWindow.width(), startupWindow.height());
     return true;
   }

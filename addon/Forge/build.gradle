@@ -24,7 +24,8 @@ def configureAsClient = { run ->
   run.mainClass = 'net.minecraftforge.bootstrap.ForgeBootstrap'
   run.args '--launchTarget', 'forge_userdev_client', '--version', 'MOD_DEV', '--assetIndex',
       '{asset_index}', '--assetsDir', '{assets_root}', '--gameDir', '.'
-  run.jvmArgs '-Djava.net.preferIPv6Addresses=system'
+  run.jvmArgs '-Djava.net.preferIPv6Addresses=system', '-XX:+UseCompactObjectHeaders',
+      '-XX:StackShadowPages=32'
   run.environment(['MCP_MAPPINGS': '{mcp_mappings}'])
 }
 
@@ -50,9 +51,6 @@ minecraft {
     // The client tests rewrite their run directory, so it is never the one of a manual client.
     clientTest {
       configureAsClient(it)
-      if (jetBrainsRuntime) {
-        jvmArgs "-XX:+AllowEnhancedClassRedefinition"
-      }
       workingDir = project.file('run/clienttest')
       systemProperty 'clientruntime.testScenario',
           (project.findProperty('clientruntime.testScenario') ?: '').toString()

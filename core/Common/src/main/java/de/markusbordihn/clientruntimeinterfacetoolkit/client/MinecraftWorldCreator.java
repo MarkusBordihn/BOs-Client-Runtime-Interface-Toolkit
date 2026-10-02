@@ -146,7 +146,7 @@ public final class MinecraftWorldCreator {
         WorldLoader.load(
             initConfig,
             context -> {
-              WorldDimensions dimensions = dimensionsOf(context.datapackWorldgen(), worldType);
+              WorldDimensions dimensions = dimensionsOf(context.datapackWorldRegistries(), worldType);
               WorldDimensions.Complete completeDimensions =
                   dimensions.bake(
                       context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));

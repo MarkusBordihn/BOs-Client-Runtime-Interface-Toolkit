@@ -16,14 +16,14 @@ and camera control for observing test sessions.'''
 [[dependencies.client_runtime_interface_toolkit_addon]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.2,)"
+versionRange = "[26.3,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.client_runtime_interface_toolkit_addon]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.2]"
+versionRange = "[26.3]"
 ordering = "NONE"
 side = "BOTH"
 

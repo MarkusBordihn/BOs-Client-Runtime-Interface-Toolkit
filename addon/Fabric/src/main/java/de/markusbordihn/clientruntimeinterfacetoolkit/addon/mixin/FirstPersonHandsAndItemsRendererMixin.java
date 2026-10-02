@@ -20,14 +20,14 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.mixin;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ClientRuntimeInterfaceToolkitAddonClient;
-import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ItemInHandRenderer.class)
-public class ItemInHandRendererMixin {
+@Mixin(FirstPersonHandsAndItemsRenderer.class)
+public class FirstPersonHandsAndItemsRendererMixin {
 
   @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkitaddon$onRenderArmWithItem(CallbackInfo callbackInfo) {

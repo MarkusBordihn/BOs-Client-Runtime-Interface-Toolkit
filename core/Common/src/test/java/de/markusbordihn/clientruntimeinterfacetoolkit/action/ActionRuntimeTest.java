@@ -91,7 +91,7 @@ class ActionRuntimeTest {
   private static final ClientAction PRESS_CHAT_BINDING =
       new KeyInputAction(
           CHAT_BINDING_NAME,
-          KeyNames.UNKNOWN_GLFW_KEY_CODE,
+          KeyNames.UNKNOWN_KEY_CODE,
           KeySource.BINDING,
           KeyAction.TAP,
           List.of(),
@@ -297,7 +297,7 @@ class ActionRuntimeTest {
   @Test
   @DisplayName("Answers a key binding with the key the client has bound to it")
   void answersAKeyBindingWithTheBoundKey() {
-    this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.glfwCodeOf(CHAT_KEY_NAME));
+    this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.keyCodeOf(CHAT_KEY_NAME));
     ActionRuntime runtime = this.runtime();
     CompletableFuture<CommandResult> answer =
         this.deferred(this.submit(runtime, PRESS_CHAT_BINDING));
@@ -314,8 +314,8 @@ class ActionRuntimeTest {
   @Test
   @DisplayName("Names the other bindings that sit on the same key")
   void namesTheBindingsSharingTheKey() {
-    this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.glfwCodeOf(CHAT_KEY_NAME));
-    this.gateway.bindKey("command", KeyNames.glfwCodeOf(CHAT_KEY_NAME));
+    this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.keyCodeOf(CHAT_KEY_NAME));
+    this.gateway.bindKey("command", KeyNames.keyCodeOf(CHAT_KEY_NAME));
     ActionRuntime runtime = this.runtime();
     CompletableFuture<CommandResult> answer =
         this.deferred(this.submit(runtime, PRESS_CHAT_BINDING));
@@ -648,12 +648,12 @@ class ActionRuntimeTest {
 
     @Override
     public KeyBindingResolution resolveKeyBinding(String bindingName) {
-      int keyCode = this.boundKeyCodes.getOrDefault(bindingName, KeyNames.UNKNOWN_GLFW_KEY_CODE);
+      int keyCode = this.boundKeyCodes.getOrDefault(bindingName, KeyNames.UNKNOWN_KEY_CODE);
       return new KeyBindingResolution(keyCode, this.sharedBindings(bindingName, keyCode));
     }
 
     private List<String> sharedBindings(String bindingName, int keyCode) {
-      if (keyCode == KeyNames.UNKNOWN_GLFW_KEY_CODE) {
+      if (keyCode == KeyNames.UNKNOWN_KEY_CODE) {
         return List.of();
       }
 

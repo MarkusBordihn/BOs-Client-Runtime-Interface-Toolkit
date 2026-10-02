@@ -54,10 +54,10 @@ public record GuiClickAction(
     return COMMAND;
   }
 
-  public int glfwModifiers() {
+  public int modifierBits() {
     int bits = 0;
     for (KeyModifier modifier : this.modifiers) {
-      bits |= modifier.glfwModifierBit();
+      bits |= modifier.modifierBit();
     }
 
     return bits;

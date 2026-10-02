@@ -27,48 +27,48 @@ import org.junit.jupiter.api.Test;
 class KeyNamesTest {
 
   @Test
-  @DisplayName("Resolves letters, digits and the space bar to their GLFW codes")
+  @DisplayName("Resolves letters, digits and the space bar to their SDL scancodes")
   void resolvesPrintableKeys() {
-    Assertions.assertEquals(65, KeyNames.glfwCodeOf("a"));
-    Assertions.assertEquals(90, KeyNames.glfwCodeOf("z"));
-    Assertions.assertEquals(48, KeyNames.glfwCodeOf("0"));
-    Assertions.assertEquals(57, KeyNames.glfwCodeOf("9"));
-    Assertions.assertEquals(32, KeyNames.glfwCodeOf("space"));
+    Assertions.assertEquals(4, KeyNames.keyCodeOf("a"));
+    Assertions.assertEquals(29, KeyNames.keyCodeOf("z"));
+    Assertions.assertEquals(39, KeyNames.keyCodeOf("0"));
+    Assertions.assertEquals(38, KeyNames.keyCodeOf("9"));
+    Assertions.assertEquals(44, KeyNames.keyCodeOf("space"));
   }
 
   @Test
   @DisplayName("Resolves the named control and function keys")
   void resolvesNamedKeys() {
-    Assertions.assertEquals(256, KeyNames.glfwCodeOf(KeyNames.KEY_ESCAPE));
-    Assertions.assertEquals(257, KeyNames.glfwCodeOf("enter"));
-    Assertions.assertEquals(258, KeyNames.glfwCodeOf("tab"));
-    Assertions.assertEquals(290, KeyNames.glfwCodeOf("f1"));
-    Assertions.assertEquals(292, KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG));
-    Assertions.assertEquals(293, KeyNames.glfwCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION));
-    Assertions.assertEquals(300, KeyNames.glfwCodeOf(KeyNames.KEY_FULLSCREEN));
+    Assertions.assertEquals(41, KeyNames.keyCodeOf(KeyNames.KEY_ESCAPE));
+    Assertions.assertEquals(40, KeyNames.keyCodeOf("enter"));
+    Assertions.assertEquals(43, KeyNames.keyCodeOf("tab"));
+    Assertions.assertEquals(58, KeyNames.keyCodeOf("f1"));
+    Assertions.assertEquals(60, KeyNames.keyCodeOf(KeyNames.KEY_DEBUG));
+    Assertions.assertEquals(61, KeyNames.keyCodeOf(KeyNames.KEY_DEBUG_QUICK_ACTION));
+    Assertions.assertEquals(68, KeyNames.keyCodeOf(KeyNames.KEY_FULLSCREEN));
   }
 
   @Test
   @DisplayName("Accepts key names in any letter case")
   void acceptsAnyLetterCase() {
-    Assertions.assertEquals(KeyNames.glfwCodeOf("escape"), KeyNames.glfwCodeOf("ESCAPE"));
-    Assertions.assertEquals(KeyNames.glfwCodeOf("a"), KeyNames.glfwCodeOf("A"));
-    Assertions.assertEquals(KeyNames.glfwCodeOf("left_shift"), KeyNames.glfwCodeOf("Left_Shift"));
+    Assertions.assertEquals(KeyNames.keyCodeOf("escape"), KeyNames.keyCodeOf("ESCAPE"));
+    Assertions.assertEquals(KeyNames.keyCodeOf("a"), KeyNames.keyCodeOf("A"));
+    Assertions.assertEquals(KeyNames.keyCodeOf("left_shift"), KeyNames.keyCodeOf("Left_Shift"));
   }
 
   @Test
   @DisplayName("Reports an unknown key name instead of guessing a code")
   void reportsUnknownKeyName() {
-    Assertions.assertEquals(KeyNames.UNKNOWN_GLFW_KEY_CODE, KeyNames.glfwCodeOf("nonexistent"));
-    Assertions.assertEquals(KeyNames.UNKNOWN_GLFW_KEY_CODE, KeyNames.glfwCodeOf(""));
+    Assertions.assertEquals(KeyNames.UNKNOWN_KEY_CODE, KeyNames.keyCodeOf("nonexistent"));
+    Assertions.assertEquals(KeyNames.UNKNOWN_KEY_CODE, KeyNames.keyCodeOf(""));
   }
 
   @Test
   @DisplayName("Maps modifiers to their left hand key codes")
   void mapsModifiersToLeftHandKeys() {
-    Assertions.assertEquals(340, KeyNames.glfwCodeOf(KeyModifier.SHIFT));
-    Assertions.assertEquals(341, KeyNames.glfwCodeOf(KeyModifier.CONTROL));
-    Assertions.assertEquals(342, KeyNames.glfwCodeOf(KeyModifier.ALT));
-    Assertions.assertEquals(343, KeyNames.glfwCodeOf(KeyModifier.SUPER));
+    Assertions.assertEquals(225, KeyNames.keyCodeOf(KeyModifier.SHIFT));
+    Assertions.assertEquals(224, KeyNames.keyCodeOf(KeyModifier.CONTROL));
+    Assertions.assertEquals(226, KeyNames.keyCodeOf(KeyModifier.ALT));
+    Assertions.assertEquals(227, KeyNames.keyCodeOf(KeyModifier.SUPER));
   }
 }

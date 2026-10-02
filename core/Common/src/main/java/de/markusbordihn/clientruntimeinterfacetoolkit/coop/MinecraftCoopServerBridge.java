@@ -39,6 +39,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -150,7 +151,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
     ItemStack stack = new ItemStack(item.get(), request.count());
     if (!player.getInventory().add(stack) && !stack.isEmpty()) {
-      player.drop(stack, false);
+      player.drop(stack, false, Prediction.SERVER_ONLY);
     }
 
     return new CoopAcknowledgement(level.getGameTime());
