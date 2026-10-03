@@ -20,8 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.command;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
@@ -54,6 +56,35 @@ public final class CommandFixtures {
   public static JsonObject resultOf(CommandResult commandResult) {
     CommandResult.Ok result = Assertions.assertInstanceOf(CommandResult.Ok.class, commandResult);
     return result.result().getAsJsonObject();
+  }
+
+  public static ApiErrorCode errorCodeOf(CommandResult commandResult) {
+    return Assertions.assertInstanceOf(CommandResult.Failed.class, commandResult).error().code();
+  }
+
+  public static JsonObject params(String json) {
+    return JsonParser.parseString(json).getAsJsonObject();
+  }
+
+  public static JsonObject params(String name, String value) {
+    JsonObject params = new JsonObject();
+    params.addProperty(name, value);
+
+    return params;
+  }
+
+  public static JsonObject params(String name, boolean value) {
+    JsonObject params = new JsonObject();
+    params.addProperty(name, value);
+
+    return params;
+  }
+
+  public static JsonObject params(String name, int value) {
+    JsonObject params = new JsonObject();
+    params.addProperty(name, value);
+
+    return params;
   }
 
   public static CommandContext context() {

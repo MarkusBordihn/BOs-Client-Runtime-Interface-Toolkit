@@ -40,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -65,7 +66,10 @@ public final class CooperationTestHelper {
   private static final String BEDROCK_ITEM_ID = "minecraft:bedrock";
   private static final String COMMAND_BLOCK_ITEM_ID = "minecraft:command_block";
   private static final String STONE_ITEM_ID = "minecraft:stone";
+  private static final String UNKNOWN_ITEM_ID = "minecraft:no_such_item";
+  private static final String MALFORMED_ITEM_ID = "Not An Item";
   private static final long NETHER_TIME_OFFSET = 6000L;
+  private static final Vec3 TELEPORT_OFFSET = new Vec3(2.5d, 0.0d, -1.5d);
 
   private CooperationTestHelper() {}
 
@@ -168,6 +172,85 @@ public final class CooperationTestHelper {
       assertRefusal(helper, response, ApiErrorCode.INVALID_PARAMS);
       GameTestHelpers.assertEquals(
           helper, "A refused teleport still moved the player!", start, guest.position());
+    } finally {
+      helper.getLevel().getServer().getPlayerList().remove(guest);
+    }
+
+    helper.succeed();
+  }
+
+  public static void teleportInsideTheWorldBorderMovesThePlayer(GameTestHelper helper) {
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      Vec3 target = guest.position().add(TELEPORT_OFFSET);
+
+      CoopResponse response =
+          new MinecraftCoopServerBridge(helper.getLevel().getServer())
+              .apply(guest.getUUID(), new CoopTeleportRequest(target.x, target.y, target.z));
+
+      GameTestHelpers.assertTrue(
+          helper,
+          "The server refused the teleport with " + response + "!",
+          response instanceof CoopAcknowledgement);
+      GameTestHelpers.assertEquals(
+          helper, "The teleport left the player elsewhere!", target, guest.position());
+    } finally {
+      helper.getLevel().getServer().getPlayerList().remove(guest);
+    }
+
+    helper.succeed();
+  }
+
+  public static void playerStateReportsWhatTheServerKnows(GameTestHelper helper) {
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      CoopResponse response =
+          new MinecraftCoopServerBridge(helper.getLevel().getServer())
+              .apply(guest.getUUID(), CoopPlayerStateRequest.INSTANCE);
+
+      GameTestHelpers.assertTrue(
+          helper,
+          "The server answered the player state with " + response + "!",
+          response instanceof ServerPlayerSnapshot);
+      ServerPlayerSnapshot snapshot = (ServerPlayerSnapshot) response;
+      GameTestHelpers.assertEquals(
+          helper,
+          "The player state names the wrong dimension!",
+          helper.getLevel().dimension().location().toString(),
+          snapshot.dimension());
+      GameTestHelpers.assertEquals(
+          helper,
+          "The player state reports the wrong position!",
+          guest.position(),
+          new Vec3(snapshot.x(), snapshot.y(), snapshot.z()));
+      GameTestHelpers.assertEquals(
+          helper,
+          "The player state reports the wrong game tick!",
+          helper.getLevel().getGameTime(),
+          snapshot.gameTick());
+    } finally {
+      helper.getLevel().getServer().getPlayerList().remove(guest);
+    }
+
+    helper.succeed();
+  }
+
+  public static void unknownItemIsRefused(GameTestHelper helper) {
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      MinecraftCoopServerBridge bridge =
+          new MinecraftCoopServerBridge(helper.getLevel().getServer());
+
+      assertRefusal(
+          helper,
+          bridge.apply(guest.getUUID(), new CoopGiveRequest(UNKNOWN_ITEM_ID, 1)),
+          ApiErrorCode.INVALID_PARAMS);
+      assertRefusal(
+          helper,
+          bridge.apply(guest.getUUID(), new CoopGiveRequest(MALFORMED_ITEM_ID, 1)),
+          ApiErrorCode.INVALID_PARAMS);
+      GameTestHelpers.assertTrue(
+          helper, "A refused item still filled the inventory!", guest.getInventory().isEmpty());
     } finally {
       helper.getLevel().getServer().getPlayerList().remove(guest);
     }

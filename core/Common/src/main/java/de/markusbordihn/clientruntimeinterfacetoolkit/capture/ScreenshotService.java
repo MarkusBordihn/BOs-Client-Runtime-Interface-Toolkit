@@ -24,13 +24,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.EncodedImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.FrameDifference;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ItemCaptureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.RetainedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -40,18 +41,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinit
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -59,6 +62,7 @@ public final class ScreenshotService {
 
   public static final String TASK_NAME = ScreenshotCommandHandler.COMMAND;
   public static final String COMPARE_TASK_NAME = CompareCommandHandler.COMMAND;
+  public static final String ITEM_TASK_NAME = ItemCaptureCommandHandler.COMMAND;
   public static final String EVIDENCE_TASK_NAME = "capture.evidence";
   public static final int BASE64_IMAGE_BUDGET_BYTES = ToolkitConfig.MAX_TEXT_FRAME_BYTES / 4 * 3;
   public static final int AUTO_MINIMUM_WIDTH = 320;
@@ -103,17 +107,14 @@ public final class ScreenshotService {
   }
 
   private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
+    if (ClientTaskFailures.causeOf(throwable) instanceof RejectedExecutionException) {
       return ApiError.queueFull("The render frame task queue is full.");
     }
 
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("No render frame was produced before the deadline.");
-    }
-
-    log.error("Screenshot capture failed.", cause);
-    return ApiError.internal();
+    return ClientTaskFailures.apiErrorOf(
+        throwable,
+        "No render frame was produced before the deadline.",
+        "Screenshot capture failed.");
   }
 
   private static int spaceWidth(ScreenshotRequest request, CapturedFrame frame) {
@@ -176,11 +177,7 @@ public final class ScreenshotService {
         request.maxWidth() == null ? unscaledWidth : Math.min(request.maxWidth(), unscaledWidth);
 
     return FrameScaler.scale(
-        frame,
-        targetWidth,
-        targetWidth == unscaledWidth
-            ? unscaledHeight
-            : FrameScaler.heightForWidth(unscaledWidth, unscaledHeight, targetWidth));
+        frame, targetWidth, FrameScaler.heightForWidth(unscaledWidth, unscaledHeight, targetWidth));
   }
 
   private static byte[] encodeEvidenceImage(CapturedFrame frame) {
@@ -192,9 +189,7 @@ public final class ScreenshotService {
         FrameScaler.scale(
             frame,
             targetWidth,
-            targetWidth == unscaledWidth
-                ? unscaledHeight
-                : FrameScaler.heightForWidth(unscaledWidth, unscaledHeight, targetWidth));
+            FrameScaler.heightForWidth(unscaledWidth, unscaledHeight, targetWidth));
 
     try {
       return ImageEncoder.encode(scaled, ImageFormat.PNG, 0).imageBytes();
@@ -235,14 +230,40 @@ public final class ScreenshotService {
       return refusal;
     }
 
+    return this.renderAndEncode(
+        TASK_NAME, this.frameSource::captureFrame, frame -> this.encode(context, request, frame));
+  }
+
+  public CommandResult requestItem(
+      CommandContext context, ItemFrameSource itemFrameSource, ItemCaptureRequest request) {
+    if (request.transfer() == ImageTransfer.FILE && this.captureFileSink == null) {
+      return CommandResult.failed(
+          ApiError.capabilityUnavailable("capture.item transfer=file, evidence is disabled"));
+    }
+
+    ScreenshotRequest encoding =
+        ScreenshotRequest.DEFAULT
+            .withSpace(CoordinateSpace.WINDOW)
+            .withTransfer(request.transfer());
+
+    return this.renderAndEncode(
+        ITEM_TASK_NAME,
+        () -> itemFrameSource.renderItem(request.item(), request.size()),
+        frame -> this.encodeScaled(context, encoding, frame, frame.width()));
+  }
+
+  private CommandResult renderAndEncode(
+      String taskName,
+      Callable<CapturedFrame> render,
+      Function<CapturedFrame, CommandResult> encode) {
     if (!this.rateLimiter.tryAcquire()) {
       return CommandResult.failed(ApiError.rateLimited());
     }
 
     CompletableFuture<CommandResult> result =
         this.clientTaskExecutor
-            .submit(ThreadAffinity.RENDER_FRAME, TASK_NAME, this.frameSource::captureFrame)
-            .thenApplyAsync(frame -> this.encode(context, request, frame), this.imageWorker)
+            .submit(ThreadAffinity.RENDER_FRAME, taskName, render)
+            .thenApplyAsync(encode, this.imageWorker)
             .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
 
     return CommandResult.deferred(result);

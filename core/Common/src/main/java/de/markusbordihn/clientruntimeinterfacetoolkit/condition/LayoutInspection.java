@@ -40,9 +40,38 @@ public final class LayoutInspection {
   // A server address or a file name has the shape of a key, but no key ends in a domain or a type.
   private static final Set<String> NON_KEY_LAST_SEGMENTS =
       Set.of(
-          "com", "net", "org", "io", "gg", "de", "co", "uk", "eu", "me", "dev", "app", "info",
-          "toml", "json", "json5", "properties", "cfg", "conf", "txt", "log", "png", "jpg", "ogg",
-          "nbt", "snbt", "dat", "jar", "zip", "mcmeta", "yml", "yaml");
+          "com",
+          "net",
+          "org",
+          "io",
+          "gg",
+          "de",
+          "co",
+          "uk",
+          "eu",
+          "me",
+          "dev",
+          "app",
+          "info",
+          "toml",
+          "json",
+          "json5",
+          "properties",
+          "cfg",
+          "conf",
+          "txt",
+          "log",
+          "png",
+          "jpg",
+          "ogg",
+          "nbt",
+          "snbt",
+          "dat",
+          "jar",
+          "zip",
+          "mcmeta",
+          "yml",
+          "yaml");
   private static final Set<WidgetRole> CONTAINER_ROLES =
       Set.of(WidgetRole.LIST, WidgetRole.CONTAINER, WidgetRole.IMAGE);
   private static final Set<WidgetRole> SCROLLING_TEXT_ROLES =
@@ -117,6 +146,7 @@ public final class LayoutInspection {
     if (!widget.clipped()) {
       return false;
     }
+
     for (WidgetDescriptor list : widgets) {
       if (list.role() == WidgetRole.LIST && widget.id().startsWith(list.id() + ID_SEPARATOR)) {
         return false;

@@ -93,7 +93,6 @@ class ObsProtocolHandlerTest {
   void missingStatsAreZero() {
     JsonObject response = FakeObsRequestSender.response("activeFps", "fast");
 
-    Assertions.assertEquals(
-        new ObsStats(0, 0, 0, 0, 0, 0), ObsProtocolHandler.stats(response));
+    Assertions.assertEquals(new ObsStats(0, 0, 0, 0, 0, 0), ObsProtocolHandler.stats(response));
   }
 }

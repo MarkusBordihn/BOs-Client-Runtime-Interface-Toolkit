@@ -40,6 +40,7 @@ public record Capability(
     if (id.isBlank()) {
       throw new IllegalArgumentException("Capability id must not be blank.");
     }
+
     if (!version.matches("\\d+\\.\\d+")) {
       throw new IllegalArgumentException("Capability version must be <major>.<minor>: " + version);
     }

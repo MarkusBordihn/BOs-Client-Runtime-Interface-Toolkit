@@ -19,7 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
+import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -39,5 +41,13 @@ public class GameRendererMixin {
   private void clientruntimeinterfacetoolkit$onFrameEnd(
       float partialTick, long nanoTime, boolean renderLevel, CallbackInfo callbackInfo) {
     ClientEvents.handleRenderFrameEndEvent();
+  }
+
+  @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderItemInHand(
+      PoseStack poseStack, Camera camera, float partialTick, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipHandRender()) {
+      callbackInfo.cancel();
+    }
   }
 }

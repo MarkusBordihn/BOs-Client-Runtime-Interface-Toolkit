@@ -76,7 +76,8 @@ class ScreenshotFilesTest {
   }
 
   @Test
-  @DisplayName("Long names are cut and keep a hash of the full name, so each test keeps its own file")
+  @DisplayName(
+      "Long names are cut and keep a hash of the full name, so each test keeps its own file")
   void longNamesAreCutWithAHash() {
     ScreenshotFiles files = new ScreenshotFiles(this.directory);
     TestIdentity test = new TestIdentity("C".repeat(60), "t".repeat(60) + "A", "");
@@ -87,8 +88,7 @@ class ScreenshotFilesTest {
     Path siblingFile = files.next(sibling, label);
 
     Assertions.assertTrue(
-        file.getParent().getFileName().toString().matches("C{35}-[0-9a-f]{4}"),
-        file.toString());
+        file.getParent().getFileName().toString().matches("C{35}-[0-9a-f]{4}"), file.toString());
     Assertions.assertTrue(
         file.getFileName().toString().matches("t{35}-[0-9a-f]{4}-l{19}-[0-9a-f]{4}-01\\.png"),
         file.toString());
@@ -131,5 +131,17 @@ class ScreenshotFilesTest {
     Path file = new ScreenshotFiles(this.directory).next(TEST, "../../escape");
 
     Assertions.assertEquals(this.directory.resolve("ConfigScreenTest"), file.getParent());
+  }
+
+  @Test
+  @DisplayName("The evidence of a failed test lands next to its screenshots")
+  void evidenceLandsNextToTheScreenshots() {
+    ScreenshotFiles files = new ScreenshotFiles(this.directory);
+
+    Assertions.assertEquals(this.directory.resolve("ConfigScreenTest"), files.folderOf(TEST));
+    Assertions.assertEquals(
+        this.directory.resolve("ConfigScreenTest").resolve("opensDialog-evidence"),
+        files.evidenceFolderOf(TEST));
+    Assertions.assertEquals(this.directory, files.folderOf(TestIdentity.UNNAMED));
   }
 }

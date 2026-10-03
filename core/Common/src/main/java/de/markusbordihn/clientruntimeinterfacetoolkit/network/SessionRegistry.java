@@ -47,6 +47,7 @@ public final class SessionRegistry {
       if (this.sessions.size() >= MAX_SESSIONS) {
         return false;
       }
+
       if (isUnauthenticatedBrowserSession(session)
           && this.sessions.values().stream()
                   .filter(SessionRegistry::isUnauthenticatedBrowserSession)

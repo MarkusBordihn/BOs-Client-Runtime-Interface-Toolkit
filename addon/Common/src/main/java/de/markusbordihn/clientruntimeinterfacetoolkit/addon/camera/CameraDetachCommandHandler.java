@@ -41,6 +41,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import java.util.Objects;
 
@@ -48,8 +49,8 @@ public final class CameraDetachCommandHandler implements CommandHandler {
 
   public static final String COMMAND = ToolkitAddonExtension.COMMAND_PREFIX + ".camera.detach";
 
-  public static final int MIN_PITCH_DEGREES = -90;
-  public static final int MAX_PITCH_DEGREES = 90;
+  public static final int MINIMUM_PITCH_DEGREES = -90;
+  public static final int MAXIMUM_PITCH_DEGREES = 90;
 
   public static final CommandContract CONTRACT =
       CommandContract.of(COMMAND, "Shows the world from a point of its own instead of the player.")
@@ -58,7 +59,10 @@ public final class CameraDetachCommandHandler implements CommandHandler {
               of(CameraResponses.FIELD_MODE, STRING)
                   .optional()
                   .allowing(CameraMode.class)
-                  .noting("Defaults to fixed, which holds position and rotation."),
+                  .noting(
+                      "Only fixed, which holds position and rotation; a path starts with "
+                          + CameraPlayCommandHandler.COMMAND
+                          + "."),
               of(CameraResponses.FIELD_POSITION, OBJECT)
                   .noting(
                       "The eye position as the numbers x, y and z, fractions included, inside a"
@@ -82,31 +86,43 @@ public final class CameraDetachCommandHandler implements CommandHandler {
   }
 
   static CameraPlacement placementOf(JsonObject params) {
-    Parameters.optionalEnum(params, CameraResponses.FIELD_MODE, CameraMode.FIXED);
-    JsonObject position = Parameters.optionalObject(params, CameraResponses.FIELD_POSITION);
-    if (position == null) {
+    if (Parameters.optionalEnum(params, CameraResponses.FIELD_MODE, CameraMode.FIXED)
+        != CameraMode.FIXED) {
+      throw new InvalidParameterException(
+          "Parameter "
+              + CameraResponses.FIELD_MODE
+              + " must be fixed, a path starts with "
+              + CameraPlayCommandHandler.COMMAND
+              + ".");
+    }
+
+    if (Parameters.isAbsent(params, CameraResponses.FIELD_POSITION)) {
       throw new InvalidParameterException(
           "Parameter " + CameraResponses.FIELD_POSITION + " is required.");
     }
 
     double pitch = Parameters.optionalNumber(params, CameraResponses.FIELD_PITCH, 0.0d);
-    if (pitch < MIN_PITCH_DEGREES || pitch > MAX_PITCH_DEGREES) {
+    if (pitch < MINIMUM_PITCH_DEGREES || pitch > MAXIMUM_PITCH_DEGREES) {
       throw new InvalidParameterException(
           "Parameter "
               + CameraResponses.FIELD_PITCH
               + " must be between "
-              + MIN_PITCH_DEGREES
+              + MINIMUM_PITCH_DEGREES
               + " and "
-              + MAX_PITCH_DEGREES
+              + MAXIMUM_PITCH_DEGREES
               + " but was "
               + pitch
               + ".");
     }
 
+    PositionSnapshot position =
+        Parameters.positionOf(
+            "Parameter " + CameraResponses.FIELD_POSITION,
+            params.get(CameraResponses.FIELD_POSITION));
     return new CameraPlacement(
-        Parameters.requiredNumber(position, CameraResponses.FIELD_X),
-        Parameters.requiredNumber(position, CameraResponses.FIELD_Y),
-        Parameters.requiredNumber(position, CameraResponses.FIELD_Z),
+        position.x(),
+        position.y(),
+        position.z(),
         (float) Parameters.optionalNumber(params, CameraResponses.FIELD_YAW, 0.0d),
         (float) pitch);
   }
@@ -127,7 +143,8 @@ public final class CameraDetachCommandHandler implements CommandHandler {
                 ThreadAffinity.CLIENT_TICK,
                 COMMAND,
                 () -> this.detachOnClientThread(sessionId, placement))
-            .exceptionally(throwable -> CommandResult.failed(CameraResponses.failureOf(throwable))));
+            .exceptionally(
+                throwable -> CommandResult.failed(CameraResponses.failureOf(throwable))));
   }
 
   private CommandResult detachOnClientThread(String sessionId, CameraPlacement placement) {
@@ -137,6 +154,7 @@ public final class CameraDetachCommandHandler implements CommandHandler {
       return CommandResult.failed(CameraResponses.failureOf(e));
     }
 
-    return CommandResult.ok(CameraResponses.state(placement));
+    return CommandResult.ok(
+        CameraResponses.state(this.cameraService.shot(), this.cameraService.pathStatus()));
   }
 }

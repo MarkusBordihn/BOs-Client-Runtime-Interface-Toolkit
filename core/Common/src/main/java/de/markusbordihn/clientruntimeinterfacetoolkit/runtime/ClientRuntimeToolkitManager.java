@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
-import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.StartupControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
@@ -39,25 +38,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
-import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.RuntimeTransport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.NettyRuntimeTransport;
-import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AuthenticationHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionDiscoveryFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionShutdownFile;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileReader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
 import java.nio.file.Path;
-import java.util.function.Function;
+import java.util.function.Consumer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -83,17 +74,7 @@ public final class ClientRuntimeToolkitManager {
 
   private ClientRuntimeToolkitManager() {}
 
-  public static synchronized boolean start(
-      FrameSource frameSource,
-      ScreenInspector screenInspector,
-      BlockInspector blockInspector,
-      EntityInspector entityInspector,
-      Function<ToolkitConfig, InputGateway> inputGatewayFactory,
-      GameCommandSender gameCommandSender,
-      ClientShutdown clientShutdown,
-      WorldCreator worldCreator,
-      WorldLeaver worldLeaver,
-      RenderProfileController renderProfileController) {
+  public static synchronized boolean start(PlatformBindings platform) {
     if (transport != null) {
       log.warn("Runtime interface is already running, ignoring the additional start request.");
       return false;
@@ -126,16 +107,7 @@ public final class ClientRuntimeToolkitManager {
     ToolkitServices startedServices =
         ToolkitServices.create(
             config,
-            frameSource,
-            screenInspector,
-            blockInspector,
-            entityInspector,
-            inputGatewayFactory,
-            gameCommandSender,
-            recordingQuit(clientShutdown),
-            worldCreator,
-            worldLeaver,
-            renderProfileController,
+            platform.withClientShutdown(recordingQuit(platform.clientShutdown())),
             ToolkitExtensions.INSTANCE.freeze());
     SessionSecretService sessionSecretService = startedServices.sessionSecretService();
     services = startedServices;
@@ -151,7 +123,7 @@ public final class ClientRuntimeToolkitManager {
             config,
             new AuthenticationHandler(sessionSecretService),
             startedServices.commandDispatcher(),
-            startedServices.statusHandler(),
+            startedServices.statusService(),
             startedServices.contractCatalog(),
             startedServices.originGrantService(),
             evidenceFileReader(config, sessionPaths),
@@ -252,48 +224,23 @@ public final class ClientRuntimeToolkitManager {
   }
 
   public static void tick(RuntimeSnapshot snapshot, ProfileSource profileSource) {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.tick(snapshot, profileSource);
+    ifRunning(runningServices -> runningServices.tick(snapshot, profileSource));
   }
 
   public static void drainClientTick() {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.drainClientTick();
+    ifRunning(ToolkitServices::drainClientTick);
   }
 
   public static void renderFrameStarting(float partialTick) {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.renderFrameStarting(partialTick);
+    ifRunning(runningServices -> runningServices.renderFrameStarting(partialTick));
   }
 
   public static void renderFrameEnded() {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.renderFrameEnded();
+    ifRunning(ToolkitServices::renderFrameEnded);
   }
 
   public static void drainRenderFrame() {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.drainRenderFrame();
+    ifRunning(ToolkitServices::drainRenderFrame);
   }
 
   public static synchronized void stop() {
@@ -335,39 +282,21 @@ public final class ClientRuntimeToolkitManager {
   }
 
   public static void sessionClosed(String sessionId) {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.sessionClosed(sessionId);
+    RuntimeTransport currentTransport = transport;
+    int remainingSessions = currentTransport == null ? 0 : currentTransport.sessions().size();
+    ifRunning(runningServices -> runningServices.sessionClosed(sessionId, remainingSessions));
   }
 
   public static void coopJoined(CoopClientChannel channel) {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.coopClientSession().connected(channel);
+    ifRunning(runningServices -> runningServices.coopClientSession().connected(channel));
   }
 
   public static void coopLeft() {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.coopClientSession().disconnected();
+    ifRunning(runningServices -> runningServices.coopClientSession().disconnected());
   }
 
   public static void coopReceived(byte[] payload) {
-    ToolkitServices currentServices = services;
-    if (currentServices == null) {
-      return;
-    }
-
-    currentServices.coopClientSession().receive(payload);
+    ifRunning(runningServices -> runningServices.coopClientSession().receive(payload));
   }
 
   public static ConnectionMode connectionMode() {
@@ -377,6 +306,13 @@ public final class ClientRuntimeToolkitManager {
     }
 
     return currentServices.connectionMode();
+  }
+
+  private static void ifRunning(Consumer<ToolkitServices> action) {
+    ToolkitServices runningServices = services;
+    if (runningServices != null) {
+      action.accept(runningServices);
+    }
   }
 
   private static EvidenceFileReader evidenceFileReader(

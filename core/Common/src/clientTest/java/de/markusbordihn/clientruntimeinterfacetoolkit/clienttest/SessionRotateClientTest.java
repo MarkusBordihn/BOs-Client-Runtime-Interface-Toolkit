@@ -19,9 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
@@ -41,7 +42,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class SessionRotateClientTest {
 
   @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  static final GameClientExtension CLIENT =
+      GameClientExtension.attachIfAvailable(GameClientBuilder::withoutRunEvidence);
 
   private static final Duration REFUSAL_TIMEOUT = Duration.ofSeconds(1);
 
@@ -85,12 +87,12 @@ class SessionRotateClientTest {
 
       Assertions.assertEquals(
           ApiErrorCode.UNAUTHORIZED.httpStatus(),
-          this.statusStatusCode(announced, "Bearer " + announced.secret()));
+          this.statusStatusCode(announced, announced.authorizationHeader()));
       Assertions.assertEquals(
           HttpURLConnection.HTTP_OK,
           this.statusStatusCode(rewritten, rewritten.authorizationHeader()));
 
-      probe.sendRequest("after-rotate", StatusCommandHandler.COMMAND);
+      probe.sendRequest("after-rotate", CommandContracts.STATUS.command());
       Assertions.assertEquals("response", probe.receive().string("type"));
     }
   }

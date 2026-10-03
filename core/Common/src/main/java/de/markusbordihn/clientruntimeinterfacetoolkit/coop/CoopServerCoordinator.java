@@ -74,6 +74,7 @@ public final class CoopServerCoordinator {
       this.handleHello(player, playerName, hello);
       return;
     }
+
     if (message instanceof CoopRequestEnvelope envelope) {
       this.handleRequest(player, playerName, envelope);
       return;
@@ -138,11 +139,13 @@ public final class CoopServerCoordinator {
     if (!this.config.enabled() && !this.bridge.isHost(player)) {
       return CooperationConfigKey.COOPERATION_ENABLED + " is false";
     }
+
     if (!this.bridge.onlineMode()
         && !this.config.allowOfflineMode()
         && !this.bridge.isHost(player)) {
       return "this server runs in offline mode, where a player name proves nothing";
     }
+
     if (!this.allowed(player, playerName)) {
       return "it is not listed in " + CooperationConfigKey.COOPERATION_ALLOWED_PLAYERS;
     }
@@ -175,6 +178,7 @@ public final class CoopServerCoordinator {
           player, envelope, ApiErrorCode.UNAUTHORIZED, "No cooperation grant is active here.");
       return;
     }
+
     if (!grant.budget().tryAcquire()) {
       this.refuse(
           player,

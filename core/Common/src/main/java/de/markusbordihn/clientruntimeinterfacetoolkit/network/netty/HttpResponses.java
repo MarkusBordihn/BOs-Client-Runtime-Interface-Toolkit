@@ -48,9 +48,8 @@ final class HttpResponses {
   }
 
   static void sendJson(ChannelHandlerContext context, HttpResponseStatus status, String json) {
-    FullHttpResponse response =
-        response(status, json.getBytes(StandardCharsets.UTF_8), "application/json; charset=utf-8");
-    context.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
+    sendBytes(
+        context, status, json.getBytes(StandardCharsets.UTF_8), "application/json; charset=utf-8");
   }
 
   static void sendBytes(

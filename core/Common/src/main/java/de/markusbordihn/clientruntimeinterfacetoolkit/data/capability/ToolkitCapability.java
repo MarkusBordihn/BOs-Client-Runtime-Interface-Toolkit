@@ -19,12 +19,12 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.capability;
 
-import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityAccess.CONTROL;
-import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityAccess.OBSERVE;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability.EXPERIMENTAL;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability.STABLE;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment.ANY;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEnvironment.WORLD;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability.Access.CONTROL;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability.Access.OBSERVE;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
@@ -45,6 +45,8 @@ public enum ToolkitCapability {
   STATE_PROFILE_SELF(OBSERVE),
   STATE_SCREEN(OBSERVE),
   STATE_GUI(OBSERVE),
+  STATE_ITEM_MODEL(OBSERVE),
+  STATE_RESOURCE_PACKS(OBSERVE),
   CAPTURE_SCREENSHOT(OBSERVE),
   EVENTS(OBSERVE),
   COMPANION(OBSERVE),
@@ -67,6 +69,7 @@ public enum ToolkitCapability {
   CONTROL_RELEASE(CONTROL),
   COMMAND_RUN(CONTROL, WORLD, EXPERIMENTAL),
   RENDER_PROFILE(CONTROL, ANY, EXPERIMENTAL),
+  RESOURCE_PACKS(CONTROL, ANY, EXPERIMENTAL),
   RUN(CONTROL),
   RECORDING(CONTROL),
   CLIENT_LIFECYCLE(CONTROL),
@@ -74,7 +77,6 @@ public enum ToolkitCapability {
   WORLD_SETUP(CONTROL, WORLD, STABLE, CapabilitySource.SERVER);
 
   public static final List<Capability> OBSERVING = offeredFor(OBSERVE);
-  public static final List<Capability> CONTROLLING = offeredFor(CONTROL);
   public static final List<Capability> ALL =
       Arrays.stream(values()).map(ToolkitCapability::capability).toList();
   public static final List<String> SERVER_GRANTED =
@@ -83,24 +85,23 @@ public enum ToolkitCapability {
           .map(Capability::id)
           .toList();
   private static final String VERSION = "1.0";
-  private final CapabilityAccess access;
+  private final Access access;
   private final Capability capability;
 
-  ToolkitCapability(CapabilityAccess access) {
+  ToolkitCapability(Access access) {
     this(access, ANY, STABLE, CapabilitySource.CLIENT);
   }
 
-  ToolkitCapability(CapabilityAccess access, RequiredEnvironment environment) {
+  ToolkitCapability(Access access, RequiredEnvironment environment) {
     this(access, environment, STABLE, CapabilitySource.CLIENT);
   }
 
-  ToolkitCapability(
-      CapabilityAccess access, RequiredEnvironment environment, CapabilityStability stability) {
+  ToolkitCapability(Access access, RequiredEnvironment environment, CapabilityStability stability) {
     this(access, environment, stability, CapabilitySource.CLIENT);
   }
 
   ToolkitCapability(
-      CapabilityAccess access,
+      Access access,
       RequiredEnvironment environment,
       CapabilityStability stability,
       CapabilitySource source) {
@@ -133,7 +134,7 @@ public enum ToolkitCapability {
     return capability == RUN.capability || capability == RECORDING.capability;
   }
 
-  private static List<Capability> offeredFor(CapabilityAccess access) {
+  private static List<Capability> offeredFor(Access access) {
     return Arrays.stream(values())
         .filter(candidate -> candidate.access == access)
         .map(ToolkitCapability::capability)
@@ -142,5 +143,10 @@ public enum ToolkitCapability {
 
   public Capability capability() {
     return this.capability;
+  }
+
+  enum Access {
+    OBSERVE,
+    CONTROL
   }
 }

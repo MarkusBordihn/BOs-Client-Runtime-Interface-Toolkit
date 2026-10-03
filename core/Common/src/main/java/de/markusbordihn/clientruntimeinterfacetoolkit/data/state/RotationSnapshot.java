@@ -28,7 +28,7 @@ public record RotationSnapshot(float yaw, float pitch) {
     pitch = clampPitch(pitch);
   }
 
-  public static float clampPitch(float pitch) {
+  private static float clampPitch(float pitch) {
     if (!Float.isFinite(pitch)) {
       return 0.0f;
     }

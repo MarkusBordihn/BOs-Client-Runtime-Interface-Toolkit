@@ -20,11 +20,16 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
@@ -33,6 +38,19 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 public final class ClientEventHandler {
+
+  private static final Set<ResourceLocation> HUD_OVERLAYS =
+      Set.of(
+          VanillaGuiOverlay.HOTBAR.id(),
+          VanillaGuiOverlay.PLAYER_HEALTH.id(),
+          VanillaGuiOverlay.ARMOR_LEVEL.id(),
+          VanillaGuiOverlay.FOOD_LEVEL.id(),
+          VanillaGuiOverlay.AIR_LEVEL.id(),
+          VanillaGuiOverlay.MOUNT_HEALTH.id(),
+          VanillaGuiOverlay.JUMP_BAR.id(),
+          VanillaGuiOverlay.EXPERIENCE_BAR.id(),
+          VanillaGuiOverlay.ITEM_NAME.id(),
+          VanillaGuiOverlay.POTION_ICONS.id());
 
   private ClientEventHandler() {}
 
@@ -43,7 +61,10 @@ public final class ClientEventHandler {
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
-    event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
+    event.enqueueWork(
+        () ->
+            ClientEvents.handleClientStartedEvent(
+                Minecraft.getInstance(), new LoaderContainerScreenOrigin()));
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
@@ -73,7 +94,21 @@ public final class ClientEventHandler {
 
   @SubscribeEvent
   public static void onRenderGuiStart(RenderGuiEvent.Pre event) {
-    if (ClientEvents.shouldSkipHudRender()) {
+    if (ClientEvents.shouldSkipGuiRender()) {
+      event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onRenderGuiOverlay(RenderGuiOverlayEvent.Pre event) {
+    if (isSkippedOverlay(event.getOverlay().id())) {
+      event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onRenderHand(RenderHandEvent event) {
+    if (ClientEvents.shouldSkipHandRender()) {
       event.setCanceled(true);
     }
   }
@@ -103,5 +138,17 @@ public final class ClientEventHandler {
   @SubscribeEvent
   public static void onGameShuttingDown(GameShuttingDownEvent event) {
     ClientEvents.handleClientStoppingEvent(Minecraft.getInstance());
+  }
+
+  private static boolean isSkippedOverlay(ResourceLocation overlayId) {
+    if (overlayId.equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+      return ClientEvents.shouldSkipCrosshairRender();
+    }
+
+    if (overlayId.equals(VanillaGuiOverlay.CHAT_PANEL.id())) {
+      return ClientEvents.shouldSkipChatRender();
+    }
+
+    return HUD_OVERLAYS.contains(overlayId) && ClientEvents.shouldSkipHudRender();
   }
 }

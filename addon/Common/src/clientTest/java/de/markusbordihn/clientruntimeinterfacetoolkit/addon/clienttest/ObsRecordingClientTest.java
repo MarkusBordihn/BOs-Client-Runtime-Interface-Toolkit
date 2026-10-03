@@ -109,7 +109,7 @@ class ObsRecordingClientTest {
     Assertions.assertTrue(marked.timecode().isPresent(), marked.toString());
 
     RecordingStopResult stopped = CLIENT.recording().stop();
-    Assertions.assertEquals(RecordingState.IDLE.wireName(), stopped.state(), stopped.state());
+    Assertions.assertEquals(RecordingState.IDLE.wireName(), stopped.state(), stopped.toString());
     Assertions.assertTrue(
         stopped.outputPath().isPresent(), "OBS reported no file for the stopped recording.");
   }

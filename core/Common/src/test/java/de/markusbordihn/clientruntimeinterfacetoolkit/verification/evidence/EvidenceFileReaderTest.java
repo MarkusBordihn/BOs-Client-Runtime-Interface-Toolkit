@@ -41,7 +41,7 @@ class EvidenceFileReaderTest {
   @TempDir private Path evidenceDirectory;
   @TempDir private Path outsideDirectory;
 
-  private static ApiErrorCode errorCodeOf(Executable read) {
+  private static ApiErrorCode refusalCodeOf(Executable read) {
     return Assertions.assertThrows(EvidenceReadException.class, read).error().code();
   }
 
@@ -65,7 +65,7 @@ class EvidenceFileReaderTest {
     EvidenceFileReader reader = this.reader();
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(() -> reader.read("../../client_runtime_interface_toolkit.properties")));
+        refusalCodeOf(() -> reader.read("../../client_runtime_interface_toolkit.properties")));
   }
 
   @Test
@@ -74,7 +74,7 @@ class EvidenceFileReaderTest {
     EvidenceFileReader reader = this.reader();
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(() -> reader.read(this.evidenceDirectory.getRoot().toString())));
+        refusalCodeOf(() -> reader.read(this.evidenceDirectory.getRoot().toString())));
   }
 
   @Test
@@ -90,7 +90,7 @@ class EvidenceFileReaderTest {
     }
 
     Assertions.assertEquals(
-        ApiErrorCode.INVALID_PARAMS, errorCodeOf(() -> reader.read(RUN_DIRECTORY + "/link.txt")));
+        ApiErrorCode.INVALID_PARAMS, refusalCodeOf(() -> reader.read(RUN_DIRECTORY + "/link.txt")));
   }
 
   @Test
@@ -99,7 +99,7 @@ class EvidenceFileReaderTest {
     EvidenceFileReader reader = this.reader();
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(() -> reader.read(RUN_DIRECTORY + "/missing.png")));
+        refusalCodeOf(() -> reader.read(RUN_DIRECTORY + "/missing.png")));
   }
 
   @Test
@@ -107,7 +107,7 @@ class EvidenceFileReaderTest {
   void refusesADirectory() throws IOException {
     EvidenceFileReader reader = this.reader();
     Assertions.assertEquals(
-        ApiErrorCode.INVALID_PARAMS, errorCodeOf(() -> reader.read(RUN_DIRECTORY)));
+        ApiErrorCode.INVALID_PARAMS, refusalCodeOf(() -> reader.read(RUN_DIRECTORY)));
   }
 
   @Test
@@ -120,7 +120,7 @@ class EvidenceFileReaderTest {
 
     Assertions.assertEquals(
         ApiErrorCode.PAYLOAD_TOO_LARGE,
-        errorCodeOf(() -> reader.read(RUN_DIRECTORY + "/screenshot.png")));
+        refusalCodeOf(() -> reader.read(RUN_DIRECTORY + "/screenshot.png")));
   }
 
   @Test

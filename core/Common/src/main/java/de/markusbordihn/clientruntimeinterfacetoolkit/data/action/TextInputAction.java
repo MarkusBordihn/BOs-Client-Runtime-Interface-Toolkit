@@ -34,9 +34,4 @@ public record TextInputAction(String text, boolean submit) implements ClientActi
   public String command() {
     return COMMAND;
   }
-
-  @Override
-  public boolean batchable() {
-    return true;
-  }
 }

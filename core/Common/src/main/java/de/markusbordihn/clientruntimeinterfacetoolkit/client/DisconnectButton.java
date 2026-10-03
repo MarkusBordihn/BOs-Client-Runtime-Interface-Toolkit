@@ -45,7 +45,8 @@ final class DisconnectButton {
     }
 
     Component label = Component.translatable(TRANSLATION_PREFIX + "button");
-    Component disconnectedLabel = Component.translatable(TRANSLATION_PREFIX + "button.disconnected");
+    Component disconnectedLabel =
+        Component.translatable(TRANSLATION_PREFIX + "button.disconnected");
     Font font = Minecraft.getInstance().font;
     int width = Math.max(font.width(label), font.width(disconnectedLabel)) + LABEL_PADDING;
 

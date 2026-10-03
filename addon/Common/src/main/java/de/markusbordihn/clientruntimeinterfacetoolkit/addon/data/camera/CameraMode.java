@@ -23,7 +23,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Locale;
 
 public enum CameraMode implements WireNamed {
-  FIXED;
+  FIXED,
+  PATH;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
 

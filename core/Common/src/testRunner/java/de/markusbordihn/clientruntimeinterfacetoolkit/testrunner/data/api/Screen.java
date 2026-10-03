@@ -20,12 +20,14 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import java.util.List;
 import java.util.Optional;
 
 public record Screen(
     boolean open,
     boolean loadingOverlay,
     Optional<String> className,
+    List<String> classHierarchy,
     Optional<String> id,
     Optional<String> title,
     Optional<String> titleKey,
@@ -37,6 +39,7 @@ public record Screen(
         value.flag("open"),
         value.flag("loadingOverlay"),
         value.optionalString("className"),
+        value.list("classHierarchy").stream().map(JsonValue::asString).toList(),
         value.optionalString("id"),
         value.optionalString("title"),
         value.optionalString("titleKey"),

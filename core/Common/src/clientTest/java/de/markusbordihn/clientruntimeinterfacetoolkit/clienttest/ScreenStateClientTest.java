@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
@@ -38,7 +39,6 @@ class ScreenStateClientTest {
   static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private static final String INVENTORY_SCREEN_ID = "minecraft:inventory";
-  private static final String TITLE_SCREEN_ID = "minecraft:title";
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration GRAB_SAMPLE_INTERVAL = Duration.ofMillis(250);
   private static final int GRAB_SAMPLE_COUNT = 12;
@@ -62,7 +62,7 @@ class ScreenStateClientTest {
     Screen screen = screen();
 
     Assertions.assertTrue(screen.open(), screen.toString());
-    Assertions.assertEquals(Optional.of(TITLE_SCREEN_ID), screen.id());
+    Assertions.assertEquals(Optional.of(GameClient.TITLE_SCREEN_ID), screen.id());
     Assertions.assertEquals(Optional.of(false), screen.isContainerScreen());
   }
 

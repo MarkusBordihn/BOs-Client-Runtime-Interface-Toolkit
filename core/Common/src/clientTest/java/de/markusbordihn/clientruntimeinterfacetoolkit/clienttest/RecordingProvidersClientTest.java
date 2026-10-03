@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
@@ -41,7 +42,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class RecordingProvidersClientTest {
 
   @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  static final GameClientExtension CLIENT =
+      GameClientExtension.attachIfAvailable(GameClientBuilder::withoutRunEvidence);
 
   private static final String PARAMETER_PROVIDER = "provider";
   private static final String PARAMETER_NAME = "name";

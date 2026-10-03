@@ -38,14 +38,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinit
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeoutException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -76,7 +74,8 @@ public final class WorldCreateCommandHandler implements CommandHandler {
   private final ClientTaskExecutor clientTaskExecutor;
   private final WorldCreator worldCreator;
 
-  public WorldCreateCommandHandler(ClientTaskExecutor clientTaskExecutor, WorldCreator worldCreator) {
+  public WorldCreateCommandHandler(
+      ClientTaskExecutor clientTaskExecutor, WorldCreator worldCreator) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.worldCreator = worldCreator;
   }
@@ -98,6 +97,7 @@ public final class WorldCreateCommandHandler implements CommandHandler {
     if (seed == null) {
       return ThreadLocalRandom.current().nextLong(-MAXIMUM_SEED, MAXIMUM_SEED + 1);
     }
+
     if (Math.abs(seed) > MAXIMUM_SEED) {
       throw new InvalidParameterException(
           "Parameter "
@@ -118,6 +118,7 @@ public final class WorldCreateCommandHandler implements CommandHandler {
     if (gameRules == null) {
       return Map.of();
     }
+
     if (gameRules.size() > MAXIMUM_GAME_RULES) {
       throw new InvalidParameterException(
           "Parameter " + PARAM_GAME_RULES + " must hold at most " + MAXIMUM_GAME_RULES + " rules.");
@@ -137,6 +138,7 @@ public final class WorldCreateCommandHandler implements CommandHandler {
       if (primitive.isBoolean()) {
         return Boolean.toString(primitive.getAsBoolean());
       }
+
       if (primitive.isNumber()
           && primitive.getAsDouble() == Math.rint(primitive.getAsDouble())
           && Math.abs(primitive.getAsDouble()) <= Integer.MAX_VALUE) {
@@ -145,30 +147,21 @@ public final class WorldCreateCommandHandler implements CommandHandler {
     }
 
     throw new InvalidParameterException(
-        "Parameter "
-            + PARAM_GAME_RULES
-            + " must map "
-            + name
-            + " to a boolean or a whole number.");
+        "Parameter " + PARAM_GAME_RULES + " must map " + name + " to a boolean or a whole number.");
   }
 
   private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
-      return ApiError.queueFull("The client tick task queue is full.");
-    }
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("The world creation did not start before the deadline.");
-    }
+    Throwable cause = ClientTaskFailures.causeOf(throwable);
     if (cause instanceof IllegalArgumentException) {
       return ApiError.invalidParams(cause.getMessage());
     }
+
     if (cause instanceof IllegalStateException) {
       return new ApiError(ApiErrorCode.CAPABILITY_UNAVAILABLE, cause.getMessage());
     }
 
-    log.error("Creating a world failed.", cause);
-    return ApiError.internal();
+    return ClientTaskFailures.apiErrorOf(
+        cause, "The world creation did not start before the deadline.", "Creating a world failed.");
   }
 
   private static JsonObject creatingResult(WorldCreation creation, String levelId) {

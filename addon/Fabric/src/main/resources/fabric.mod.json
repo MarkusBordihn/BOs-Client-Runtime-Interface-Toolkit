@@ -19,6 +19,9 @@
     ],
     "client": [
       "de.markusbordihn.clientruntimeinterfacetoolkit.addon.ClientRuntimeInterfaceToolkitAddonClient"
+    ],
+    "fabric-gametest": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.SmokeTest"
     ]
   },
   "depends": {
@@ -26,6 +29,6 @@
     "fabric": "*",
     "minecraft": "1.20.1",
     "java": ">=17",
-    "client_runtime_interface_toolkit": ">=1.0.0"
+    "client_runtime_interface_toolkit": ">=1.1.0"
   }
 }

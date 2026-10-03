@@ -54,8 +54,7 @@ The add-on follows every rule of the core toolkit and adds none of its own excep
 ## Installation and Compatibility 📦
 
 - Requires the **Client Runtime Interface Toolkit** core mod.
-- Minecraft **1.20.1**, Java 17, **Fabric** and **Forge**; the Forge jar also runs on
-  **NeoForge**.
+- Minecraft **1.20.1**, Java 17, **Fabric** and **Forge**; the Forge jar also runs on **NeoForge**.
 - Client only. OBS and ReplayMod are optional; without them the add-on reports the recorder as
   unavailable. ReplayMod exists for Fabric only on 1.20.1.
 

@@ -21,8 +21,11 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.PlatformBindings;
+import java.util.EnumSet;
 import java.util.Optional;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -50,18 +53,23 @@ public final class ClientEvents {
     return ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive();
   }
 
-  public static void handleClientStartedEvent(Minecraft client) {
+  public static void handleClientStartedEvent(
+      Minecraft client, ContainerScreenOrigin containerScreenOrigin) {
     if (!ClientRuntimeToolkitManager.start(
-        RenderFrameCapture::capture,
-        MinecraftScreenInspector::inspect,
-        MinecraftBlockInspector::inspect,
-        MinecraftEntityInspector::inspect,
-        config -> new MinecraftInputGateway(),
-        MinecraftGameCommandSender::send,
-        MinecraftClientShutdown::stop,
-        MinecraftWorldCreator::startCreatingInFreeFolder,
-        MinecraftWorldLeaver::leaveToTitleScreen,
-        new MinecraftRenderProfileController())) {
+        new PlatformBindings(
+            RenderFrameCapture::capture,
+            new OffscreenItemRender(),
+            new MinecraftScreenInspector(containerScreenOrigin)::inspect,
+            MinecraftBlockInspector::inspect,
+            MinecraftEntityInspector::inspect,
+            MinecraftItemModelInspector::inspectRegisteredItem,
+            config -> new MinecraftInputGateway(),
+            MinecraftGameCommandSender::send,
+            MinecraftClientShutdown::stop,
+            MinecraftWorldCreator::startCreatingInFreeFolder,
+            MinecraftWorldLeaver::leaveToTitleScreen,
+            new MinecraftRenderSettingsController(),
+            new MinecraftResourcePackController()))) {
       return;
     }
 
@@ -75,7 +83,7 @@ public final class ClientEvents {
     }
     MouseGrabGuard.apply(ClientRuntimeToolkitManager.mouseGrabPolicy(), isToolkitAttached());
     ClientScenarioRunner.tick();
-    RenderProfileGuard.tick();
+    RenderSettingsGuard.tick();
     if (++ticksWithoutRenderFrame > STALLED_RENDER_TICKS) {
       ClientRuntimeToolkitManager.drainRenderFrame();
     }
@@ -102,8 +110,24 @@ public final class ClientEvents {
     MouseGrabGuard.keepGrabsSuppressed();
   }
 
+  public static boolean shouldSkipGuiRender() {
+    return RenderSettingsGuard.hidesGui();
+  }
+
   public static boolean shouldSkipHudRender() {
-    return RenderProfileGuard.hidesHud();
+    return RenderSettingsGuard.hidesHud();
+  }
+
+  public static boolean shouldSkipCrosshairRender() {
+    return RenderSettingsGuard.hidesCrosshair();
+  }
+
+  public static boolean shouldSkipChatRender() {
+    return RenderSettingsGuard.hidesChat();
+  }
+
+  public static boolean shouldSkipHandRender() {
+    return RenderSettingsGuard.hidesHand();
   }
 
   public static void handleRenderScreenEvent(GuiGraphics guiGraphics) {
@@ -112,7 +136,7 @@ public final class ClientEvents {
   }
 
   public static FogOverride fogOverride() {
-    return RenderProfileGuard.fogOverride();
+    return RenderSettingsGuard.fogOverride();
   }
 
   public static void handleRenderFrameStartEvent(float partialTick) {
@@ -163,6 +187,6 @@ public final class ClientEvents {
     FocusPauseGuard.restore();
     SoundLevelGuard.restore();
     PerformanceLimitGuard.restore();
-    RenderProfileGuard.restore();
+    RenderSettingsGuard.reset(EnumSet.allOf(RenderSettingKey.class));
   }
 }

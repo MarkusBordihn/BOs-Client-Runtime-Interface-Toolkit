@@ -24,8 +24,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameComma
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +63,6 @@ public final class ToolkitConfig {
           "whitelist");
 
   public static final ToolkitConfig DEFAULT = new ToolkitConfig(new Properties());
-  private static final Map<ConfigKey, String> DEFAULT_VALUES = defaultValues();
   private final Properties properties;
 
   public ToolkitConfig(Properties properties) {
@@ -73,59 +70,12 @@ public final class ToolkitConfig {
     this.properties.putAll(properties);
   }
 
-  private static Map<ConfigKey, String> defaultValues() {
-    Map<ConfigKey, String> values = new EnumMap<>(ConfigKey.class);
-    values.put(ConfigKey.RUNTIME_PROFILE, RuntimeProfile.ATTENDED.wireName());
-    values.put(ConfigKey.ENABLED, "true");
-    values.put(ConfigKey.BIND_ADDRESS, LOOPBACK_ADDRESS);
-    values.put(ConfigKey.PORT, "25599");
-    values.put(ConfigKey.REMOTE_CONNECTIONS, "false");
-    values.put(ConfigKey.AUTHENTICATION, "true");
-    values.put(ConfigKey.RATE_LIMIT_PER_SECOND, "20");
-    values.put(ConfigKey.RATE_LIMIT_BURST, "40");
-    values.put(ConfigKey.ALLOWED_ORIGINS, "");
-    values.put(ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS, "true");
-    values.put(ConfigKey.SCREENSHOT_RATE_LIMIT_PER_SECOND, "2");
-    values.put(ConfigKey.SCREENSHOT_MAX_WINDOW_PIXELS, "8294400");
-    values.put(ConfigKey.MAX_BINARY_FRAME_BYTES, "8388608");
-    values.put(ConfigKey.CONTROL_ACCESS, ControlAccess.FULL.wireName());
-    values.put(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, "false");
-    values.put(ConfigKey.SERVER_COOPERATION, ServerCooperation.ACCEPT.wireName());
-    values.put(ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.ATTENDED.wireName());
-    values.put(ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.HINT.wireName());
-    values.put(ConfigKey.MASTER_VOLUME_LIMIT_PERCENT, Integer.toString(MAXIMUM_VOLUME_PERCENT));
-    values.put(ConfigKey.MUTE_MUSIC, "false");
-    values.put(ConfigKey.SKIP_FIRST_LAUNCH_HINTS, "false");
-    values.put(ConfigKey.FRAME_RATE_LIMIT, Integer.toString(LIMIT_UNCHANGED));
-    values.put(ConfigKey.RENDER_DISTANCE_LIMIT, Integer.toString(LIMIT_UNCHANGED));
-    values.put(ConfigKey.REDUCED_GRAPHICS, "false");
-    values.put(ConfigKey.WINDOW_WIDTH, Integer.toString(WINDOW_SIZE_UNCHANGED));
-    values.put(ConfigKey.WINDOW_HEIGHT, Integer.toString(WINDOW_SIZE_UNCHANGED));
-    values.put(ConfigKey.GUI_SCALE, Integer.toString(GUI_SCALE_UNCHANGED));
-    values.put(ConfigKey.RESET_PROFILE_ON_START, "false");
-    values.put(ConfigKey.ACTION_QUEUE_CAPACITY, "32");
-    values.put(ConfigKey.ACTION_DEADLINE_MILLIS, "2000");
-    values.put(ConfigKey.GUI_MAX_WIDGETS, "500");
-    values.put(ConfigKey.GUI_MAX_DEPTH, "12");
-    values.put(ConfigKey.EVENT_QUEUE_CAPACITY, "256");
-    values.put(ConfigKey.WAIT_MAX_TIMEOUT_MILLIS, "60000");
-    values.put(ConfigKey.COMMAND_RUN_ENABLED, "true");
-    values.put(ConfigKey.COMMAND_ALLOWLIST, "");
-    values.put(ConfigKey.COMMAND_BLOCKLIST, String.join(",", DEFAULT_COMMAND_BLOCKLIST));
-    values.put(ConfigKey.DIAGNOSTICS_ENABLED, "true");
-    values.put(ConfigKey.EVIDENCE_ENABLED, "true");
-    values.put(ConfigKey.EVIDENCE_KEEP_RUNS, "20");
-    values.put(ConfigKey.EVIDENCE_SNAPSHOT_RING_SIZE, "200");
-    values.put(ConfigKey.COMPANION_FEED_MAX_RATE_PER_SECOND, "5");
-    return Collections.unmodifiableMap(values);
-  }
-
   public RuntimeProfile runtimeProfile() {
     return this.enumValue(ConfigKey.RUNTIME_PROFILE, RuntimeProfile.class);
   }
 
   public boolean enabled() {
-    return Boolean.parseBoolean(this.value(ConfigKey.ENABLED));
+    return this.booleanValue(ConfigKey.ENABLED);
   }
 
   public String bindAddress() {
@@ -137,11 +87,11 @@ public final class ToolkitConfig {
   }
 
   public boolean remoteConnections() {
-    return Boolean.parseBoolean(this.value(ConfigKey.REMOTE_CONNECTIONS));
+    return this.booleanValue(ConfigKey.REMOTE_CONNECTIONS);
   }
 
   public boolean authentication() {
-    return Boolean.parseBoolean(this.value(ConfigKey.AUTHENTICATION));
+    return this.booleanValue(ConfigKey.AUTHENTICATION);
   }
 
   public int rateLimitPerSecond() {
@@ -162,7 +112,7 @@ public final class ToolkitConfig {
   }
 
   public boolean disablePauseOnLostFocus() {
-    return Boolean.parseBoolean(this.value(ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS));
+    return this.booleanValue(ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS);
   }
 
   public int screenshotRateLimitPerSecond() {
@@ -182,7 +132,7 @@ public final class ToolkitConfig {
   }
 
   public boolean allowMultiplayerControl() {
-    return Boolean.parseBoolean(this.value(ConfigKey.ALLOW_MULTIPLAYER_CONTROL));
+    return this.booleanValue(ConfigKey.ALLOW_MULTIPLAYER_CONTROL);
   }
 
   public ServerCooperation serverCooperation() {
@@ -202,11 +152,11 @@ public final class ToolkitConfig {
   }
 
   public boolean muteMusic() {
-    return Boolean.parseBoolean(this.value(ConfigKey.MUTE_MUSIC));
+    return this.booleanValue(ConfigKey.MUTE_MUSIC);
   }
 
   public boolean skipFirstLaunchHints() {
-    return Boolean.parseBoolean(this.value(ConfigKey.SKIP_FIRST_LAUNCH_HINTS));
+    return this.booleanValue(ConfigKey.SKIP_FIRST_LAUNCH_HINTS);
   }
 
   public int frameRateLimit() {
@@ -218,7 +168,7 @@ public final class ToolkitConfig {
   }
 
   public boolean reducedGraphics() {
-    return Boolean.parseBoolean(this.value(ConfigKey.REDUCED_GRAPHICS));
+    return this.booleanValue(ConfigKey.REDUCED_GRAPHICS);
   }
 
   public int windowWidth() {
@@ -239,7 +189,7 @@ public final class ToolkitConfig {
   }
 
   public boolean resetProfileOnStart() {
-    return Boolean.parseBoolean(this.value(ConfigKey.RESET_PROFILE_ON_START));
+    return this.booleanValue(ConfigKey.RESET_PROFILE_ON_START);
   }
 
   public int actionQueueCapacity() {
@@ -267,7 +217,7 @@ public final class ToolkitConfig {
   }
 
   public boolean commandRunEnabled() {
-    return Boolean.parseBoolean(this.value(ConfigKey.COMMAND_RUN_ENABLED));
+    return this.booleanValue(ConfigKey.COMMAND_RUN_ENABLED);
   }
 
   public List<String> commandAllowlist() {
@@ -279,11 +229,11 @@ public final class ToolkitConfig {
   }
 
   public boolean diagnosticsEnabled() {
-    return Boolean.parseBoolean(this.value(ConfigKey.DIAGNOSTICS_ENABLED));
+    return this.booleanValue(ConfigKey.DIAGNOSTICS_ENABLED);
   }
 
   public boolean evidenceEnabled() {
-    return Boolean.parseBoolean(this.value(ConfigKey.EVIDENCE_ENABLED));
+    return this.booleanValue(ConfigKey.EVIDENCE_ENABLED);
   }
 
   public int evidenceKeepRuns() {
@@ -325,7 +275,7 @@ public final class ToolkitConfig {
   }
 
   public String value(ConfigKey key) {
-    return this.properties.getProperty(key.wireName(), DEFAULT_VALUES.get(key));
+    return this.properties.getProperty(key.wireName(), key.defaultValue());
   }
 
   public String property(String key) {
@@ -334,7 +284,10 @@ public final class ToolkitConfig {
 
   public Map<String, String> values() {
     Map<String, String> values = new LinkedHashMap<>();
-    DEFAULT_VALUES.keySet().forEach(key -> values.put(key.wireName(), this.value(key)));
+    for (ConfigKey key : ConfigKey.values()) {
+      values.put(key.wireName(), this.value(key));
+    }
+
     return values;
   }
 
@@ -352,17 +305,21 @@ public final class ToolkitConfig {
   private <E extends Enum<E> & WireNamed> E enumValue(ConfigKey key, Class<E> type) {
     E value = WireNamed.fromWireName(type, this.value(key));
     if (value == null) {
-      return WireNamed.fromWireName(type, DEFAULT_VALUES.get(key));
+      return WireNamed.fromWireName(type, key.defaultValue());
     }
 
     return value;
+  }
+
+  private boolean booleanValue(ConfigKey key) {
+    return Boolean.parseBoolean(this.value(key));
   }
 
   private int intValue(ConfigKey key) {
     try {
       return Integer.parseInt(this.value(key).trim());
     } catch (NumberFormatException e) {
-      return Integer.parseInt(DEFAULT_VALUES.get(key));
+      return Integer.parseInt(key.defaultValue());
     }
   }
 

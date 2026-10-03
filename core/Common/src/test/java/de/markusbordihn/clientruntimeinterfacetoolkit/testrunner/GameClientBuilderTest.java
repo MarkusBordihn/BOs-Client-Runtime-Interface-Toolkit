@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Captur
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureWindow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.FmlConfiguration;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ResourcePackFolder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ToolkitProperties;
@@ -121,6 +122,8 @@ class GameClientBuilderTest {
     Assertions.assertThrows(IllegalStateException.class, () -> builder.withWindowSize(854, 480));
     Assertions.assertThrows(
         IllegalStateException.class, () -> builder.withRuntimeProfile(RuntimeProfile.TEST));
+    Assertions.assertThrows(
+        IllegalStateException.class, () -> builder.withResourcePack(this.gameDirectory));
   }
 
   @Test
@@ -129,7 +132,53 @@ class GameClientBuilderTest {
     Assertions.assertDoesNotThrow(
         () ->
             GameClientExtension.shared(
-                builder -> builder.withWindowSize(854, 480).withRuntimeProfile(RuntimeProfile.TEST)));
+                builder ->
+                    builder
+                        .withWindowSize(854, 480)
+                        .withRuntimeProfile(RuntimeProfile.TEST)
+                        .withResourcePack(this.gameDirectory)));
+  }
+
+  @Test
+  @DisplayName("A launch copies a zipped and a folder resource pack before the client starts")
+  void launchCopiesResourcePacks() throws Exception {
+    Path sources = Files.createDirectories(this.gameDirectory.resolve("sources"));
+    Path zippedPack = Files.writeString(sources.resolve("zipped_pack.zip"), "zip");
+    Path folderPack = Files.createDirectories(sources.resolve("folder_pack"));
+    Files.writeString(folderPack.resolve("pack.mcmeta"), "{}");
+    Files.writeString(
+        Files.createDirectories(folderPack.resolve("assets/minecraft/textures/item"))
+            .resolve("diamond.png"),
+        "png");
+    Path resourcePacks = new ResourcePackFolder(this.gameDirectory).directory();
+    Path installedFolderPack = resourcePacks.resolve("folder_pack");
+    Files.writeString(Files.createDirectories(installedFolderPack).resolve("stale.txt"), "stale");
+    GameClientBuilder builder =
+        GameClient.launch()
+            .withGameDirectory(this.gameDirectory)
+            .withResourcePack(zippedPack)
+            .withResourcePack(folderPack)
+            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+
+    Assertions.assertThrows(SessionUnavailableException.class, builder::start);
+
+    Assertions.assertEquals("zip", Files.readString(resourcePacks.resolve("zipped_pack.zip")));
+    Assertions.assertEquals("{}", Files.readString(installedFolderPack.resolve("pack.mcmeta")));
+    Assertions.assertEquals(
+        "png",
+        Files.readString(
+            installedFolderPack.resolve("assets/minecraft/textures/item/diamond.png")));
+    Assertions.assertFalse(Files.exists(installedFolderPack.resolve("stale.txt")));
+  }
+
+  @Test
+  @DisplayName("A resource pack that does not exist is refused where it is given")
+  void missingResourcePackIsRefused() {
+    GameClientBuilder builder = GameClient.launch();
+
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> builder.withResourcePack(this.gameDirectory.resolve("missing_pack.zip")));
   }
 
   @Test

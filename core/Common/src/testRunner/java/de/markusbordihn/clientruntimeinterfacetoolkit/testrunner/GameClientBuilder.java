@@ -20,15 +20,20 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.SessionSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotFiles;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ClientProcess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.FmlConfiguration;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ResourcePackFolder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ToolkitProperties;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.RuntimeConnection;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -59,6 +64,7 @@ public final class GameClientBuilder {
   private final Map<String, String> configuration = new LinkedHashMap<>();
   private final Map<String, String> environment = new LinkedHashMap<>();
   private final List<String> launchCommand = new ArrayList<>();
+  private final List<Path> resourcePacks = new ArrayList<>();
 
   private Path gameDirectory;
   private Path sessionFile;
@@ -73,6 +79,7 @@ public final class GameClientBuilder {
   private Duration shutdownTimeout = DEFAULT_SHUTDOWN_TIMEOUT;
   private boolean quitOnClose;
   private boolean ignoresLaunchConfiguration;
+  private SessionSetup sessionSetup = SessionSetup.DEFAULT;
 
   GameClientBuilder(boolean launching) {
     this.launching = launching;
@@ -248,22 +255,53 @@ public final class GameClientBuilder {
   }
 
   public GameClientBuilder withConfiguration(String key, String value) {
-    if (!this.launching && this.ignoresLaunchConfiguration) {
-      log.log(
-          System.Logger.Level.WARNING,
-          "Ignoring {0}, the attached client is already configured.",
-          key);
+    if (this.acceptsLaunchOption(key)) {
+      this.configuration.put(key, value);
+    }
+
+    return this;
+  }
+
+  public GameClientBuilder withAllowedCommands(String... commandRoots) {
+    if (commandRoots.length == 0) {
+      throw new IllegalArgumentException("An allowlist names at least one command.");
+    }
+
+    return this.withConfiguration(
+        ToolkitProperties.KEY_COMMAND_ALLOWLIST, String.join(",", commandRoots));
+  }
+
+  public GameClientBuilder withResourcePack(Path resourcePack) {
+    Objects.requireNonNull(resourcePack, "resourcePack");
+    if (!this.acceptsLaunchOption("the resource pack " + resourcePack)) {
       return this;
     }
 
-    if (!this.launching) {
-      throw new IllegalStateException(
-          "An attached client is already configured, " + key + " would be ignored.");
+    if (!Files.exists(resourcePack)) {
+      throw new IllegalArgumentException("The resource pack " + resourcePack + " does not exist.");
     }
 
-    this.configuration.put(key, value);
+    this.resourcePacks.add(resourcePack.toAbsolutePath());
 
     return this;
+  }
+
+  private boolean acceptsLaunchOption(String option) {
+    if (this.launching) {
+      return true;
+    }
+
+    if (!this.ignoresLaunchConfiguration) {
+      throw new IllegalStateException(
+          "An attached client is already configured, " + option + " would be ignored.");
+    }
+
+    log.log(
+        System.Logger.Level.WARNING,
+        "Ignoring {0}, the attached client is already configured.",
+        option);
+
+    return false;
   }
 
   public GameClientBuilder withStartupTimeout(Duration startupTimeout) {
@@ -296,6 +334,56 @@ public final class GameClientBuilder {
     return this;
   }
 
+  public GameClientBuilder withWorld() {
+    return this.withWorld(Parameters.of());
+  }
+
+  public GameClientBuilder withWorld(Parameters worldCreate) {
+    this.sessionSetup =
+        this.sessionSetup.withWorld(Objects.requireNonNull(worldCreate, "worldCreate"));
+
+    return this;
+  }
+
+  public GameClientBuilder withRenderProfile(Parameters renderProfile) {
+    this.sessionSetup =
+        this.sessionSetup.withRenderProfile(Objects.requireNonNull(renderProfile, "renderProfile"));
+
+    return this;
+  }
+
+  public GameClientBuilder withoutResetBetweenTests() {
+    this.sessionSetup = this.sessionSetup.withResetsBetweenTests(false);
+
+    return this;
+  }
+
+  public GameClientBuilder withoutRunEvidence() {
+    this.sessionSetup = this.sessionSetup.withRecordsRunEvidence(false);
+
+    return this;
+  }
+
+  public GameClientBuilder withCommandSettleTicks(int commandSettleTicks) {
+    this.sessionSetup = this.sessionSetup.withCommandSettleTicks(commandSettleTicks);
+
+    return this;
+  }
+
+  public GameClientBuilder withLayoutChecksOnScreenshot(String... checks) {
+    this.sessionSetup = this.sessionSetup.withScreenshotLayoutChecks(List.of(checks));
+
+    return this;
+  }
+
+  public GameClientBuilder withScreenshotOptions(ScreenshotOptions screenshotOptions) {
+    this.sessionSetup =
+        this.sessionSetup.withScreenshotOptions(
+            Objects.requireNonNull(screenshotOptions, "screenshotOptions"));
+
+    return this;
+  }
+
   // One configuration serves both the launched and the attached shared client, so an option only a
   // launch can honor must not fail the attached one.
   GameClientBuilder ignoringLaunchConfiguration() {
@@ -318,6 +406,10 @@ public final class GameClientBuilder {
 
   public boolean quitOnClose() {
     return this.quitOnClose;
+  }
+
+  public SessionSetup sessionSetup() {
+    return this.sessionSetup;
   }
 
   public Optional<String> suiteName() {
@@ -376,6 +468,7 @@ public final class GameClientBuilder {
                 ClientProcess.stop(leftoverSession.processId(), this.shutdownTimeout));
     new ToolkitProperties(discovery.toolkitDirectory()).merge(this.configuration);
     this.pinEarlyWindowSize(discovery);
+    this.copyResourcePacks(discovery);
     discovery.clear();
     ClientProcess process =
         ClientProcess.start(
@@ -390,10 +483,19 @@ public final class GameClientBuilder {
   }
 
   private void attach(GameClient client, SessionDiscovery discovery, ClientProcess process) {
-    SessionFile session = discovery.await(this.startupTimeout);
-    if (process != null) {
-      process.trackGame(session.processId());
+    if (process == null) {
+      this.connect(client, discovery, discovery.await(this.startupTimeout), null);
+
+      return;
     }
+
+    SessionFile session = discovery.await(this.startupTimeout, process::startupFailure);
+    process.trackGame(session.processId());
+    this.connect(client, discovery, session, process);
+  }
+
+  private void connect(
+      GameClient client, SessionDiscovery discovery, SessionFile session, ClientProcess process) {
     this.verifyLoader(session);
 
     client.connect(
@@ -409,8 +511,13 @@ public final class GameClientBuilder {
       return;
     }
 
-    new FmlConfiguration(discovery.toolkitDirectory().getParent())
+    new FmlConfiguration(discovery.configDirectory())
         .pinEarlyWindowSize(Integer.parseInt(width), Integer.parseInt(height));
+  }
+
+  private void copyResourcePacks(SessionDiscovery discovery) {
+    ResourcePackFolder resourcePackFolder = new ResourcePackFolder(discovery.gameDirectory());
+    this.resourcePacks.forEach(resourcePackFolder::replaceWith);
   }
 
   private void verifyLoader(SessionFile session) {

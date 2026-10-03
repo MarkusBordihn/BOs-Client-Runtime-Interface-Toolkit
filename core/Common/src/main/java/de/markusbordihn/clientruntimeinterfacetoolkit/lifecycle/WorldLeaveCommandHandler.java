@@ -31,11 +31,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -62,19 +60,6 @@ public final class WorldLeaveCommandHandler implements CommandHandler {
     this.worldLeaver = worldLeaver;
     this.allowMultiplayerControl = config.allowMultiplayerControl();
     this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
-  }
-
-  private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
-      return ApiError.queueFull("The client tick task queue is full.");
-    }
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("Leaving the world did not start before the deadline.");
-    }
-
-    log.error("Leaving the world failed.", cause);
-    return ApiError.internal();
   }
 
   private static CommandResult leftResult(boolean left) {
@@ -106,7 +91,10 @@ public final class WorldLeaveCommandHandler implements CommandHandler {
     CompletableFuture<CommandResult> result =
         this.clientTaskExecutor
             .submit(ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.leave(context))
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+            .exceptionally(
+                ClientTaskFailures.failedResult(
+                    "Leaving the world did not start before the deadline.",
+                    "Leaving the world failed."));
 
     return CommandResult.deferred(result);
   }

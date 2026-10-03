@@ -63,7 +63,7 @@ class StatusServiceTest {
   private final OriginGrantService grantService = new OriginGrantService();
 
   private CoopGrantState grantState = CoopGrantState.NONE;
-  private StatusService statusHandler;
+  private StatusService statusService;
   private String modVersion;
   private String minecraftVersion;
   private String loaderName;
@@ -79,7 +79,7 @@ class StatusServiceTest {
 
     this.registry.register(ToolkitCapability.STATE_CLIENT.capability());
     this.registry.register(NEEDS_WORLD);
-    this.statusHandler =
+    this.statusService =
         new StatusService(
             this.registry,
             this.runtimeStateService,
@@ -98,7 +98,7 @@ class StatusServiceTest {
   @Test
   @DisplayName("Status describes the runtime without a loaded world")
   void statusDescribesRuntimeWithoutWorld() {
-    JsonObject status = this.statusHandler.status(ConnectionMode.MENU);
+    JsonObject status = this.statusService.status(ConnectionMode.MENU);
 
     Assertions.assertEquals(ApiVersion.CURRENT, status.get("apiVersion").getAsString());
     Assertions.assertEquals("0.1.0", status.get("toolkitVersion").getAsString());
@@ -118,7 +118,7 @@ class StatusServiceTest {
 
     for (ConnectionMode connectionMode :
         new ConnectionMode[] {ConnectionMode.SINGLEPLAYER, ConnectionMode.MULTIPLAYER}) {
-      JsonObject status = this.statusHandler.status(connectionMode);
+      JsonObject status = this.statusService.status(connectionMode);
 
       Assertions.assertEquals(connectionMode.name(), status.get("connectionMode").getAsString());
       Assertions.assertTrue(status.get("worldLoaded").getAsBoolean());
@@ -139,7 +139,7 @@ class StatusServiceTest {
             SnapshotFixtures.window(),
             SnapshotFixtures.cursor()));
 
-    JsonObject status = this.statusHandler.status(ConnectionMode.SINGLEPLAYER);
+    JsonObject status = this.statusService.status(ConnectionMode.SINGLEPLAYER);
 
     Assertions.assertTrue(status.get("worldLoaded").getAsBoolean());
     Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
@@ -149,16 +149,16 @@ class StatusServiceTest {
   @DisplayName("Only capabilities usable in the current mode are listed")
   void onlyUsableCapabilitiesAreListed() {
     Assertions.assertEquals(
-        1, this.capabilities(this.statusHandler.status(ConnectionMode.MENU)).size());
+        1, this.capabilities(this.statusService.status(ConnectionMode.MENU)).size());
     Assertions.assertEquals(
-        2, this.capabilities(this.statusHandler.status(ConnectionMode.SINGLEPLAYER)).size());
+        2, this.capabilities(this.statusService.status(ConnectionMode.SINGLEPLAYER)).size());
   }
 
   @Test
   @DisplayName("Capability entry carries the discovery fields")
   void capabilityEntryCarriesDiscoveryFields() {
     JsonObject capability =
-        this.capabilities(this.statusHandler.status(ConnectionMode.MENU)).get(0).getAsJsonObject();
+        this.capabilities(this.statusService.status(ConnectionMode.MENU)).get(0).getAsJsonObject();
 
     Assertions.assertEquals(
         ToolkitCapability.STATE_CLIENT.capability().id(), capability.get("id").getAsString());
@@ -173,7 +173,7 @@ class StatusServiceTest {
   @Test
   @DisplayName("Status carries the limits a harness sizes its decoder and its waits with")
   void statusCarriesFrameLimits() {
-    JsonObject limits = this.statusHandler.status(ConnectionMode.MENU).getAsJsonObject("limits");
+    JsonObject limits = this.statusService.status(ConnectionMode.MENU).getAsJsonObject("limits");
 
     Assertions.assertEquals(
         ToolkitConfig.MAX_TEXT_FRAME_BYTES, limits.get("maxTextFrameBytes").getAsInt());
@@ -187,7 +187,7 @@ class StatusServiceTest {
   @Test
   @DisplayName("Status never carries the session secret")
   void statusNeverCarriesSecret() {
-    Assertions.assertFalse(this.statusHandler.status(ConnectionMode.MENU).has("secret"));
+    Assertions.assertFalse(this.statusService.status(ConnectionMode.MENU).has("secret"));
   }
 
   @Test
@@ -200,7 +200,7 @@ class StatusServiceTest {
             .orElseThrow();
 
     JsonObject granted =
-        this.statusHandler
+        this.statusService
             .status(ConnectionMode.MENU)
             .getAsJsonArray("grantedOrigins")
             .get(0)
@@ -220,7 +220,7 @@ class StatusServiceTest {
             .orElseThrow();
 
     Assertions.assertFalse(
-        this.statusHandler.status(ConnectionMode.MENU).toString().contains(grant.token()));
+        this.statusService.status(ConnectionMode.MENU).toString().contains(grant.token()));
   }
 
   @Test
@@ -229,7 +229,7 @@ class StatusServiceTest {
     this.grantState = new CoopGrantState(true, "grant-2", 2, List.of("coop.control"), "");
 
     JsonObject cooperation =
-        this.statusHandler.status(ConnectionMode.MULTIPLAYER).getAsJsonObject("cooperation");
+        this.statusService.status(ConnectionMode.MULTIPLAYER).getAsJsonObject("cooperation");
 
     Assertions.assertTrue(cooperation.get("accepted").getAsBoolean());
     Assertions.assertTrue(cooperation.get("granted").getAsBoolean());
@@ -245,7 +245,7 @@ class StatusServiceTest {
     this.grantState = new CoopGrantState(true, "", 1, List.of(), "The client left the server.");
 
     JsonObject cooperation =
-        this.statusHandler.status(ConnectionMode.MENU).getAsJsonObject("cooperation");
+        this.statusService.status(ConnectionMode.MENU).getAsJsonObject("cooperation");
 
     Assertions.assertFalse(cooperation.get("granted").getAsBoolean());
     Assertions.assertEquals(

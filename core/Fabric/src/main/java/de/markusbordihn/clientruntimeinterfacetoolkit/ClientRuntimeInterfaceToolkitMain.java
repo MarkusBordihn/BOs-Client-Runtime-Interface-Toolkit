@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.WorldPinEventHandler;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
@@ -50,5 +51,8 @@ public class ClientRuntimeInterfaceToolkitMain implements ModInitializer {
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents();
+
+    log.debug("{} World Pin Event Handler ...", Constants.LOG_REGISTER_PREFIX);
+    WorldPinEventHandler.registerServerEvents();
   }
 }

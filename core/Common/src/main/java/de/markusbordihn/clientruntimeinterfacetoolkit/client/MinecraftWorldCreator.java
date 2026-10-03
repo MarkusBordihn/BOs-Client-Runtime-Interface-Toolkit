@@ -52,6 +52,7 @@ public final class MinecraftWorldCreator {
     if (minecraft.level != null) {
       throw new IllegalStateException("A world is loaded, leave it before creating another one.");
     }
+
     if (minecraft.getOverlay() != null) {
       throw new IllegalStateException("The client is still loading its resources.");
     }
@@ -98,7 +99,8 @@ public final class MinecraftWorldCreator {
     WorldDimensions dimensions =
         registryAccess
             .registryOrThrow(Registries.WORLD_PRESET)
-            .getHolderOrThrow(worldType == WorldType.NORMAL ? WorldPresets.NORMAL : WorldPresets.FLAT)
+            .getHolderOrThrow(
+                worldType == WorldType.NORMAL ? WorldPresets.NORMAL : WorldPresets.FLAT)
             .value()
             .createWorldDimensions();
     if (worldType != WorldType.VOID) {
@@ -123,6 +125,7 @@ public final class MinecraftWorldCreator {
       if (kind == null) {
         throw new IllegalArgumentException("Unknown game rule " + value.getKey() + ".");
       }
+
       if (!kind.accepts(value.getValue())) {
         throw new IllegalArgumentException(
             "Game rule " + value.getKey() + " must be " + kind.expectation + ".");

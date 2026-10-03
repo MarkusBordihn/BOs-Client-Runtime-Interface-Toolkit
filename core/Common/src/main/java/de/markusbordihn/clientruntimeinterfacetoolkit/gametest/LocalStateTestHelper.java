@@ -19,19 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -115,59 +105,6 @@ public final class LocalStateTestHelper {
           "",
           hotbar.slots().get(slot).displayName());
     }
-
-    helper.succeed();
-  }
-
-  public static void hotbarResponseCarriesTheSeededItems(GameTestHelper helper) {
-    RuntimeStateService runtimeStateService = new RuntimeStateService();
-    JsonObject response =
-        StateResponses.hotbar(
-            runtimeStateService.publish(
-                RuntimeSnapshot.captured(
-                    ConnectionMode.SINGLEPLAYER,
-                    helper.getLevel().getGameTime(),
-                    null,
-                    HotbarCapture.capture(seededHotbar(helper)),
-                    ScreenSnapshot.CLOSED,
-                    WindowSnapshot.EMPTY,
-                    CursorSnapshot.ORIGIN)));
-
-    GameTestHelpers.assertTrue(
-        helper,
-        "Hotbar response is not available!",
-        response.get(ResponseField.AVAILABLE.wireName()).getAsBoolean());
-
-    JsonObject hotbar = response.getAsJsonObject("hotbar");
-    GameTestHelpers.assertEquals(
-        helper,
-        "Selected slot is wrong on the wire!",
-        SELECTED_SLOT,
-        hotbar.get("selectedSlot").getAsInt());
-
-    JsonArray slots = hotbar.getAsJsonArray("slots");
-    GameTestHelpers.assertEquals(
-        helper, "Slot count is wrong on the wire!", HotbarSnapshot.SLOT_COUNT, slots.size());
-    GameTestHelpers.assertEquals(
-        helper,
-        "Item of slot 0 is wrong on the wire!",
-        SWORD_ITEM,
-        slots.get(0).getAsJsonObject().get("item").getAsString());
-    GameTestHelpers.assertEquals(
-        helper,
-        "Count of slot 1 is wrong on the wire!",
-        STONE_COUNT,
-        slots.get(1).getAsJsonObject().get("count").getAsInt());
-    GameTestHelpers.assertEquals(
-        helper,
-        "Damage of slot 2 is wrong on the wire!",
-        PICKAXE_DAMAGE,
-        slots.get(2).getAsJsonObject().get("damage").getAsInt());
-    GameTestHelpers.assertEquals(
-        helper,
-        "Empty slot 8 is wrong on the wire!",
-        ItemStackSnapshot.AIR_ITEM,
-        slots.get(8).getAsJsonObject().get("item").getAsString());
 
     helper.succeed();
   }

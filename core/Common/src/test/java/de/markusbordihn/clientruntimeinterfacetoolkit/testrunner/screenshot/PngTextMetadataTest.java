@@ -67,7 +67,8 @@ class PngTextMetadataTest {
       byte[] data = new byte[buffer.getInt()];
       byte[] type = new byte[4];
       buffer.get(type).get(data);
-      chunks.add(new Chunk(new String(type, StandardCharsets.US_ASCII), type, data, buffer.getInt()));
+      chunks.add(
+          new Chunk(new String(type, StandardCharsets.US_ASCII), type, data, buffer.getInt()));
     }
 
     return chunks;
@@ -87,7 +88,8 @@ class PngTextMetadataTest {
   @Test
   @DisplayName("Written text entries read back in order")
   void writtenEntriesReadBack() throws IOException {
-    Assertions.assertEquals(ENTRIES, PngTextMetadata.read(PngTextMetadata.withText(png(), ENTRIES)));
+    Assertions.assertEquals(
+        ENTRIES, PngTextMetadata.read(PngTextMetadata.withText(png(), ENTRIES)));
   }
 
   @Test

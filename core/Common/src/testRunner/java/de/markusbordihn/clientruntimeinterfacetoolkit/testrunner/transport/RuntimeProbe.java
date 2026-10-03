@@ -22,18 +22,15 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
-import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
-import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -45,8 +42,6 @@ public final class RuntimeProbe implements AutoCloseable {
   private static final String AUTHORIZATION_HEADER = "Authorization";
   private static final String ORIGIN_HEADER = "Origin";
   private static final String BEARER_PREFIX = "Bearer ";
-  private static final int NORMAL_CLOSURE = 1000;
-  private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(2);
 
   private final BlockingQueue<String> textFrames = new LinkedBlockingQueue<>();
   private final BlockingQueue<byte[]> binaryFrames = new LinkedBlockingQueue<>();
@@ -117,15 +112,7 @@ public final class RuntimeProbe implements AutoCloseable {
 
   @Override
   public void close() {
-    if (!this.webSocket.isOutputClosed()) {
-      this.webSocket
-          .sendClose(NORMAL_CLOSURE, "done")
-          .orTimeout(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
-          .exceptionally(cause -> null)
-          .join();
-    }
-
-    this.webSocket.abort();
+    FrameListener.closeNormally(this.webSocket);
   }
 
   private String timedOutWaitingFor(String expected) {
@@ -188,52 +175,15 @@ public final class RuntimeProbe implements AutoCloseable {
       }
 
       try {
-        probe.webSocket = builder.buildAsync(this.webSocketUri, new FrameCollector(probe)).join();
+        FrameListener listener =
+            new FrameListener(probe.textFrames::add, probe.binaryFrames::add, closed -> {});
+        probe.webSocket = builder.buildAsync(this.webSocketUri, listener).join();
       } catch (CompletionException e) {
         throw new ConnectionClosedException(
             "Unable to connect to " + this.webSocketUri + ".", e.getCause());
       }
 
       return probe;
-    }
-  }
-
-  private static final class FrameCollector implements WebSocket.Listener {
-
-    private final RuntimeProbe probe;
-    private final StringBuilder partialText = new StringBuilder();
-    private final ByteArrayOutputStream partialBinary = new ByteArrayOutputStream();
-
-    private FrameCollector(RuntimeProbe probe) {
-      this.probe = probe;
-    }
-
-    @Override
-    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-      this.partialText.append(data);
-      if (last) {
-        this.probe.textFrames.add(this.partialText.toString());
-        this.partialText.setLength(0);
-      }
-
-      webSocket.request(1);
-
-      return null;
-    }
-
-    @Override
-    public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
-      byte[] part = new byte[data.remaining()];
-      data.get(part);
-      this.partialBinary.writeBytes(part);
-      if (last) {
-        this.probe.binaryFrames.add(this.partialBinary.toByteArray());
-        this.partialBinary.reset();
-      }
-
-      webSocket.request(1);
-
-      return null;
     }
   }
 }

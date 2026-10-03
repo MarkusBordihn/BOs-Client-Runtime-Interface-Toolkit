@@ -44,8 +44,6 @@ class CompanionCommandHandlerTest {
           this.eventDispatcher, SnapshotFixtures::profile, MAXIMUM_RATE_PER_SECOND);
   private final CompanionSubscribeCommandHandler subscribeHandler =
       new CompanionSubscribeCommandHandler(this.companionFeedService, this.eventDispatcher);
-  private final CompanionUnsubscribeCommandHandler unsubscribeHandler =
-      new CompanionUnsubscribeCommandHandler(this.companionFeedService);
   private final CommandContext context = CommandFixtures.context();
 
   @AfterEach
@@ -54,12 +52,10 @@ class CompanionCommandHandlerTest {
   }
 
   @Test
-  @DisplayName("Both commands need the companion capability")
-  void bothCommandsNeedTheCompanionCapability() {
+  @DisplayName("Subscribing needs the companion capability")
+  void subscribingNeedsTheCompanionCapability() {
     Assertions.assertEquals(
         ToolkitCapability.COMPANION.capability(), this.subscribeHandler.capability());
-    Assertions.assertEquals(
-        ToolkitCapability.COMPANION.capability(), this.unsubscribeHandler.capability());
   }
 
   @Test
@@ -103,7 +99,7 @@ class CompanionCommandHandlerTest {
   @DisplayName("Unsubscribing names the event and drops the feed")
   void unsubscribingNamesTheEventAndDropsTheFeed() {
     this.subscribed(new JsonObject());
-    JsonObject result = CommandFixtures.resultOf(this.unsubscribed(new JsonObject()));
+    JsonObject result = this.unsubscribed();
 
     Assertions.assertEquals(
         EventName.COMPANION_STATE.wireName(), result.get("event").getAsString());
@@ -113,7 +109,7 @@ class CompanionCommandHandlerTest {
   @Test
   @DisplayName("Unsubscribing without a feed answers instead of failing")
   void unsubscribingWithoutFeedAnswers() {
-    JsonObject result = CommandFixtures.resultOf(this.unsubscribed(new JsonObject()));
+    JsonObject result = this.unsubscribed();
 
     Assertions.assertEquals(
         EventName.COMPANION_STATE.wireName(), result.get("event").getAsString());
@@ -123,8 +119,10 @@ class CompanionCommandHandlerTest {
     return CommandFixtures.handled(this.subscribeHandler, this.context, params);
   }
 
-  private CommandResult unsubscribed(JsonObject params) {
-    return CommandFixtures.handled(this.unsubscribeHandler, this.context, params);
+  private JsonObject unsubscribed() {
+    this.companionFeedService.unsubscribe(this.context.session().id());
+
+    return CompanionResponses.unsubscribed();
   }
 
   private JsonObject rate(int ratePerSecond) {

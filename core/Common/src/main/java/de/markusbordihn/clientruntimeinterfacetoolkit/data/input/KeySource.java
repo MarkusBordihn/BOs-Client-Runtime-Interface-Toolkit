@@ -20,16 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum KeySource implements WireNamed {
   PHYSICAL,
-  BINDING;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  BINDING
 }

@@ -44,9 +44,11 @@ public final class MinecraftBlockInspector {
     if (level == null || player == null) {
       return BlockStateSnapshot.unavailable(position, BlockAvailability.NO_WORLD);
     }
+
     if (!BlockInspector.withinRange(player.getX(), player.getY(), player.getZ(), position)) {
       return BlockStateSnapshot.unavailable(position, BlockAvailability.OUT_OF_RANGE);
     }
+
     BlockPos blockPos = new BlockPos(position.x(), position.y(), position.z());
     if (!level.isLoaded(blockPos)) {
       return BlockStateSnapshot.unavailable(position, BlockAvailability.UNLOADED);

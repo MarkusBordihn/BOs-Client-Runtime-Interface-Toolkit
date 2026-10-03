@@ -22,11 +22,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureCompareResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureItemResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreenshotResult;
 
 public final class CaptureApi {
 
   public static final String COMMAND_COMPARE = "capture.compare";
+  public static final String COMMAND_ITEM = "capture.item";
   public static final String COMMAND_SCREENSHOT = "capture.screenshot";
 
   private final GameClient client;
@@ -37,6 +39,10 @@ public final class CaptureApi {
 
   public CaptureCompareResult compare(Parameters parameters) {
     return CaptureCompareResult.from(this.client.run(COMMAND_COMPARE, parameters));
+  }
+
+  public CaptureItemResult item(Parameters parameters) {
+    return CaptureItemResult.from(this.client.run(COMMAND_ITEM, parameters));
   }
 
   public CaptureScreenshotResult screenshot(Parameters parameters) {

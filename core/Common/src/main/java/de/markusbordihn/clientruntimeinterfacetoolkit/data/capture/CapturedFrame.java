@@ -33,6 +33,7 @@ public record CapturedFrame(
     if (width < 1 || height < 1) {
       throw new IllegalArgumentException("Frame must not be empty: " + width + "x" + height);
     }
+
     if (argb.length != width * height) {
       throw new IllegalArgumentException(
           "Expected " + width * height + " pixels but got " + argb.length + ".");

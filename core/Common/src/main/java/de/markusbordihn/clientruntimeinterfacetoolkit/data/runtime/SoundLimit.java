@@ -23,8 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 
 public record SoundLimit(int masterVolumeLimitPercent, boolean muteMusic) {
 
-  public static final SoundLimit NONE =
-      new SoundLimit(ToolkitConfig.MAXIMUM_VOLUME_PERCENT, false);
+  public static final SoundLimit NONE = new SoundLimit(ToolkitConfig.MAXIMUM_VOLUME_PERCENT, false);
 
   public static SoundLimit of(ToolkitConfig config) {
     return new SoundLimit(config.masterVolumeLimitPercent(), config.muteMusic());

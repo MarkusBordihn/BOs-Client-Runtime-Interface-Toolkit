@@ -24,12 +24,12 @@ import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ItemCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
@@ -55,11 +55,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtur
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ServerCooperation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
-import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
@@ -69,22 +70,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateComma
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntitiesStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemModelStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpointCommandHandler;
@@ -105,22 +100,22 @@ class ToolkitServicesTest {
 
   private static final List<String> STATE_COMMANDS =
       List.of(
-          PlayerStateCommandHandler.COMMAND,
-          HotbarStateCommandHandler.COMMAND,
+          CommandContracts.STATE_PLAYER.command(),
+          CommandContracts.STATE_HOTBAR.command(),
           InventoryStateCommandHandler.COMMAND,
-          ProfileStateCommandHandler.COMMAND,
-          ScreenStateCommandHandler.COMMAND);
+          CommandContracts.STATE_PROFILE.command(),
+          CommandContracts.STATE_SCREEN.command());
   private static final List<String> WORLD_STATE_COMMANDS =
-      List.of(TargetStateCommandHandler.COMMAND, WorldStateCommandHandler.COMMAND);
+      List.of(CommandContracts.STATE_TARGET.command(), CommandContracts.STATE_WORLD.command());
   private static final List<String> BUDGETED_COMMANDS =
       List.of(
-          StatusCommandHandler.COMMAND,
-          PlayerStateCommandHandler.COMMAND,
-          HotbarStateCommandHandler.COMMAND,
-          ProfileStateCommandHandler.COMMAND,
-          ScreenStateCommandHandler.COMMAND,
-          TargetStateCommandHandler.COMMAND,
-          WorldStateCommandHandler.COMMAND);
+          CommandContracts.STATUS.command(),
+          CommandContracts.STATE_PLAYER.command(),
+          CommandContracts.STATE_HOTBAR.command(),
+          CommandContracts.STATE_PROFILE.command(),
+          CommandContracts.STATE_SCREEN.command(),
+          CommandContracts.STATE_TARGET.command(),
+          CommandContracts.STATE_WORLD.command());
   private static final List<String> CONTROL_COMMANDS =
       List.of(
           KeyInputAction.COMMAND,
@@ -138,6 +133,11 @@ class ToolkitServicesTest {
           ReleaseAllAction.COMMAND,
           GameCommandRunCommandHandler.COMMAND,
           RenderProfileCommandHandler.COMMAND,
+          RenderSettingsService.SET_COMMAND,
+          RenderSettingsService.GET_COMMAND,
+          RenderSettingsService.RESET_COMMAND,
+          CommandContracts.RESOURCES_PACKS_SELECT.command(),
+          CommandContracts.RESOURCES_RELOAD.command(),
           ClientQuitCommandHandler.COMMAND,
           WorldCreateCommandHandler.COMMAND,
           WorldLeaveCommandHandler.COMMAND,
@@ -189,24 +189,27 @@ class ToolkitServicesTest {
   void everyCommandIsDispatchable() {
     Assertions.assertEquals(
         Set.of(
-            StatusCommandHandler.COMMAND,
+            CommandContracts.STATUS.command(),
             BundledStateCommandHandler.COMMAND,
-            PlayerStateCommandHandler.COMMAND,
-            HotbarStateCommandHandler.COMMAND,
+            CommandContracts.STATE_PLAYER.command(),
+            CommandContracts.STATE_HOTBAR.command(),
             InventoryStateCommandHandler.COMMAND,
-            TargetStateCommandHandler.COMMAND,
-            WorldStateCommandHandler.COMMAND,
+            CommandContracts.STATE_TARGET.command(),
+            CommandContracts.STATE_WORLD.command(),
             BlockStateCommandHandler.COMMAND,
             EntitiesStateCommandHandler.COMMAND,
-            ProfileStateCommandHandler.COMMAND,
-            ScreenStateCommandHandler.COMMAND,
+            ItemModelStateCommandHandler.COMMAND,
+            CommandContracts.RESOURCES_PACKS_GET.command(),
+            CommandContracts.STATE_PROFILE.command(),
+            CommandContracts.STATE_SCREEN.command(),
             GuiStateCommandHandler.COMMAND,
             ScreenshotCommandHandler.COMMAND,
             CompareCommandHandler.COMMAND,
+            ItemCaptureCommandHandler.COMMAND,
             EventSubscribeCommandHandler.COMMAND,
             EventUnsubscribeCommandHandler.COMMAND,
             CompanionSubscribeCommandHandler.COMMAND,
-            CompanionUnsubscribeCommandHandler.COMMAND,
+            CommandContracts.COMPANION_UNSUBSCRIBE.command(),
             WaitCommandHandler.COMMAND,
             KeyInputAction.COMMAND,
             TextInputAction.COMMAND,
@@ -223,11 +226,16 @@ class ToolkitServicesTest {
             ReleaseAllAction.COMMAND,
             GameCommandRunCommandHandler.COMMAND,
             RenderProfileCommandHandler.COMMAND,
+            RenderSettingsService.SET_COMMAND,
+            RenderSettingsService.GET_COMMAND,
+            RenderSettingsService.RESET_COMMAND,
+            CommandContracts.RESOURCES_PACKS_SELECT.command(),
+            CommandContracts.RESOURCES_RELOAD.command(),
             ClientQuitCommandHandler.COMMAND,
             WorldCreateCommandHandler.COMMAND,
             WorldLeaveCommandHandler.COMMAND,
             ContractCommandHandler.COMMAND,
-            DiagnosticsCommandHandler.COMMAND,
+            CommandContracts.DIAGNOSTICS.command(),
             SessionRotateCommandHandler.COMMAND,
             SessionLabelCommandHandler.COMMAND,
             BrowserPairCommandHandler.COMMAND,
@@ -238,10 +246,10 @@ class ToolkitServicesTest {
             RunEndCommandHandler.COMMAND,
             RecordingStartCommandHandler.COMMAND,
             RecordingMarkerCommandHandler.COMMAND,
-            RecordingStopCommandHandler.COMMAND,
-            RecordingProvidersCommandHandler.COMMAND,
+            CommandContracts.RECORDING_STOP.command(),
+            CommandContracts.RECORDING_PROVIDERS.command(),
             RecordingSelectCommandHandler.COMMAND,
-            CoopPlayerStateCommandHandler.COMMAND,
+            CommandContracts.STATE_SERVER_PLAYER_GET.command(),
             CoopTeleportCommandHandler.COMMAND,
             CoopGiveCommandHandler.COMMAND,
             CoopTimeCommandHandler.COMMAND),
@@ -481,6 +489,95 @@ class ToolkitServicesTest {
 
     Assertions.assertTrue(
         CommandFixtures.resultOf(answer.getNow(null)).get("available").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("The status names the label of the asking session only")
+  void statusNamesTheLabelOfTheAskingSession() {
+    this.services.sessionLabelService().label("s1", "Smoke run");
+
+    Assertions.assertEquals(
+        "Smoke run",
+        this.dispatch(CommandContracts.STATUS.command(), ConnectionMode.MENU)
+            .get("sessionLabel")
+            .getAsString());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(
+                this.services
+                    .commandDispatcher()
+                    .dispatch(
+                        CommandFixtures.context("s2", ConnectionMode.MENU),
+                        new RequestMessage(
+                            "r1", CommandContracts.STATUS.command(), new JsonObject())))
+            .get("sessionLabel")
+            .isJsonNull());
+  }
+
+  @Test
+  @DisplayName("Unsubscribing from the companion feed names the feed event")
+  void companionUnsubscribeNamesTheFeedEvent() {
+    Assertions.assertEquals(
+        EventName.COMPANION_STATE.wireName(),
+        this.dispatch(CommandContracts.COMPANION_UNSUBSCRIBE.command(), ConnectionMode.MENU)
+            .get("event")
+            .getAsString());
+  }
+
+  @Test
+  @DisplayName("The recording providers list every provider and name the built in one")
+  void recordingProvidersListEveryProvider() {
+    JsonObject result =
+        this.dispatch(CommandContracts.RECORDING_PROVIDERS.command(), ConnectionMode.MENU);
+
+    Assertions.assertFalse(result.getAsJsonArray("providers").isEmpty());
+    Assertions.assertEquals(
+        this.services.recordingRegistry().builtInProviderId(), result.get("builtIn").getAsString());
+  }
+
+  @Test
+  @DisplayName("Stopping a recording answers once the provider has stopped")
+  void recordingStopAnswersDeferred() {
+    Assertions.assertInstanceOf(
+        CommandResult.Deferred.class,
+        this.dispatch(CommandContracts.RECORDING_STOP.command(), "{}"));
+  }
+
+  @Test
+  @DisplayName("The diagnostics answer with a report")
+  void diagnosticsAnswerWithAReport() {
+    Assertions.assertNotEquals(
+        0, this.dispatch(CommandContracts.DIAGNOSTICS.command(), ConnectionMode.MENU).size());
+  }
+
+  @Test
+  @DisplayName("Evidence, diagnostics and cooperation commands follow their configuration")
+  void optionalCommandsFollowTheirConfiguration() {
+    ToolkitServices restrictedServices =
+        ToolkitServices.create(
+            ToolkitConfig.DEFAULT
+                .with(ConfigKey.EVIDENCE_ENABLED, "false")
+                .with(ConfigKey.DIAGNOSTICS_ENABLED, "false")
+                .with(ConfigKey.SERVER_COOPERATION, ServerCooperation.REJECT.wireName()),
+            CaptureFixtures::frame);
+    try {
+      Set<String> commands = restrictedServices.commandDispatcher().commands();
+      for (String command :
+          List.of(
+              RunBeginCommandHandler.COMMAND,
+              RunEndCommandHandler.COMMAND,
+              RecordingStartCommandHandler.COMMAND,
+              CommandContracts.RECORDING_STOP.command(),
+              CommandContracts.RECORDING_PROVIDERS.command(),
+              CommandContracts.DIAGNOSTICS.command(),
+              CommandContracts.STATE_SERVER_PLAYER_GET.command(),
+              CoopTeleportCommandHandler.COMMAND)) {
+        Assertions.assertFalse(commands.contains(command), command);
+      }
+      Assertions.assertTrue(commands.contains(CommandContracts.STATUS.command()));
+      Assertions.assertTrue(commands.contains(KeyInputAction.COMMAND));
+    } finally {
+      restrictedServices.stop();
+    }
   }
 
   private int payloadBytes(String command) {

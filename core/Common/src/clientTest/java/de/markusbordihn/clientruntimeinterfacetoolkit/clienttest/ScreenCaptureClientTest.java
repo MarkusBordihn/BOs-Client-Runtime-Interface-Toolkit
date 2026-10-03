@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CaptureApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
@@ -73,22 +74,10 @@ class ScreenCaptureClientTest {
   private static final String PARAMETER_FORMAT = "format";
   private static final String PARAMETER_MAX_WIDTH = "maxWidth";
   private static final String PARAMETER_KEY = "key";
-  private static final String PARAMETER_BASELINE = "baseline";
-  private static final String PARAMETER_TOLERANCE = "tolerance";
-  private static final String PARAMETER_AWAIT_STABLE = "awaitStable";
-  private static final String PARAMETER_FRAMES = "frames";
-  private static final String PARAMETER_RETAIN = "retain";
-  private static final String PARAMETER_REGION = "region";
-  private static final String PARAMETER_X = "x";
-  private static final String PARAMETER_Y = "y";
-  private static final String PARAMETER_WIDTH = "width";
-  private static final String PARAMETER_HEIGHT = "height";
 
   private static final int BURST_REQUEST_COUNT = 10;
   private static final int RATE_LIMIT_RETRY_COUNT = 20;
   private static final Duration RATE_LIMIT_BACKOFF = Duration.ofMillis(600);
-  private static final String SCREENSHOT_DIRECTORY_PROPERTY = "clientruntime.screenshotDirectory";
-  private static final String DEFAULT_SCREENSHOT_DIRECTORY = "build/client-screenshots";
   private static final String MENU_EVIDENCE_PREFIX = "menu";
   private static final int DISTINCT_COLOR_MINIMUM = 256;
   private static final int BRIGHTNESS_MINIMUM = 8;
@@ -142,8 +131,7 @@ class ScreenCaptureClientTest {
     String prefix =
         ClientScenarios.isRequested() ? ClientScenarios.requested().id() : MENU_EVIDENCE_PREFIX;
 
-    return Path.of(System.getProperty(SCREENSHOT_DIRECTORY_PROPERTY, DEFAULT_SCREENSHOT_DIRECTORY))
-        .resolve(prefix + "-" + name + "." + extension);
+    return CLIENT.screenshotDirectory().resolve(prefix + "-" + name + "." + extension);
   }
 
   private static Path save(Screenshot screenshot, String name) {
@@ -291,13 +279,13 @@ class ScreenCaptureClientTest {
     return CLIENT.capture().screenshot(params(CoordinateSpace.GUI, ImageTransfer.RETAIN)).image();
   }
 
-  private static Parameters inventorySlotGrid(CaptureImage image) {
-    long panelTop = (image.height() - INVENTORY_PANEL_HEIGHT) / 2;
-    return Parameters.of()
-        .with(PARAMETER_X, (image.width() - INVENTORY_PANEL_WIDTH) / 2)
-        .with(PARAMETER_Y, panelTop + INVENTORY_SLOT_GRID_TOP)
-        .with(PARAMETER_WIDTH, INVENTORY_PANEL_WIDTH)
-        .with(PARAMETER_HEIGHT, INVENTORY_PANEL_HEIGHT - INVENTORY_SLOT_GRID_TOP);
+  private static CompareOptions inventorySlotGrid(CaptureImage image) {
+    int panelTop = Math.toIntExact((image.height() - INVENTORY_PANEL_HEIGHT) / 2);
+    return CompareOptions.DEFAULT.withRegion(
+        Math.toIntExact((image.width() - INVENTORY_PANEL_WIDTH) / 2),
+        panelTop + INVENTORY_SLOT_GRID_TOP,
+        INVENTORY_PANEL_WIDTH,
+        INVENTORY_PANEL_HEIGHT - INVENTORY_SLOT_GRID_TOP);
   }
 
   private static Screen screen() {
@@ -595,10 +583,8 @@ class ScreenCaptureClientTest {
 
     CaptureComparison opened =
         CLIENT
-            .capture()
             .compare(
-                Parameters.of(PARAMETER_BASELINE, baseline.frameId().orElseThrow())
-                    .with(PARAMETER_RETAIN, true))
+                baseline.frameId().orElseThrow(), CompareOptions.DEFAULT.withRetainedFrame(true))
             .comparison();
     CaptureCrop changedBounds = opened.changedBounds().orElseThrow();
     Assertions.assertTrue(opened.changedRatio() >= CHANGED_PIXEL_RATIO_MINIMUM, opened.toString());
@@ -609,14 +595,11 @@ class ScreenCaptureClientTest {
 
     CaptureComparison heldStill =
         CLIENT
-            .capture()
             .compare(
-                Parameters.of(PARAMETER_BASELINE, opened.frameId().orElseThrow())
-                    .with(PARAMETER_TOLERANCE, PIXEL_CHANGE_THRESHOLD)
-                    .with(PARAMETER_REGION, inventorySlotGrid(baseline))
-                    .with(
-                        PARAMETER_AWAIT_STABLE,
-                        Parameters.of().with(PARAMETER_FRAMES, STABLE_FRAME_COUNT)))
+                opened.frameId().orElseThrow(),
+                inventorySlotGrid(baseline)
+                    .withTolerance(PIXEL_CHANGE_THRESHOLD)
+                    .withAwaitStable(STABLE_FRAME_COUNT))
             .comparison();
     Assertions.assertTrue(
         heldStill.capturedFrames().orElseThrow() >= STABLE_FRAME_COUNT, heldStill.toString());

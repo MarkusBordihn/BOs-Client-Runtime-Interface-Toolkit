@@ -21,7 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 import java.util.List;
 
-public record EntityListSnapshot(boolean worldLoaded, List<EntitySnapshot> entities, boolean truncated) {
+public record EntityListSnapshot(
+    boolean worldLoaded, List<EntitySnapshot> entities, boolean truncated) {
 
   public static final EntityListSnapshot NO_WORLD = new EntityListSnapshot(false, List.of(), false);
 

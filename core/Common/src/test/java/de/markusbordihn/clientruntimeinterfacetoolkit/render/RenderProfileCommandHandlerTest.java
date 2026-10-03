@@ -19,6 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.render;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -28,12 +31,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspect
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfileStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -45,22 +48,12 @@ class RenderProfileCommandHandlerTest {
   private static final long NOON = 6000L;
 
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
-  private final RecordingController controller = new RecordingController();
-  private final RenderProfileService renderProfileService =
-      new RenderProfileService(this.clientTaskExecutor, this.controller);
+  private final RecordingRenderSettingsController controller =
+      new RecordingRenderSettingsController();
+  private final RenderSettingsService renderSettingsService =
+      new RenderSettingsService(this.clientTaskExecutor, this.controller);
   private final RenderProfileCommandHandler handler =
-      new RenderProfileCommandHandler(this.renderProfileService);
-
-  private static JsonObject params(String name, String value) {
-    JsonObject params = new JsonObject();
-    params.addProperty(name, value);
-
-    return params;
-  }
-
-  private static ApiErrorCode errorCodeOf(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
-  }
+      new RenderProfileCommandHandler(this.renderSettingsService);
 
   private JsonObject awaitProfile(CommandResult result) throws Exception {
     CommandResult.Deferred deferred =
@@ -87,7 +80,7 @@ class RenderProfileCommandHandlerTest {
   void withoutPresetTheDeterministicProfileIsApplied() throws Exception {
     JsonObject profile = this.awaitProfile(this.handle(new JsonObject()));
 
-    Assertions.assertEquals(RenderProfile.DETERMINISTIC, this.controller.applied.get(0));
+    Assertions.assertEquals(RenderProfile.DETERMINISTIC.settings(), this.controller.applied.get(0));
     Assertions.assertEquals(
         RenderProfilePreset.DETERMINISTIC.wireName(), profile.get("preset").getAsString());
     Assertions.assertTrue(profile.get("particlesMinimal").getAsBoolean());
@@ -108,7 +101,7 @@ class RenderProfileCommandHandlerTest {
     JsonObject profile = this.awaitProfile(this.handle(params));
 
     Assertions.assertEquals(
-        RenderProfile.DETERMINISTIC.withDayTime(NOON).withWeather(WeatherKind.RAIN),
+        RenderProfile.DETERMINISTIC.withDayTime(NOON).withWeather(WeatherKind.RAIN).settings(),
         this.controller.applied.get(0));
     Assertions.assertEquals(NOON, profile.get("dayTime").getAsLong());
     Assertions.assertEquals(WeatherKind.RAIN.wireName(), profile.get("weather").getAsString());
@@ -126,7 +119,8 @@ class RenderProfileCommandHandlerTest {
     Assertions.assertEquals(
         RenderProfile.DETERMINISTIC
             .withHud(HudVisibility.HIDDEN)
-            .withPerspective(CameraPerspective.BACK),
+            .withPerspective(CameraPerspective.BACK)
+            .settings(),
         this.controller.applied.get(0));
     Assertions.assertEquals(HudVisibility.HIDDEN.wireName(), profile.get("hud").getAsString());
     Assertions.assertEquals(
@@ -138,7 +132,7 @@ class RenderProfileCommandHandlerTest {
   void withoutHudAndPerspectiveBothStayAsTheyAre() throws Exception {
     JsonObject profile = this.awaitProfile(this.handle(new JsonObject()));
 
-    Assertions.assertNull(this.controller.applied.get(0).hud());
+    Assertions.assertNull(this.controller.applied.get(0).gui());
     Assertions.assertNull(this.controller.applied.get(0).perspective());
     Assertions.assertTrue(profile.get("hud").isJsonNull());
     Assertions.assertTrue(profile.get("perspective").isJsonNull());
@@ -181,7 +175,8 @@ class RenderProfileCommandHandlerTest {
                     RenderProfileCommandHandler.PARAM_PRESET,
                     RenderProfilePreset.VANILLA.wireName())));
 
-    Assertions.assertEquals(RenderProfile.VANILLA, this.controller.applied.get(0));
+    Assertions.assertTrue(this.controller.applied.isEmpty());
+    Assertions.assertEquals(EnumSet.allOf(RenderSettingKey.class), this.controller.resets.get(0));
     Assertions.assertEquals(
         RenderProfilePreset.VANILLA.wireName(), profile.get("preset").getAsString());
     Assertions.assertFalse(profile.get("particlesMinimal").getAsBoolean());
@@ -229,43 +224,26 @@ class RenderProfileCommandHandlerTest {
   void endOfOwningSessionPutsTheProfileBack() throws Exception {
     this.awaitProfile(this.handle(new JsonObject()));
 
-    this.renderProfileService.sessionClosed("s2");
+    this.renderSettingsService.sessionClosed("s2");
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
 
-    Assertions.assertEquals(0, this.controller.restored);
+    Assertions.assertTrue(this.controller.resets.isEmpty());
 
-    this.renderProfileService.sessionClosed(CommandFixtures.context().session().id());
+    this.renderSettingsService.sessionClosed(CommandFixtures.context().session().id());
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
 
-    Assertions.assertEquals(1, this.controller.restored);
+    Assertions.assertEquals(1, this.controller.resets.size());
+    Assertions.assertEquals(RenderSettings.EMPTY, this.controller.status().settings());
   }
 
   @Test
   @DisplayName("A client without a controller answers with an unavailable capability")
   void clientWithoutControllerAnswersUnavailable() {
     RenderProfileCommandHandler withoutController =
-        new RenderProfileCommandHandler(new RenderProfileService(this.clientTaskExecutor, null));
+        new RenderProfileCommandHandler(new RenderSettingsService(this.clientTaskExecutor, null));
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
         errorCodeOf(CommandFixtures.handled(withoutController, new JsonObject())));
-  }
-
-  private static final class RecordingController implements RenderProfileController {
-
-    private final List<RenderProfile> applied = new ArrayList<>();
-    private int restored;
-
-    @Override
-    public RenderProfileStatus apply(RenderProfile profile) {
-      this.applied.add(profile);
-      return new RenderProfileStatus(profile, true, null);
-    }
-
-    @Override
-    public RenderProfileStatus restore() {
-      this.restored++;
-      return RenderProfileStatus.vanilla(true);
-    }
   }
 }

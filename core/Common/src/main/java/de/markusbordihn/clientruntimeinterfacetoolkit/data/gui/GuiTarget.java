@@ -34,8 +34,7 @@ public record GuiTarget(
   }
 
   public static GuiTarget of(SlotDescriptor slot) {
-    return new GuiTarget(
-        null, WidgetRole.CONTAINER, WidgetBounds.EMPTY, slot.active(), slot.index());
+    return new GuiTarget(null, WidgetRole.CONTAINER, slot.bounds(), slot.active(), slot.index());
   }
 
   public static GuiTarget atPoint(double x, double y) {

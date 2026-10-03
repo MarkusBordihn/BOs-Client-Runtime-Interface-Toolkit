@@ -68,6 +68,7 @@ class ClientQuarantineTest {
       }
       return true;
     }
+
     return false;
   }
 

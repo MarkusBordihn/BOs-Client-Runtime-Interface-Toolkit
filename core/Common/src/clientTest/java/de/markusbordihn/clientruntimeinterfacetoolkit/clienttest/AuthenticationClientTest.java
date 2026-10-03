@@ -19,8 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
@@ -122,7 +122,7 @@ class AuthenticationClientTest {
 
     try (RuntimeProbe probe =
         RuntimeProbe.to(session).withSecret(session.secret()).withOrigin(FOREIGN_ORIGIN).open()) {
-      probe.sendRequest("status", StatusCommandHandler.COMMAND);
+      probe.sendRequest("status", CommandContracts.STATUS.command());
       assertUnauthorized(probe.receive());
 
       probe.sendAuthentication(session.secret());

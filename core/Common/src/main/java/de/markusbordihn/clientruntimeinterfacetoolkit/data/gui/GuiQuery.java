@@ -22,16 +22,4 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.gui;
 public record GuiQuery(boolean includeInvisible, int maxDepth, int maxWidgets) {
 
   public static final int DEFAULT_MAX_DEPTH = 6;
-
-  public GuiQuery withMaxDepth(int maxDepth) {
-    return new GuiQuery(this.includeInvisible, maxDepth, this.maxWidgets);
-  }
-
-  public GuiQuery withIncludeInvisible(boolean includeInvisible) {
-    return new GuiQuery(includeInvisible, this.maxDepth, this.maxWidgets);
-  }
-
-  public GuiQuery withMaxWidgets(int maxWidgets) {
-    return new GuiQuery(this.includeInvisible, this.maxDepth, maxWidgets);
-  }
 }

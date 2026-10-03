@@ -28,6 +28,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PresentationSna
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.VanillaClassNames;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -51,12 +53,22 @@ public final class ScreenStateCapture {
     return new ScreenSnapshot(
         true,
         className,
+        classHierarchyOf(screen),
         ScreenSnapshot.identifierFor(className),
         screen.getTitle().getString(),
         translationKeyOf(screen.getTitle()),
         screen.isPauseScreen(),
         screen instanceof AbstractContainerScreen<?>,
         loadingOverlay);
+  }
+
+  private static List<String> classHierarchyOf(Screen screen) {
+    List<String> classHierarchy = new ArrayList<>();
+    for (Class<?> type = screen.getClass(); type != Screen.class; type = type.getSuperclass()) {
+      classHierarchy.add(VanillaClassNames.officialNameOf(type.getName()));
+    }
+
+    return classHierarchy;
   }
 
   public static WindowSnapshot captureWindow(Minecraft minecraft) {
@@ -74,11 +86,11 @@ public final class ScreenStateCapture {
 
   public static CursorSnapshot captureCursor(Minecraft minecraft) {
     Window window = minecraft.getWindow();
-    MouseHandler mouseHandler = minecraft.mouseHandler;
     if (window.getScreenWidth() < 1 || window.getScreenHeight() < 1) {
       return CursorSnapshot.ORIGIN;
     }
 
+    MouseHandler mouseHandler = minecraft.mouseHandler;
     return new CursorSnapshot(
         mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth(),
         mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight(),

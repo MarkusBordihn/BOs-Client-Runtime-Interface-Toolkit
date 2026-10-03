@@ -21,10 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
-public record GuiSlot(long index, boolean active, ItemStack item) {
+public record GuiSlot(long index, boolean active, GuiBounds bounds, ItemStack item) {
 
   public static GuiSlot from(JsonValue value) {
     return new GuiSlot(
-        value.integer("index"), value.flag("active"), ItemStack.from(value.get("item")));
+        value.integer("index"),
+        value.flag("active"),
+        GuiBounds.from(value.get("bounds")),
+        ItemStack.from(value.get("item")));
   }
 }

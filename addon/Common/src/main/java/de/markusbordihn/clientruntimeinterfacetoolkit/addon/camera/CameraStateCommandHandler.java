@@ -34,7 +34,7 @@ public final class CameraStateCommandHandler implements CommandHandler {
   public static final String COMMAND = ToolkitAddonExtension.COMMAND_PREFIX + ".camera.get";
 
   public static final CommandContract CONTRACT =
-      CommandContract.of(COMMAND, "Reports where the view is placed while it is detached.")
+      CommandContract.of(COMMAND, "Reports where the view is placed and how the last path went.")
           .withAvailability(CommandAvailability.SINGLEPLAYER)
           .withResult(CameraResponses.STATE_FIELDS);
 
@@ -51,6 +51,7 @@ public final class CameraStateCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    return CommandResult.ok(CameraResponses.state(this.cameraService.placement()));
+    return CommandResult.ok(
+        CameraResponses.state(this.cameraService.shot(), this.cameraService.pathStatus()));
   }
 }

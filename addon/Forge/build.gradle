@@ -42,6 +42,18 @@ minecraft {
         }
       }
     }
+
+    gameTestServer {
+      workingDirectory project.file('run/gametestserver')
+      property 'forge.logging.console.level', 'debug'
+      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
+
+      mods {
+        "${project.mod_id}" {
+          source sourceSets.main
+        }
+      }
+    }
   }
 }
 

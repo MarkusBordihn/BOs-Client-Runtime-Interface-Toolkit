@@ -30,9 +30,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
@@ -60,7 +60,7 @@ public final class CoopCommandService {
   }
 
   private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
+    Throwable cause = ClientTaskFailures.causeOf(throwable);
     if (cause instanceof TimeoutException) {
       return ApiError.timeout("The server did not answer the cooperation request.");
     }

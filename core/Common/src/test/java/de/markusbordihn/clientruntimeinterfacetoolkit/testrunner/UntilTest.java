@@ -42,6 +42,7 @@ class UntilTest {
           Until.screen("minecraft:pause"),
           Until.noScreen(),
           Until.screenNot("minecraft:pause"),
+          Until.screenInstanceOf("net.minecraft.client.gui.screens.PauseScreen"),
           Until.worldLoaded(true),
           Until.resourcesLoaded(),
           Until.playerAvailable(true),

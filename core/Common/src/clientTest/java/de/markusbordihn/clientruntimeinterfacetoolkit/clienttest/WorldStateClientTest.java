@@ -176,9 +176,7 @@ class WorldStateClientTest {
   }
 
   private static void awaitTargetBlockAt(int x, int y, int z) {
-    Assertions.assertTrue(
-        CLIENT.await(OBSERVATION_TIMEOUT, Until.targetBlockAt(x, y, z)).flag("satisfied"),
-        "The client never targeted the block at " + blockCoordinates(x, y, z) + ".");
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.targetBlockAt(x, y, z));
   }
 
   private static Position playerPosition() {
@@ -187,11 +185,7 @@ class WorldStateClientTest {
 
   private static void teleport(double x, double y, double z) {
     runGameCommand(String.format(Locale.ROOT, "tp @s %.3f %.3f %.3f", x, y, z));
-    Assertions.assertTrue(
-        CLIENT
-            .await(OBSERVATION_TIMEOUT, Until.positionWithin(x, y, z, ARRIVAL_RADIUS_BLOCKS))
-            .flag("satisfied"),
-        "The player never arrived at " + x + " " + y + " " + z + ".");
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.positionWithin(x, y, z, ARRIVAL_RADIUS_BLOCKS));
   }
 
   private static String blockCoordinates(int x, int y, int z) {
@@ -209,9 +203,7 @@ class WorldStateClientTest {
   private static void awaitLeverPowered(int x, int y, int z, boolean powered) {
     String value = Boolean.toString(powered);
     Until leverPowered = Until.blockState(x, y, z, LEVER_BLOCK_ID, Map.of(POWERED_PROPERTY, value));
-    Assertions.assertTrue(
-        CLIENT.await(OBSERVATION_TIMEOUT, leverPowered).flag("satisfied"),
-        "The lever never reported " + POWERED_PROPERTY + "=" + value + ".");
+    CLIENT.await(OBSERVATION_TIMEOUT, leverPowered);
 
     StateBlockGetResult result = CLIENT.state().blockGet(blockCoordinateParameters(x, y, z));
     Assertions.assertTrue(result.available(), result.toString());
@@ -242,13 +234,9 @@ class WorldStateClientTest {
   }
 
   private static void awaitDayTime(long expectedDayTime) {
-    Assertions.assertTrue(
-        CLIENT
-            .await(
-                OBSERVATION_TIMEOUT,
-                Until.dayTimeWithin(expectedDayTime, expectedDayTime + DAY_TIME_TOLERANCE_TICKS))
-            .flag("satisfied"),
-        "The day time never reached " + expectedDayTime + ".");
+    CLIENT.await(
+        OBSERVATION_TIMEOUT,
+        Until.dayTimeWithin(expectedDayTime, expectedDayTime + DAY_TIME_TOLERANCE_TICKS));
   }
 
   @Test

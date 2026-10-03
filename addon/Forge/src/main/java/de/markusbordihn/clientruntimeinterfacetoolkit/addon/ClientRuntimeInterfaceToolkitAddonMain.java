@@ -32,6 +32,7 @@ public class ClientRuntimeInterfaceToolkitAddonMain {
 
   public ClientRuntimeInterfaceToolkitAddonMain() {
     log.info("Initializing {} (Forge) ...", Constants.MOD_NAME);
-    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> new ClientRuntimeInterfaceToolkitAddonClient());
+    DistExecutor.unsafeRunWhenOn(
+        Dist.CLIENT, () -> () -> new ClientRuntimeInterfaceToolkitAddonClient());
   }
 }
