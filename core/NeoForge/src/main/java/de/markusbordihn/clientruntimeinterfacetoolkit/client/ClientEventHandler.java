@@ -44,7 +44,8 @@ public final class ClientEventHandler {
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
-    event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
+    Minecraft minecraft = Minecraft.getInstance();
+    minecraft.execute(() -> ClientEvents.handleClientStartedEvent(minecraft));
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
