@@ -29,6 +29,6 @@
     "fabric": "*",
     "minecraft": "1.21.1",
     "java": ">=21",
-    "client_runtime_interface_toolkit": ">=1.0.0"
+    "client_runtime_interface_toolkit": ">=1.1.0"
   }
 }
