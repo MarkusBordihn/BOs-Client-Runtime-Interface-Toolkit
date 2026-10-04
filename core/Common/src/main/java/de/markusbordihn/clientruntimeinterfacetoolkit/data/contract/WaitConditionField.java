@@ -39,6 +39,12 @@ public enum WaitConditionField implements ShapeField {
       of(STRING)
           .optional()
           .noting("Holds while another screen or no screen is open; none waits for any screen.")),
+  SCREEN_INSTANCE_OF(
+      of(STRING)
+          .optional()
+          .noting(
+              "Holds while the open screen is of that class or extends it, named as in"
+                  + " classHierarchy.")),
   WORLD_LOADED(of(BOOLEAN).optional()),
   RESOURCES_LOADED(
       of(BOOLEAN)

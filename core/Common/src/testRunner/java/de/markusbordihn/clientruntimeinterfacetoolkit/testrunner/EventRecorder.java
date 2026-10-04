@@ -69,6 +69,7 @@ public final class EventRecorder implements AutoCloseable {
       if (event == null) {
         return Optional.empty();
       }
+
       if (matches.test(event)) {
         return Optional.of(event);
       }

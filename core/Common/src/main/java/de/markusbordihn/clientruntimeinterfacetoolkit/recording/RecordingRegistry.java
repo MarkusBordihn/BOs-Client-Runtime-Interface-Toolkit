@@ -139,6 +139,7 @@ public final class RecordingRegistry {
     if (provider == null) {
       return RecordingStatus.unavailable(providerId, "The provider is not installed.");
     }
+
     this.selectedProviderId = providerId;
 
     return this.statusOf(provider);
@@ -199,6 +200,7 @@ public final class RecordingRegistry {
     if (provider == null) {
       return CompletableFuture.completedFuture(RecordingStatus.idle(this.preferredProviderId()));
     }
+
     this.activeProvider = null;
     this.ownerSessionId = null;
 
@@ -253,6 +255,7 @@ public final class RecordingRegistry {
     } catch (RuntimeException e) {
       return CompletableFuture.completedFuture(this.announce(provider, this.remove(provider, e)));
     }
+
     if (answer == null) {
       return CompletableFuture.completedFuture(
           this.announce(provider, RecordingStatus.idle(provider.id())));

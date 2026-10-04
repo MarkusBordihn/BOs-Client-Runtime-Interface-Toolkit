@@ -98,6 +98,7 @@ public final class ObsConnection implements ObsRequestSender {
     if (this.running) {
       return;
     }
+
     this.running = true;
     this.eventLoopGroup =
         new NioEventLoopGroup(1, new DefaultThreadFactory(THREAD_POOL_NAME, true));
@@ -229,6 +230,7 @@ public final class ObsConnection implements ObsRequestSender {
     if (statusCode != ObsProtocolHandler.AUTHENTICATION_REJECTED_CLOSE_CODE) {
       return;
     }
+
     this.state = ObsConnectionState.REFUSED;
     this.detail = "OBS rejected the password: " + reason;
     log.warn("OBS rejected the configured password, the provider stays unavailable.");
@@ -244,6 +246,7 @@ public final class ObsConnection implements ObsRequestSender {
     if (!this.running || this.state == ObsConnectionState.REFUSED) {
       return;
     }
+
     this.state = ObsConnectionState.CONNECTING;
     this.scheduleReconnect();
   }
@@ -313,6 +316,7 @@ public final class ObsConnection implements ObsRequestSender {
     if (!this.running || group == null) {
       return;
     }
+
     this.state = ObsConnectionState.CONNECTING;
 
     URI uri = URI.create(this.endpoint.url());
@@ -328,6 +332,7 @@ public final class ObsConnection implements ObsRequestSender {
               if (future.isSuccess()) {
                 return;
               }
+
               this.connectionFailed(future.cause());
               this.logConnectionFailure();
               this.scheduleReconnect();
@@ -340,6 +345,7 @@ public final class ObsConnection implements ObsRequestSender {
 
       return;
     }
+
     this.firstFailureLogged = true;
     log.warn(
         "OBS is not reachable at {}, the toolkit keeps retrying in the background.",

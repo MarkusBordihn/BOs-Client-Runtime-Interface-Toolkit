@@ -28,13 +28,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameComma
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -64,29 +62,20 @@ public final class GameCommandService {
   }
 
   private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
-      return ApiError.queueFull("The client tick task queue is full.");
-    }
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("The command was not sent before the deadline.");
-    }
-    if (cause instanceof IllegalStateException) {
+    if (ClientTaskFailures.causeOf(throwable) instanceof IllegalStateException) {
       return ApiError.playerUnavailable();
     }
 
-    log.error("Sending a game command failed.", cause);
-    return ApiError.internal();
-  }
-
-  public GameCommandPolicy policy() {
-    return this.policy;
+    return ClientTaskFailures.apiErrorOf(
+        throwable,
+        "The command was not sent before the deadline.",
+        "Sending a game command failed.");
   }
 
   public CommandResult request(CommandContext context, GameCommandRequest request) {
     if (this.sender == null) {
       return CommandResult.failed(
-          ApiError.capabilityUnavailable("command.run, no command sender is installed"));
+          ApiError.capabilityUnavailable(TASK_NAME + ", no command sender is installed"));
     }
 
     Optional<ApiError> refusal = this.policy.refusalFor(request, context.connectionMode());

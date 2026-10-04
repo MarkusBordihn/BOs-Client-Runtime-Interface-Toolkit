@@ -124,6 +124,7 @@ public final class RunService {
     if (this.runs.putIfAbsent(sessionId, new RunContext(descriptor, this.ringSize)) != null) {
       return CommandResult.failed(ApiError.policyDenied("The session already runs a test."));
     }
+
     this.runLifecycleListener.runBegun(descriptor);
 
     return CommandResult.ok(RunResponses.begun(descriptor));
@@ -163,6 +164,7 @@ public final class RunService {
     if (run == null) {
       return CommandResult.failed(noActiveRun());
     }
+
     this.runLifecycleListener.runEnded(run.descriptor(), status);
 
     Instant endedAt = Instant.now();
@@ -180,7 +182,7 @@ public final class RunService {
             .thenCompose(ignoredScreenshot -> this.evidenceWriter.write(bundle))
             .handle(
                 (path, throwable) ->
-                    completeEnd(run.descriptor(), status, durationMillis, path, throwable));
+                    this.completeEnd(run.descriptor(), status, durationMillis, path, throwable));
 
     return CommandResult.deferred(result);
   }
@@ -242,6 +244,7 @@ public final class RunService {
     if (run == null) {
       return;
     }
+
     this.runLifecycleListener.runEnded(run.descriptor(), RunStatus.ABORTED);
 
     Instant endedAt = Instant.now();

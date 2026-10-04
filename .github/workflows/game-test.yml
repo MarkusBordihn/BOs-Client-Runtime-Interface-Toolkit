@@ -21,11 +21,19 @@ jobs:
       - name: Run game tests
         run: ./gradlew -p core --console=plain :Fabric:runGameTest
 
+      - name: Publish core for the add-on
+        run: ./gradlew -p core --console=plain publishToMavenLocal
+
+      - name: Run add-on game tests
+        run: ./gradlew -p addon --console=plain :Fabric:runGameTest
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: fabric-game-test-run-artifacts
-          path: core/.client_test/
+          path: |
+            core/.client_test/
+            addon/.client_test/
           if-no-files-found: warn
 
   forge:
@@ -47,11 +55,19 @@ jobs:
       - name: Run game tests
         run: ./gradlew -p core --console=plain :Forge:runGameTestServer
 
+      - name: Publish core for the add-on
+        run: ./gradlew -p core --console=plain publishToMavenLocal
+
+      - name: Run add-on game tests
+        run: ./gradlew -p addon --console=plain :Forge:runGameTestServer
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: forge-game-test-run-artifacts
-          path: core/.client_test/
+          path: |
+            core/.client_test/
+            addon/.client_test/
           if-no-files-found: warn
 
   neoforge:
@@ -73,9 +89,17 @@ jobs:
       - name: Run game tests
         run: ./gradlew -p core --console=plain :NeoForge:runGameTestServer
 
+      - name: Publish core for the add-on
+        run: ./gradlew -p core --console=plain publishToMavenLocal
+
+      - name: Run add-on game tests
+        run: ./gradlew -p addon --console=plain :NeoForge:runGameTestServer
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: neoforge-game-test-run-artifacts
-          path: core/.client_test/
+          path: |
+            core/.client_test/
+            addon/.client_test/
           if-no-files-found: warn

@@ -31,6 +31,7 @@ public final class Api {
           "browser.revoke",
           "camera.look",
           "capture.compare",
+          "capture.item",
           "capture.screenshot",
           "client.quit",
           "command.run",
@@ -61,6 +62,12 @@ public final class Api {
           "recording.start",
           "recording.stop",
           "render.profile",
+          "render.settings.get",
+          "render.settings.reset",
+          "render.settings.set",
+          "resources.packs.get",
+          "resources.packs.select",
+          "resources.reload",
           "run.begin",
           "run.checkpoint",
           "run.end",
@@ -72,6 +79,7 @@ public final class Api {
           "state.gui.get",
           "state.hotbar.get",
           "state.inventory.get",
+          "state.itemModel.get",
           "state.player.get",
           "state.profile.get",
           "state.screen.get",
@@ -98,6 +106,7 @@ public final class Api {
   private final InputApi input;
   private final RecordingApi recording;
   private final RenderApi render;
+  private final ResourcesApi resources;
   private final RunApi run;
   private final SessionApi session;
   private final StateApi state;
@@ -121,6 +130,7 @@ public final class Api {
     this.input = new InputApi(gameClient);
     this.recording = new RecordingApi(gameClient);
     this.render = new RenderApi(gameClient);
+    this.resources = new ResourcesApi(gameClient);
     this.run = new RunApi(gameClient);
     this.session = new SessionApi(gameClient);
     this.state = new StateApi(gameClient);
@@ -187,6 +197,10 @@ public final class Api {
 
   public RenderApi render() {
     return this.render;
+  }
+
+  public ResourcesApi resources() {
+    return this.resources;
   }
 
   public RunApi run() {

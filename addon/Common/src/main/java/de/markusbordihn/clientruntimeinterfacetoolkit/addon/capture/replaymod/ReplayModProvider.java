@@ -27,7 +27,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescr
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.logging.log4j.LogManager;
@@ -49,9 +48,8 @@ public final class ReplayModProvider implements RecordingProvider {
 
   private volatile RunDescriptor descriptor;
 
-  public ReplayModProvider(
-      Optional<? extends ReplayModRecorder> recorder, ClientTaskExecutor clientTaskExecutor) {
-    this.recorder = recorder.orElse(null);
+  public ReplayModProvider(ReplayModRecorder recorder, ClientTaskExecutor clientTaskExecutor) {
+    this.recorder = recorder;
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
   }
 
@@ -87,6 +85,7 @@ public final class ReplayModProvider implements RecordingProvider {
     if (status.state() == RecordingState.UNAVAILABLE) {
       return CompletableFuture.completedFuture(status);
     }
+
     this.markerCounter.set(0);
     this.descriptor = runDescriptor;
     this.submitMarker(runDescriptor.runId());
@@ -99,6 +98,7 @@ public final class ReplayModProvider implements RecordingProvider {
     if (this.descriptor == null) {
       return CompletableFuture.completedFuture(this.status());
     }
+
     this.markerCounter.incrementAndGet();
     this.submitMarker(label == null ? PROVIDER_ID : label);
 

@@ -4,7 +4,12 @@
   "package": "de.markusbordihn.clientruntimeinterfacetoolkit.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
-  "client": ["FogRendererMixin", "GameRendererMixin", "GuiMixin"],
+  "client": [
+    "ChatComponentMixin",
+    "FogRendererMixin",
+    "GameRendererMixin",
+    "GuiMixin"
+  ],
   "server": [],
   "injectors": {
     "defaultRequire": 1

@@ -34,9 +34,4 @@ public record MouseMoveAction(MoveMode mode, double x, double y) implements Clie
   public String command() {
     return COMMAND;
   }
-
-  @Override
-  public boolean batchable() {
-    return true;
-  }
 }

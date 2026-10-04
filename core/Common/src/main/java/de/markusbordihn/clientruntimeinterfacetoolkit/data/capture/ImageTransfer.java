@@ -20,28 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.capture;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum ImageTransfer implements WireNamed {
   BINARY,
   BASE64,
   FILE,
-  RETAIN;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  public static ImageTransfer fromWireName(String wireName) {
-    for (ImageTransfer transfer : values()) {
-      if (transfer.wireName.equals(wireName)) {
-        return transfer;
-      }
-    }
-
-    return null;
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  RETAIN
 }

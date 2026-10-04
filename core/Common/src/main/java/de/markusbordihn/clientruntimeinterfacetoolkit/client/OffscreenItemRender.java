@@ -1,0 +1,137 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.client;
+
+import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ItemFrameSource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+
+public final class OffscreenItemRender implements ItemFrameSource {
+
+  private static final float NEAR_PLANE = -1000.0F;
+  private static final float FAR_PLANE = 1000.0F;
+
+  private static void submitItem(Minecraft minecraft, ItemStackRenderState renderState, int size) {
+    PoseStack poseStack = new PoseStack();
+    poseStack.translate(size / 2.0F, size / 2.0F, 0.0F);
+    poseStack.scale(size, -size, size);
+    Lighting.Entry lighting =
+        renderState.usesBlockLight() ? Lighting.Entry.ITEMS_3D : Lighting.Entry.ITEMS_FLAT;
+    minecraft.gameRenderer.getLighting().setupFor(lighting);
+    renderState.submit(
+        poseStack,
+        minecraft.gameRenderer.getSubmitNodeStorage(),
+        LightTexture.FULL_BRIGHT,
+        OverlayTexture.NO_OVERLAY,
+        0);
+    minecraft.gameRenderer.getFeatureRenderDispatcher().renderAllFeatures();
+    minecraft.renderBuffers().bufferSource().endBatch();
+  }
+
+  @Override
+  public boolean isRegisteredItem(String item) {
+    Identifier itemId = Identifier.tryParse(item);
+    return itemId != null && BuiltInRegistries.ITEM.containsKey(itemId);
+  }
+
+  @Override
+  public CapturedFrame renderItem(String item, int size) {
+    Minecraft minecraft = Minecraft.getInstance();
+    ItemStackRenderState renderState = new ItemStackRenderState();
+    minecraft
+        .getItemModelResolver()
+        .updateForTopItem(
+            renderState,
+            new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(item))),
+            ItemDisplayContext.GUI,
+            minecraft.level,
+            null,
+            0);
+    GpuDevice device = RenderSystem.getDevice();
+    GpuTexture colorTexture =
+        device.createTexture(
+            () -> "Item capture texture",
+            GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_SRC,
+            TextureFormat.RGBA8,
+            size,
+            size,
+            1,
+            1);
+    GpuTexture depthTexture =
+        device.createTexture(
+            () -> "Item capture depth texture",
+            GpuTexture.USAGE_RENDER_ATTACHMENT,
+            TextureFormat.DEPTH32,
+            size,
+            size,
+            1,
+            1);
+    try (GpuTextureView colorView = device.createTextureView(colorTexture);
+        GpuTextureView depthView = device.createTextureView(depthTexture);
+        CachedOrthoProjectionMatrixBuffer projection =
+            new CachedOrthoProjectionMatrixBuffer("Item capture", NEAR_PLANE, FAR_PLANE, true)) {
+      device.createCommandEncoder().clearColorAndDepthTextures(colorTexture, 0, depthTexture, 1.0);
+      RenderSystem.backupProjectionMatrix();
+      RenderSystem.outputColorTextureOverride = colorView;
+      RenderSystem.outputDepthTextureOverride = depthView;
+      try {
+        RenderSystem.setProjectionMatrix(
+            projection.getBuffer(size, size), ProjectionType.ORTHOGRAPHIC);
+        submitItem(minecraft, renderState, size);
+      } finally {
+        RenderSystem.outputColorTextureOverride = null;
+        RenderSystem.outputDepthTextureOverride = null;
+        RenderSystem.restoreProjectionMatrix();
+      }
+
+      NativeImage image = RenderFrameCapture.readTexture(colorTexture, true);
+      try {
+        return new CapturedFrame(
+            size,
+            size,
+            image.makePixelArray(),
+            ScreenStateCapture.captureWindow(minecraft),
+            ScreenStateCapture.captureScreen(minecraft));
+      } finally {
+        image.close();
+      }
+    } finally {
+      colorTexture.close();
+      depthTexture.close();
+    }
+  }
+}

@@ -106,10 +106,12 @@ public final class CoopClientSession {
       this.accept(grant);
       return;
     }
+
     if (message instanceof CoopRevocation revocation) {
       this.revoke(revocation);
       return;
     }
+
     if (message instanceof CoopResponseEnvelope envelope) {
       this.answer(envelope);
       return;
@@ -161,6 +163,7 @@ public final class CoopClientSession {
       this.clear("The server withdrew its grant.");
       return;
     }
+
     if (grant.protocol() != CoopProtocol.VERSION) {
       log.info(
           "Cooperation: the server speaks protocol {} and this client speaks {}.",

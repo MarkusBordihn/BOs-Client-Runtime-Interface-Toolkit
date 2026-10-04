@@ -50,6 +50,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiTargetFie
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.GuiWidgetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.HotbarField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.InventoryField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemModelField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemModelResourceField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemStackField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.LimitsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.MovementField;
@@ -61,6 +63,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Presentation
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettingRefusalField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettingsField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ResourcePackField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RotationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.SkinTextureField;
@@ -98,6 +103,8 @@ public final class ContractShapes {
           BlockStateField.SHAPE,
           EntityField.SHAPE,
           EntityBoundsField.SHAPE,
+          ItemModelField.SHAPE,
+          ItemModelResourceField.SHAPE,
           WorldField.SHAPE,
           ScreenField.SHAPE,
           WindowField.SHAPE,
@@ -136,6 +143,9 @@ public final class ContractShapes {
           AssertionFailureField.SHAPE,
           RecordingStatusField.SHAPE,
           RenderProfileField.SHAPE,
+          RenderSettingsField.SHAPE,
+          RenderSettingRefusalField.SHAPE,
+          ResourcePackField.SHAPE,
           DiagnosticsSnapshotField.SHAPE,
           DiagnosticsRequestsField.SHAPE,
           DiagnosticsExecutorField.SHAPE,

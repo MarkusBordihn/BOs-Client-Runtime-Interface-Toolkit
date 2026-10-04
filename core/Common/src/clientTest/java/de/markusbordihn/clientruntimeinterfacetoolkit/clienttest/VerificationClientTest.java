@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingSt
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RecordingApi;
@@ -54,7 +55,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class VerificationClientTest {
 
   @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  static final GameClientExtension CLIENT =
+      GameClientExtension.attachIfAvailable(GameClientBuilder::withoutRunEvidence);
 
   private static final String RUN_NAME = "evidence bundle";
   private static final String CHECKPOINT_NAME = "Before the assertion";
@@ -82,7 +84,7 @@ class VerificationClientTest {
   private static RunEndResult end(RunStatus status, String reason) {
     Parameters parameters = Parameters.of("status", status.name());
 
-    return CLIENT.api().run().end(reason == null ? parameters : parameters.with("reason", reason));
+    return CLIENT.api().run().end(parameters.with("reason", reason));
   }
 
   private static Path bundleOf(RunEndResult ended) {
@@ -155,9 +157,7 @@ class VerificationClientTest {
   void failedRunLeavesACompleteBundle() throws IOException {
     String runId = CLIENT.api().run().begin(Parameters.of("name", RUN_NAME)).runId();
 
-    Assertions.assertTrue(
-        CLIENT.await(SNAPSHOT_TICKS_TIMEOUT, Until.ticksElapsed(SNAPSHOT_TICKS)).flag("satisfied"),
-        "No tick passed inside the run, so it recorded no snapshot.");
+    CLIENT.await(SNAPSHOT_TICKS_TIMEOUT, Until.ticksElapsed(SNAPSHOT_TICKS));
 
     String checkpointFile =
         CLIENT

@@ -21,7 +21,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -53,25 +52,10 @@ public final class RunEndCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    RunStatus status = this.status(params);
+    RunStatus status = Parameters.optionalEnum(params, PARAM_STATUS, RunStatus.PASS);
     String reason = Parameters.optionalText(params, PARAM_REASON, MAXIMUM_REASON_LENGTH);
     boolean keepEvidence = Parameters.optionalFlag(params, PARAM_KEEP_EVIDENCE, false);
 
     return this.runService.end(context, status, reason, keepEvidence);
-  }
-
-  private RunStatus status(JsonObject params) {
-    String requested = Parameters.optionalText(params, PARAM_STATUS, MAXIMUM_REASON_LENGTH);
-    if (requested == null) {
-      return RunStatus.PASS;
-    }
-
-    RunStatus status = RunStatus.fromWireName(requested);
-    if (status == null) {
-      throw new InvalidParameterException(
-          "Parameter " + PARAM_STATUS + " must be one of " + RunStatus.wireNames() + ".");
-    }
-
-    return status;
   }
 }

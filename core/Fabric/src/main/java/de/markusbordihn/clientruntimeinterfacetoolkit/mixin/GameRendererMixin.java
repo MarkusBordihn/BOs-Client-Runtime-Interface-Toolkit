@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.mixin;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
+import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -40,5 +41,13 @@ public class GameRendererMixin {
   private void clientruntimeinterfacetoolkit$onFrameEnd(
       DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo callbackInfo) {
     ClientEvents.handleRenderFrameEndEvent();
+  }
+
+  @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderItemInHand(
+      float partialTick, boolean sleeping, Matrix4f projectionMatrix, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipHandRender()) {
+      callbackInfo.cancel();
+    }
   }
 }

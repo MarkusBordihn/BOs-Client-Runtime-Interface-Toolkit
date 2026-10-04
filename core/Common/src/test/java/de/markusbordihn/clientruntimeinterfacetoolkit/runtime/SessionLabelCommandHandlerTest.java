@@ -69,9 +69,7 @@ class SessionLabelCommandHandlerTest {
   @DisplayName("Bidirectional controls, zero-width and line separators never reach the banner")
   void bidirectionalAndInvisibleCharactersAreRemoved() {
     Assertions.assertEquals(
-        "Suite Test",
-        SessionLabelService.sanitize(
-            "\u2028Suite\u202e\u200b Test\ufeff\u2029"));
+        "Suite Test", SessionLabelService.sanitize("\u2028Suite\u202e\u200b Test\ufeff\u2029"));
   }
 
   @Test

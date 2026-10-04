@@ -31,7 +31,6 @@ public enum ActionParam implements WireNamed {
   MODE,
   X,
   Y,
-  Z,
   DELTA_X("dx"),
   DELTA_Y("dy"),
   BUTTON,

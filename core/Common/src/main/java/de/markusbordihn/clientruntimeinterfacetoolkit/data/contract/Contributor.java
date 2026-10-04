@@ -19,10 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import java.util.Objects;
 
-public record Contributor(String wireName) implements WireNamed {
+public record Contributor(String wireName) {
 
   public static final Contributor CORE = new Contributor("core");
 

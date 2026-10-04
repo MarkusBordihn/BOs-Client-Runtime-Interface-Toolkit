@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
@@ -73,10 +75,6 @@ class EntitiesStateCommandHandlerTest {
         "standing",
         false,
         distance);
-  }
-
-  private static ApiErrorCode errorCodeOf(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
   }
 
   private static List<String> uuidsOf(JsonObject result) {

@@ -35,6 +35,32 @@ public class GuiMixin {
   @Inject(method = "render", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRender(
       GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipGuiRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderCrosshair(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipCrosshairRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "renderHotbarAndDecorations", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderHotbarAndDecorations(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderEffects", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderEffects(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  private void clientruntimeinterfacetoolkit$skipHud(CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipHudRender()) {
       callbackInfo.cancel();
     }

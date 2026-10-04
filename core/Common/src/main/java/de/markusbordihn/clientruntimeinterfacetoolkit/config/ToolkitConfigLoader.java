@@ -39,34 +39,7 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
 
   public static final ToolkitConfigLoader INSTANCE = new ToolkitConfigLoader();
 
-  private static final int MINIMUM_PORT = 0;
-  private static final int MAXIMUM_PORT = 65535;
   private static final int MAXIMUM_WINDOW_EDGE = 16384;
-  private static final int MAXIMUM_GUI_SCALE = 8;
-  private static final int MINIMUM_RATE_LIMIT = 1;
-  private static final int MINIMUM_WINDOW_PIXELS = 1280 * 720;
-  private static final int MINIMUM_ACTION_QUEUE_CAPACITY = 1;
-  private static final int MAXIMUM_ACTION_QUEUE_CAPACITY = 256;
-  private static final int MINIMUM_ACTION_DEADLINE_MILLIS = 50;
-  private static final int MAXIMUM_ACTION_DEADLINE_MILLIS = 10000;
-  private static final int MINIMUM_GUI_MAX_WIDGETS = 16;
-  private static final int MAXIMUM_GUI_MAX_WIDGETS = 4096;
-  private static final int MINIMUM_GUI_MAX_DEPTH = 1;
-  private static final int MAXIMUM_GUI_MAX_DEPTH = 32;
-  private static final int MINIMUM_EVENT_QUEUE_CAPACITY = 16;
-  private static final int MAXIMUM_EVENT_QUEUE_CAPACITY = 4096;
-  private static final int MINIMUM_EVIDENCE_KEEP_RUNS = 1;
-  private static final int MAXIMUM_EVIDENCE_KEEP_RUNS = 500;
-  private static final int MINIMUM_EVIDENCE_SNAPSHOT_RING_SIZE = 10;
-  private static final int MAXIMUM_EVIDENCE_SNAPSHOT_RING_SIZE = 5000;
-  private static final int MINIMUM_WAIT_MAX_TIMEOUT_MILLIS = 100;
-  private static final int MAXIMUM_WAIT_MAX_TIMEOUT_MILLIS = 600000;
-  private static final int MINIMUM_COMPANION_FEED_RATE = 1;
-  private static final int MAXIMUM_COMPANION_FEED_RATE = 20;
-  private static final int MINIMUM_FRAME_RATE_LIMIT = 10;
-  private static final int MAXIMUM_FRAME_RATE_LIMIT = 260;
-  private static final int MINIMUM_RENDER_DISTANCE_LIMIT = 2;
-  private static final int MAXIMUM_RENDER_DISTANCE_LIMIT = 32;
 
   private static final String HEADER =
       """
@@ -331,27 +304,36 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   }
 
   private static <E extends Enum<E> & WireNamed> void normalizeEnum(
-      Properties properties, ConfigKey key, Class<E> type, E fallback) {
+      Properties properties, ConfigKey key, Class<E> type) {
     String value = properties.getProperty(key.wireName());
-    E normalized = fallback;
+    E normalized = WireNamed.fromWireName(type, key.defaultValue());
     if (value != null) {
-      normalized = WireNamed.fromWireName(type, value);
-      if (normalized == null) {
+      E configured = WireNamed.fromWireName(type, value);
+      if (configured == null) {
         log.warn("Ignoring malformed value for {}: {}", key, value.trim());
-        normalized = fallback;
+      } else {
+        normalized = configured;
       }
     }
 
     properties.setProperty(key.wireName(), normalized.wireName());
   }
 
+  private static void normalizeBoolean(Properties properties, ConfigKey key) {
+    normalizeBoolean(properties, key, Boolean.parseBoolean(key.defaultValue()));
+  }
+
+  private static void normalizeInt(Properties properties, ConfigKey key, int minimum, int maximum) {
+    normalizeInt(properties, key, Integer.parseInt(key.defaultValue()), minimum, maximum);
+  }
+
   private static void normalizeOptionalLimit(
-      Properties properties, ConfigKey key, int fallback, int minimum, int maximum) {
-    normalizeInt(properties, key, fallback, ToolkitConfig.LIMIT_UNCHANGED, maximum);
+      Properties properties, ConfigKey key, int minimum, int maximum) {
+    normalizeInt(properties, key, ToolkitConfig.LIMIT_UNCHANGED, maximum);
     int limit = Integer.parseInt(properties.getProperty(key.wireName()));
     if (limit != ToolkitConfig.LIMIT_UNCHANGED && limit < minimum) {
       log.warn("Ignoring out of range value for {}: {}", key, limit);
-      properties.setProperty(key.wireName(), Integer.toString(fallback));
+      properties.setProperty(key.wireName(), key.defaultValue());
     }
   }
 
@@ -397,159 +379,65 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
   @Override
   protected ToolkitConfig fromProperties(Properties properties) {
     ToolkitConfig defaults = ToolkitConfig.DEFAULT;
-    normalizeEnum(
-        properties, ConfigKey.RUNTIME_PROFILE, RuntimeProfile.class, defaults.runtimeProfile());
-    normalizeBoolean(properties, ConfigKey.ENABLED, defaults.enabled());
+    normalizeEnum(properties, ConfigKey.RUNTIME_PROFILE, RuntimeProfile.class);
+    normalizeBoolean(properties, ConfigKey.ENABLED);
     normalizeString(properties, ConfigKey.BIND_ADDRESS, defaults.bindAddress());
-    normalizeInt(properties, ConfigKey.PORT, defaults.port(), MINIMUM_PORT, MAXIMUM_PORT);
-    normalizeBoolean(properties, ConfigKey.REMOTE_CONNECTIONS, defaults.remoteConnections());
-    normalizeBoolean(properties, ConfigKey.AUTHENTICATION, defaults.authentication());
-    normalizeInt(
-        properties,
-        ConfigKey.RATE_LIMIT_PER_SECOND,
-        defaults.rateLimitPerSecond(),
-        MINIMUM_RATE_LIMIT,
-        Integer.MAX_VALUE);
-    normalizeInt(
-        properties,
-        ConfigKey.RATE_LIMIT_BURST,
-        defaults.rateLimitBurst(),
-        MINIMUM_RATE_LIMIT,
-        Integer.MAX_VALUE);
+    normalizeInt(properties, ConfigKey.PORT, 0, 65535);
+    normalizeBoolean(properties, ConfigKey.REMOTE_CONNECTIONS);
+    normalizeBoolean(properties, ConfigKey.AUTHENTICATION);
+    normalizeInt(properties, ConfigKey.RATE_LIMIT_PER_SECOND, 1, Integer.MAX_VALUE);
+    normalizeInt(properties, ConfigKey.RATE_LIMIT_BURST, 1, Integer.MAX_VALUE);
     normalizeStringList(properties, ConfigKey.ALLOWED_ORIGINS, defaults.allowedOrigins());
-    normalizeBoolean(
-        properties, ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS, defaults.disablePauseOnLostFocus());
+    normalizeBoolean(properties, ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS);
     normalizeInt(
         properties,
         ConfigKey.SCREENSHOT_RATE_LIMIT_PER_SECOND,
-        defaults.screenshotRateLimitPerSecond(),
-        MINIMUM_RATE_LIMIT,
+        1,
         ToolkitConfig.MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND);
-    normalizeInt(
-        properties,
-        ConfigKey.SCREENSHOT_MAX_WINDOW_PIXELS,
-        defaults.screenshotMaxWindowPixels(),
-        MINIMUM_WINDOW_PIXELS,
-        Integer.MAX_VALUE);
+    normalizeInt(properties, ConfigKey.SCREENSHOT_MAX_WINDOW_PIXELS, 1280 * 720, Integer.MAX_VALUE);
     normalizeInt(
         properties,
         ConfigKey.MAX_BINARY_FRAME_BYTES,
-        defaults.maxBinaryFrameBytes(),
         ToolkitConfig.MAX_TEXT_FRAME_BYTES,
         ToolkitConfig.MAX_BINARY_FRAME_BYTES_CEILING);
-    normalizeEnum(
-        properties, ConfigKey.CONTROL_ACCESS, ControlAccess.class, defaults.controlAccess());
-    normalizeBoolean(
-        properties, ConfigKey.ALLOW_MULTIPLAYER_CONTROL, defaults.allowMultiplayerControl());
-    normalizeEnum(
-        properties,
-        ConfigKey.SERVER_COOPERATION,
-        ServerCooperation.class,
-        defaults.serverCooperation());
-    normalizeEnum(
-        properties, ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.class, defaults.mouseGrabPolicy());
-    normalizeEnum(
-        properties, ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.class, defaults.controlOverlay());
+    normalizeEnum(properties, ConfigKey.CONTROL_ACCESS, ControlAccess.class);
+    normalizeBoolean(properties, ConfigKey.ALLOW_MULTIPLAYER_CONTROL);
+    normalizeEnum(properties, ConfigKey.SERVER_COOPERATION, ServerCooperation.class);
+    normalizeEnum(properties, ConfigKey.MOUSE_GRAB_POLICY, MouseGrabPolicy.class);
+    normalizeEnum(properties, ConfigKey.CONTROL_OVERLAY, ControlOverlayMode.class);
     normalizeInt(
-        properties,
-        ConfigKey.MASTER_VOLUME_LIMIT_PERCENT,
-        defaults.masterVolumeLimitPercent(),
-        0,
-        ToolkitConfig.MAXIMUM_VOLUME_PERCENT);
-    normalizeBoolean(properties, ConfigKey.MUTE_MUSIC, defaults.muteMusic());
-    normalizeBoolean(
-        properties, ConfigKey.SKIP_FIRST_LAUNCH_HINTS, defaults.skipFirstLaunchHints());
-    normalizeOptionalLimit(
-        properties,
-        ConfigKey.FRAME_RATE_LIMIT,
-        defaults.frameRateLimit(),
-        MINIMUM_FRAME_RATE_LIMIT,
-        MAXIMUM_FRAME_RATE_LIMIT);
-    normalizeOptionalLimit(
-        properties,
-        ConfigKey.RENDER_DISTANCE_LIMIT,
-        defaults.renderDistanceLimit(),
-        MINIMUM_RENDER_DISTANCE_LIMIT,
-        MAXIMUM_RENDER_DISTANCE_LIMIT);
-    normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS, defaults.reducedGraphics());
+        properties, ConfigKey.MASTER_VOLUME_LIMIT_PERCENT, 0, ToolkitConfig.MAXIMUM_VOLUME_PERCENT);
+    normalizeBoolean(properties, ConfigKey.MUTE_MUSIC);
+    normalizeBoolean(properties, ConfigKey.SKIP_FIRST_LAUNCH_HINTS);
+    normalizeOptionalLimit(properties, ConfigKey.FRAME_RATE_LIMIT, 10, 260);
+    normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE_LIMIT, 2, 32);
+    normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS);
     normalizeInt(
         properties,
         ConfigKey.WINDOW_WIDTH,
-        defaults.windowWidth(),
         ToolkitConfig.WINDOW_SIZE_UNCHANGED,
         MAXIMUM_WINDOW_EDGE);
     normalizeInt(
         properties,
         ConfigKey.WINDOW_HEIGHT,
-        defaults.windowHeight(),
         ToolkitConfig.WINDOW_SIZE_UNCHANGED,
         MAXIMUM_WINDOW_EDGE);
-    normalizeInt(
-        properties,
-        ConfigKey.GUI_SCALE,
-        defaults.guiScale(),
-        ToolkitConfig.GUI_SCALE_UNCHANGED,
-        MAXIMUM_GUI_SCALE);
-    normalizeBoolean(properties, ConfigKey.RESET_PROFILE_ON_START, defaults.resetProfileOnStart());
-    normalizeInt(
-        properties,
-        ConfigKey.ACTION_QUEUE_CAPACITY,
-        defaults.actionQueueCapacity(),
-        MINIMUM_ACTION_QUEUE_CAPACITY,
-        MAXIMUM_ACTION_QUEUE_CAPACITY);
-    normalizeInt(
-        properties,
-        ConfigKey.ACTION_DEADLINE_MILLIS,
-        defaults.actionDeadlineMillis(),
-        MINIMUM_ACTION_DEADLINE_MILLIS,
-        MAXIMUM_ACTION_DEADLINE_MILLIS);
-    normalizeInt(
-        properties,
-        ConfigKey.GUI_MAX_WIDGETS,
-        defaults.guiMaxWidgets(),
-        MINIMUM_GUI_MAX_WIDGETS,
-        MAXIMUM_GUI_MAX_WIDGETS);
-    normalizeInt(
-        properties,
-        ConfigKey.GUI_MAX_DEPTH,
-        defaults.guiMaxDepth(),
-        MINIMUM_GUI_MAX_DEPTH,
-        MAXIMUM_GUI_MAX_DEPTH);
-    normalizeInt(
-        properties,
-        ConfigKey.EVENT_QUEUE_CAPACITY,
-        defaults.eventQueueCapacity(),
-        MINIMUM_EVENT_QUEUE_CAPACITY,
-        MAXIMUM_EVENT_QUEUE_CAPACITY);
-    normalizeInt(
-        properties,
-        ConfigKey.WAIT_MAX_TIMEOUT_MILLIS,
-        defaults.waitMaxTimeoutMillis(),
-        MINIMUM_WAIT_MAX_TIMEOUT_MILLIS,
-        MAXIMUM_WAIT_MAX_TIMEOUT_MILLIS);
-    normalizeBoolean(properties, ConfigKey.COMMAND_RUN_ENABLED, defaults.commandRunEnabled());
+    normalizeInt(properties, ConfigKey.GUI_SCALE, ToolkitConfig.GUI_SCALE_UNCHANGED, 8);
+    normalizeBoolean(properties, ConfigKey.RESET_PROFILE_ON_START);
+    normalizeInt(properties, ConfigKey.ACTION_QUEUE_CAPACITY, 1, 256);
+    normalizeInt(properties, ConfigKey.ACTION_DEADLINE_MILLIS, 50, 10000);
+    normalizeInt(properties, ConfigKey.GUI_MAX_WIDGETS, 16, 4096);
+    normalizeInt(properties, ConfigKey.GUI_MAX_DEPTH, 1, 32);
+    normalizeInt(properties, ConfigKey.EVENT_QUEUE_CAPACITY, 16, 4096);
+    normalizeInt(properties, ConfigKey.WAIT_MAX_TIMEOUT_MILLIS, 100, 600000);
+    normalizeBoolean(properties, ConfigKey.COMMAND_RUN_ENABLED);
     normalizeStringList(properties, ConfigKey.COMMAND_ALLOWLIST, defaults.commandAllowlist());
     normalizeStringList(properties, ConfigKey.COMMAND_BLOCKLIST, defaults.commandBlocklist());
-    normalizeBoolean(properties, ConfigKey.DIAGNOSTICS_ENABLED, defaults.diagnosticsEnabled());
-    normalizeBoolean(properties, ConfigKey.EVIDENCE_ENABLED, defaults.evidenceEnabled());
-    normalizeInt(
-        properties,
-        ConfigKey.EVIDENCE_KEEP_RUNS,
-        defaults.evidenceKeepRuns(),
-        MINIMUM_EVIDENCE_KEEP_RUNS,
-        MAXIMUM_EVIDENCE_KEEP_RUNS);
-    normalizeInt(
-        properties,
-        ConfigKey.EVIDENCE_SNAPSHOT_RING_SIZE,
-        defaults.evidenceSnapshotRingSize(),
-        MINIMUM_EVIDENCE_SNAPSHOT_RING_SIZE,
-        MAXIMUM_EVIDENCE_SNAPSHOT_RING_SIZE);
-    normalizeInt(
-        properties,
-        ConfigKey.COMPANION_FEED_MAX_RATE_PER_SECOND,
-        defaults.companionFeedMaxRatePerSecond(),
-        MINIMUM_COMPANION_FEED_RATE,
-        MAXIMUM_COMPANION_FEED_RATE);
+    normalizeBoolean(properties, ConfigKey.DIAGNOSTICS_ENABLED);
+    normalizeBoolean(properties, ConfigKey.EVIDENCE_ENABLED);
+    normalizeInt(properties, ConfigKey.EVIDENCE_KEEP_RUNS, 1, 500);
+    normalizeInt(properties, ConfigKey.EVIDENCE_SNAPSHOT_RING_SIZE, 10, 5000);
+    normalizeInt(properties, ConfigKey.COMPANION_FEED_MAX_RATE_PER_SECOND, 1, 20);
     return new ToolkitConfig(properties);
   }
 

@@ -20,17 +20,9 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.render;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum CameraPerspective implements WireNamed {
   FIRST,
   BACK,
-  FRONT;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  FRONT
 }

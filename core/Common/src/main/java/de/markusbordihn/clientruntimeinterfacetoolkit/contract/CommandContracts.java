@@ -39,11 +39,10 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ItemCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
@@ -63,6 +62,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ItemCaptureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
@@ -78,8 +78,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CloudMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.ParticleLevel;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
@@ -89,7 +93,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
-import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
@@ -98,26 +101,23 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsResetCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackSelectCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourceResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.SessionLabelCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.SessionLabelService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntitiesStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemModelStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpointCommandHandler;
@@ -130,7 +130,7 @@ public final class CommandContracts {
 
   public static final CommandContract STATUS =
       CommandContract.of(
-              StatusCommandHandler.COMMAND,
+              "status.get",
               "Reports api version, loader, runtime profile and the capabilities active right now.")
           .withResult(
               of("apiVersion", STRING),
@@ -174,7 +174,7 @@ public final class CommandContracts {
 
   public static final CommandContract DIAGNOSTICS =
       CommandContract.of(
-              DiagnosticsCommandHandler.COMMAND,
+              "diagnostics.get",
               "Reports uptime, queue depths, latency percentiles and drop counters.")
           .withResult(
               of("uptimeMillis", INTEGER),
@@ -241,13 +241,11 @@ public final class CommandContracts {
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
 
   public static final CommandContract STATE_PLAYER =
-      CommandContract.of(
-              PlayerStateCommandHandler.COMMAND, "Reads position, rotation, vitals and movement.")
+      CommandContract.of("state.player.get", "Reads position, rotation, vitals and movement.")
           .withResult(stateResult(object("player", ShapeName.PLAYER).orNull()));
 
   public static final CommandContract STATE_HOTBAR =
-      CommandContract.of(
-              HotbarStateCommandHandler.COMMAND, "Reads the nine hotbar slots and the selection.")
+      CommandContract.of("state.hotbar.get", "Reads the nine hotbar slots and the selection.")
           .withResult(stateResult(object("hotbar", ShapeName.HOTBAR).orNull()));
 
   public static final CommandContract STATE_INVENTORY =
@@ -258,14 +256,12 @@ public final class CommandContracts {
           .withErrors(TIMEOUT);
 
   public static final CommandContract STATE_TARGET =
-      CommandContract.of(
-              TargetStateCommandHandler.COMMAND, "Reads the block or entity under the crosshair.")
+      CommandContract.of("state.target.get", "Reads the block or entity under the crosshair.")
           .withResult(stateResult(object("target", ShapeName.TARGET).orNull()));
 
   public static final CommandContract STATE_WORLD =
       CommandContract.of(
-              WorldStateCommandHandler.COMMAND,
-              "Reads dimension, time, weather, difficulty and spawn point.")
+              "state.world.get", "Reads dimension, time, weather, difficulty and spawn point.")
           .withResult(stateResult(object("world", ShapeName.WORLD).orNull()));
 
   public static final CommandContract STATE_BLOCK =
@@ -316,9 +312,27 @@ public final class CommandContracts {
                   of(ResponseField.TRUNCATED, BOOLEAN), arrayOf("entities", ShapeName.ENTITY)))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
+  public static final CommandContract STATE_ITEM_MODEL =
+      CommandContract.of(
+              ItemModelStateCommandHandler.COMMAND,
+              "Reads the textures the GUI model of an item draws and the packs they come from.")
+          .withParams(
+              of(ItemModelStateCommandHandler.PARAM_ITEM, STRING)
+                  .noting("A registered item id, for example minecraft:diamond."))
+          .withResult(stateResult(object("itemModel", ShapeName.ITEM_MODEL)))
+          .withErrors(INVALID_PARAMS, TIMEOUT);
+
+  public static final CommandContract RESOURCES_PACKS_GET =
+      CommandContract.of(
+              ResourcePackService.GET_COMMAND,
+              "Lists the resource packs the client can load and the ones it loads, after looking"
+                  + " for new files in the resourcepacks folder.")
+          .withResult(resourcePackListing())
+          .withErrors(QUEUE_FULL, TIMEOUT);
+
   public static final CommandContract STATE_SCREEN =
       CommandContract.of(
-              ScreenStateCommandHandler.COMMAND,
+              "state.screen.get",
               "Reads the open screen together with window, cursor and presentation.")
           .withResult(
               stateResult(
@@ -330,8 +344,7 @@ public final class CommandContracts {
 
   public static final CommandContract STATE_PROFILE =
       CommandContract.of(
-              ProfileStateCommandHandler.COMMAND,
-              "Reads the local player profile with skin and cape textures.")
+              "state.profile.get", "Reads the local player profile with skin and cape textures.")
           .withResult(
               of(ResponseField.AVAILABLE, BOOLEAN),
               of(ResponseField.SCOPE, STRING),
@@ -436,6 +449,36 @@ public final class CommandContracts {
               object("comparison", ShapeName.CAPTURE_COMPARISON))
           .withErrors(INVALID_PARAMS, TIMEOUT);
 
+  public static final CommandContract CAPTURE_ITEM =
+      CommandContract.of(
+              ItemCaptureCommandHandler.COMMAND,
+              "Renders one item offscreen on a transparent background, as the GUI draws it.")
+          .withParams(
+              of("item", STRING).noting("A registered item id, for example minecraft:diamond."),
+              of("size", INTEGER)
+                  .optional()
+                  .noting(
+                      "Edge length in pixels, "
+                          + ItemCaptureRequest.MINIMUM_SIZE
+                          + " to "
+                          + ItemCaptureRequest.MAXIMUM_SIZE
+                          + ", defaults to "
+                          + ItemCaptureRequest.DEFAULT_SIZE
+                          + "."),
+              of("transfer", STRING)
+                  .optional()
+                  .allowing("binary", "base64", "file")
+                  .noting("Works as in " + ScreenshotCommandHandler.COMMAND + "."))
+          .withResult(
+              of(ResponseField.SEQUENCE, INTEGER),
+              of(ResponseField.GAME_TICK, INTEGER).orNull(),
+              of(ResponseField.CAPTURED_AT, STRING),
+              object("image", ShapeName.CAPTURE_IMAGE)
+                  .noting("Always png in space window at scale 1, so the background stays clear."),
+              object("window", ShapeName.CAPTURE_WINDOW),
+              object("screen", ShapeName.CAPTURE_SCREEN))
+          .withErrors(INVALID_PARAMS, PAYLOAD_TOO_LARGE, TIMEOUT);
+
   public static final CommandContract EVENTS_SUBSCRIBE =
       CommandContract.of(
               EventSubscribeCommandHandler.COMMAND,
@@ -481,7 +524,7 @@ public final class CommandContracts {
 
   public static final CommandContract COMPANION_UNSUBSCRIBE =
       CommandContract.of(
-              CompanionUnsubscribeCommandHandler.COMMAND,
+              "companion.unsubscribe",
               "Stops the companion feed of this session and leaves an event subscription alone.")
           .withResult(of("event", STRING));
 
@@ -567,7 +610,7 @@ public final class CommandContracts {
           .withParams(
               of("status", STRING)
                   .optional()
-                  .allowing(RunStatus.names())
+                  .allowing(RunStatus.class)
                   .noting("Every status except PASS writes an evidence bundle."),
               of("reason", STRING).optional(),
               of("keepEvidence", BOOLEAN)
@@ -575,7 +618,7 @@ public final class CommandContracts {
                   .noting("Writes an evidence bundle for a passing run as well."))
           .withResult(
               of("runId", STRING),
-              of("status", STRING).allowing(RunStatus.names()),
+              of("status", STRING).allowing(RunStatus.class),
               of("durationMillis", INTEGER),
               of("evidencePath", STRING)
                   .optional()
@@ -587,7 +630,7 @@ public final class CommandContracts {
 
   public static final CommandContract RECORDING_PROVIDERS =
       CommandContract.of(
-              RecordingProvidersCommandHandler.COMMAND,
+              "recording.providers",
               "Lists every installed recording provider with the state it reports right now.")
           .withResult(
               arrayOf("providers", ShapeName.RECORDING_STATUS)
@@ -649,8 +692,7 @@ public final class CommandContracts {
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
 
   public static final CommandContract RECORDING_STOP =
-      CommandContract.of(
-              RecordingStopCommandHandler.COMMAND, "Stops the running recording provider.")
+      CommandContract.of("recording.stop", "Stops the running recording provider.")
           .withResult(
               recordingResult(
                   of("outputPath", STRING)
@@ -793,6 +835,89 @@ public final class CommandContracts {
                           + " for byte points somewhere no mob walks through."))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
+  public static final CommandContract RENDER_SETTINGS_SET =
+      CommandContract.of(
+              RenderSettingsService.SET_COMMAND,
+              "Changes only the named presentation settings and keeps every other one as it is."
+                  + " The end of the session that changed them puts every value back.")
+          .withParams(
+              of(RenderSettingKey.GUI, BOOLEAN)
+                  .optional()
+                  .noting("false hides the whole GUI as F1 does, also behind an open screen."),
+              of(RenderSettingKey.HUD, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "false hides hotbar, health, food, armor, air, experience, mount bars, item"
+                          + " name and effects; overlays added by other mods stay visible."),
+              of(RenderSettingKey.CROSSHAIR, BOOLEAN).optional(),
+              of(RenderSettingKey.HAND, BOOLEAN).optional(),
+              of(RenderSettingKey.CHAT, BOOLEAN)
+                  .optional()
+                  .noting("Hides the chat only on screen, the server still sends messages."),
+              of(RenderSettingKey.DAY_TIME, INTEGER)
+                  .optional()
+                  .noting(
+                      "Ticks from "
+                          + RenderProfile.MINIMUM_DAY_TIME
+                          + " to "
+                          + RenderProfile.MAXIMUM_DAY_TIME
+                          + ". Without daylightCycle false the time moves on from there."),
+              of(RenderSettingKey.DAYLIGHT_CYCLE, BOOLEAN).optional(),
+              of(RenderSettingKey.WEATHER, STRING).optional().allowing(WeatherKind.class),
+              of(RenderSettingKey.WEATHER_CYCLE, BOOLEAN).optional(),
+              of(RenderSettingKey.PARTICLES, STRING).optional().allowing(ParticleLevel.class),
+              of(RenderSettingKey.CLOUDS, STRING).optional().allowing(CloudMode.class),
+              of(RenderSettingKey.TOASTS, BOOLEAN).optional(),
+              of(RenderSettingKey.FOG, BOOLEAN).optional(),
+              of(RenderSettingKey.PERSPECTIVE, STRING).optional().allowing(CameraPerspective.class))
+          .withResult(renderSettingsListing())
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract RENDER_SETTINGS_GET =
+      CommandContract.of(
+              RenderSettingsService.GET_COMMAND,
+              "Lists the presentation settings the toolkit currently holds, from render.settings.set"
+                  + " and render.profile alike.")
+          .withResult(renderSettingsListing())
+          .withErrors(QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract RENDER_SETTINGS_RESET =
+      CommandContract.of(
+              RenderSettingsService.RESET_COMMAND,
+              "Puts the named presentation settings back to the values they had before the"
+                  + " toolkit changed them.")
+          .withParams(
+              array(RenderSettingsResetCommandHandler.PARAM_KEYS, STRING)
+                  .optional()
+                  .allowing(RenderSettingKey.class)
+                  .noting("Without it every setting goes back."))
+          .withResult(renderSettingsListing())
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract RESOURCES_PACKS_SELECT =
+      CommandContract.of(
+              ResourcePackService.SELECT_COMMAND,
+              "Loads exactly the named resource packs in the given order and answers once the"
+                  + " resource reload finished. The client puts the packs back when the last"
+                  + " session closes and never saves the selection to options.txt.")
+          .withParams(
+              array(ResourcePackSelectCommandHandler.PARAM_PACKS, STRING)
+                  .noting(
+                      "Pack ids, the lowest first so the last one wins, at most "
+                          + ResourcePackSelectCommandHandler.MAXIMUM_PACKS
+                          + ". Required and fixed packs, the server pack among them, stay loaded"
+                          + " even when the list leaves them out."))
+          .withResult(resourcePackListing())
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract RESOURCES_RELOAD =
+      CommandContract.of(
+              ResourcePackService.RELOAD_COMMAND,
+              "Reloads the resources of the loaded packs, as F3+T does, and answers once the"
+                  + " reload finished.")
+          .withResult(resourcePackListing())
+          .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
+
   public static final CommandContract INPUT_KEY =
       action(KeyInputAction.COMMAND, "Presses, releases or taps a key or a client key binding.")
           .withParams(
@@ -917,7 +1042,7 @@ public final class CommandContracts {
           .withResult(actionResult());
 
   public static final CommandContract GUI_CLICK =
-      action(GuiClickAction.COMMAND, "Clicks a widget or container slot of the open screen.")
+      guiAction(GuiClickAction.COMMAND, "Clicks a widget or container slot of the open screen.")
           .withParams(
               of(ActionParam.TARGET, OBJECT).optional(),
               of(ActionParam.ID, STRING)
@@ -943,15 +1068,10 @@ public final class CommandContracts {
                   .optional()
                   .noting(
                       "Names the screen the click has to lead to, none the closed screen; another"
-                          + " screen answers ASSERTION_FAILED instead of a result."))
-          .withResult(
-              actionResult(
-                  object("target", ShapeName.GUI_TARGET).orNull(),
-                  object("screenAfter", ShapeName.SCREEN).orNull()))
-          .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
+                          + " screen answers ASSERTION_FAILED instead of a result."));
 
   public static final CommandContract GUI_HOVER =
-      action(GuiHoverAction.COMMAND, "Moves the virtual cursor onto a widget or slot.")
+      guiAction(GuiHoverAction.COMMAND, "Moves the virtual cursor onto a widget or slot.")
           .withParams(
               of(ActionParam.TARGET, OBJECT).optional(),
               of(ActionParam.ID, STRING).optional(),
@@ -963,15 +1083,10 @@ public final class CommandContracts {
               of(ActionParam.SLOT, INTEGER).optional(),
               of(ActionParam.X, NUMBER).optional(),
               of(ActionParam.Y, NUMBER).optional(),
-              onScreenParam())
-          .withResult(
-              actionResult(
-                  object("target", ShapeName.GUI_TARGET).orNull(),
-                  object("screenAfter", ShapeName.SCREEN).orNull()))
-          .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
+              onScreenParam());
 
   public static final CommandContract GUI_TYPE =
-      action(GuiTypeAction.COMMAND, "Types text into an edit box of the open screen.")
+      guiAction(GuiTypeAction.COMMAND, "Types text into an edit box of the open screen.")
           .withParams(
               of(ActionParam.TEXT, STRING),
               of(ActionParam.TARGET, OBJECT).optional(),
@@ -985,23 +1100,14 @@ public final class CommandContracts {
               of(ActionParam.Y, NUMBER).optional(),
               of(ActionParam.CLEAR, BOOLEAN).optional(),
               of(ActionParam.SUBMIT, BOOLEAN).optional(),
-              onScreenParam())
-          .withResult(
-              actionResult(
-                  object("target", ShapeName.GUI_TARGET).orNull(),
-                  object("screenAfter", ShapeName.SCREEN).orNull()))
-          .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
+              onScreenParam());
 
   public static final CommandContract GUI_CLOSE =
-      action(GuiCloseAction.COMMAND, "Closes the open screen.")
-          .withResult(
-              actionResult(
-                  object("target", ShapeName.GUI_TARGET).orNull(),
-                  object("screenAfter", ShapeName.SCREEN).orNull()));
+      action(GuiCloseAction.COMMAND, "Closes the open screen.").withResult(guiResult());
 
   public static final CommandContract STATE_SERVER_PLAYER_GET =
       CommandContract.of(
-              CoopPlayerStateCommandHandler.COMMAND,
+              "state.server.player.get",
               "Reads the player state the server itself holds, not the one the client renders.")
           .withAvailability(CommandAvailability.SINGLEPLAYER, CommandAvailability.SERVER_GRANTED)
           .withResult(
@@ -1067,8 +1173,34 @@ public final class CommandContracts {
     };
   }
 
+  private static FieldContract[] resourcePackListing() {
+    return new FieldContract[] {
+      arrayOf(ResourceResponses.PACKS, ShapeName.RESOURCE_PACK)
+          .noting("Every pack the client can load, selected or not."),
+      array(ResourceResponses.SELECTED, STRING)
+          .noting("The ids of the loaded packs, the lowest first, so the last one wins.")
+    };
+  }
+
+  private static FieldContract[] renderSettingsListing() {
+    return new FieldContract[] {
+      object(RenderResponses.SETTINGS, ShapeName.RENDER_SETTINGS)
+          .noting("null means the toolkit leaves that setting as the player has it."),
+      arrayOf(RenderResponses.UNSUPPORTED, ShapeName.RENDER_SETTING_REFUSAL)
+          .noting(
+              "Settings this call could not apply. Time and weather need a single player world,"
+                  + " every other setting still applies.")
+    };
+  }
+
   private static CommandContract action(String command, String summary) {
     return CommandContract.of(command, summary).withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+  }
+
+  private static CommandContract guiAction(String command, String summary) {
+    return action(command, summary)
+        .withResult(guiResult())
+        .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
   }
 
   private static FieldContract onScreenParam() {
@@ -1094,6 +1226,12 @@ public final class CommandContracts {
     List<FieldContract> fields = new ArrayList<>(RecordingStatusField.SHAPE.fields());
     fields.addAll(List.of(extra));
     return fields.toArray(FieldContract[]::new);
+  }
+
+  private static FieldContract[] guiResult() {
+    return actionResult(
+        object("target", ShapeName.GUI_TARGET).orNull(),
+        object("screenAfter", ShapeName.SCREEN).orNull());
   }
 
   private static FieldContract[] actionResult(FieldContract... extra) {

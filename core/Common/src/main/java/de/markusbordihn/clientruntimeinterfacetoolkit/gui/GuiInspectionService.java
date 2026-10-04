@@ -27,23 +27,18 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public final class GuiInspectionService {
 
   public static final String TASK_NAME = GuiStateCommandHandler.COMMAND;
 
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final long WORKER_SHUTDOWN_TIMEOUT_MILLIS = 2000L;
 
   private final ClientTaskExecutor clientTaskExecutor;
@@ -72,20 +67,6 @@ public final class GuiInspectionService {
     return worker;
   }
 
-  private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
-      return ApiError.queueFull("The client tick task queue is full.");
-    }
-
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("The screen was not inspected before the deadline.");
-    }
-
-    log.error("Screen inspection failed.", cause);
-    return ApiError.internal();
-  }
-
   public GuiQuery defaultQuery() {
     return new GuiQuery(
         false, Math.min(GuiQuery.DEFAULT_MAX_DEPTH, this.maxDepth), this.maxWidgets);
@@ -110,7 +91,10 @@ public final class GuiInspectionService {
             .submit(
                 ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.screenInspector.inspect(query))
             .thenApplyAsync(this::describe, this.responseWorker)
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+            .exceptionally(
+                ClientTaskFailures.failedResult(
+                    "The screen was not inspected before the deadline.",
+                    "Screen inspection failed."));
 
     return CommandResult.deferred(result);
   }

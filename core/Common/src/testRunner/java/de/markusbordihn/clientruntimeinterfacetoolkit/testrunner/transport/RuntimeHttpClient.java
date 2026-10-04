@@ -54,27 +54,34 @@ public final class RuntimeHttpClient {
   }
 
   public Path downloadEvidence(String relativePath, Path target) {
-    URI uri = this.session.evidenceUri(relativePath);
+    Path directory = target.toAbsolutePath().getParent();
     try {
-      Files.createDirectories(target.toAbsolutePath().getParent());
-      HttpResponse<Path> response =
-          this.httpClient.send(this.request(uri), HttpResponse.BodyHandlers.ofFile(target));
-      this.verify(uri, response.statusCode());
-
-      return response.body();
+      Files.createDirectories(directory);
     } catch (IOException e) {
-      throw new ConnectionClosedException("Unable to read " + uri + ".", e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new ConnectionClosedException("Interrupted while reading " + uri + ".", e);
+      throw new ConnectionClosedException("Unable to create " + directory + ".", e);
     }
+
+    return this.send(
+        this.session.evidenceUri(relativePath), HttpResponse.BodyHandlers.ofFile(target));
   }
 
   public String text(URI uri) {
+    return this.send(uri, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private <T> T send(URI uri, HttpResponse.BodyHandler<T> bodyHandler) {
+    HttpRequest request =
+        HttpRequest.newBuilder(uri)
+            .header(AUTHORIZATION_HEADER, this.session.authorizationHeader())
+            .timeout(this.timeout)
+            .GET()
+            .build();
     try {
-      HttpResponse<String> response =
-          this.httpClient.send(this.request(uri), HttpResponse.BodyHandlers.ofString());
-      this.verify(uri, response.statusCode());
+      HttpResponse<T> response = this.httpClient.send(request, bodyHandler);
+      if (response.statusCode() != STATUS_OK) {
+        throw new ConnectionClosedException(
+            uri + " answered with status " + response.statusCode() + ".");
+      }
 
       return response.body();
     } catch (IOException e) {
@@ -82,20 +89,6 @@ public final class RuntimeHttpClient {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new ConnectionClosedException("Interrupted while reading " + uri + ".", e);
-    }
-  }
-
-  private HttpRequest request(URI uri) {
-    return HttpRequest.newBuilder(uri)
-        .header(AUTHORIZATION_HEADER, this.session.authorizationHeader())
-        .timeout(this.timeout)
-        .GET()
-        .build();
-  }
-
-  private void verify(URI uri, int statusCode) {
-    if (statusCode != STATUS_OK) {
-      throw new ConnectionClosedException(uri + " answered with status " + statusCode + ".");
     }
   }
 }

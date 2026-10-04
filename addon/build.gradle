@@ -1,5 +1,11 @@
 apply from: rootProject.file('../core/gradle/run-artifacts.gradle')
 
+tasks.register('allGameTests') {
+  group = 'verification'
+  description = 'Runs the Fabric, Forge and NeoForge game tests of the add-on.'
+  dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer', ':NeoForge:runGameTestServer'
+}
+
 tasks.register('allClientSmokeTests') {
   group = 'verification'
   description =
@@ -20,6 +26,14 @@ tasks.register('allClientObsTests') {
       'Runs the Fabric, Forge and NeoForge OBS client tests of the add-on one after the other.'
   dependsOn ':Fabric:clientObsTest', ':Forge:clientObsTest', ':NeoForge:clientObsTest'
 }
+
+def artifactCollectors = [
+    [run: 'fabric-gameTest', project: ':Fabric', task: 'runGameTest', runDirectory: 'run'],
+    [run: 'forge-gameTestServer', project: ':Forge', task: 'runGameTestServer',
+     runDirectory: 'run/gametestserver'],
+    [run: 'neoforge-gameTestServer', project: ':NeoForge', task: 'runGameTestServer',
+     runDirectory: 'run/gametestserver']
+]
 
 def clientTestEntryPoints = [
     'allClientSmokeTests', 'allClientCameraTests', 'allClientObsTests',
@@ -55,6 +69,36 @@ gradle.projectsEvaluated {
             .named("collect${earlierRun.task.capitalize()}Artifacts")
       }
     }
+  }
+
+  artifactCollectors.each { collector ->
+    def collectedProject = project(collector.project)
+    def collectTask = tasks.register(
+        "collect${collector.run.split('-').collect { part -> part.capitalize() }.join()}Artifacts") {
+      group = 'verification'
+      description = "Collects the artifacts of ${collector.project}:${collector.task}."
+      outputs.upToDateWhen { false }
+      mustRunAfter "${collector.project}:${collector.task}"
+
+      doLast {
+        def task = collectedProject.tasks.getByName(collector.task)
+        def gameLog = new File(collectedProject.file(collector.runDirectory), 'logs/latest.log')
+        finishRunArtifacts(collector.run, [
+            status: task.state.failure == null ? 'passed' : 'failed',
+            texts: ['game.log': gameLog],
+            errorExtractFrom: 'game.log'])
+      }
+    }
+
+    // ForgeGradle registers runGameTestServer after this listener, so it has no name lookup yet.
+    collectedProject.tasks.matching { candidate -> candidate.name == collector.task }
+        .configureEach {
+          finalizedBy collectTask
+          doFirst {
+            beginRunArtifacts(collector.run,
+                [loader: collector.project.substring(1), task: collector.task])
+          }
+        }
   }
 }
 

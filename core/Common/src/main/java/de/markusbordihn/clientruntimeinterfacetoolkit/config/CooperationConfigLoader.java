@@ -137,32 +137,23 @@ public final class CooperationConfigLoader extends ConfigLoader<CooperationConfi
 
   @Override
   protected CooperationConfig fromProperties(Properties properties) {
-    normalizeBoolean(
-        properties, CooperationConfigKey.COOPERATION_ENABLED, CooperationConfig.DEFAULT.enabled());
-    normalizeString(properties, CooperationConfigKey.COOPERATION_ALLOWED_PLAYERS, "");
-    normalizeBoolean(
-        properties,
-        CooperationConfigKey.COOPERATION_WORLD_SETUP,
-        CooperationConfig.DEFAULT.worldSetup());
-    normalizeBoolean(
-        properties,
-        CooperationConfigKey.COOPERATION_ALLOW_OFFLINE_MODE,
-        CooperationConfig.DEFAULT.allowOfflineMode());
-
+    CooperationConfig defaults = CooperationConfig.DEFAULT;
+    boolean enabled =
+        normalizeBoolean(properties, CooperationConfigKey.COOPERATION_ENABLED, defaults.enabled());
     AllowedPlayers allowedPlayers =
         parsePlayers(
-            properties.getProperty(CooperationConfigKey.COOPERATION_ALLOWED_PLAYERS.wireName()));
+            normalizeString(properties, CooperationConfigKey.COOPERATION_ALLOWED_PLAYERS, ""));
+    boolean worldSetup =
+        normalizeBoolean(
+            properties, CooperationConfigKey.COOPERATION_WORLD_SETUP, defaults.worldSetup());
+    boolean allowOfflineMode =
+        normalizeBoolean(
+            properties,
+            CooperationConfigKey.COOPERATION_ALLOW_OFFLINE_MODE,
+            defaults.allowOfflineMode());
 
     return new CooperationConfig(
-        Boolean.parseBoolean(
-            properties.getProperty(CooperationConfigKey.COOPERATION_ENABLED.wireName())),
-        allowedPlayers.players(),
-        allowedPlayers.names(),
-        Boolean.parseBoolean(
-            properties.getProperty(CooperationConfigKey.COOPERATION_WORLD_SETUP.wireName())),
-        Boolean.parseBoolean(
-            properties.getProperty(
-                CooperationConfigKey.COOPERATION_ALLOW_OFFLINE_MODE.wireName())));
+        enabled, allowedPlayers.players(), allowedPlayers.names(), worldSetup, allowOfflineMode);
   }
 
   @Override

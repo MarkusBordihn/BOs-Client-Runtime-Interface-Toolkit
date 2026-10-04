@@ -42,6 +42,7 @@ public final class ActionPolicy {
     if (action instanceof ReleaseAllAction || connectionMode != ConnectionMode.MULTIPLAYER) {
       return Optional.empty();
     }
+
     if (!this.allowMultiplayerControl && !this.coopControlGranted.getAsBoolean()) {
       return Optional.of(
           ApiError.policyDenied(
@@ -57,6 +58,7 @@ public final class ActionPolicy {
     if (refusal.isPresent()) {
       return refusal;
     }
+
     if (action instanceof ReleaseAllAction
         || environment.connectionMode() != ConnectionMode.MULTIPLAYER
         || !environment.publicTextScreenOpen()) {

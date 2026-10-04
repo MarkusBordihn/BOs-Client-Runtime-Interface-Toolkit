@@ -59,9 +59,13 @@ public final class MinecraftScreenInspector {
   private static final String ROOT_ID = "w:";
   private static final String ID_SEPARATOR = ".";
 
-  private MinecraftScreenInspector() {}
+  private final ContainerScreenOrigin containerScreenOrigin;
 
-  public static GuiSnapshot inspect(GuiQuery query) {
+  public MinecraftScreenInspector(ContainerScreenOrigin containerScreenOrigin) {
+    this.containerScreenOrigin = containerScreenOrigin;
+  }
+
+  public GuiSnapshot inspect(GuiQuery query) {
     Minecraft minecraft = Minecraft.getInstance();
     Screen screen = minecraft.screen;
     if (screen == null) {
@@ -79,22 +83,28 @@ public final class MinecraftScreenInspector {
         ScreenStateCapture.captureScreen(minecraft),
         screen.shouldCloseOnEsc(),
         walk.widgets,
-        captureSlots(screen),
+        this.captureSlots(screen),
         walk.truncated,
         walk.frameBounds != null);
   }
 
-  private static List<SlotDescriptor> captureSlots(Screen screen) {
+  private List<SlotDescriptor> captureSlots(Screen screen) {
     if (!(screen instanceof AbstractContainerScreen<?> containerScreen)) {
       return List.of();
     }
 
+    int left = this.containerScreenOrigin.left(containerScreen);
+    int top = this.containerScreenOrigin.top(containerScreen);
     List<Slot> menuSlots = containerScreen.getMenu().slots;
     List<SlotDescriptor> slots = new ArrayList<>(menuSlots.size());
     for (Slot slot : menuSlots) {
       slots.add(
           new SlotDescriptor(
-              slot.index, slot.isActive(), ItemStackCapture.capture(slot.index, slot.getItem())));
+              slot.index,
+              slot.isActive(),
+              new WidgetBounds(
+                  left + slot.x, top + slot.y, SlotDescriptor.SIZE, SlotDescriptor.SIZE),
+              ItemStackCapture.capture(slot.index, slot.getItem())));
     }
 
     return slots;
@@ -141,9 +151,11 @@ public final class MinecraftScreenInspector {
       if (widget instanceof EditBox editBox) {
         return editBox.getValue();
       }
+
       if (widget instanceof Checkbox checkbox) {
         return String.valueOf(checkbox.selected());
       }
+
       if (widget instanceof CycleButton<?> cycleButton) {
         return String.valueOf(cycleButton.getValue());
       }
@@ -193,11 +205,13 @@ public final class MinecraftScreenInspector {
         this.truncated = true;
         return;
       }
+
       if (element instanceof AbstractWidget widget
           && !widget.visible
           && !this.query.includeInvisible()) {
         return;
       }
+
       if (!this.ancestors.add(element)) {
         return;
       }

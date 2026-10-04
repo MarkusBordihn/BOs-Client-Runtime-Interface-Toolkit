@@ -19,17 +19,22 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerTeleportResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldTimeResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateServerPlayerGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
@@ -50,6 +55,13 @@ class CooperationClientTest {
 
   private static final Duration GRANT_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration POLL_TIMEOUT = Duration.ofSeconds(15);
+  private static final Duration APPLY_TIMEOUT = Duration.ofSeconds(30);
+
+  private static final long HALF_A_DAY_TICKS = WorldSnapshot.TICKS_PER_DAY / 2;
+  private static final long DAY_TIME_TOLERANCE_TICKS = 200L;
+  // Vanilla sends the day time to clients only every 20 server ticks, not on setDayTime.
+  private static final long DAY_TIME_SYNC_TICKS = 2L * 20L;
+  private static final double TELEPORT_TOLERANCE_BLOCKS = 1.0;
 
   private static final List<String> SERVER_GRANTED_CAPABILITIES =
       List.of(
@@ -89,6 +101,20 @@ class CooperationClientTest {
     return granted;
   }
 
+  private static World currentWorld() {
+    return CLIENT.state().worldGet().world().orElseThrow();
+  }
+
+  private static Position currentPosition() {
+    return CLIENT.state().playerGet().player().orElseThrow().position();
+  }
+
+  private static ControlWorldTimeResult setDayTime(long dayTime) {
+    return CLIENT
+        .control()
+        .worldTime(Parameters.EMPTY.with(CoopTimeCommandHandler.PARAM_DAY_TIME, dayTime));
+  }
+
   @Test
   @DisplayName("A client on no server at all offers no server capability")
   void clientWithoutAGrantOffersNoServerCapability() {
@@ -104,7 +130,7 @@ class CooperationClientTest {
 
     for (String command :
         List.of(
-            CoopPlayerStateCommandHandler.COMMAND,
+            CommandContracts.STATE_SERVER_PLAYER_GET.command(),
             CoopTeleportCommandHandler.COMMAND,
             CoopGiveCommandHandler.COMMAND,
             CoopTimeCommandHandler.COMMAND)) {
@@ -135,6 +161,53 @@ class CooperationClientTest {
         Optional.of(confirmed.dimension()),
         "The server and the client have to name the same dimension.");
     Assertions.assertTrue(confirmed.gameTick() > 0, confirmed.toString());
+  }
+
+  @Test
+  @DisplayName("The host sets the day time of its own world")
+  void hostSetsTheDayTime() {
+    awaitHostedWorld();
+    long originalDayTime = currentWorld().dayTime();
+    long requestedDayTime = (originalDayTime + HALF_A_DAY_TICKS) % WorldSnapshot.TICKS_PER_DAY;
+
+    try {
+      ControlWorldTimeResult result = setDayTime(requestedDayTime);
+      Assertions.assertTrue(result.applied(), result.toString());
+
+      CLIENT.await(APPLY_TIMEOUT, Until.ticksElapsed(DAY_TIME_SYNC_TICKS));
+      long reportedDayTime = currentWorld().dayTime();
+      long ticksPastTheRequest =
+          Math.floorMod(reportedDayTime - requestedDayTime, WorldSnapshot.TICKS_PER_DAY);
+      Assertions.assertTrue(
+          ticksPastTheRequest < DAY_TIME_TOLERANCE_TICKS,
+          "Requested " + requestedDayTime + ", the client reports " + reportedDayTime + ".");
+    } finally {
+      setDayTime(originalDayTime);
+    }
+  }
+
+  @Test
+  @DisplayName("The host teleports its own player to where it already stands")
+  void hostTeleportsItsPlayerInPlace() {
+    awaitHostedWorld();
+    Position start = currentPosition();
+
+    ControlPlayerTeleportResult result =
+        CLIENT
+            .control()
+            .playerTeleport(
+                Parameters.EMPTY
+                    .with(CoopTeleportCommandHandler.PARAM_X, start.x())
+                    .with(CoopTeleportCommandHandler.PARAM_Y, start.y())
+                    .with(CoopTeleportCommandHandler.PARAM_Z, start.z()));
+    Assertions.assertTrue(result.applied(), result.toString());
+
+    CLIENT.await(APPLY_TIMEOUT, Until.ticksElapsed(2L));
+    Position reported = currentPosition();
+    Assertions.assertEquals(
+        start.x(), reported.x(), TELEPORT_TOLERANCE_BLOCKS, reported.toString());
+    Assertions.assertEquals(
+        start.z(), reported.z(), TELEPORT_TOLERANCE_BLOCKS, reported.toString());
   }
 
   @Test

@@ -68,10 +68,8 @@ different minor version would load a second Netty core on Forge and break the ga
 - A capability the client does not offer is missing from `status.get` and from the contract alike.
   Asking for it anyway answers `CAPABILITY_UNAVAILABLE`, never a wrong result.
 - `contract.get` also answers `stateSections`, which maps every `include` value of `state.get` to
-  the
-  result keys it writes. `screen` writes `screen`, `window` and `cursor`, so a tool reads the
-  mapping
-  instead of hard coding it.
+  the result keys it writes. `screen` writes `screen`, `window` and `cursor`, so a tool reads the
+  mapping instead of hard coding it.
 - `state.get` always answers `unavailable`, an array of the requested sections that carry no capture
   yet. It is empty when every section answered, never missing.
 - `input.key` with a `binding` answers `key`, the key the client has bound to it, and
@@ -98,7 +96,7 @@ tests.
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.21.11', version: '1.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.21.11', version: '1.1.0'
 ```
 
 - `GameClient` launches a prepared client or attaches to a running one, speaks the API and needs no
@@ -114,9 +112,12 @@ testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
   it is safe against a client someone is watching.
 - `withSuiteName` and the running test label the session (`session.label`), `saveScreenshot` writes
   PNG files with the test in their text chunks, and `assertLayoutClean`, `checkState`,
-  `clickAndAwaitScreen`, `Until.screenNot`, `Until.widgetEnabled` and `By.className` complete the
-  runner. The runner refuses a client lacking one of its commands with
+  `clickAndAwaitScreen`, `Until.screenNot`, `Until.screenInstanceOf`, `Until.widgetEnabled` and
+  `By.className` complete the runner. The runner refuses a client lacking one of its commands with
   `IncompatibleClientException`.
+- The extension closes screens and releases input after every test, records each test as an
+  evidence run and downloads the bundle of a failed one; `withWorld` and `withRenderProfile` are
+  applied again whenever a session opens.
 - The runner in a shipped jar is inert: it binds no socket and starts no thread unless a test
   constructs a `GameClient`.
 
@@ -129,5 +130,4 @@ Three things are easy to confuse:
 - Every other open session keeps working with the secret it authenticated with, until it
   disconnects.
 - A new connection needs the new secret; the old one is refused with `UNAUTHORIZED`. The session
-  file
-  is rewritten, so a tool re-reads it instead of caching the secret.
+  file is rewritten, so a tool re-reads it instead of caching the secret.

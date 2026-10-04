@@ -53,6 +53,8 @@ public final class GuiFixtures {
   public static final int FILLED_SLOT = 0;
   public static final int EMPTY_SLOT = 1;
   public static final int INACTIVE_SLOT = 5;
+  public static final WidgetBounds FILLED_SLOT_BOUNDS =
+      new WidgetBounds(80, 104, SlotDescriptor.SIZE, SlotDescriptor.SIZE);
 
   private GuiFixtures() {}
 
@@ -104,9 +106,18 @@ public final class GuiFixtures {
         new SlotDescriptor(
             FILLED_SLOT,
             true,
+            FILLED_SLOT_BOUNDS,
             new ItemStackSnapshot(FILLED_SLOT, "minecraft:stone_sword", 1, "Stone Sword", 12, 131)),
-        new SlotDescriptor(EMPTY_SLOT, true, ItemStackSnapshot.empty(EMPTY_SLOT)),
-        new SlotDescriptor(INACTIVE_SLOT, false, ItemStackSnapshot.empty(INACTIVE_SLOT)));
+        new SlotDescriptor(
+            EMPTY_SLOT,
+            true,
+            new WidgetBounds(98, 104, SlotDescriptor.SIZE, SlotDescriptor.SIZE),
+            ItemStackSnapshot.empty(EMPTY_SLOT)),
+        new SlotDescriptor(
+            INACTIVE_SLOT,
+            false,
+            new WidgetBounds(170, 104, SlotDescriptor.SIZE, SlotDescriptor.SIZE),
+            ItemStackSnapshot.empty(INACTIVE_SLOT)));
   }
 
   private static WidgetDescriptor button(

@@ -49,9 +49,11 @@ public abstract class ConfigLoader<T> {
     return Constants.CONFIG_DIR.resolve(Constants.MOD_ID);
   }
 
-  protected static void normalizeBoolean(Properties properties, WireNamed key, boolean fallback) {
-    String name = key.wireName();
-    properties.setProperty(name, Boolean.toString(booleanValue(properties, name, fallback)));
+  protected static boolean normalizeBoolean(
+      Properties properties, WireNamed key, boolean fallback) {
+    boolean value = booleanValue(properties, key.wireName(), fallback);
+    properties.setProperty(key.wireName(), Boolean.toString(value));
+    return value;
   }
 
   protected static void normalizeInt(
@@ -61,9 +63,10 @@ public abstract class ConfigLoader<T> {
         name, Integer.toString(intValue(properties, name, fallback, minimum, maximum)));
   }
 
-  protected static void normalizeString(Properties properties, WireNamed key, String fallback) {
-    String name = key.wireName();
-    properties.setProperty(name, stringValue(properties, name, fallback));
+  protected static String normalizeString(Properties properties, WireNamed key, String fallback) {
+    String value = stringValue(properties, key.wireName(), fallback);
+    properties.setProperty(key.wireName(), value);
+    return value;
   }
 
   protected static void normalizeStringList(
@@ -131,10 +134,6 @@ public abstract class ConfigLoader<T> {
         .map(String::trim)
         .filter(entry -> !entry.isEmpty())
         .toList();
-  }
-
-  public final String fileName() {
-    return this.fileName;
   }
 
   public final T load() {

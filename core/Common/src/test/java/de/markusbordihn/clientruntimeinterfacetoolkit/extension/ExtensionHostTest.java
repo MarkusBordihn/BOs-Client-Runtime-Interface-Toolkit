@@ -177,15 +177,10 @@ class ExtensionHostTest {
           }
         };
 
-    Assertions.assertTrue(
-        host()
-            .isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
+    Assertions.assertTrue(host().isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
+    Assertions.assertFalse(host(claiming).isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
     Assertions.assertFalse(
-        host(claiming)
-            .isUnclaimed(config, ExtensionHost.OBS_WEBSOCKET_URL));
-    Assertions.assertFalse(
-        host()
-            .isUnclaimed(ToolkitConfig.DEFAULT, ExtensionHost.OBS_WEBSOCKET_URL));
+        host().isUnclaimed(ToolkitConfig.DEFAULT, ExtensionHost.OBS_WEBSOCKET_URL));
   }
 
   @Test

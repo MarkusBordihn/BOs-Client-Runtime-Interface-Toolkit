@@ -31,16 +31,6 @@ public enum CoopRequestType {
     this.id = id;
   }
 
-  public static CoopRequestType fromId(int id) {
-    for (CoopRequestType type : values()) {
-      if (type.id == id) {
-        return type;
-      }
-    }
-
-    return null;
-  }
-
   public int id() {
     return this.id;
   }

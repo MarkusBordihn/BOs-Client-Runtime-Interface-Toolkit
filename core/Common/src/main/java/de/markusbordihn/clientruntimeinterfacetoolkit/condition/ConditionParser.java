@@ -24,11 +24,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
@@ -41,10 +41,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetFi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -110,91 +108,83 @@ public final class ConditionParser {
     Map.Entry<String, JsonElement> condition = entry.getAsJsonObject().entrySet().iterator().next();
     String name = condition.getKey();
     JsonElement value = condition.getValue();
-    WaitConditionField field = conditionField(name);
+    WaitConditionField field = WireNamed.fromWireName(WaitConditionField.class, name);
     if (field == null) {
       throw new InvalidParameterException(
           "Unknown condition " + name + ", expected one of " + CONDITION_NAMES + ".");
     }
+    String subject = "Condition " + name;
 
     return switch (field) {
-      case SEQUENCE_ABOVE -> new StateCondition.SequenceAbove(wholeNumber(name, value));
-      case SCREEN -> new StateCondition.ScreenIs(nonBlankString(name, value));
-      case SCREEN_NOT -> new StateCondition.ScreenNot(nonBlankString(name, value));
-      case WORLD_LOADED -> new StateCondition.WorldLoaded(bool(name, value));
-      case RESOURCES_LOADED -> new StateCondition.ResourcesLoaded(bool(name, value));
-      case PLAYER_AVAILABLE -> new StateCondition.PlayerAvailable(bool(name, value));
-      case POSITION_WITHIN -> positionWithin(name, value);
-      case HEALTH_AT_LEAST -> new StateCondition.HealthAtLeast(number(name, value).floatValue());
-      case WIDGET_PRESENT -> widgetPresent(name, value);
-      case LAYOUT_CLEAN -> layoutClean(name, value);
-      case EVENT_RECEIVED -> eventReceived(name, value);
-      case DIMENSION -> new StateCondition.DimensionIs(string(name, value));
-      case HOTBAR_SLOT -> hotbarSlot(name, value);
-      case TARGET_BLOCK -> targetBlock(name, value);
-      case BLOCK_STATE -> blockState(name, value);
-      case DAY_TIME_WITHIN -> dayTimeWithin(name, value);
-      case ITEM_IN_SLOT -> itemInSlot(name, value);
+      case SEQUENCE_ABOVE ->
+          new StateCondition.SequenceAbove(Parameters.wholeNumberOf(subject, value));
+      case SCREEN -> new StateCondition.ScreenIs(nonBlankString(subject, value));
+      case SCREEN_NOT -> new StateCondition.ScreenNot(nonBlankString(subject, value));
+      case SCREEN_INSTANCE_OF ->
+          new StateCondition.ScreenInstanceOf(nonBlankString(subject, value));
+      case WORLD_LOADED -> new StateCondition.WorldLoaded(Parameters.flagOf(subject, value));
+      case RESOURCES_LOADED ->
+          new StateCondition.ResourcesLoaded(Parameters.flagOf(subject, value));
+      case PLAYER_AVAILABLE ->
+          new StateCondition.PlayerAvailable(Parameters.flagOf(subject, value));
+      case POSITION_WITHIN -> positionWithin(subject, value);
+      case HEALTH_AT_LEAST ->
+          new StateCondition.HealthAtLeast((float) Parameters.numberOf(subject, value));
+      case WIDGET_PRESENT -> widgetPresent(subject, value);
+      case LAYOUT_CLEAN -> layoutClean(subject, value);
+      case EVENT_RECEIVED -> eventReceived(subject, value);
+      case DIMENSION -> new StateCondition.DimensionIs(Parameters.stringOf(subject, value));
+      case HOTBAR_SLOT -> hotbarSlot(subject, value);
+      case TARGET_BLOCK -> targetBlock(subject, value);
+      case BLOCK_STATE -> blockState(subject, value);
+      case DAY_TIME_WITHIN -> dayTimeWithin(subject, value);
+      case ITEM_IN_SLOT -> itemInSlot(subject, value);
       case TICKS_ELAPSED ->
-          new StateCondition.TicksElapsed(positiveTicks(name, wholeNumber(name, value)));
-      case SETTLED -> settled(name, value);
+          new StateCondition.TicksElapsed(
+              positiveTicks(subject, Parameters.wholeNumberOf(subject, value)));
+      case SETTLED -> settled(subject, value);
     };
   }
 
-  private static WaitConditionField conditionField(String name) {
-    for (WaitConditionField candidate : WaitConditionField.values()) {
-      if (candidate.wireName().equals(name)) {
-        return candidate;
-      }
-    }
-
-    return null;
-  }
-
-  private static StateCondition positionWithin(String name, JsonElement value) {
-    JsonObject center = object(name, value);
-    double radius = coordinate(name, center, FIELD_RADIUS);
+  private static StateCondition positionWithin(String subject, JsonElement value) {
+    double radius =
+        Parameters.requiredNumberField(subject, Parameters.objectOf(subject, value), FIELD_RADIUS);
     if (radius <= 0.0) {
       throw new InvalidParameterException(
-          "Condition " + name + " needs a " + FIELD_RADIUS + " greater than zero.");
+          subject + " needs a " + FIELD_RADIUS + " greater than zero.");
     }
 
-    return new StateCondition.PositionWithin(
-        new PositionSnapshot(
-            coordinate(name, center, WaitAreaField.X.wireName()),
-            coordinate(name, center, WaitAreaField.Y.wireName()),
-            coordinate(name, center, WaitAreaField.Z.wireName())),
-        radius);
+    return new StateCondition.PositionWithin(Parameters.positionOf(subject, value), radius);
   }
 
-  private static StateCondition widgetPresent(String name, JsonElement value) {
-    JsonObject widget = object(name, value);
+  private static StateCondition widgetPresent(String subject, JsonElement value) {
+    JsonObject widget = Parameters.objectOf(subject, value);
     WidgetTarget target = ActionParser.widgetTarget(widget);
-    JsonElement enabled = widget.get(FIELD_ENABLED);
-    if (enabled == null || enabled.isJsonNull()) {
+    if (Parameters.isAbsent(widget, FIELD_ENABLED)) {
       return new StateCondition.WidgetPresent(target, null);
     }
+
     if (target instanceof WidgetTarget.BySlot) {
       throw new InvalidParameterException(
-          "Condition " + name + "." + FIELD_ENABLED + " is not allowed together with a slot.");
+          subject + "." + FIELD_ENABLED + " is not allowed together with a slot.");
     }
 
-    return new StateCondition.WidgetPresent(target, bool(name + "." + FIELD_ENABLED, enabled));
+    return new StateCondition.WidgetPresent(
+        target, Parameters.flagOf(subject + "." + FIELD_ENABLED, widget.get(FIELD_ENABLED)));
   }
 
-  private static StateCondition layoutClean(String name, JsonElement value) {
-    JsonObject layout = object(name, value);
-    JsonElement checkNames = layout.get(FIELD_CHECKS);
-    if (checkNames == null || checkNames.isJsonNull()) {
+  private static StateCondition layoutClean(String subject, JsonElement value) {
+    JsonObject layout = Parameters.objectOf(subject, value);
+    if (Parameters.isAbsent(layout, FIELD_CHECKS)) {
       return new StateCondition.LayoutClean(
-          EnumSet.allOf(LayoutCheck.class), ignoredWidgetIds(name, layout));
+          EnumSet.allOf(LayoutCheck.class), ignoredWidgetIds(subject, layout));
     }
     Set<LayoutCheck> checks = EnumSet.noneOf(LayoutCheck.class);
-    for (String check : strings(name + "." + FIELD_CHECKS, checkNames)) {
+    for (String check : strings(subject + "." + FIELD_CHECKS, layout.get(FIELD_CHECKS))) {
       LayoutCheck layoutCheck = WireNamed.fromWireName(LayoutCheck.class, check);
       if (layoutCheck == null) {
         throw new InvalidParameterException(
-            "Condition "
-                + name
+            subject
                 + "."
                 + FIELD_CHECKS
                 + " must only name "
@@ -205,46 +195,47 @@ public final class ConditionParser {
     }
     if (checks.isEmpty()) {
       throw new InvalidParameterException(
-          "Condition "
-              + name
+          subject
               + "."
               + FIELD_CHECKS
               + " must name at least one check; leave it out to run all of them.");
     }
 
-    return new StateCondition.LayoutClean(checks, ignoredWidgetIds(name, layout));
+    return new StateCondition.LayoutClean(checks, ignoredWidgetIds(subject, layout));
   }
 
-  private static Set<String> ignoredWidgetIds(String name, JsonObject layout) {
-    return new HashSet<>(strings(name + "." + FIELD_IGNORE, layout.get(FIELD_IGNORE)));
+  private static Set<String> ignoredWidgetIds(String subject, JsonObject layout) {
+    return new HashSet<>(strings(subject + "." + FIELD_IGNORE, layout.get(FIELD_IGNORE)));
   }
 
-  private static List<String> strings(String name, JsonElement value) {
+  private static List<String> strings(String subject, JsonElement value) {
     if (value == null || value.isJsonNull()) {
       return List.of();
     }
+
     if (!value.isJsonArray()) {
-      throw new InvalidParameterException("Condition " + name + " must be an array of strings.");
+      throw new InvalidParameterException(subject + " must be an array of strings.");
     }
+
     List<String> strings = new ArrayList<>(value.getAsJsonArray().size());
     for (JsonElement entry : value.getAsJsonArray()) {
-      strings.add(string(name, entry));
+      strings.add(Parameters.stringOf(subject, entry));
     }
 
     return strings;
   }
 
-  private static StateCondition eventReceived(String name, JsonElement value) {
-    String wireName = string(name, value);
+  private static StateCondition eventReceived(String subject, JsonElement value) {
+    String wireName = Parameters.stringOf(subject, value);
     EventFamily family = WireNamed.fromWireName(EventFamily.class, wireName);
     if (family != null) {
       return new StateCondition.EventReceived(EventName.of(family));
     }
+
     EventName event = WireNamed.fromWireName(EventName.class, wireName);
     if (event == null) {
       throw new InvalidParameterException(
-          "Condition "
-              + name
+          subject
               + " must name one of "
               + WireNamed.wireNames(EventFamily.class)
               + " or one of "
@@ -255,95 +246,84 @@ public final class ConditionParser {
     return new StateCondition.EventReceived(Set.of(event));
   }
 
-  private static StateCondition hotbarSlot(String name, JsonElement value) {
-    long slot = wholeNumber(name, value);
+  private static StateCondition hotbarSlot(String subject, JsonElement value) {
+    long slot = Parameters.wholeNumberOf(subject, value);
     if (slot < 0 || slot >= HotbarSnapshot.SLOT_COUNT) {
       throw new InvalidParameterException(
-          "Condition "
-              + name
-              + " must name a slot between 0 and "
-              + (HotbarSnapshot.SLOT_COUNT - 1)
-              + ".");
+          subject + " must name a slot between 0 and " + (HotbarSnapshot.SLOT_COUNT - 1) + ".");
     }
 
     return new StateCondition.HotbarSlotIs((int) slot);
   }
 
-  private static StateCondition targetBlock(String name, JsonElement value) {
-    JsonObject target = object(name, value);
-    String id = optionalString(name, target, FIELD_BLOCK_ID);
-    JsonElement position = target.get(FIELD_BLOCK_POSITION);
-    if (id == null && (position == null || position.isJsonNull())) {
-      throw new InvalidParameterException(
-          "Condition " + name + " needs " + FIELD_BLOCK_ID + " or " + FIELD_BLOCK_POSITION + ".");
+  private static StateCondition targetBlock(String subject, JsonElement value) {
+    JsonObject target = Parameters.objectOf(subject, value);
+    String id = Parameters.optionalStringField(subject, target, FIELD_BLOCK_ID);
+    if (Parameters.isAbsent(target, FIELD_BLOCK_POSITION)) {
+      if (id == null) {
+        throw new InvalidParameterException(
+            subject + " needs " + FIELD_BLOCK_ID + " or " + FIELD_BLOCK_POSITION + ".");
+      }
+
+      return new StateCondition.TargetBlockIs(id, null);
     }
 
     return new StateCondition.TargetBlockIs(
-        id, blockPosition(name + "." + FIELD_BLOCK_POSITION, position));
+        id,
+        Parameters.blockPositionOf(
+            subject + "." + FIELD_BLOCK_POSITION, target.get(FIELD_BLOCK_POSITION)));
   }
 
-  private static StateCondition blockState(String name, JsonElement value) {
-    JsonObject target = object(name, value);
-    JsonElement position = target.get(FIELD_BLOCK_STATE_POSITION);
-    if (position == null || position.isJsonNull()) {
+  private static StateCondition blockState(String subject, JsonElement value) {
+    JsonObject target = Parameters.objectOf(subject, value);
+    if (Parameters.isAbsent(target, FIELD_BLOCK_STATE_POSITION)) {
       throw new InvalidParameterException(
-          "Condition " + name + " needs the field " + FIELD_BLOCK_STATE_POSITION + ".");
+          subject + " needs the field " + FIELD_BLOCK_STATE_POSITION + ".");
     }
 
     return new StateCondition.BlockStateIs(
-        blockPosition(name + "." + FIELD_BLOCK_STATE_POSITION, position),
-        optionalString(name, target, FIELD_BLOCK_STATE_ID),
-        properties(name + "." + FIELD_PROPERTIES, target.get(FIELD_PROPERTIES)));
+        Parameters.blockPositionOf(
+            subject + "." + FIELD_BLOCK_STATE_POSITION, target.get(FIELD_BLOCK_STATE_POSITION)),
+        Parameters.optionalStringField(subject, target, FIELD_BLOCK_STATE_ID),
+        properties(subject + "." + FIELD_PROPERTIES, target.get(FIELD_PROPERTIES)));
   }
 
-  private static Map<String, String> properties(String name, JsonElement value) {
+  private static Map<String, String> properties(String subject, JsonElement value) {
     if (value == null || value.isJsonNull()) {
       return Map.of();
     }
+
     Map<String, String> properties = new HashMap<>();
-    for (Map.Entry<String, JsonElement> property : object(name, value).entrySet()) {
-      String field = name + "." + property.getKey();
+    for (Map.Entry<String, JsonElement> property : Parameters.objectOf(subject, value).entrySet()) {
+      String field = subject + "." + property.getKey();
       properties.put(property.getKey(), propertyValue(field, property.getValue()));
     }
 
     return properties;
   }
 
-  private static String propertyValue(String name, JsonElement value) {
+  private static String propertyValue(String subject, JsonElement value) {
     if (!value.isJsonPrimitive()) {
       throw new InvalidParameterException(
-          "Condition " + name + " must be a string, a boolean or a whole number.");
+          subject + " must be a string, a boolean or a whole number.");
     }
 
     return value.getAsString();
   }
 
-  private static BlockPositionSnapshot blockPosition(String name, JsonElement value) {
-    if (value == null || value.isJsonNull()) {
-      return null;
-    }
-    JsonObject position = object(name, value);
-
-    return new BlockPositionSnapshot(
-        (int) integer(name, position, BlockPositionField.X.wireName()),
-        (int) integer(name, position, BlockPositionField.Y.wireName()),
-        (int) integer(name, position, BlockPositionField.Z.wireName()));
-  }
-
-  private static StateCondition dayTimeWithin(String name, JsonElement value) {
-    JsonObject range = object(name, value);
+  private static StateCondition dayTimeWithin(String subject, JsonElement value) {
+    JsonObject range = Parameters.objectOf(subject, value);
 
     return new StateCondition.DayTimeWithin(
-        dayTime(name, range, WaitDayTimeField.FROM.wireName()),
-        dayTime(name, range, WaitDayTimeField.TO.wireName()));
+        dayTime(subject, range, WaitDayTimeField.FROM.wireName()),
+        dayTime(subject, range, WaitDayTimeField.TO.wireName()));
   }
 
-  private static long dayTime(String name, JsonObject range, String field) {
-    long tick = integer(name, range, field);
+  private static long dayTime(String subject, JsonObject range, String field) {
+    long tick = Parameters.requiredWholeNumberField(subject, range, field);
     if (tick < 0 || tick >= WorldSnapshot.TICKS_PER_DAY) {
       throw new InvalidParameterException(
-          "Condition "
-              + name
+          subject
               + " needs "
               + field
               + " between 0 and "
@@ -354,13 +334,12 @@ public final class ConditionParser {
     return tick;
   }
 
-  private static StateCondition itemInSlot(String name, JsonElement value) {
-    JsonObject target = object(name, value);
-    long slot = integer(name, target, FIELD_SLOT);
+  private static StateCondition itemInSlot(String subject, JsonElement value) {
+    JsonObject target = Parameters.objectOf(subject, value);
+    long slot = Parameters.requiredWholeNumberField(subject, target, FIELD_SLOT);
     if (slot < InventorySnapshot.CURSOR_SLOT || slot >= InventorySnapshot.SLOT_COUNT) {
       throw new InvalidParameterException(
-          "Condition "
-              + name
+          subject
               + " needs a "
               + FIELD_SLOT
               + " between "
@@ -369,114 +348,47 @@ public final class ConditionParser {
               + (InventorySnapshot.SLOT_COUNT - 1)
               + ".");
     }
-    String item = optionalString(name, target, FIELD_ITEM);
+    String item = Parameters.optionalStringField(subject, target, FIELD_ITEM);
     if (item == null) {
-      throw new InvalidParameterException(
-          "Condition " + name + " needs the field " + FIELD_ITEM + ".");
+      throw new InvalidParameterException(subject + " needs the field " + FIELD_ITEM + ".");
     }
-    JsonElement count = target.get(FIELD_COUNT);
-    if (count == null || count.isJsonNull()) {
+
+    if (Parameters.isAbsent(target, FIELD_COUNT)) {
       return new StateCondition.ItemInSlot((int) slot, item, null);
     }
-    long expectedCount = wholeNumber(name + "." + FIELD_COUNT, count);
+
+    long expectedCount =
+        Parameters.wholeNumberOf(subject + "." + FIELD_COUNT, target.get(FIELD_COUNT));
     if (expectedCount < 0) {
       throw new InvalidParameterException(
-          "Condition " + name + " needs a " + FIELD_COUNT + " of zero or more.");
+          subject + " needs a " + FIELD_COUNT + " of zero or more.");
     }
 
     return new StateCondition.ItemInSlot((int) slot, item, (int) expectedCount);
   }
 
-  private static StateCondition settled(String name, JsonElement value) {
-    JsonObject settle = object(name, value);
+  private static StateCondition settled(String subject, JsonElement value) {
+    long ticks =
+        Parameters.requiredWholeNumberField(
+            subject, Parameters.objectOf(subject, value), FIELD_TICKS);
 
-    return new StateCondition.Settled(positiveTicks(name, integer(name, settle, FIELD_TICKS)));
+    return new StateCondition.Settled(positiveTicks(subject, ticks));
   }
 
-  private static long positiveTicks(String name, long ticks) {
+  private static long positiveTicks(String subject, long ticks) {
     if (ticks <= 0) {
-      throw new InvalidParameterException(
-          "Condition " + name + " needs a tick count greater than zero.");
+      throw new InvalidParameterException(subject + " needs a tick count greater than zero.");
     }
 
     return ticks;
   }
 
-  private static JsonObject object(String name, JsonElement value) {
-    if (!value.isJsonObject()) {
-      throw new InvalidParameterException("Condition " + name + " must be an object.");
-    }
-
-    return value.getAsJsonObject();
-  }
-
-  private static String string(String name, JsonElement value) {
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new InvalidParameterException("Condition " + name + " must be a string.");
-    }
-
-    return value.getAsString();
-  }
-
-  private static String nonBlankString(String name, JsonElement value) {
-    String string = string(name, value);
+  private static String nonBlankString(String subject, JsonElement value) {
+    String string = Parameters.stringOf(subject, value);
     if (string.isBlank()) {
-      throw new InvalidParameterException("Condition " + name + " must not be blank.");
+      throw new InvalidParameterException(subject + " must not be blank.");
     }
 
     return string;
-  }
-
-  private static boolean bool(String name, JsonElement value) {
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
-      throw new InvalidParameterException("Condition " + name + " must be a boolean.");
-    }
-
-    return value.getAsBoolean();
-  }
-
-  private static Number number(String name, JsonElement value) {
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new InvalidParameterException("Condition " + name + " must be a number.");
-    }
-
-    return value.getAsNumber();
-  }
-
-  private static long wholeNumber(String name, JsonElement value) {
-    double number = number(name, value).doubleValue();
-    long whole = (long) number;
-    if (whole != number) {
-      throw new InvalidParameterException("Condition " + name + " must be a whole number.");
-    }
-
-    return whole;
-  }
-
-  private static double coordinate(String name, JsonObject center, String field) {
-    JsonElement value = center.get(field);
-    if (value == null) {
-      throw new InvalidParameterException("Condition " + name + " needs the field " + field + ".");
-    }
-
-    return number(name + "." + field, value).doubleValue();
-  }
-
-  private static long integer(String name, JsonObject target, String field) {
-    JsonElement value = target.get(field);
-    if (value == null) {
-      throw new InvalidParameterException("Condition " + name + " needs the field " + field + ".");
-    }
-
-    return wholeNumber(name + "." + field, value);
-  }
-
-  private static String optionalString(String name, JsonObject target, String field) {
-    JsonElement value = target.get(field);
-    if (value == null || value.isJsonNull()) {
-      return null;
-    }
-
-    return string(name + "." + field, value);
   }
 }

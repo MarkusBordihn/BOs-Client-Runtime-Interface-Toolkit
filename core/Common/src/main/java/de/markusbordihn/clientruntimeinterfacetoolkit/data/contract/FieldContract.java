@@ -109,63 +109,25 @@ public record FieldContract(
   }
 
   public FieldContract named(String name) {
-    return new FieldContract(
-        Objects.requireNonNull(name, "name"),
-        this.type,
-        this.itemType,
-        this.shape,
-        this.required,
-        this.nullable,
-        this.allowedValues,
-        this.notes);
+    Objects.requireNonNull(name, "name");
+    return this.with(name, this.required, this.nullable, this.allowedValues, this.notes);
   }
 
   public FieldContract optional() {
-    return new FieldContract(
-        this.name,
-        this.type,
-        this.itemType,
-        this.shape,
-        false,
-        this.nullable,
-        this.allowedValues,
-        this.notes);
+    return this.with(this.name, false, this.nullable, this.allowedValues, this.notes);
   }
 
   public FieldContract orNull() {
-    return new FieldContract(
-        this.name,
-        this.type,
-        this.itemType,
-        this.shape,
-        this.required,
-        true,
-        this.allowedValues,
-        this.notes);
+    return this.with(this.name, this.required, true, this.allowedValues, this.notes);
   }
 
   public FieldContract noting(String notes) {
-    return new FieldContract(
-        this.name,
-        this.type,
-        this.itemType,
-        this.shape,
-        this.required,
-        this.nullable,
-        this.allowedValues,
-        Objects.requireNonNull(notes, "notes"));
+    Objects.requireNonNull(notes, "notes");
+    return this.with(this.name, this.required, this.nullable, this.allowedValues, notes);
   }
 
   public FieldContract allowing(String... values) {
-    return new FieldContract(
-        this.name,
-        this.type,
-        this.itemType,
-        this.shape,
-        this.required,
-        this.nullable,
-        List.of(values),
-        this.notes);
+    return this.with(this.name, this.required, this.nullable, List.of(values), this.notes);
   }
 
   public <E extends Enum<E> & WireNamed> FieldContract allowing(Class<E> enumType) {
@@ -175,5 +137,11 @@ public record FieldContract(
 
   public FieldContract allowing(Collection<? extends WireNamed> values) {
     return this.allowing(values.stream().map(WireNamed::wireName).toArray(String[]::new));
+  }
+
+  private FieldContract with(
+      String name, boolean required, boolean nullable, List<String> allowedValues, String notes) {
+    return new FieldContract(
+        name, this.type, this.itemType, this.shape, required, nullable, allowedValues, notes);
   }
 }

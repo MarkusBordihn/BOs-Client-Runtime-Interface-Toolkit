@@ -112,6 +112,10 @@ public final class SnapshotFixtures {
     return new ScreenSnapshot(
         true,
         "net.minecraft.client.gui.screens.inventory.InventoryScreen",
+        List.of(
+            "net.minecraft.client.gui.screens.inventory.InventoryScreen",
+            "net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen",
+            "net.minecraft.client.gui.screens.inventory.AbstractContainerScreen"),
         "minecraft:inventory",
         "Crafting",
         "container.crafting",
@@ -124,6 +128,7 @@ public final class SnapshotFixtures {
     return new ScreenSnapshot(
         true,
         "net.minecraft.client.gui.screens.TitleScreen",
+        List.of("net.minecraft.client.gui.screens.TitleScreen"),
         "minecraft:title",
         "Minecraft",
         null,

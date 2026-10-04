@@ -68,7 +68,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
   private final ToolkitConfig config;
   private final AuthenticationHandler authenticationHandler;
   private final CommandDispatcher commandDispatcher;
-  private final StatusService statusHandler;
+  private final StatusService statusService;
   private final ContractCatalog contractCatalog;
   private final OriginGrantService grantService;
   private final OriginPolicy originPolicy;
@@ -86,7 +86,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
       ToolkitConfig config,
       AuthenticationHandler authenticationHandler,
       CommandDispatcher commandDispatcher,
-      StatusService statusHandler,
+      StatusService statusService,
       ContractCatalog contractCatalog,
       OriginGrantService grantService,
       EvidenceFileReader evidenceFileReader,
@@ -97,7 +97,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
     this.authenticationHandler =
         Objects.requireNonNull(authenticationHandler, "authenticationHandler");
     this.commandDispatcher = Objects.requireNonNull(commandDispatcher, "commandDispatcher");
-    this.statusHandler = Objects.requireNonNull(statusHandler, "statusHandler");
+    this.statusService = Objects.requireNonNull(statusService, "statusService");
     this.contractCatalog = Objects.requireNonNull(contractCatalog, "contractCatalog");
     this.grantService = Objects.requireNonNull(grantService, "grantService");
     this.originPolicy = new OriginPolicy(config, grantService);
@@ -210,7 +210,7 @@ public final class NettyRuntimeTransport implements RuntimeTransport {
                   NettyRuntimeTransport.this.originPolicy))
           .addLast(
               new HttpEndpointHandler(
-                  NettyRuntimeTransport.this.statusHandler,
+                  NettyRuntimeTransport.this.statusService,
                   NettyRuntimeTransport.this.contractCatalog,
                   NettyRuntimeTransport.this.authenticationHandler,
                   NettyRuntimeTransport.this.evidenceFileReader,

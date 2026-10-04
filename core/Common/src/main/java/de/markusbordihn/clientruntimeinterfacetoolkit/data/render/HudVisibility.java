@@ -20,13 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.render;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum HudVisibility implements WireNamed {
   SHOWN,
   HIDDEN;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
 
   public static HudVisibility of(boolean hidden) {
     if (hidden) {
@@ -38,10 +35,5 @@ public enum HudVisibility implements WireNamed {
 
   public boolean hidden() {
     return this == HIDDEN;
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
   }
 }

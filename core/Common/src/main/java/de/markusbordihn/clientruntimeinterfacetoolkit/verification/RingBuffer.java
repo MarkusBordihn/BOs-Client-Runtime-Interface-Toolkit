@@ -34,6 +34,7 @@ public final class RingBuffer<T> {
     if (capacity < 1) {
       throw new IllegalArgumentException("A ring buffer needs a capacity of at least one.");
     }
+
     this.capacity = capacity;
   }
 

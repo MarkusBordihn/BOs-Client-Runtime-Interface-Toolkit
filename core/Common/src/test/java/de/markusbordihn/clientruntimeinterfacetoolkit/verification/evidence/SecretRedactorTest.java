@@ -59,18 +59,9 @@ class SecretRedactorTest {
   }
 
   @Test
-  @DisplayName("A known secret is redacted even when it does not match the shape")
-  void knownSecretIsRedactedRegardlessOfShape() {
-    Assertions.assertEquals(
-        "token=" + SecretRedactor.REPLACEMENT, SecretRedactor.redact("token=abc", "abc"));
-  }
-
-  @Test
-  @DisplayName("Empty text and an empty secret are handled without a match")
-  void emptyTextAndSecretAreHandled() {
+  @DisplayName("Empty and missing text are handled without a match")
+  void emptyTextIsHandled() {
     Assertions.assertEquals("", SecretRedactor.redact(""));
     Assertions.assertNull(SecretRedactor.redact(null));
-    Assertions.assertEquals("plain", SecretRedactor.redact("plain", null));
-    Assertions.assertEquals("plain", SecretRedactor.redact("plain", ""));
   }
 }

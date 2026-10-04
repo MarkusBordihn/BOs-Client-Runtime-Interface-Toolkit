@@ -36,6 +36,17 @@ public class CommandFailedException extends RuntimeException {
     this.data = data;
   }
 
+  private CommandFailedException(CommandFailedException original, String hint) {
+    super(original.getMessage() + " " + hint, original);
+    this.command = original.command;
+    this.code = original.code;
+    this.data = original.data;
+  }
+
+  public CommandFailedException withHint(String hint) {
+    return new CommandFailedException(this, hint);
+  }
+
   public String command() {
     return this.command;
   }

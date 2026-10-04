@@ -24,7 +24,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.Locale;
 import java.util.Map;
 
 public enum RuntimeProfile implements WireNamed {
@@ -34,7 +33,6 @@ public enum RuntimeProfile implements WireNamed {
   OBSERVER(MouseGrabPolicy.VANILLA, false, ControlOverlayMode.OFF, 100, false, false, 0, 0, false),
   CUSTOM;
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
   private final Map<ConfigKey, String> pinnedValues;
 
   RuntimeProfile() {
@@ -62,11 +60,6 @@ public enum RuntimeProfile implements WireNamed {
     values.put(ConfigKey.RENDER_DISTANCE_LIMIT, Integer.toString(renderDistanceLimit));
     values.put(ConfigKey.REDUCED_GRAPHICS, Boolean.toString(reducedGraphics));
     this.pinnedValues = Collections.unmodifiableMap(values);
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
   }
 
   public Map<ConfigKey, String> pinnedValues() {

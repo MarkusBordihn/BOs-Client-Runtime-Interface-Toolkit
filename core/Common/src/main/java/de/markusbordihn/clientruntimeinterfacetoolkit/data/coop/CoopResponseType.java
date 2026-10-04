@@ -30,16 +30,6 @@ public enum CoopResponseType {
     this.id = id;
   }
 
-  public static CoopResponseType fromId(int id) {
-    for (CoopResponseType type : values()) {
-      if (type.id == id) {
-        return type;
-      }
-    }
-
-    return null;
-  }
-
   public int id() {
     return this.id;
   }

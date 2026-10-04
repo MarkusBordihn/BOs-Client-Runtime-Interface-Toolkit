@@ -428,17 +428,25 @@ class GuiClientTest {
   }
 
   @Test
-  @DisplayName("A container slot has no bounds to hover and takes only the shift modifier")
-  void refusesWhatAContainerSlotCannotDo() {
+  @DisplayName("A hover carries the virtual cursor onto the center of a container slot")
+  void hoversAContainerSlot() {
     assumeInputScenario();
     openInventory();
 
-    CommandFailedException hovered =
-        Assertions.assertThrows(
-            CommandFailedException.class,
-            () -> CLIENT.gui().hover(target(By.slot(FIRST_STORAGE_MENU_SLOT))));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), hovered.errorCode(), hovered.getMessage());
+    GuiHoverResult hovered = CLIENT.gui().hover(target(By.slot(FIRST_STORAGE_MENU_SLOT)));
+    Assertions.assertTrue(hovered.accepted(), hovered.toString());
+
+    Point center = hovered.target().orElseThrow().bounds().center();
+    Cursor cursor = cursor();
+    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
+    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+  }
+
+  @Test
+  @DisplayName("A container slot takes only the shift modifier")
+  void refusesAControlClickOnAContainerSlot() {
+    assumeInputScenario();
+    openInventory();
 
     CommandFailedException clicked =
         Assertions.assertThrows(

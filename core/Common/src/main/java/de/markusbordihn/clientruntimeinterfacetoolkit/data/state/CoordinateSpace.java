@@ -20,26 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum CoordinateSpace implements WireNamed {
   GUI,
-  WINDOW;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  public static CoordinateSpace fromWireName(String wireName) {
-    for (CoordinateSpace space : values()) {
-      if (space.wireName.equals(wireName)) {
-        return space;
-      }
-    }
-
-    return null;
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  WINDOW
 }

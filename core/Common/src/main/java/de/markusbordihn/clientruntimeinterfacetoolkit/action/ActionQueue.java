@@ -42,6 +42,7 @@ public final class ActionQueue {
       this.rejected.increment();
       return false;
     }
+
     this.pending.add(action);
     return true;
   }

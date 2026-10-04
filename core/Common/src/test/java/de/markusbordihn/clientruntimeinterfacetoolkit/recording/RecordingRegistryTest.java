@@ -26,7 +26,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,7 +36,7 @@ class RecordingRegistryTest {
       new RunDescriptor("101112-abcd", "hotbar", List.of(), "s1", Instant.EPOCH);
 
   private final List<RecordingStatus> announced = new ArrayList<>();
-  private final RecordingProvider builtIn = new FakeProvider("built-in");
+  private final RecordingProvider builtIn = new FakeRecordingProvider("built-in");
   private final RecordingRegistry registry =
       new RecordingRegistry(this.builtIn, this.announced::add);
 
@@ -68,7 +67,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("Starting another provider stops the running one")
   void startingAnotherProviderStopsTheRunningOne() {
-    FakeProvider other = new FakeProvider("other");
+    FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
     this.registry.start(null, DESCRIPTOR).join();
     this.registry.start("other", DESCRIPTOR).join();
@@ -129,7 +128,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A provider that throws is removed instead of failing the run")
   void aProviderThatThrowsIsRemoved() {
-    FakeProvider failing = new FakeProvider("failing");
+    FakeRecordingProvider failing = new FakeRecordingProvider("failing");
     failing.failOnMarker = true;
     this.registry.register(failing);
     this.registry.start("failing", DESCRIPTOR).join();
@@ -144,7 +143,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A provider without an id is ignored")
   void providerWithoutAnIdIsIgnored() {
-    this.registry.register(new FakeProvider(" "));
+    this.registry.register(new FakeRecordingProvider(" "));
 
     Assertions.assertEquals(List.of("built-in"), List.copyOf(this.registry.providerIds()));
   }
@@ -152,7 +151,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A provider answering null is reported as idle")
   void providerAnsweringNullIsReportedAsIdle() {
-    FakeProvider silent = new FakeProvider("silent");
+    FakeRecordingProvider silent = new FakeRecordingProvider("silent");
     silent.answerNull = true;
     this.registry.register(silent);
 
@@ -163,7 +162,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("Every installed provider reports its own status")
   void everyInstalledProviderReportsItsOwnStatus() {
-    this.registry.register(new FakeProvider("other"));
+    this.registry.register(new FakeRecordingProvider("other"));
 
     Assertions.assertEquals(
         List.of("built-in", "other"),
@@ -173,7 +172,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A selected provider records without a name")
   void selectedProviderRecordsWithoutAName() {
-    FakeProvider other = new FakeProvider("other");
+    FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
 
     Assertions.assertEquals(RecordingState.IDLE, this.registry.select("other").state());
@@ -193,7 +192,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A removed provider loses the selection")
   void removedProviderLosesTheSelection() {
-    FakeProvider failing = new FakeProvider("failing");
+    FakeRecordingProvider failing = new FakeRecordingProvider("failing");
     failing.failOnMarker = true;
     this.registry.register(failing);
     this.registry.select("failing");
@@ -207,12 +206,12 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("Closing the registry closes every provider")
   void closingTheRegistryClosesEveryProvider() {
-    FakeProvider other = new FakeProvider("other");
+    FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
     this.registry.start(null, DESCRIPTOR).join();
     this.registry.close();
 
-    Assertions.assertTrue(((FakeProvider) this.builtIn).closed);
+    Assertions.assertTrue(((FakeRecordingProvider) this.builtIn).closed);
     Assertions.assertTrue(other.closed);
     Assertions.assertFalse(this.registry.isRecording());
   }
@@ -220,10 +219,10 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A provider failing to close does not stop the others")
   void providerFailingToCloseDoesNotStopTheOthers() {
-    FakeProvider failing = new FakeProvider("failing");
+    FakeRecordingProvider failing = new FakeRecordingProvider("failing");
     failing.failOnClose = true;
     this.registry.register(failing);
-    FakeProvider other = new FakeProvider("other");
+    FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
     this.registry.close();
 
@@ -233,9 +232,9 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A second provider with a taken id is ignored instead of replacing the first")
   void secondProviderWithATakenIdIsIgnored() {
-    FakeProvider first = new FakeProvider("other");
+    FakeRecordingProvider first = new FakeRecordingProvider("other");
     this.registry.register(first);
-    this.registry.register(new FakeProvider("other"));
+    this.registry.register(new FakeRecordingProvider("other"));
     this.registry.start("other", DESCRIPTOR).join();
 
     Assertions.assertEquals(RecordingState.ACTIVE, first.status().state());
@@ -244,7 +243,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A provider failing its answer later stays installed and answers unavailable")
   void providerFailingItsAnswerLaterStaysInstalled() {
-    FakeProvider failing = new FakeProvider("failing");
+    FakeRecordingProvider failing = new FakeRecordingProvider("failing");
     failing.failAnswerLater = true;
     this.registry.register(failing);
 
@@ -259,7 +258,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A provider that has not answered yet does not block the caller")
   void pendingAnswerDoesNotBlockTheCaller() {
-    FakeProvider pending = new FakeProvider("pending");
+    FakeRecordingProvider pending = new FakeRecordingProvider("pending");
     pending.answer = new CompletableFuture<>();
     this.registry.register(pending);
 
@@ -286,7 +285,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A provider that stops on its own frees the recording and is announced")
   void unrequestedStopFreesTheRecording() {
-    FakeProvider other = new FakeProvider("other");
+    FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
     this.registry.start("other", DESCRIPTOR).join();
 
@@ -295,85 +294,5 @@ class RecordingRegistryTest {
 
     Assertions.assertFalse(this.registry.isRecording());
     Assertions.assertEquals(RecordingState.UNAVAILABLE, this.announced.get(1).state());
-  }
-
-  private static final class FakeProvider implements RecordingProvider {
-
-    private final String id;
-
-    private boolean failOnMarker;
-    private boolean failOnClose;
-    private boolean failAnswerLater;
-    private boolean answerNull;
-    private boolean recording;
-    private boolean closed;
-    private int markers;
-    private CompletableFuture<RecordingStatus> answer;
-    private Consumer<RecordingStatus> statusListener = status -> {};
-
-    private FakeProvider(String id) {
-      this.id = id;
-    }
-
-    @Override
-    public String id() {
-      return this.id;
-    }
-
-    @Override
-    public RecordingStatus status() {
-      if (!this.recording) {
-        return RecordingStatus.idle(this.id);
-      }
-
-      return new RecordingStatus(this.id, RecordingState.ACTIVE, this.markers, null, null, null);
-    }
-
-    @Override
-    public CompletableFuture<RecordingStatus> start(RunDescriptor descriptor) {
-      if (this.answerNull) {
-        return null;
-      }
-      if (this.failAnswerLater) {
-        return CompletableFuture.failedFuture(new IllegalStateException("The recorder refused."));
-      }
-      if (this.answer != null) {
-        return this.answer;
-      }
-      this.recording = true;
-      this.markers = 0;
-
-      return CompletableFuture.completedFuture(this.status());
-    }
-
-    @Override
-    public CompletableFuture<RecordingStatus> marker(String label) {
-      if (this.failOnMarker) {
-        throw new IllegalStateException("The recorder is gone.");
-      }
-      this.markers++;
-
-      return CompletableFuture.completedFuture(this.status());
-    }
-
-    @Override
-    public CompletableFuture<RecordingStatus> stop() {
-      this.recording = false;
-
-      return CompletableFuture.completedFuture(this.status());
-    }
-
-    @Override
-    public void setStatusListener(Consumer<RecordingStatus> statusListener) {
-      this.statusListener = statusListener;
-    }
-
-    @Override
-    public void close() {
-      if (this.failOnClose) {
-        throw new IllegalStateException("The recorder is gone.");
-      }
-      this.closed = true;
-    }
   }
 }

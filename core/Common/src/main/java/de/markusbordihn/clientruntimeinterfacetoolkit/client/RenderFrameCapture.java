@@ -53,16 +53,21 @@ public final class RenderFrameCapture {
     }
   }
 
-  // Screenshot.takeScreenshot only answers through a callback on a later frame since 1.21.5, but
-  // the capture has to return the frame it was asked for, so it waits for the copy on a fence.
   private static NativeImage readColorTexture(RenderTarget renderTarget) {
     GpuTexture colorTexture = renderTarget.getColorTexture();
     if (colorTexture == null) {
       throw new IllegalStateException("The main render target has no color texture yet.");
     }
 
-    int width = renderTarget.width;
-    int height = renderTarget.height;
+    return readTexture(colorTexture, false);
+  }
+
+  // Screenshot.takeScreenshot only answers through a callback on a later frame since 1.21.5, but
+  // the capture has to return the frame it was asked for, so it waits for the copy on a fence.
+  static NativeImage readTexture(GpuTexture colorTexture, boolean keepAlpha) {
+    int width = colorTexture.getWidth(0);
+    int height = colorTexture.getHeight(0);
+    int alphaBits = keepAlpha ? 0 : 0xFF000000;
     int pixelSize = colorTexture.getFormat().pixelSize();
     GpuDevice device = RenderSystem.getDevice();
     CommandEncoder commandEncoder = device.createCommandEncoder();
@@ -83,7 +88,7 @@ public final class RenderFrameCapture {
         for (int y = 0; y < height; y++) {
           for (int x = 0; x < width; x++) {
             int color = mappedView.data().getInt((x + y * width) * pixelSize);
-            image.setPixelABGR(x, height - y - 1, color | 0xFF000000);
+            image.setPixelABGR(x, height - y - 1, color | alphaBits);
           }
         }
       }

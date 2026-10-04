@@ -89,30 +89,39 @@ public final class InputRouter {
     if (action instanceof KeyInputAction keyInput) {
       return routeKeyInput(keyInput, context);
     }
+
     if (action instanceof TextInputAction textInput) {
       return routeTextInput(textInput, context);
     }
+
     if (action instanceof MouseMoveAction mouseMove) {
       return routeMouseMove(mouseMove, context);
     }
+
     if (action instanceof MouseButtonAction mouseButton) {
       return routeMouseButton(mouseButton, context);
     }
+
     if (action instanceof MouseScrollAction mouseScroll) {
       return routeMouseScroll(mouseScroll, context);
     }
+
     if (action instanceof CameraLookAction cameraLook) {
       return routeCameraLook(cameraLook, context);
     }
+
     if (action instanceof PlayerMoveAction playerMove) {
       return routePlayerMove(playerMove, context);
     }
+
     if (action instanceof HotbarSelectAction hotbarSelect) {
       return routeHotbarSelect(hotbarSelect, context);
     }
+
     if (action instanceof ReleaseAllAction) {
       return InputPlan.of(new InputDelivery.ReleaseAllBindings());
     }
+
     if (action instanceof GuiAction guiAction) {
       return routeGuiAction(guiAction, context);
     }
@@ -129,6 +138,7 @@ public final class InputRouter {
 
       return InputPlan.refusedWith(ApiError.invalidParams("Unknown key name: " + action.keyName()));
     }
+
     if (action.keyCode() == FULLSCREEN_KEY_CODE) {
       return InputPlan.refusedWith(
           ApiError.policyDenied(
@@ -142,6 +152,7 @@ public final class InputRouter {
     if (context.environment().screenOpen()) {
       return screenKeyPlan(action);
     }
+
     if (readByKeyboardHandlerOnly(action)) {
       return InputPlan.refusedWith(
           ApiError.policyDenied(
@@ -239,16 +250,7 @@ public final class InputRouter {
           ApiError.policyDenied("Text input needs an open screen to receive the characters."));
     }
     List<InputDelivery> deliveries = new ArrayList<>();
-    action
-        .text()
-        .codePoints()
-        .forEach(
-            codePoint ->
-                deliveries.add(new InputDelivery.ScreenCharacter(codePoint, NO_MODIFIERS)));
-    if (action.submit()) {
-      deliveries.add(screenKey(ENTER_KEY_CODE, true));
-      deliveries.add(screenKey(ENTER_KEY_CODE, false));
-    }
+    addTypedText(deliveries, action.text(), action.submit());
 
     return InputPlan.of(deliveries);
   }
@@ -265,6 +267,7 @@ public final class InputRouter {
 
       return cursorMovePlan(action.x(), action.y(), environment);
     }
+
     if (environment.screenOpen()) {
       return cursorMovePlan(
           context.cursor().x() + action.x(), context.cursor().y() + action.y(), environment);
@@ -272,6 +275,7 @@ public final class InputRouter {
     if (!environment.playerAvailable()) {
       return InputPlan.refusedWith(ApiError.playerUnavailable());
     }
+
     double sensitivity = environment.mouseSensitivity();
 
     return InputPlan.of(
@@ -300,6 +304,7 @@ public final class InputRouter {
     if (context.environment().screenOpen()) {
       return screenMouseButtonPlan(action, context);
     }
+
     if (action.hasPosition()) {
       return InputPlan.refusedWith(
           ApiError.invalidParams(
@@ -392,6 +397,7 @@ public final class InputRouter {
     if (!environment.playerAvailable()) {
       return InputPlan.refusedWith(ApiError.playerUnavailable());
     }
+
     if (action.looksAtPoint()) {
       PositionSnapshot eyePosition = environment.playerEyePosition();
       return turnTowards(
@@ -438,6 +444,7 @@ public final class InputRouter {
     if (!context.environment().playerAvailable()) {
       return InputPlan.refusedWith(ApiError.playerUnavailable());
     }
+
     List<InputDelivery> deliveries = new ArrayList<>();
     List<HeldInput> holds = new ArrayList<>();
     addPlayerControl(
@@ -485,12 +492,15 @@ public final class InputRouter {
     if (action instanceof GuiClickAction guiClick) {
       return routeGuiClick(guiClick, gui, context.environment());
     }
+
     if (action instanceof GuiHoverAction guiHover) {
       return routeGuiHover(guiHover, gui, context.environment());
     }
+
     if (action instanceof GuiTypeAction guiType) {
       return routeGuiType(guiType, gui, context.environment());
     }
+
     if (!gui.closeOnEscape()) {
       return InputPlan.refusedWith(
           ApiError.policyDenied("The open screen does not close on escape."));
@@ -510,6 +520,7 @@ public final class InputRouter {
     if (target.isSlot()) {
       return routeSlotClick(action, target);
     }
+
     double x = clampedToGui(target.bounds().centerX(), environment.guiWidth());
     double y = clampedToGui(target.bounds().centerY(), environment.guiHeight());
     int modifiers = action.glfwModifiers();
@@ -555,9 +566,9 @@ public final class InputRouter {
     }
 
     GuiTarget target = match.target();
-    if (target.isSlot()) {
+    if (target.isSlot() && !target.enabled()) {
       return InputPlan.refusedWith(
-          ApiError.invalidParams("A container slot has no screen bounds and cannot be hovered."));
+          ApiError.invalidParams("An inactive container slot is not drawn and cannot be hovered."));
     }
 
     return cursorMovePlan(target.bounds().centerX(), target.bounds().centerY(), environment)
@@ -593,16 +604,7 @@ public final class InputRouter {
     if (action.clear()) {
       addClearedText(deliveries, widget.value());
     }
-    action
-        .text()
-        .codePoints()
-        .forEach(
-            codePoint ->
-                deliveries.add(new InputDelivery.ScreenCharacter(codePoint, NO_MODIFIERS)));
-    if (action.submit()) {
-      deliveries.add(screenKey(ENTER_KEY_CODE, true));
-      deliveries.add(screenKey(ENTER_KEY_CODE, false));
-    }
+    addTypedText(deliveries, action.text(), action.submit());
     InputPlan plan = InputPlan.of(deliveries).withTarget(target);
     if (cursor != null) {
       return plan.withCursor(cursor);
@@ -622,6 +624,17 @@ public final class InputRouter {
     for (int i = 0; i < characters; i++) {
       deliveries.add(screenKey(BACKSPACE_KEY_CODE, true));
       deliveries.add(screenKey(BACKSPACE_KEY_CODE, false));
+    }
+  }
+
+  private static void addTypedText(List<InputDelivery> deliveries, String text, boolean submit) {
+    text.codePoints()
+        .forEach(
+            codePoint ->
+                deliveries.add(new InputDelivery.ScreenCharacter(codePoint, NO_MODIFIERS)));
+    if (submit) {
+      deliveries.add(screenKey(ENTER_KEY_CODE, true));
+      deliveries.add(screenKey(ENTER_KEY_CODE, false));
     }
   }
 

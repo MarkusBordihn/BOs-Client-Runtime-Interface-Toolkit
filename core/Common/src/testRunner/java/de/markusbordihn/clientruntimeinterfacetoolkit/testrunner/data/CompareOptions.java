@@ -1,0 +1,95 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions.CropRegion;
+import java.time.Duration;
+import java.util.Objects;
+import java.util.Optional;
+
+public record CompareOptions(
+    int tolerance,
+    Optional<CropRegion> region,
+    Optional<StableFrames> awaitStable,
+    boolean retainsFrame) {
+
+  public static final int EXACT = 0;
+  public static final int MAXIMUM_TOLERANCE = 255;
+  public static final CompareOptions DEFAULT =
+      new CompareOptions(EXACT, Optional.empty(), Optional.empty(), false);
+
+  public CompareOptions {
+    Objects.requireNonNull(region, "region");
+    Objects.requireNonNull(awaitStable, "awaitStable");
+    if (tolerance < EXACT || tolerance > MAXIMUM_TOLERANCE) {
+      throw new IllegalArgumentException(
+          "A tolerance is a difference per color channel, from 0 to 255, not " + tolerance + ".");
+    }
+  }
+
+  public CompareOptions withTolerance(int tolerance) {
+    return new CompareOptions(tolerance, this.region, this.awaitStable, this.retainsFrame);
+  }
+
+  public CompareOptions withRegion(int x, int y, int width, int height) {
+    return new CompareOptions(
+        this.tolerance,
+        Optional.of(new CropRegion(x, y, width, height)),
+        this.awaitStable,
+        this.retainsFrame);
+  }
+
+  public CompareOptions withAwaitStable(int frames) {
+    return this.withAwaitStable(new StableFrames(frames, Optional.empty()));
+  }
+
+  public CompareOptions withAwaitStable(int frames, Duration timeout) {
+    return this.withAwaitStable(new StableFrames(frames, Optional.of(timeout)));
+  }
+
+  private CompareOptions withAwaitStable(StableFrames awaitStable) {
+    return new CompareOptions(
+        this.tolerance, this.region, Optional.of(awaitStable), this.retainsFrame);
+  }
+
+  public CompareOptions withRetainedFrame(boolean retainsFrame) {
+    return new CompareOptions(this.tolerance, this.region, this.awaitStable, retainsFrame);
+  }
+
+  public record StableFrames(int frames, Optional<Duration> timeout) {
+
+    public static final int MINIMUM_FRAMES = 2;
+
+    public StableFrames {
+      Objects.requireNonNull(timeout, "timeout");
+      if (frames < MINIMUM_FRAMES) {
+        throw new IllegalArgumentException(
+            "Holding still takes at least "
+                + MINIMUM_FRAMES
+                + " equal frames, not "
+                + frames
+                + ".");
+      }
+      if (timeout.isPresent() && (timeout.get().isNegative() || timeout.get().isZero())) {
+        throw new IllegalArgumentException("A stable frame timeout must be positive.");
+      }
+    }
+  }
+}

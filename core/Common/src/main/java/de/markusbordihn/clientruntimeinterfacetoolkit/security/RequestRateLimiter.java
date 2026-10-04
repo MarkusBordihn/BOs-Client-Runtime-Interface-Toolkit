@@ -39,9 +39,11 @@ public final class RequestRateLimiter {
     if (permitsPerSecond <= 0) {
       throw new IllegalArgumentException("permitsPerSecond must be positive: " + permitsPerSecond);
     }
+
     if (burst <= 0) {
       throw new IllegalArgumentException("burst must be positive: " + burst);
     }
+
     this.permitsPerSecond = permitsPerSecond;
     this.burst = burst;
     this.nanoTimeSource = nanoTimeSource;

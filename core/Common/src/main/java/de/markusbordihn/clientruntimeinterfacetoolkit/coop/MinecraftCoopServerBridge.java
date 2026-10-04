@@ -104,17 +104,15 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       return refusal(ApiErrorCode.CAPABILITY_UNAVAILABLE, "The player left this server.");
     }
 
-    ServerLevel level = this.server.getLevel(serverPlayer.level().dimension());
-    if (level == null) {
-      return refusal(ApiErrorCode.CAPABILITY_UNAVAILABLE, "The player is between dimensions.");
-    }
-
+    ServerLevel level = serverPlayer.level();
     if (request instanceof CoopTeleportRequest teleport) {
       return this.teleport(serverPlayer, level, teleport);
     }
+
     if (request instanceof CoopGiveRequest give) {
       return this.give(serverPlayer, level, give);
     }
+
     if (request instanceof CoopTimeRequest time) {
       return this.setDayTime(time);
     }
@@ -140,6 +138,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     if (item.isEmpty()) {
       return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown item " + request.itemId() + ".");
     }
+
     if (isOperatorItem(item.get())
         && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
         && !this.server.isSingleplayerOwner(player.nameAndId())) {

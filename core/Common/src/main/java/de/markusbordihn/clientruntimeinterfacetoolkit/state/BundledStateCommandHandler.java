@@ -68,6 +68,7 @@ public final class BundledStateCommandHandler implements CommandHandler {
     if (refusal.isPresent()) {
       return CommandResult.failed(refusal.get());
     }
+
     if (!sections.contains(StateSection.INVENTORY)) {
       return CommandResult.ok(this.bundle(sections, this.runtimeStateService.latest()));
     }

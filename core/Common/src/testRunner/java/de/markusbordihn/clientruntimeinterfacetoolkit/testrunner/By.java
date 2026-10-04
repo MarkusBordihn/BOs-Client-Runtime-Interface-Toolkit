@@ -32,6 +32,8 @@ public sealed interface By {
   String FIELD_ID = "id";
   String FIELD_TEXT = "text";
   String FIELD_TRANSLATION_KEY = "translationKey";
+  String FIELD_TOOLTIP = "tooltip";
+  String FIELD_TOOLTIP_TRANSLATION_KEY = "tooltipTranslationKey";
   String FIELD_SLOT = "slot";
   String FIELD_INDEX = "index";
   String FIELD_X = "x";
@@ -61,6 +63,22 @@ public sealed interface By {
     return new ByTranslationKey(translationKey, index);
   }
 
+  static By tooltip(String tooltip) {
+    return new ByTooltip(tooltip, NO_INDEX);
+  }
+
+  static By tooltip(String tooltip, int index) {
+    return new ByTooltip(tooltip, index);
+  }
+
+  static By tooltipTranslationKey(String tooltipTranslationKey) {
+    return new ByTooltipTranslationKey(tooltipTranslationKey, NO_INDEX);
+  }
+
+  static By tooltipTranslationKey(String tooltipTranslationKey, int index) {
+    return new ByTooltipTranslationKey(tooltipTranslationKey, index);
+  }
+
   static By slot(int slot) {
     return new BySlot(slot);
   }
@@ -81,21 +99,6 @@ public sealed interface By {
     return candidate.optionalString(field).filter(expected::equals).isPresent();
   }
 
-  private static Parameters centerOf(JsonValue widget) {
-    JsonValue bounds = widget.get(FIELD_BOUNDS);
-
-    return Parameters.of()
-        .with(FIELD_X, bounds.number(FIELD_X) + bounds.number(FIELD_WIDTH) / 2)
-        .with(FIELD_Y, bounds.number(FIELD_Y) + bounds.number(FIELD_HEIGHT) / 2);
-  }
-
-  private static UnsupportedOperationException clientSideOnly(By locator) {
-    return new UnsupportedOperationException(
-        locator
-            + " matches in the test only and has no target the client understands, wait for it"
-            + " with GameClient.widget(By) instead.");
-  }
-
   Parameters asTarget();
 
   boolean matches(JsonValue candidate);
@@ -106,6 +109,10 @@ public sealed interface By {
 
   default By and(By other) {
     return new ByAll(this, other);
+  }
+
+  default By withIndex(int index) {
+    return new ByIndexed(this, index);
   }
 
   default int index() {
@@ -124,6 +131,27 @@ public sealed interface By {
     }
 
     return Optional.of(matches.get(index));
+  }
+
+  sealed interface ClientSideBy extends By
+      permits ByTooltip, ByTooltipTranslationKey, ByPackage, ByClassName, ByAll, ByIndexed {
+
+    @Override
+    default Parameters asTarget() {
+      throw new UnsupportedOperationException(
+          this
+              + " matches in the test only and has no target the client understands, wait for it"
+              + " with GameClient.widget(By) instead.");
+    }
+
+    @Override
+    default Parameters targetOf(JsonValue widget) {
+      JsonValue bounds = widget.get(FIELD_BOUNDS);
+
+      return Parameters.of()
+          .with(FIELD_X, bounds.number(FIELD_X) + bounds.number(FIELD_WIDTH) / 2)
+          .with(FIELD_Y, bounds.number(FIELD_Y) + bounds.number(FIELD_HEIGHT) / 2);
+    }
   }
 
   record ById(String id) implements By {
@@ -160,6 +188,11 @@ public sealed interface By {
     public boolean matches(JsonValue candidate) {
       return fieldEquals(candidate, FIELD_TEXT, this.text);
     }
+
+    @Override
+    public By withIndex(int index) {
+      return new ByText(this.text, index);
+    }
   }
 
   record ByTranslationKey(String translationKey, int index) implements By {
@@ -178,6 +211,11 @@ public sealed interface By {
     @Override
     public boolean matches(JsonValue candidate) {
       return fieldEquals(candidate, FIELD_TRANSLATION_KEY, this.translationKey);
+    }
+
+    @Override
+    public By withIndex(int index) {
+      return new ByTranslationKey(this.translationKey, index);
     }
   }
 
@@ -226,20 +264,44 @@ public sealed interface By {
     }
   }
 
-  record ByPackage(String packageName) implements By {
+  record ByTooltip(String tooltip, int index) implements ClientSideBy {
+
+    public ByTooltip {
+      Objects.requireNonNull(tooltip, "tooltip");
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return fieldEquals(candidate, FIELD_TOOLTIP, this.tooltip);
+    }
+
+    @Override
+    public By withIndex(int index) {
+      return new ByTooltip(this.tooltip, index);
+    }
+  }
+
+  record ByTooltipTranslationKey(String tooltipTranslationKey, int index) implements ClientSideBy {
+
+    public ByTooltipTranslationKey {
+      Objects.requireNonNull(tooltipTranslationKey, "tooltipTranslationKey");
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return fieldEquals(candidate, FIELD_TOOLTIP_TRANSLATION_KEY, this.tooltipTranslationKey);
+    }
+
+    @Override
+    public By withIndex(int index) {
+      return new ByTooltipTranslationKey(this.tooltipTranslationKey, index);
+    }
+  }
+
+  record ByPackage(String packageName) implements ClientSideBy {
 
     public ByPackage {
       Objects.requireNonNull(packageName, "packageName");
-    }
-
-    @Override
-    public Parameters asTarget() {
-      throw clientSideOnly(this);
-    }
-
-    @Override
-    public Parameters targetOf(JsonValue widget) {
-      return centerOf(widget);
     }
 
     @Override
@@ -251,20 +313,10 @@ public sealed interface By {
     }
   }
 
-  record ByClassName(String className) implements By {
+  record ByClassName(String className) implements ClientSideBy {
 
     public ByClassName {
       Objects.requireNonNull(className, "className");
-    }
-
-    @Override
-    public Parameters asTarget() {
-      throw clientSideOnly(this);
-    }
-
-    @Override
-    public Parameters targetOf(JsonValue widget) {
-      return centerOf(widget);
     }
 
     @Override
@@ -273,7 +325,7 @@ public sealed interface By {
     }
   }
 
-  record ByAll(By first, By second) implements By {
+  record ByAll(By first, By second) implements ClientSideBy {
 
     public ByAll {
       Objects.requireNonNull(first, "first");
@@ -281,18 +333,28 @@ public sealed interface By {
     }
 
     @Override
-    public Parameters asTarget() {
-      throw clientSideOnly(this);
+    public boolean matches(JsonValue candidate) {
+      return this.first.matches(candidate) && this.second.matches(candidate);
     }
+  }
 
-    @Override
-    public Parameters targetOf(JsonValue widget) {
-      return centerOf(widget);
+  record ByIndexed(By locator, int index) implements ClientSideBy {
+
+    public ByIndexed {
+      Objects.requireNonNull(locator, "locator");
+      if (index < 0) {
+        throw new IllegalArgumentException("The index must not be negative: " + index);
+      }
     }
 
     @Override
     public boolean matches(JsonValue candidate) {
-      return this.first.matches(candidate) && this.second.matches(candidate);
+      return this.locator.matches(candidate);
+    }
+
+    @Override
+    public By withIndex(int index) {
+      return new ByIndexed(this.locator, index);
     }
   }
 }

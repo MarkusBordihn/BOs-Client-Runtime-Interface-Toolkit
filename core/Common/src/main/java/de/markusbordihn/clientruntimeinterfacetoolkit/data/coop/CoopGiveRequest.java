@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import java.util.Objects;
 
 public record CoopGiveRequest(String itemId, int count) implements CoopRequest {
@@ -33,10 +32,5 @@ public record CoopGiveRequest(String itemId, int count) implements CoopRequest {
   @Override
   public CoopRequestType type() {
     return CoopRequestType.GIVE;
-  }
-
-  @Override
-  public String capabilityId() {
-    return ToolkitCapability.WORLD_SETUP.capability().id();
   }
 }

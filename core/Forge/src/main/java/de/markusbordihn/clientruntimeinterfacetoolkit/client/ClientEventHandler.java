@@ -25,6 +25,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
@@ -42,6 +43,7 @@ public final class ClientEventHandler {
     AddGuiOverlayLayersEvent.BUS.addListener(ClientEventHandler::onAddGuiOverlayLayers);
     RegisterKeyMappingsEvent.BUS.addListener(ClientEventHandler::onRegisterKeyMappings);
     ScreenEvent.Init.Post.BUS.addListener(ClientEventHandler::onScreenInit);
+    RenderHandEvent.BUS.addListener(ClientEventHandler::onRenderHand);
     ScreenEvent.Render.Post.BUS.addListener(ClientEventHandler::onScreenRender);
     TickEvent.ClientTickEvent.Post.BUS.addListener(event -> ClientEvents.handleClientTickEvent());
     TickEvent.RenderTickEvent.Pre.BUS.addListener(ClientEventHandler::onRenderFrameStart);
@@ -53,7 +55,10 @@ public final class ClientEventHandler {
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
-    event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
+    event.enqueueWork(
+        () ->
+            ClientEvents.handleClientStartedEvent(
+                Minecraft.getInstance(), new LoaderContainerScreenOrigin()));
   }
 
   // Forge 61 has no key category registration of its own, and an unregistered category sorts
@@ -72,15 +77,36 @@ public final class ClientEventHandler {
     ClientEvents.handleRenderFrameStartEvent(event.timer().getGameTimeDeltaPartialTick(true));
   }
 
-  // Forge 52 dropped RenderGuiEvent; a layer appended to ForgeLayeredDraw draws last instead. Both
-  // vanilla stacks already follow hideGui, only the sleep overlay is drawn regardless.
+  // Forge 52 dropped RenderGuiEvent and RenderGuiOverlayEvent; conditions on the ForgeLayeredDraw
+  // layers and a layer appended last replace them. Both vanilla stacks already follow hideGui, only
+  // the sleep overlay is drawn regardless.
   private static void onAddGuiOverlayLayers(AddGuiOverlayLayersEvent event) {
     event
         .getLayeredDraw()
-        .addConditionTo(ForgeLayeredDraw.SLEEP_OVERLAY, () -> !ClientEvents.shouldSkipHudRender())
+        .addConditionTo(ForgeLayeredDraw.SLEEP_OVERLAY, () -> !ClientEvents.shouldSkipGuiRender())
+        .addConditionTo(
+            ForgeLayeredDraw.PRE_SLEEP_STACK,
+            ForgeLayeredDraw.CROSSHAIR,
+            () -> !ClientEvents.shouldSkipCrosshairRender())
+        .addConditionTo(
+            ForgeLayeredDraw.PRE_SLEEP_STACK,
+            ForgeLayeredDraw.HOTBAR_AND_DECOS,
+            () -> !ClientEvents.shouldSkipHudRender())
+        .addConditionTo(
+            ForgeLayeredDraw.PRE_SLEEP_STACK,
+            ForgeLayeredDraw.POTION_EFFECTS,
+            () -> !ClientEvents.shouldSkipHudRender())
+        .addConditionTo(
+            ForgeLayeredDraw.POST_SLEEP_STACK,
+            ForgeLayeredDraw.CHAT_OVERLAY,
+            () -> !ClientEvents.shouldSkipChatRender())
         .add(
             Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
             (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
+  }
+
+  private static boolean onRenderHand(RenderHandEvent event) {
+    return ClientEvents.shouldSkipHandRender();
   }
 
   private static void onScreenRender(ScreenEvent.Render.Post event) {
