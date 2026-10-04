@@ -24,12 +24,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs.ObsConne
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsConnectionState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.GameTestHelpers;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 public final class ObsConnectionTestHelper {
 
-  public static final int TIMEOUT_TICKS = 200;
+  // GameTestServer.waitUntilNextTick does not wait, so only the deadline measures time.
+  public static final int TIMEOUT_TICKS = 1_000_000;
 
+  private static final long CONNECT_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
   private static final String PASSWORD = "gametest-password";
   private static final String REQUEST_TYPE = "GetVersion";
   private static final int REQUEST_TIMEOUT_MILLIS = 5000;
@@ -103,14 +106,24 @@ public final class ObsConnectionTestHelper {
 
   private static void succeedWhen(
       GameTestHelper helper, FakeObsServer server, ObsConnection connection, Runnable condition) {
-    helper.succeedWhen(
-        () -> {
-          condition.run();
-          CompletableFuture.runAsync(
-              () -> {
-                connection.close();
-                server.close();
-              });
-        });
+    long deadlineNanos = System.nanoTime() + CONNECT_TIMEOUT_NANOS;
+    helper
+        .startSequence()
+        .thenWaitUntil(
+            () -> {
+              if (System.nanoTime() - deadlineNanos < 0) {
+                condition.run();
+              }
+            })
+        .thenExecute(
+            () -> {
+              condition.run();
+              CompletableFuture.runAsync(
+                  () -> {
+                    connection.close();
+                    server.close();
+                  });
+            })
+        .thenSucceed();
   }
 }
