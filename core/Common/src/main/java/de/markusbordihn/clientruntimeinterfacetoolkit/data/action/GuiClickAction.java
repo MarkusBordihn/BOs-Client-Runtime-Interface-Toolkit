@@ -55,11 +55,6 @@ public record GuiClickAction(
   }
 
   public int glfwModifiers() {
-    int bits = 0;
-    for (KeyModifier modifier : this.modifiers) {
-      bits |= modifier.glfwModifierBit();
-    }
-
-    return bits;
+    return KeyModifier.glfwModifiers(this.modifiers);
   }
 }

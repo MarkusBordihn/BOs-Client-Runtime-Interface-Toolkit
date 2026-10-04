@@ -38,6 +38,7 @@ public record GameCommandRequest(String command) {
     if (command.isEmpty()) {
       throw new IllegalArgumentException("Parameter command must not be empty.");
     }
+
     if (command.length() > MAX_LENGTH) {
       throw new IllegalArgumentException(
           "Parameter command must be at most "
@@ -49,6 +50,7 @@ public record GameCommandRequest(String command) {
     if (command.charAt(0) == '/') {
       throw new IllegalArgumentException("Parameter command must name exactly one command.");
     }
+
     for (int index = 0; index < command.length(); index++) {
       char character = command.charAt(index);
       if (character < ' '

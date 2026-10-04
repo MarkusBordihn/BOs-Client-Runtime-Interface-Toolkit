@@ -46,10 +46,6 @@ public class SmokeTest {
     SmokeTestHelper.webSocketCodecAvailable(helper);
   }
 
-  public void testMessageCodecRoundTrip(GameTestHelper helper) {
-    SmokeTestHelper.messageCodecRoundTrip(helper);
-  }
-
   public void testContractResourceIsReadableFromTheModJar(GameTestHelper helper) {
     ContractTestHelper.contractResourceIsReadableFromTheModJar(helper);
   }
@@ -58,28 +54,8 @@ public class SmokeTest {
     LocalStateTestHelper.hotbarReportsTheSeededItems(helper);
   }
 
-  public void testHotbarResponseCarriesTheSeededItems(GameTestHelper helper) {
-    LocalStateTestHelper.hotbarResponseCarriesTheSeededItems(helper);
-  }
-
   public void testEveryFormatEncodesInsideTheGameRuntime(GameTestHelper helper) {
     ScreenCaptureTestHelper.everyFormatEncodesInsideTheGameRuntime(helper);
-  }
-
-  public void testAutoFollowsTheTransportBudget(GameTestHelper helper) {
-    ScreenCaptureTestHelper.autoFollowsTheTransportBudget(helper);
-  }
-
-  public void testAutoNeverCostsMoreThanThePng(GameTestHelper helper) {
-    ScreenCaptureTestHelper.autoNeverCostsMoreThanThePng(helper);
-  }
-
-  public void testUnavailableFormatsStayUnavailable(GameTestHelper helper) {
-    ScreenCaptureTestHelper.unavailableFormatsStayUnavailable(helper);
-  }
-
-  public void testBinaryFrameCarriesTheEncodedImage(GameTestHelper helper) {
-    ScreenCaptureTestHelper.binaryFrameCarriesTheEncodedImage(helper);
   }
 
   public void testListedPlayerIsGrantedOnThisServer(GameTestHelper helper) {

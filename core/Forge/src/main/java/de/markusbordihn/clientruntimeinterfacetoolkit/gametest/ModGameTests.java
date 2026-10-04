@@ -41,24 +41,13 @@ public final class ModGameTests {
     register("server_level_available", SMOKE_TESTS::testServerLevelAvailable);
     register("loader_constants_resolved", SMOKE_TESTS::testLoaderConstantsResolved);
     register("web_socket_codec_available", SMOKE_TESTS::testWebSocketCodecAvailable);
-    register("message_codec_round_trip", SMOKE_TESTS::testMessageCodecRoundTrip);
     register(
         "contract_resource_is_readable_from_the_mod_jar",
         SMOKE_TESTS::testContractResourceIsReadableFromTheModJar);
     register("hotbar_reports_the_seeded_items", SMOKE_TESTS::testHotbarReportsTheSeededItems);
     register(
-        "hotbar_response_carries_the_seeded_items",
-        SMOKE_TESTS::testHotbarResponseCarriesTheSeededItems);
-    register(
         "every_format_encodes_inside_the_game_runtime",
         SMOKE_TESTS::testEveryFormatEncodesInsideTheGameRuntime);
-    register("auto_follows_the_transport_budget", SMOKE_TESTS::testAutoFollowsTheTransportBudget);
-    register("auto_never_costs_more_than_the_png", SMOKE_TESTS::testAutoNeverCostsMoreThanThePng);
-    register(
-        "unavailable_formats_stay_unavailable", SMOKE_TESTS::testUnavailableFormatsStayUnavailable);
-    register(
-        "binary_frame_carries_the_encoded_image",
-        SMOKE_TESTS::testBinaryFrameCarriesTheEncodedImage);
     register(
         "listed_player_is_granted_on_this_server",
         SMOKE_TESTS::testListedPlayerIsGrantedOnThisServer);

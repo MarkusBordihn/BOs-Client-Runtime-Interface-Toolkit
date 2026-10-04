@@ -22,75 +22,62 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionParser;
-import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionRuntime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.OriginGrantService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ItemCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
-import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPlayerStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
-import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandGrants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingProvidersCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStopCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsResetCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsSetCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BundledStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntitiesStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemModelStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ProfileStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertionService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginCommandHandler;
@@ -98,13 +85,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpoint
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitService;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
-final class ToolkitCommands {
+record ToolkitCommands(
+    ToolkitServices services,
+    ToolkitConfig config,
+    PlatformBindings platform,
+    AccessPolicy accessPolicy) {
 
   private static final List<ControlCommand> CONTROL_COMMANDS =
       List.of(
@@ -161,217 +151,297 @@ final class ToolkitCommands {
               ToolkitCapability.CONTROL_RELEASE.capability(),
               ActionParser::releaseAll));
 
-  private ToolkitCommands() {}
+  private static CommandHandler reading(
+      ToolkitCapability capability, Supplier<JsonObject> response) {
+    return CommandHandler.of(
+        capability.capability(), (context, params) -> CommandResult.ok(response.get()));
+  }
 
-  static void registerSession(
-      CommandDispatcher commandDispatcher,
-      StatusService statusService,
-      SessionLabelService sessionLabelService,
-      ContractCatalog contractCatalog,
-      SessionSecretService sessionSecretService,
-      OriginGrantService originGrantService) {
-    commandDispatcher.register(
-        CommandContracts.STATUS, new StatusCommandHandler(statusService, sessionLabelService));
-    commandDispatcher.register(
-        CommandContracts.CONTRACT, new ContractCommandHandler(contractCatalog));
-    commandDispatcher.register(
-        CommandContracts.SESSION_ROTATE, new SessionRotateCommandHandler(sessionSecretService));
-    commandDispatcher.register(
+  void register() {
+    boolean controlEnabled = this.config.controlAccess() != ControlAccess.NONE;
+    this.registerSession();
+    this.registerState();
+    this.registerObservation();
+    this.registerVerification();
+    if (this.config.evidenceEnabled() && controlEnabled) {
+      this.registerEvidence();
+    }
+    this.registerActions();
+    if (controlEnabled) {
+      this.registerControl();
+    }
+    if (this.config.serverCooperation().accepted()) {
+      this.registerCoop(controlEnabled);
+    }
+    if (this.config.diagnosticsEnabled()) {
+      this.registerDiagnostics();
+    }
+  }
+
+  private void registerSession() {
+    StatusService statusService = this.services.statusService();
+    SessionLabelService sessionLabelService = this.services.sessionLabelService();
+    OriginGrantService originGrantService = this.services.originGrantService();
+    this.register(
+        CommandContracts.STATUS,
+        CommandHandler.of(
+            ToolkitCapability.STATE_CLIENT.capability(),
+            (context, params) ->
+                CommandResult.ok(
+                    statusService.status(
+                        context.connectionMode(),
+                        sessionLabelService.label(context.session().id())))));
+    this.register(
+        CommandContracts.CONTRACT, new ContractCommandHandler(this.services.contractCatalog()));
+    this.register(
+        CommandContracts.SESSION_ROTATE,
+        new SessionRotateCommandHandler(this.services.sessionSecretService()));
+    this.register(
         CommandContracts.SESSION_LABEL, new SessionLabelCommandHandler(sessionLabelService));
-    commandDispatcher.register(
-        CommandContracts.BROWSER_PAIR, new BrowserPairCommandHandler(originGrantService));
-    commandDispatcher.register(
+    this.register(CommandContracts.BROWSER_PAIR, new BrowserPairCommandHandler(originGrantService));
+    this.register(
         CommandContracts.BROWSER_REVOKE, new BrowserRevokeCommandHandler(originGrantService));
   }
 
-  static void registerState(
-      CommandDispatcher commandDispatcher,
-      RuntimeStateService runtimeStateService,
-      LocalProfileService localProfileService,
-      CaptureSchedule captureSchedule,
-      AccessPolicy accessPolicy,
-      GuiInspectionService guiInspectionService,
-      ClientTaskExecutor clientTaskExecutor,
-      BlockInspector blockInspector,
-      EntityInspector entityInspector) {
-    commandDispatcher.register(
+  private void registerState() {
+    RuntimeStateService runtimeStateService = this.services.runtimeStateService();
+    LocalProfileService localProfileService = this.services.localProfileService();
+    CaptureSchedule captureSchedule = this.services.captureSchedule();
+    ClientTaskExecutor clientTaskExecutor = this.services.clientTaskExecutor();
+    this.register(
         CommandContracts.STATE_BUNDLE,
         new BundledStateCommandHandler(
-            runtimeStateService, localProfileService, captureSchedule, accessPolicy));
-    commandDispatcher.register(
-        CommandContracts.STATE_PLAYER, new PlayerStateCommandHandler(runtimeStateService));
-    commandDispatcher.register(
-        CommandContracts.STATE_HOTBAR, new HotbarStateCommandHandler(runtimeStateService));
-    commandDispatcher.register(
+            runtimeStateService, localProfileService, captureSchedule, this.accessPolicy));
+    this.register(
+        CommandContracts.STATE_PLAYER,
+        this.snapshotReading(ToolkitCapability.STATE_PLAYER_SELF_BASIC, StateResponses::player));
+    this.register(
+        CommandContracts.STATE_HOTBAR,
+        this.snapshotReading(ToolkitCapability.STATE_HOTBAR_SELF, StateResponses::hotbar));
+    this.register(
         CommandContracts.STATE_INVENTORY,
         new InventoryStateCommandHandler(runtimeStateService, captureSchedule));
-    commandDispatcher.register(
-        CommandContracts.STATE_TARGET, new TargetStateCommandHandler(runtimeStateService));
-    commandDispatcher.register(
-        CommandContracts.STATE_WORLD, new WorldStateCommandHandler(runtimeStateService));
-    commandDispatcher.register(
+    this.register(
+        CommandContracts.STATE_TARGET,
+        this.snapshotReading(ToolkitCapability.STATE_TARGET_SELF, StateResponses::target));
+    this.register(
+        CommandContracts.STATE_WORLD,
+        this.snapshotReading(ToolkitCapability.STATE_WORLD_BASIC, StateResponses::world));
+    this.register(
         CommandContracts.STATE_BLOCK,
-        new BlockStateCommandHandler(runtimeStateService, clientTaskExecutor, blockInspector));
-    commandDispatcher.register(
+        new BlockStateCommandHandler(
+            runtimeStateService, clientTaskExecutor, this.platform.blockInspector()));
+    this.register(
         CommandContracts.STATE_ENTITIES,
-        new EntitiesStateCommandHandler(runtimeStateService, clientTaskExecutor, entityInspector));
-    commandDispatcher.register(
-        CommandContracts.STATE_PROFILE, new ProfileStateCommandHandler(localProfileService));
-    commandDispatcher.register(
-        CommandContracts.STATE_SCREEN, new ScreenStateCommandHandler(runtimeStateService));
-    commandDispatcher.register(
-        CommandContracts.STATE_GUI, new GuiStateCommandHandler(guiInspectionService));
+        new EntitiesStateCommandHandler(
+            runtimeStateService, clientTaskExecutor, this.platform.entityInspector()));
+    this.register(
+        CommandContracts.STATE_ITEM_MODEL,
+        new ItemModelStateCommandHandler(
+            runtimeStateService, clientTaskExecutor, this.platform.itemModelInspector()));
+    this.register(
+        CommandContracts.RESOURCES_PACKS_GET,
+        CommandHandler.of(
+            ToolkitCapability.STATE_RESOURCE_PACKS.capability(),
+            (context, params) -> this.services.resourcePackService().listing()));
+    this.register(
+        CommandContracts.STATE_PROFILE,
+        reading(
+            ToolkitCapability.STATE_PROFILE_SELF,
+            () -> StateResponses.profile(localProfileService.latest())));
+    this.register(
+        CommandContracts.STATE_SCREEN,
+        this.snapshotReading(ToolkitCapability.STATE_SCREEN, StateResponses::screen));
+    this.register(
+        CommandContracts.STATE_GUI,
+        new GuiStateCommandHandler(this.services.guiInspectionService()));
   }
 
-  static void registerObservation(
-      CommandDispatcher commandDispatcher,
-      ScreenshotService screenshotService,
-      EventDispatcher eventDispatcher,
-      CompanionFeedService companionFeedService) {
-    commandDispatcher.register(
+  private void registerObservation() {
+    ScreenshotService screenshotService = this.services.screenshotService();
+    EventDispatcher eventDispatcher = this.services.eventDispatcher();
+    CompanionFeedService companionFeedService = this.services.companionFeedService();
+    this.register(
         CommandContracts.CAPTURE_SCREENSHOT, new ScreenshotCommandHandler(screenshotService));
-    commandDispatcher.register(
-        CommandContracts.CAPTURE_COMPARE, new CompareCommandHandler(screenshotService));
-    commandDispatcher.register(
+    this.register(CommandContracts.CAPTURE_COMPARE, new CompareCommandHandler(screenshotService));
+    this.register(
+        CommandContracts.CAPTURE_ITEM,
+        new ItemCaptureCommandHandler(
+            screenshotService,
+            this.services.runtimeStateService(),
+            this.platform.itemFrameSource()));
+    this.register(
         CommandContracts.EVENTS_SUBSCRIBE, new EventSubscribeCommandHandler(eventDispatcher));
-    commandDispatcher.register(
+    this.register(
         CommandContracts.EVENTS_UNSUBSCRIBE, new EventUnsubscribeCommandHandler(eventDispatcher));
-    commandDispatcher.register(
+    this.register(
         CommandContracts.COMPANION_SUBSCRIBE,
         new CompanionSubscribeCommandHandler(companionFeedService, eventDispatcher));
-    commandDispatcher.register(
+    this.register(
         CommandContracts.COMPANION_UNSUBSCRIBE,
-        new CompanionUnsubscribeCommandHandler(companionFeedService));
+        CommandHandler.of(
+            ToolkitCapability.COMPANION.capability(),
+            (context, params) -> {
+              companionFeedService.unsubscribe(context.session().id());
+              return CommandResult.ok(CompanionResponses.unsubscribed());
+            }));
   }
 
-  static void registerVerification(
-      CommandDispatcher commandDispatcher,
-      ToolkitConfig config,
-      WaitService waitService,
-      AccessPolicy accessPolicy,
-      RuntimeStateService runtimeStateService,
-      ClientTaskExecutor clientTaskExecutor,
-      CaptureSchedule captureSchedule,
-      ScreenInspector screenInspector,
-      BlockInspector blockInspector,
-      RunService runService) {
-    commandDispatcher.register(
-        CommandContracts.WAIT_UNTIL, new WaitCommandHandler(waitService, accessPolicy));
-    commandDispatcher.register(
+  private void registerVerification() {
+    this.register(
+        CommandContracts.WAIT_UNTIL,
+        new WaitCommandHandler(this.services.waitService(), this.accessPolicy));
+    this.register(
         CommandContracts.ASSERT_STATE,
         new AssertStateCommandHandler(
             new AssertionService(
-                config,
-                runtimeStateService,
-                clientTaskExecutor,
-                captureSchedule,
-                screenInspector,
-                blockInspector,
-                runService),
-            accessPolicy));
+                this.config,
+                this.services.runtimeStateService(),
+                this.services.clientTaskExecutor(),
+                this.services.captureSchedule(),
+                this.platform.screenInspector(),
+                this.platform.blockInspector(),
+                this.services.runService()),
+            this.accessPolicy));
   }
 
-  static void registerEvidence(
-      CommandDispatcher commandDispatcher,
-      RunService runService,
-      RecordingRegistry recordingRegistry) {
-    commandDispatcher.register(CommandContracts.RUN_BEGIN, new RunBeginCommandHandler(runService));
-    commandDispatcher.register(
-        CommandContracts.RUN_CHECKPOINT, new RunCheckpointCommandHandler(runService));
-    commandDispatcher.register(CommandContracts.RUN_END, new RunEndCommandHandler(runService));
-    commandDispatcher.register(
+  private void registerEvidence() {
+    RunService runService = this.services.runService();
+    RecordingRegistry recordingRegistry = this.services.recordingRegistry();
+    this.register(CommandContracts.RUN_BEGIN, new RunBeginCommandHandler(runService));
+    this.register(CommandContracts.RUN_CHECKPOINT, new RunCheckpointCommandHandler(runService));
+    this.register(CommandContracts.RUN_END, new RunEndCommandHandler(runService));
+    this.register(
         CommandContracts.RECORDING_START,
         new RecordingStartCommandHandler(recordingRegistry, runService));
-    commandDispatcher.register(
+    this.register(
         CommandContracts.RECORDING_MARKER,
         new RecordingMarkerCommandHandler(recordingRegistry, runService));
-    commandDispatcher.register(
-        CommandContracts.RECORDING_STOP, new RecordingStopCommandHandler(recordingRegistry));
-    commandDispatcher.register(
+    this.register(
+        CommandContracts.RECORDING_STOP,
+        CommandHandler.of(
+            ToolkitCapability.RECORDING.capability(),
+            (context, params) ->
+                CommandResult.deferred(
+                    recordingRegistry
+                        .stop()
+                        .thenApply(
+                            status -> CommandResult.ok(RecordingResponses.stopped(status))))));
+    this.register(
         CommandContracts.RECORDING_PROVIDERS,
-        new RecordingProvidersCommandHandler(recordingRegistry));
-    commandDispatcher.register(
+        reading(
+            ToolkitCapability.RECORDING,
+            () ->
+                RecordingResponses.providers(
+                    recordingRegistry.statuses(),
+                    recordingRegistry.selectedProviderId(),
+                    recordingRegistry.builtInProviderId())));
+    this.register(
         CommandContracts.RECORDING_SELECT, new RecordingSelectCommandHandler(recordingRegistry));
   }
 
-  static void registerActions(
-      CommandDispatcher commandDispatcher, Optional<ActionRuntime> actionRuntime) {
-    actionRuntime.ifPresent(
-        runtime -> {
-          for (ControlCommand controlCommand : CONTROL_COMMANDS) {
-            commandDispatcher.register(
-                controlCommand.contract(),
-                new ActionCommandHandler(
-                    controlCommand.capability(), controlCommand.parser(), runtime));
-          }
-        });
+  private void registerActions() {
+    this.services
+        .actionRuntime()
+        .ifPresent(
+            runtime -> {
+              for (ControlCommand controlCommand : CONTROL_COMMANDS) {
+                this.register(
+                    controlCommand.contract(),
+                    new ActionCommandHandler(
+                        controlCommand.capability(), controlCommand.parser(), runtime));
+              }
+            });
   }
 
-  static void registerControl(
-      CommandDispatcher commandDispatcher,
-      ToolkitConfig config,
-      RenderProfileService renderProfileService,
-      ClientTaskExecutor clientTaskExecutor,
-      ClientShutdown clientShutdown,
-      WorldCreator worldCreator,
-      WorldLeaver worldLeaver,
-      RuntimeStateService runtimeStateService,
-      GameCommandSender gameCommandSender,
-      BooleanSupplier coopControlGranted) {
-    commandDispatcher.register(
-        CommandContracts.RENDER_PROFILE, new RenderProfileCommandHandler(renderProfileService));
-    commandDispatcher.register(
+  private void registerControl() {
+    ClientTaskExecutor clientTaskExecutor = this.services.clientTaskExecutor();
+    BooleanSupplier coopControlGranted = this.services.coopClientSession()::controlGranted;
+    RenderSettingsService renderSettingsService = this.services.renderSettingsService();
+    this.register(
+        CommandContracts.RENDER_PROFILE, new RenderProfileCommandHandler(renderSettingsService));
+    this.register(
+        CommandContracts.RENDER_SETTINGS_SET,
+        new RenderSettingsSetCommandHandler(renderSettingsService));
+    this.register(
+        CommandContracts.RENDER_SETTINGS_GET,
+        CommandHandler.of(
+            ToolkitCapability.RENDER_PROFILE.capability(),
+            (context, params) -> renderSettingsService.get()));
+    this.register(
+        CommandContracts.RENDER_SETTINGS_RESET,
+        new RenderSettingsResetCommandHandler(renderSettingsService));
+    this.register(
+        CommandContracts.RESOURCES_PACKS_SELECT,
+        new ResourcePackSelectCommandHandler(this.services.resourcePackService()));
+    this.register(
+        CommandContracts.RESOURCES_RELOAD,
+        CommandHandler.of(
+            ToolkitCapability.RESOURCE_PACKS.capability(),
+            (context, params) -> this.services.resourcePackService().reload(context)));
+    this.register(
         CommandContracts.CLIENT_QUIT,
         new ClientQuitCommandHandler(
-            config, clientTaskExecutor, clientShutdown, coopControlGranted));
-    commandDispatcher.register(
+            this.config, clientTaskExecutor, this.platform.clientShutdown(), coopControlGranted));
+    this.register(
         CommandContracts.WORLD_CREATE,
-        new WorldCreateCommandHandler(clientTaskExecutor, worldCreator));
-    commandDispatcher.register(
+        new WorldCreateCommandHandler(clientTaskExecutor, this.platform.worldCreator()));
+    this.register(
         CommandContracts.WORLD_LEAVE,
-        new WorldLeaveCommandHandler(config, clientTaskExecutor, worldLeaver, coopControlGranted));
-    commandDispatcher.register(
+        new WorldLeaveCommandHandler(
+            this.config, clientTaskExecutor, this.platform.worldLeaver(), coopControlGranted));
+    this.register(
         CommandContracts.COMMAND_RUN,
         new GameCommandRunCommandHandler(
             new GameCommandService(
-                config,
+                this.config,
                 clientTaskExecutor,
-                runtimeStateService,
-                gameCommandSender,
+                this.services.runtimeStateService(),
+                this.platform.gameCommandSender(),
                 GameCommandGrants.INSTANCE,
                 coopControlGranted)));
   }
 
-  static void registerCoop(
-      CommandDispatcher commandDispatcher,
-      ToolkitConfig config,
-      CoopCommandService coopCommandService) {
-    commandDispatcher.register(
+  private void registerCoop(boolean controlEnabled) {
+    CoopCommandService coopCommandService =
+        new CoopCommandService(this.services.coopClientSession());
+    this.register(
         CommandContracts.STATE_SERVER_PLAYER_GET,
-        new CoopPlayerStateCommandHandler(coopCommandService));
-    if (config.controlAccess() != ControlAccess.NONE) {
-      commandDispatcher.register(
+        CommandHandler.of(
+            ToolkitCapability.STATE_SERVER_PLAYER.capability(),
+            (context, params) -> coopCommandService.playerState()));
+    if (controlEnabled) {
+      this.register(
           CommandContracts.CONTROL_PLAYER_TELEPORT,
           new CoopTeleportCommandHandler(coopCommandService));
-      commandDispatcher.register(
+      this.register(
           CommandContracts.CONTROL_INVENTORY_GIVE, new CoopGiveCommandHandler(coopCommandService));
-      commandDispatcher.register(
+      this.register(
           CommandContracts.CONTROL_WORLD_TIME, new CoopTimeCommandHandler(coopCommandService));
     }
   }
 
-  static void registerDiagnostics(
-      CommandDispatcher commandDispatcher,
-      Metrics metrics,
-      RuntimeStateService runtimeStateService,
-      ClientTaskExecutor clientTaskExecutor,
-      EventDispatcher eventDispatcher,
-      Optional<ActionRuntime> actionRuntime) {
-    commandDispatcher.register(
+  private void registerDiagnostics() {
+    DiagnosticsService diagnosticsService =
+        new DiagnosticsService(
+            this.services.metrics(),
+            this.services.runtimeStateService(),
+            this.services.clientTaskExecutor(),
+            this.services.eventDispatcher(),
+            this.services.actionRuntime());
+    this.register(
         CommandContracts.DIAGNOSTICS,
-        new DiagnosticsCommandHandler(
-            new DiagnosticsService(
-                metrics, runtimeStateService, clientTaskExecutor, eventDispatcher, actionRuntime)));
+        reading(ToolkitCapability.DIAGNOSTICS, diagnosticsService::diagnostics));
+  }
+
+  private void register(CommandContract contract, CommandHandler handler) {
+    this.services.commandDispatcher().register(contract, handler);
+  }
+
+  private CommandHandler snapshotReading(
+      ToolkitCapability capability, Function<RuntimeSnapshot, JsonObject> response) {
+    RuntimeStateService runtimeStateService = this.services.runtimeStateService();
+    return reading(capability, () -> response.apply(runtimeStateService.latest()));
   }
 
   private record ControlCommand(

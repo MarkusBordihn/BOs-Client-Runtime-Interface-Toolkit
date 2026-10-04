@@ -29,9 +29,4 @@ public record HotbarSelectAction(int slot) implements ClientAction {
   public String command() {
     return COMMAND;
   }
-
-  @Override
-  public boolean batchable() {
-    return true;
-  }
 }

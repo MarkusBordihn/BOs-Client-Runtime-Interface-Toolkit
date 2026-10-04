@@ -149,6 +149,30 @@ class CommandDispatcherTest {
     Assertions.assertFalse(failed.error().message().contains("secret detail"));
   }
 
+  @Test
+  @DisplayName("A lambda handler receives the request context and parameters")
+  void lambdaHandlerReceivesContextAndParameters() {
+    this.dispatcher.register(
+        STATUS,
+        CommandHandler.of(
+            ALWAYS_AVAILABLE,
+            (context, params) ->
+                CommandResult.ok(new JsonPrimitive(context.requestId() + ":" + params.size()))));
+
+    CommandResult.Ok result =
+        Assertions.assertInstanceOf(CommandResult.Ok.class, this.dispatch("status.get"));
+    Assertions.assertEquals("r1:0", result.result().getAsString());
+  }
+
+  @Test
+  @DisplayName("A lambda handler reports the capability it was created with")
+  void lambdaHandlerReportsItsCapability() {
+    Assertions.assertSame(
+        NEEDS_WORLD,
+        CommandHandler.of(NEEDS_WORLD, (context, params) -> CommandResult.ok(new JsonObject()))
+            .capability());
+  }
+
   private CommandResult dispatch(String command) {
     return this.dispatcher.dispatch(
         new CommandContext(this.session, ConnectionMode.MENU, "r1"),
@@ -167,17 +191,6 @@ class CommandDispatcherTest {
   }
 
   private CommandHandler handler(Capability capability, Supplier<CommandResult> result) {
-    return new CommandHandler() {
-
-      @Override
-      public Capability capability() {
-        return capability;
-      }
-
-      @Override
-      public CommandResult handle(CommandContext context, JsonObject params) {
-        return result.get();
-      }
-    };
+    return CommandHandler.of(capability, (context, params) -> result.get());
   }
 }

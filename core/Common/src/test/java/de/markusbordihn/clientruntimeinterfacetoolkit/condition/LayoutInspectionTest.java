@@ -68,7 +68,8 @@ class LayoutInspectionTest {
 
     Assertions.assertEquals(
         List.of(new LayoutIssue(LayoutCheck.OVERLAP, button, overlapping)),
-        this.inspect(LayoutCheck.OVERLAP, button, overlapping, touching, container, row, rowButton));
+        this.inspect(
+            LayoutCheck.OVERLAP, button, overlapping, touching, container, row, rowButton));
   }
 
   @Test

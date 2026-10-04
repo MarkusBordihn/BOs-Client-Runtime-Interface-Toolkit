@@ -21,8 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RecordedAction;

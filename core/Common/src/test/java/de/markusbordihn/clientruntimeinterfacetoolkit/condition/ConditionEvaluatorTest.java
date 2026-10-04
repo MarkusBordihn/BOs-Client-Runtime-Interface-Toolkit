@@ -101,6 +101,31 @@ class ConditionEvaluatorTest {
   }
 
   @Test
+  @DisplayName("A screen class condition holds for the screen class and its superclasses only")
+  void screenInstanceOfHoldsForTheClassHierarchy() {
+    Assertions.assertTrue(
+        this.satisfied(
+            new StateCondition.ScreenInstanceOf(
+                "net.minecraft.client.gui.screens.inventory.InventoryScreen")));
+    Assertions.assertTrue(
+        this.satisfied(
+            new StateCondition.ScreenInstanceOf(
+                "net.minecraft.client.gui.screens.inventory.AbstractContainerScreen")));
+    Assertions.assertFalse(
+        this.satisfied(
+            new StateCondition.ScreenInstanceOf("net.minecraft.client.gui.screens.TitleScreen")));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(
+                new StateCondition.ScreenInstanceOf(
+                    "net.minecraft.client.gui.screens.inventory.InventoryScreen")),
+            this.withScreen(ScreenSnapshot.CLOSED),
+            null,
+            Set.of(),
+            ConditionContext.EMPTY));
+  }
+
+  @Test
   @DisplayName("World and player conditions follow the connection mode")
   void worldAndPlayerConditionsFollowConnectionMode() {
     Assertions.assertTrue(this.satisfied(new StateCondition.WorldLoaded(true)));
@@ -214,8 +239,7 @@ class ConditionEvaluatorTest {
         this.satisfied(
             this.widget(new WidgetTarget.ByTranslationKey("gui.cancel", 0), false), gui));
     Assertions.assertFalse(
-        this.satisfied(
-            this.widget(new WidgetTarget.ByTranslationKey("gui.cancel", 0), true), gui));
+        this.satisfied(this.widget(new WidgetTarget.ByTranslationKey("gui.cancel", 0), true), gui));
   }
 
   @Test
@@ -279,8 +303,7 @@ class ConditionEvaluatorTest {
             .actual();
 
     Assertions.assertTrue(actual.contains("outside " + GuiFixtures.CLIPPED_BUTTON_ID + " at"));
-    Assertions.assertTrue(
-        actual.contains("textOverflow " + GuiFixtures.CLIPPED_BUTTON_ID + " at"));
+    Assertions.assertTrue(actual.contains("textOverflow " + GuiFixtures.CLIPPED_BUTTON_ID + " at"));
     Assertions.assertFalse(this.satisfied(layoutClean, gui));
     Assertions.assertTrue(this.satisfied(ignoringClipped, gui));
     Assertions.assertFalse(this.satisfied(ignoringClipped, null));

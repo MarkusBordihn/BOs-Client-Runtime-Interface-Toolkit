@@ -21,25 +21,32 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 import java.util.Objects;
 
-public record HeldInputKey(HeldInputKind kind, int code) {
+public record HeldInputKey(Kind kind, int code) {
 
   public HeldInputKey {
     Objects.requireNonNull(kind, "kind");
   }
 
   public static HeldInputKey boundKey(int keyCode) {
-    return new HeldInputKey(HeldInputKind.BOUND_KEY, keyCode);
+    return new HeldInputKey(Kind.BOUND_KEY, keyCode);
   }
 
   public static HeldInputKey screenKey(int keyCode) {
-    return new HeldInputKey(HeldInputKind.SCREEN_KEY, keyCode);
+    return new HeldInputKey(Kind.SCREEN_KEY, keyCode);
   }
 
   public static HeldInputKey mouseButton(MouseButton button) {
-    return new HeldInputKey(HeldInputKind.MOUSE_BUTTON, button.code());
+    return new HeldInputKey(Kind.MOUSE_BUTTON, button.code());
   }
 
   public static HeldInputKey playerControl(PlayerControl control) {
-    return new HeldInputKey(HeldInputKind.PLAYER_CONTROL, control.ordinal());
+    return new HeldInputKey(Kind.PLAYER_CONTROL, control.ordinal());
+  }
+
+  public enum Kind {
+    BOUND_KEY,
+    SCREEN_KEY,
+    MOUSE_BUTTON,
+    PLAYER_CONTROL
   }
 }

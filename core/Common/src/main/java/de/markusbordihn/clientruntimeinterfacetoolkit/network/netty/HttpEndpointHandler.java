@@ -58,7 +58,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
-  private final StatusService statusHandler;
+  private final StatusService statusService;
   private final ContractCatalog contractCatalog;
   private final AuthenticationHandler authenticationHandler;
   private final EvidenceFileReader evidenceFileReader;
@@ -67,14 +67,14 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
   private final Metrics metrics;
 
   public HttpEndpointHandler(
-      StatusService statusHandler,
+      StatusService statusService,
       ContractCatalog contractCatalog,
       AuthenticationHandler authenticationHandler,
       EvidenceFileReader evidenceFileReader,
       Supplier<ConnectionMode> connectionMode,
       RequestRateLimiter rateLimiter,
       Metrics metrics) {
-    this.statusHandler = statusHandler;
+    this.statusService = statusService;
     this.contractCatalog = contractCatalog;
     this.authenticationHandler = authenticationHandler;
     this.evidenceFileReader = evidenceFileReader;
@@ -97,8 +97,9 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
     if (values == null || values.isEmpty()) {
       return null;
     }
+
     if (values.size() > 1) {
-      throw new IllegalArgumentException(
+      throw new InvalidParameterException(
           "Query parameter "
               + ContractCommandHandler.PARAM_CAPABILITY
               + " names a single capability.");
@@ -163,7 +164,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
       HttpResponses.sendJson(
           context,
           HttpResponseStatus.OK,
-          MessageCodec.toJson(this.statusHandler.status(this.connectionMode.get())));
+          MessageCodec.toJson(this.statusService.status(this.connectionMode.get())));
       return null;
     }
 

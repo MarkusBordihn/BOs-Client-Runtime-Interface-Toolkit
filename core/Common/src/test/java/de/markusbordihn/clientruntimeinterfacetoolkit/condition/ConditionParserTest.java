@@ -19,8 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
@@ -308,7 +310,8 @@ class ConditionParserTest {
     Assertions.assertEquals(
         new StateCondition.ScreenNot("minecraft:title"), conditions.conditions().get(0));
     Assertions.assertEquals(
-        new StateCondition.WidgetPresent(new WidgetTarget.ByText("Done", WidgetTarget.NO_INDEX), true),
+        new StateCondition.WidgetPresent(
+            new WidgetTarget.ByText("Done", WidgetTarget.NO_INDEX), true),
         conditions.conditions().get(1));
     Assertions.assertEquals(
         new StateCondition.LayoutClean(
@@ -337,21 +340,72 @@ class ConditionParserTest {
     this.assertRefused("{\"all\":[{\"screen\":\" \"}]}");
   }
 
+  @Test
+  @DisplayName("A screen class condition is parsed and refuses a blank class name")
+  void screenInstanceOfIsParsed() {
+    Assertions.assertEquals(
+        new StateCondition.ScreenInstanceOf("com.example.ConfigScreen"),
+        this.parse("{\"all\":[{\"screenInstanceOf\":\"com.example.ConfigScreen\"}]}")
+            .conditions()
+            .get(0));
+    this.assertRefused("{\"all\":[{\"screenInstanceOf\":\"\"}]}");
+  }
+
+  @Test
+  @DisplayName("A condition name ignores case and surrounding spaces")
+  void conditionNameIgnoresCaseAndSurroundingSpaces() {
+    Assertions.assertEquals(
+        List.of(new StateCondition.WorldLoaded(true), new StateCondition.HotbarSlotIs(2)),
+        this.parse("{\"all\":[{\" WORLDloaded \":true},{\"HotbarSlot\":2}]}").conditions());
+  }
+
+  @Test
+  @DisplayName("A number that is not finite is refused")
+  void nonFiniteNumberIsRefused() {
+    for (double number : new double[] {Double.NaN, Double.POSITIVE_INFINITY}) {
+      JsonObject condition = new JsonObject();
+      condition.addProperty("healthAtLeast", number);
+      JsonArray conditions = new JsonArray();
+      conditions.add(condition);
+      JsonObject params = new JsonObject();
+      params.add("all", conditions);
+
+      IllegalArgumentException exception =
+          Assertions.assertThrows(
+              IllegalArgumentException.class, () -> ConditionParser.parse(params));
+      Assertions.assertEquals(
+          "Condition healthAtLeast must be a finite number.", exception.getMessage());
+    }
+  }
+
+  @Test
+  @DisplayName("A block coordinate outside the integer range is refused instead of wrapping")
+  void blockCoordinateOutsideTheIntegerRangeIsRefused() {
+    IllegalArgumentException exception =
+        Assertions.assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                ConditionParser.parse(
+                    params(
+                        "{\"all\":[{\"blockState\":"
+                            + "{\"position\":{\"x\":3000000000,\"y\":64,\"z\":7}}}]}")));
+    Assertions.assertEquals(
+        "Condition blockState.position.x must be between -2147483648 and 2147483647"
+            + " but was 3000000000.",
+        exception.getMessage());
+  }
+
   private StateCondition.PositionWithin positionWithin(ConditionSet conditions, int index) {
     return Assertions.assertInstanceOf(
         StateCondition.PositionWithin.class, conditions.conditions().get(index));
   }
 
   private ConditionSet parse(String params) {
-    return ConditionParser.parse(this.params(params));
+    return ConditionParser.parse(params(params));
   }
 
   private void assertRefused(String params) {
     Assertions.assertThrows(
-        IllegalArgumentException.class, () -> ConditionParser.parse(this.params(params)), params);
-  }
-
-  private JsonObject params(String params) {
-    return JsonParser.parseString(params).getAsJsonObject();
+        IllegalArgumentException.class, () -> ConditionParser.parse(params(params)), params);
   }
 }

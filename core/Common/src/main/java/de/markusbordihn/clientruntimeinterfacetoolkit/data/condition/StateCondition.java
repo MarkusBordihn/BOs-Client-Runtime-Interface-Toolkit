@@ -89,6 +89,21 @@ public sealed interface StateCondition {
     }
   }
 
+  record ScreenInstanceOf(String className) implements StateCondition {
+
+    public ScreenInstanceOf {
+      Objects.requireNonNull(className, "className");
+    }
+
+    public static String describe(ScreenSnapshot screen) {
+      return screen.open() ? screen.className() : NO_SCREEN;
+    }
+
+    public boolean matches(ScreenSnapshot screen) {
+      return screen.open() && screen.classHierarchy().contains(this.className);
+    }
+  }
+
   record WorldLoaded(boolean loaded) implements StateCondition {}
 
   record ResourcesLoaded(boolean loaded) implements StateCondition {}
@@ -180,6 +195,7 @@ public sealed interface StateCondition {
       if (block == null || !block.loaded()) {
         return false;
       }
+
       if (this.id != null && !this.id.equals(block.id())) {
         return false;
       }

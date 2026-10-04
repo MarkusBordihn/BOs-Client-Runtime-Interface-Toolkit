@@ -20,18 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum BlockAvailability implements WireNamed {
   LOADED,
   UNLOADED,
   OUT_OF_RANGE,
-  NO_WORLD;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  NO_WORLD
 }

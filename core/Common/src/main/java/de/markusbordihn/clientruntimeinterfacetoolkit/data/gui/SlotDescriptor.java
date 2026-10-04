@@ -21,4 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.gui;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 
-public record SlotDescriptor(int index, boolean active, ItemStackSnapshot item) {}
+public record SlotDescriptor(
+    int index, boolean active, WidgetBounds bounds, ItemStackSnapshot item) {
+
+  public static final int SIZE = 16;
+}

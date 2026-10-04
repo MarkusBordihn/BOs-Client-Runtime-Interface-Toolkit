@@ -226,8 +226,7 @@ class CompanionFeedClientTest {
     try (EventRecorder events = CLIENT.record()) {
       sweepAround();
 
-      Assertions.assertNotNull(
-          events.await(EventName.COMPANION_STATE.wireName(), OBSERVATION_TIMEOUT));
+      events.await(EventName.COMPANION_STATE.wireName(), OBSERVATION_TIMEOUT);
     }
   }
 

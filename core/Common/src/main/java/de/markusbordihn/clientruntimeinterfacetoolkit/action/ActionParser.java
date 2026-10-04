@@ -48,7 +48,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.CameraTurn;
@@ -100,15 +99,9 @@ public final class ActionParser {
   }
 
   public static ClientAction textInput(JsonObject params) {
-    String text = withoutControlCharacters(requiredString(params, ActionParam.TEXT));
-    if (text.codePointCount(0, text.length()) > TextInputAction.MAX_CODE_POINTS) {
-      throw new InvalidParameterException(
-          "Parameter text must not exceed "
-              + TextInputAction.MAX_CODE_POINTS
-              + " characters but was longer.");
-    }
-
-    return new TextInputAction(text, optionalBoolean(params, ActionParam.SUBMIT));
+    return new TextInputAction(
+        typedText(requiredString(params, ActionParam.TEXT)),
+        optionalBoolean(params, ActionParam.SUBMIT));
   }
 
   public static ClientAction mouseMove(JsonObject params) {
@@ -185,45 +178,20 @@ public final class ActionParser {
               + ".");
     }
     if (hasPoint) {
-      return new CameraLookAction(
-          MoveMode.ABSOLUTE, 0.0d, 0.0d, point(params, ActionParam.LOOK_AT_POINT), ticks);
+      PositionSnapshot point =
+          Parameters.positionOf(
+              "Parameter " + ActionParam.LOOK_AT_POINT,
+              params.get(ActionParam.LOOK_AT_POINT.wireName()));
+      return new CameraLookAction(MoveMode.ABSOLUTE, 0.0d, 0.0d, point, ticks);
     }
+
     PositionSnapshot faceCenter =
         CameraTurn.aimPoint(
-            blockPosition(params, ActionParam.LOOK_AT),
+            Parameters.blockPositionOf(
+                "Parameter " + ActionParam.LOOK_AT, params.get(ActionParam.LOOK_AT.wireName())),
             Parameters.boxedEnum(params, ActionParam.FACE.wireName(), BlockSide.class));
 
     return new CameraLookAction(MoveMode.ABSOLUTE, 0.0d, 0.0d, faceCenter, ticks);
-  }
-
-  private static BlockPositionSnapshot blockPosition(JsonObject params, ActionParam name) {
-    JsonObject position = coordinates(params, name);
-    return new BlockPositionSnapshot(
-        blockCoordinate(position, ActionParam.X),
-        blockCoordinate(position, ActionParam.Y),
-        blockCoordinate(position, ActionParam.Z));
-  }
-
-  private static PositionSnapshot point(JsonObject params, ActionParam name) {
-    JsonObject position = coordinates(params, name);
-    return new PositionSnapshot(
-        requiredDouble(position, ActionParam.X),
-        requiredDouble(position, ActionParam.Y),
-        requiredDouble(position, ActionParam.Z));
-  }
-
-  private static JsonObject coordinates(JsonObject params, ActionParam name) {
-    JsonElement value = params.get(name.wireName());
-    if (!value.isJsonObject()) {
-      throw new InvalidParameterException(
-          "Parameter " + name + " must be an object with x, y and z.");
-    }
-
-    return value.getAsJsonObject();
-  }
-
-  private static int blockCoordinate(JsonObject position, ActionParam name) {
-    return boundedInt(position, name, Integer.MIN_VALUE, Integer.MAX_VALUE);
   }
 
   public static ClientAction playerMove(JsonObject params) {
@@ -260,6 +228,7 @@ public final class ActionParser {
     if (isAbsent(params, param)) {
       return absentScreen;
     }
+
     String screen = requiredString(params, param).trim();
     if (screen.isEmpty()) {
       throw new InvalidParameterException(
@@ -277,17 +246,9 @@ public final class ActionParser {
   }
 
   public static ClientAction guiType(JsonObject params) {
-    String text = withoutControlCharacters(optionalString(params, ActionParam.TEXT));
-    if (text.codePointCount(0, text.length()) > TextInputAction.MAX_CODE_POINTS) {
-      throw new InvalidParameterException(
-          "Parameter text must not exceed "
-              + TextInputAction.MAX_CODE_POINTS
-              + " characters but was longer.");
-    }
-
     return new GuiTypeAction(
         typeTarget(params),
-        text,
+        typedText(optionalString(params, ActionParam.TEXT)),
         optionalBoolean(params, ActionParam.CLEAR),
         optionalBoolean(params, ActionParam.SUBMIT),
         waitTicks(params),
@@ -302,6 +263,7 @@ public final class ActionParser {
     if (isAbsent(params, ActionParam.TARGET)) {
       return widgetTarget(params);
     }
+
     if (!identifyingTargets(params).isEmpty() || !isAbsent(params, ActionParam.TEXT)) {
       throw new InvalidParameterException(
           "Parameter "
@@ -318,6 +280,7 @@ public final class ActionParser {
     if (isAbsent(params, ActionParam.TARGET)) {
       return editBoxTarget(params);
     }
+
     if (!identifyingTargets(params).isEmpty()) {
       throw new InvalidParameterException(
           "Parameter "
@@ -431,15 +394,18 @@ public final class ActionParser {
     if (isAbsent(params, ActionParam.MODIFIERS)) {
       return List.of();
     }
+
     JsonElement value = params.get(ActionParam.MODIFIERS.wireName());
     if (!value.isJsonArray()) {
       throw new InvalidParameterException("Parameter modifiers must be an array of strings.");
     }
+
     List<KeyModifier> modifiers = new ArrayList<>();
     for (JsonElement element : value.getAsJsonArray()) {
       if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
         throw new InvalidParameterException("Parameter modifiers must be an array of strings.");
       }
+
       KeyModifier modifier = KeyModifier.fromWireName(element.getAsString());
       if (modifier == null) {
         throw new InvalidParameterException(
@@ -459,6 +425,7 @@ public final class ActionParser {
     if (isAbsent(params, ActionParam.HOLD_TICKS)) {
       return 0;
     }
+
     if (!allowed) {
       throw new InvalidParameterException(
           "Parameter holdTicks is only valid together with a press action.");
@@ -471,18 +438,26 @@ public final class ActionParser {
     return optionalBoundedInt(params, name, 0, -1, 1);
   }
 
-  private static String withoutControlCharacters(String text) {
-    StringBuilder builder = new StringBuilder(text.length());
+  private static String typedText(String text) {
+    StringBuilder typed = new StringBuilder(text.length());
     text.codePoints()
         .filter(codePoint -> !Character.isISOControl(codePoint))
-        .forEach(builder::appendCodePoint);
-    return builder.toString();
+        .forEach(typed::appendCodePoint);
+    if (typed.codePointCount(0, typed.length()) > TextInputAction.MAX_CODE_POINTS) {
+      throw new InvalidParameterException(
+          "Parameter text must not exceed "
+              + TextInputAction.MAX_CODE_POINTS
+              + " characters but was longer.");
+    }
+
+    return typed.toString();
   }
 
   private static double axis(JsonObject params, ActionParam name, ActionParam alternateName) {
     if (params.has(name.wireName())) {
       return requiredDouble(params, name);
     }
+
     if (params.has(alternateName.wireName())) {
       return requiredDouble(params, alternateName);
     }

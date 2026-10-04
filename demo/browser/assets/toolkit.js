@@ -114,8 +114,9 @@
       startReadout();
     })
     .catch(function (error) {
-      pairingStatus.textContent = error.message;
-      return askForPairingCode();
+      return askForPairingCode().then(function () {
+        pairingStatus.textContent = error.message;
+      });
     });
   }
 

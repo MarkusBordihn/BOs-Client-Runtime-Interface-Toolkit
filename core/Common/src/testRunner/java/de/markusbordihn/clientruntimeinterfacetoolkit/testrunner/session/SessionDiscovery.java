@@ -31,6 +31,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public final class SessionDiscovery {
 
@@ -100,6 +101,14 @@ public final class SessionDiscovery {
     return this.toolkitDirectory;
   }
 
+  public Path configDirectory() {
+    return this.toolkitDirectory.getParent();
+  }
+
+  public Path gameDirectory() {
+    return this.configDirectory().getParent();
+  }
+
   public Path sessionFile() {
     return this.toolkitDirectory.resolve(SessionFile.FILE_NAME);
   }
@@ -129,11 +138,24 @@ public final class SessionDiscovery {
   }
 
   public SessionFile await(Duration timeout) {
+    return this.await(timeout, Optional::empty);
+  }
+
+  public SessionFile await(Duration timeout, Supplier<Optional<String>> startupFailure) {
     long deadline = System.nanoTime() + timeout.toNanos();
     do {
       Optional<SessionFile> session = this.find();
       if (session.isPresent()) {
         return session.orElseThrow();
+      }
+
+      Optional<String> failure = startupFailure.get();
+      if (failure.isPresent()) {
+        throw new SessionUnavailableException(
+            "The client failed before it announced itself in "
+                + this.sessionFile()
+                + ". "
+                + failure.orElseThrow());
       }
 
       this.sleep();

@@ -64,6 +64,12 @@ minecraft {
       }
       workingDir = project.file('run/server')
     }
+
+    gameTestServer {
+      workingDir = project.file('run/gametestserver')
+      systemProperty 'forge.enableGameTest', 'true'
+      systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+    }
   }
 }
 
@@ -127,6 +133,9 @@ apply from: rootProject.file('../core/gradle/client-smoke-test.gradle')
 apply from: rootProject.file('gradle/client-test-runs.gradle')
 
 jar {
+  // Test instances are only needed by development game-test runs.
+  exclude 'data/*/test_instance/**'
+
   manifest {
     attributes([
         "Specification-Title"     : "${project.mod_name}",

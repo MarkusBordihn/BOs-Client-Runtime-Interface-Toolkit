@@ -81,8 +81,7 @@ public final class ScreenshotMetadata {
     put(
         metadata,
         KEY_WINDOW,
-        String.format(
-            Locale.ROOT, "%dx%d@%d", window.width(), window.height(), window.guiScale()));
+        String.format(Locale.ROOT, "%dx%d@%d", window.width(), window.height(), window.guiScale()));
     put(metadata, KEY_GAME_TICK, screenshot.gameTick().map(String::valueOf).orElse(""));
     put(metadata, KEY_SEQUENCE, Long.toString(screenshot.sequence()));
 

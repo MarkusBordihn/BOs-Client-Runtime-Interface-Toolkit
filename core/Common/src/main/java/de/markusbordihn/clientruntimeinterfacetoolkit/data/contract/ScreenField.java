@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.array;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
@@ -40,6 +41,12 @@ public enum ScreenField implements ShapeField {
           .noting(
               "A vanilla screen is reported under its official name on every loader, never under"
                   + " the obfuscated name a release runs against.")),
+  CLASS_HIERARCHY(
+      array(STRING)
+          .optional()
+          .noting(
+              "The class of the screen and its superclasses up to, but not including, the vanilla"
+                  + " Screen, each under the name className would report.")),
   ID(
       of(STRING)
           .optional()

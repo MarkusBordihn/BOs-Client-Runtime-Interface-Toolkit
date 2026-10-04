@@ -32,6 +32,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityBounds
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.HotbarField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.InventoryField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemModelField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemModelResourceField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ItemStackField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.MovementField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PlayerField;
@@ -54,6 +56,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnaps
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemModelResource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemModelSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
@@ -70,6 +74,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 public final class StateResponses {
@@ -77,33 +82,23 @@ public final class StateResponses {
   private StateResponses() {}
 
   public static JsonObject player(RuntimeSnapshot snapshot) {
-    JsonObject result = envelope(snapshot, snapshot.playerAvailable());
-    add(result, StateResultKey.PLAYER, describePlayer(snapshot.player()));
-    return result;
+    return section(StateSection.PLAYER, snapshot);
   }
 
   public static JsonObject hotbar(RuntimeSnapshot snapshot) {
-    JsonObject result = envelope(snapshot, snapshot.hotbar() != null);
-    add(result, StateResultKey.HOTBAR, describeHotbar(snapshot.hotbar()));
-    return result;
+    return section(StateSection.HOTBAR, snapshot);
   }
 
   public static JsonObject inventory(RuntimeSnapshot snapshot) {
-    JsonObject result = envelope(snapshot, snapshot.inventory() != null);
-    add(result, StateResultKey.INVENTORY, describeInventory(snapshot.inventory()));
-    return result;
+    return section(StateSection.INVENTORY, snapshot);
   }
 
   public static JsonObject target(RuntimeSnapshot snapshot) {
-    JsonObject result = envelope(snapshot, snapshot.target() != null);
-    add(result, StateResultKey.TARGET, describeTarget(snapshot.target()));
-    return result;
+    return section(StateSection.TARGET, snapshot);
   }
 
   public static JsonObject world(RuntimeSnapshot snapshot) {
-    JsonObject result = envelope(snapshot, snapshot.world() != null);
-    add(result, StateResultKey.WORLD, describeWorld(snapshot.world()));
-    return result;
+    return section(StateSection.WORLD, snapshot);
   }
 
   public static JsonObject block(RuntimeSnapshot snapshot, BlockStateSnapshot block) {
@@ -123,13 +118,22 @@ public final class StateResponses {
     return result;
   }
 
-  public static JsonObject screen(RuntimeSnapshot snapshot) {
-    JsonObject result = envelope(snapshot, snapshot.sequence() > 0);
-    add(result, StateResultKey.SCREEN, describeScreen(snapshot.screen()));
-    add(result, StateResultKey.WINDOW, describeWindow(snapshot.window()));
-    add(result, StateResultKey.CURSOR, describeCursor(snapshot.cursor()));
-    add(result, StateResultKey.PRESENTATION, describePresentation(snapshot.presentation()));
+  public static JsonObject itemModel(RuntimeSnapshot snapshot, ItemModelSnapshot itemModel) {
+    JsonObject result = envelope(snapshot, true);
+    JsonObject described = new JsonObject();
+    described.addProperty(ItemModelField.ITEM.wireName(), itemModel.item());
+    described.addProperty(ItemModelField.MISSING_MODEL.wireName(), itemModel.missingModel());
+    described.add(ItemModelField.SPRITES.wireName(), describeResources(itemModel.sprites()));
+    described.add(
+        ItemModelField.PARTICLE.wireName(),
+        itemModel.particle() == null ? JsonNull.INSTANCE : describeResource(itemModel.particle()));
+    described.add(ItemModelField.SOURCES.wireName(), describeResources(itemModel.sources()));
+    add(result, StateResultKey.ITEM_MODEL, described);
     return result;
+  }
+
+  public static JsonObject screen(RuntimeSnapshot snapshot) {
+    return section(StateSection.SCREEN, snapshot);
   }
 
   public static JsonObject profile(ProfileSnapshot profile) {
@@ -184,6 +188,12 @@ public final class StateResponses {
     }
 
     return present;
+  }
+
+  private static JsonObject section(StateSection section, RuntimeSnapshot snapshot) {
+    JsonObject result = envelope(snapshot, available(section, snapshot, null));
+    addSection(result, section, snapshot, null);
+    return result;
   }
 
   private static void addSection(
@@ -291,14 +301,9 @@ public final class StateResponses {
       return null;
     }
 
-    JsonArray slots = new JsonArray();
-    for (ItemStackSnapshot slot : hotbar.slots()) {
-      slots.add(describeItemStack(slot));
-    }
-
     JsonObject described = new JsonObject();
     described.addProperty(HotbarField.SELECTED_SLOT.wireName(), hotbar.selectedSlot());
-    described.add(HotbarField.SLOTS.wireName(), slots);
+    described.add(HotbarField.SLOTS.wireName(), describeSlots(hotbar.slots()));
     return described;
   }
 
@@ -307,14 +312,9 @@ public final class StateResponses {
       return null;
     }
 
-    JsonArray slots = new JsonArray();
-    for (ItemStackSnapshot slot : inventory.slots()) {
-      slots.add(describeItemStack(slot));
-    }
-
     JsonObject described = new JsonObject();
     described.addProperty(InventoryField.SELECTED_SLOT.wireName(), inventory.selectedSlot());
-    described.add(InventoryField.SLOTS.wireName(), slots);
+    described.add(InventoryField.SLOTS.wireName(), describeSlots(inventory.slots()));
     described.add(InventoryField.CURSOR.wireName(), describeItemStack(inventory.cursor()));
     return described;
   }
@@ -409,6 +409,32 @@ public final class StateResponses {
     return described;
   }
 
+  private static JsonArray describeResources(List<ItemModelResource> resources) {
+    JsonArray described = new JsonArray();
+    for (ItemModelResource resource : resources) {
+      described.add(describeResource(resource));
+    }
+    return described;
+  }
+
+  private static JsonObject describeResource(ItemModelResource resource) {
+    JsonObject described = new JsonObject();
+    described.addProperty(ItemModelResourceField.LOCATION.wireName(), resource.location());
+    JsonArray packs = new JsonArray();
+    resource.winningPackFirst().forEach(packs::add);
+    described.add(ItemModelResourceField.PACKS.wireName(), packs);
+    return described;
+  }
+
+  private static JsonArray describeSlots(List<ItemStackSnapshot> slots) {
+    JsonArray described = new JsonArray();
+    for (ItemStackSnapshot slot : slots) {
+      described.add(describeItemStack(slot));
+    }
+
+    return described;
+  }
+
   public static JsonObject describeItemStack(ItemStackSnapshot slot) {
     JsonObject described = new JsonObject();
     described.addProperty(ItemStackField.SLOT.wireName(), slot.slot());
@@ -429,6 +455,9 @@ public final class StateResponses {
     }
 
     described.addProperty(ScreenField.CLASS_NAME.wireName(), screen.className());
+    JsonArray classHierarchy = new JsonArray();
+    screen.classHierarchy().forEach(classHierarchy::add);
+    described.add(ScreenField.CLASS_HIERARCHY.wireName(), classHierarchy);
     described.addProperty(ScreenField.ID.wireName(), screen.id());
     described.addProperty(ScreenField.TITLE.wireName(), screen.title());
     described.addProperty(ScreenField.TITLE_KEY.wireName(), screen.titleKey());

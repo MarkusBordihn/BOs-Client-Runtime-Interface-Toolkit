@@ -81,14 +81,17 @@ public final class MinecraftInputGateway implements InputGateway {
       }
       return true;
     }
+
     if (delivery instanceof InputDelivery.ScreenCharacter screenCharacter) {
       screen.charTyped(new CharacterEvent(screenCharacter.codePoint()));
       return true;
     }
+
     if (delivery instanceof InputDelivery.ScreenMouseMove screenMouseMove) {
       screen.mouseMoved(screenMouseMove.guiX(), screenMouseMove.guiY());
       return true;
     }
+
     if (delivery instanceof InputDelivery.ScreenMouseButton screenMouseButton) {
       MouseButtonEvent mouseButtonEvent =
           new MouseButtonEvent(
@@ -102,6 +105,7 @@ public final class MinecraftInputGateway implements InputGateway {
       }
       return true;
     }
+
     if (delivery instanceof InputDelivery.ScreenMouseScroll screenMouseScroll) {
       screen.mouseScrolled(
           screenMouseScroll.guiX(), screenMouseScroll.guiY(), 0.0, screenMouseScroll.delta());
@@ -149,6 +153,7 @@ public final class MinecraftInputGateway implements InputGateway {
       player.turn(turnPlayer.yawTurnUnits(), turnPlayer.pitchTurnUnits());
       return;
     }
+
     if (delivery instanceof InputDelivery.SwapHotbarPaint swapHotbarPaint) {
       Inventory inventory = player.getInventory();
       inventory.setSelectedSlot(
@@ -156,6 +161,7 @@ public final class MinecraftInputGateway implements InputGateway {
               swapHotbarPaint.delta(), inventory.getSelectedSlot(), Inventory.getSelectionSize()));
       return;
     }
+
     if (delivery instanceof InputDelivery.SelectHotbarSlot selectHotbarSlot) {
       player.getInventory().setSelectedSlot(selectHotbarSlot.slot());
     }
@@ -291,31 +297,38 @@ public final class MinecraftInputGateway implements InputGateway {
     if (screen != null && deliverToScreen(screen, delivery)) {
       return;
     }
+
     if (delivery instanceof InputDelivery.BoundKey boundKey) {
       KeyMapping.set(keyboardKey(boundKey.keyCode()), boundKey.pressed());
       return;
     }
+
     if (delivery instanceof InputDelivery.BoundKeyClick boundKeyClick) {
       KeyMapping.click(keyboardKey(boundKeyClick.keyCode()));
       return;
     }
+
     if (delivery instanceof InputDelivery.BoundMouseButton boundMouseButton) {
       KeyMapping.set(mouseKey(boundMouseButton.button()), boundMouseButton.pressed());
       return;
     }
+
     if (delivery instanceof InputDelivery.BoundMouseButtonClick boundMouseButtonClick) {
       KeyMapping.click(mouseKey(boundMouseButtonClick.button()));
       return;
     }
+
     if (delivery instanceof InputDelivery.PlayerControlState playerControlState) {
       keyMappingFor(minecraft.options, playerControlState.control())
           .setDown(playerControlState.pressed());
       return;
     }
+
     if (delivery instanceof InputDelivery.ReleaseAllBindings) {
       KeyMapping.releaseAll();
       return;
     }
+
     if (delivery instanceof InputDelivery.PauseGame) {
       minecraft.pauseGame(false);
       return;

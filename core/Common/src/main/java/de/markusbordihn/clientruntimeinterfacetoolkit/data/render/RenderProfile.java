@@ -52,6 +52,10 @@ public record RenderProfile(
 
   public RenderProfile {
     Objects.requireNonNull(preset, "preset");
+    requireDayTimeInRange(dayTime);
+  }
+
+  static void requireDayTimeInRange(Long dayTime) {
     if (dayTime != null && (dayTime < MINIMUM_DAY_TIME || dayTime > MAXIMUM_DAY_TIME)) {
       throw new IllegalArgumentException(
           "The day time must be between "
@@ -73,50 +77,28 @@ public record RenderProfile(
   }
 
   public RenderProfile withDayTime(Long dayTime) {
-    return new RenderProfile(
-        this.preset,
-        dayTime,
-        this.weather,
-        this.hud,
-        this.perspective,
-        this.particlesMinimal,
-        this.cloudsOff,
-        this.toastsOff,
-        this.fogOff);
+    return this.withOverrides(dayTime, this.weather, this.hud, this.perspective);
   }
 
   public RenderProfile withWeather(WeatherKind weather) {
-    return new RenderProfile(
-        this.preset,
-        this.dayTime,
-        weather,
-        this.hud,
-        this.perspective,
-        this.particlesMinimal,
-        this.cloudsOff,
-        this.toastsOff,
-        this.fogOff);
+    return this.withOverrides(this.dayTime, weather, this.hud, this.perspective);
   }
 
   public RenderProfile withHud(HudVisibility hud) {
-    return new RenderProfile(
-        this.preset,
-        this.dayTime,
-        this.weather,
-        hud,
-        this.perspective,
-        this.particlesMinimal,
-        this.cloudsOff,
-        this.toastsOff,
-        this.fogOff);
+    return this.withOverrides(this.dayTime, this.weather, hud, this.perspective);
   }
 
   public RenderProfile withPerspective(CameraPerspective perspective) {
+    return this.withOverrides(this.dayTime, this.weather, this.hud, perspective);
+  }
+
+  private RenderProfile withOverrides(
+      Long dayTime, WeatherKind weather, HudVisibility hud, CameraPerspective perspective) {
     return new RenderProfile(
         this.preset,
-        this.dayTime,
-        this.weather,
-        this.hud,
+        dayTime,
+        weather,
+        hud,
         perspective,
         this.particlesMinimal,
         this.cloudsOff,
@@ -126,5 +108,36 @@ public record RenderProfile(
 
   public boolean deterministic() {
     return this.preset == RenderProfilePreset.DETERMINISTIC;
+  }
+
+  public RenderSettings settings() {
+    if (!this.deterministic()) {
+      return RenderSettings.EMPTY;
+    }
+
+    RenderSettings settings =
+        RenderSettings.EMPTY
+            .withDayTime(this.dayTime)
+            .withDaylightCycle(false)
+            .withWeather(this.weather)
+            .withWeatherCycle(false)
+            .withPerspective(this.perspective);
+    if (this.hud != null) {
+      settings = settings.withGui(!this.hud.hidden());
+    }
+    if (this.particlesMinimal) {
+      settings = settings.withParticles(ParticleLevel.MINIMAL);
+    }
+    if (this.cloudsOff) {
+      settings = settings.withClouds(CloudMode.OFF);
+    }
+    if (this.toastsOff) {
+      settings = settings.withToasts(false);
+    }
+    if (this.fogOff) {
+      settings = settings.withFog(false);
+    }
+
+    return settings;
   }
 }

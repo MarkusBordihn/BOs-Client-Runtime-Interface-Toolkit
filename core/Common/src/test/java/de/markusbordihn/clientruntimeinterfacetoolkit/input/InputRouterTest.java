@@ -757,10 +757,27 @@ class InputRouterTest {
   }
 
   @Test
-  @DisplayName("Refuses to hover a container slot because it has no screen bounds")
-  void refusesToHoverAContainerSlot() {
+  @DisplayName("Hovers a container slot by moving the cursor to its center")
+  void hoversAContainerSlot() {
     InputPlan plan =
         routeGui(new GuiHoverAction(FILLED_SLOT, 0, GuiAction.ANY_SCREEN), GuiFixtures.container());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenMouseMove(
+                GuiFixtures.FILLED_SLOT_BOUNDS.centerX(),
+                GuiFixtures.FILLED_SLOT_BOUNDS.centerY())),
+        plan.deliveries());
+    Assertions.assertEquals(GuiFixtures.FILLED_SLOT, plan.target().slotIndex());
+  }
+
+  @Test
+  @DisplayName("Refuses to hover an inactive container slot")
+  void refusesToHoverAnInactiveContainerSlot() {
+    InputPlan plan =
+        routeGui(
+            new GuiHoverAction(
+                new WidgetTarget.BySlot(GuiFixtures.INACTIVE_SLOT), 0, GuiAction.ANY_SCREEN),
+            GuiFixtures.container());
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
   }
 

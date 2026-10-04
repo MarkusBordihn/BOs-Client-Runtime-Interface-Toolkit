@@ -64,10 +64,6 @@ public final class CompanionFeedService {
     this.nanoTimeSource = Objects.requireNonNull(nanoTimeSource, "nanoTimeSource");
   }
 
-  public int maximumRatePerSecond() {
-    return this.maximumRatePerSecond;
-  }
-
   public boolean hasSubscribers() {
     return !this.feeds.isEmpty();
   }
@@ -95,6 +91,7 @@ public final class CompanionFeedService {
     if (snapshot == null || this.feeds.isEmpty()) {
       return;
     }
+
     long nowNanos = this.nanoTimeSource.getAsLong();
     JsonObject payload = null;
     for (Map.Entry<String, FeedState> feed : this.feeds.entrySet()) {

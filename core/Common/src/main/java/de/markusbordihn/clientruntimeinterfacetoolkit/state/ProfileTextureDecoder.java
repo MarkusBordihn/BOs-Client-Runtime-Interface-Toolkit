@@ -62,8 +62,7 @@ public final class ProfileTextureDecoder {
         return null;
       }
 
-      JsonElement textures = root.getAsJsonObject().get("textures");
-      return textures != null && textures.isJsonObject() ? textures.getAsJsonObject() : null;
+      return childObject(root.getAsJsonObject(), "textures");
     } catch (IllegalArgumentException | JsonParseException e) {
       log.warn("Unable to decode the textures property of the local profile.", e);
       return null;

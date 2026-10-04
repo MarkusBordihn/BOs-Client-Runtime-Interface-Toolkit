@@ -19,35 +19,75 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import java.util.List;
 
-final class FakeCameraView implements CameraView {
+public final class FakeCameraView implements CameraView {
 
-  private CameraPlacement placement;
-  private RuntimeException detachFailure;
+  static final CameraKeyframe PLAYER_EYES =
+      new CameraKeyframe(new PositionSnapshot(4.5, 65.62, -8.5), 45.0f, 15.0f);
 
-  FakeCameraView failingWith(RuntimeException failure) {
-    this.detachFailure = failure;
-    return this;
+  private CameraShot shot;
+  private List<PositionSnapshot> requiredPositions = List.of();
+  private RuntimeException showFailure;
+  private boolean worldTicking = true;
+
+  void failingWith(RuntimeException failure) {
+    this.showFailure = failure;
+  }
+
+  void paused(boolean paused) {
+    this.worldTicking = !paused;
+  }
+
+  CameraPlacement placement() {
+    return this.shot == null ? null : this.shot.placementAt(0.0f);
+  }
+
+  List<PositionSnapshot> requiredPositions() {
+    return this.requiredPositions;
+  }
+
+  void loseShot(String reason) {
+    CameraShot lostShot = this.shot;
+    this.shot = null;
+    lostShot.lost(reason);
   }
 
   @Override
-  public void detachOnClientThread(CameraPlacement placement) {
-    if (this.detachFailure != null) {
-      throw this.detachFailure;
+  public void showOnClientThread(CameraShot shot, List<PositionSnapshot> requiredPositions) {
+    if (this.showFailure != null) {
+      throw this.showFailure;
     }
 
-    this.placement = placement;
+    this.shot = shot;
+    this.requiredPositions = List.copyOf(requiredPositions);
   }
 
   @Override
   public void release() {
-    this.placement = null;
+    this.shot = null;
   }
 
   @Override
-  public CameraPlacement placement() {
-    return this.placement;
+  public CameraShot shot() {
+    return this.shot;
+  }
+
+  @Override
+  public boolean isWorldTicking() {
+    return this.worldTicking;
+  }
+
+  @Override
+  public CameraKeyframe captureOnClientThread() {
+    if (this.showFailure != null) {
+      throw this.showFailure;
+    }
+
+    return PLAYER_EYES;
   }
 
   @Override

@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonObject;
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
@@ -32,19 +31,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeoutException;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public final class BlockStateCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "state.block.get";
-
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final RuntimeStateService runtimeStateService;
   private final ClientTaskExecutor clientTaskExecutor;
@@ -62,20 +55,6 @@ public final class BlockStateCommandHandler implements CommandHandler {
   private static int coordinate(JsonObject params, BlockPositionField field) {
     return Parameters.requiredBoundedInt(
         params, field.wireName(), Integer.MIN_VALUE, Integer.MAX_VALUE);
-  }
-
-  private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
-      return ApiError.queueFull("The client tick task queue is full.");
-    }
-
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("The block was not read before the deadline.");
-    }
-
-    log.error("Reading the block failed.", cause);
-    return ApiError.internal();
   }
 
   @Override
@@ -103,7 +82,9 @@ public final class BlockStateCommandHandler implements CommandHandler {
                 block ->
                     CommandResult.ok(
                         StateResponses.block(this.runtimeStateService.latest(), block)))
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+            .exceptionally(
+                ClientTaskFailures.failedResult(
+                    "The block was not read before the deadline.", "Reading the block failed."));
 
     return CommandResult.deferred(result);
   }

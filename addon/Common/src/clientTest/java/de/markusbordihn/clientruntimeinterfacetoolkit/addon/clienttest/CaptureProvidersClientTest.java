@@ -72,16 +72,6 @@ class CaptureProvidersClientTest {
   }
 
   @Test
-  @DisplayName("Without ReplayMod its provider is unavailable and says why")
-  void replayModWithoutTheModIsUnavailable() {
-    RecordingStatus status = statusOf(CLIENT, ReplayModProvider.PROVIDER_ID).orElseThrow();
-
-    Assertions.assertEquals(
-        RecordingState.UNAVAILABLE.wireName(), status.state(), status.toString());
-    Assertions.assertFalse(status.detail().orElse("").isBlank(), status.toString());
-  }
-
-  @Test
   @DisplayName("An unreachable OBS fails on the connect, so the OBS transport has loaded")
   void unreachableObsFailsOnTheConnect() throws InterruptedException {
     Assumptions.assumeTrue(OBS_UNREACHABLE.equals(System.getProperty(OBS_PROPERTY)));

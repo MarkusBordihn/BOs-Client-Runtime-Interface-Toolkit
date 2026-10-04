@@ -35,6 +35,11 @@
       "open": true,
       "loadingOverlay": false,
       "className": "net.minecraft.client.gui.screens.inventory.InventoryScreen",
+      "classHierarchy": [
+        "net.minecraft.client.gui.screens.inventory.InventoryScreen",
+        "net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen",
+        "net.minecraft.client.gui.screens.inventory.AbstractContainerScreen"
+      ],
       "id": "minecraft:inventory",
       "title": "Crafting",
       "titleKey": "container.crafting",

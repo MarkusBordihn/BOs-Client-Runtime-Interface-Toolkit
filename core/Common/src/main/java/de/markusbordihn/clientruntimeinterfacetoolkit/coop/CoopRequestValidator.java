@@ -35,9 +35,11 @@ public final class CoopRequestValidator {
     if (request instanceof CoopTeleportRequest teleport) {
       return teleportRefusal(teleport);
     }
+
     if (request instanceof CoopGiveRequest give) {
       return giveRefusal(give);
     }
+
     if (request instanceof CoopTimeRequest time) {
       return timeRefusal(time);
     }
@@ -49,6 +51,7 @@ public final class CoopRequestValidator {
     if (!withinHorizontal(teleport.x()) || !withinHorizontal(teleport.z())) {
       return "x and z must stay within " + MAX_HORIZONTAL_DISTANCE + " blocks of the origin.";
     }
+
     if (!Double.isFinite(teleport.y()) || Math.abs(teleport.y()) > MAX_VERTICAL_DISTANCE) {
       return "y must stay within " + MAX_VERTICAL_DISTANCE + " blocks of the origin.";
     }
@@ -64,6 +67,7 @@ public final class CoopRequestValidator {
     if (give.itemId().isBlank()) {
       return "itemId must not be blank.";
     }
+
     if (give.count() < 1 || give.count() > CoopGiveRequest.MAX_COUNT) {
       return "count must be between 1 and " + CoopGiveRequest.MAX_COUNT + ".";
     }

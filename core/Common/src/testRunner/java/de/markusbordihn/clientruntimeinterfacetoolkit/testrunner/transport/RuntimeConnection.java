@@ -24,14 +24,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.transport.BinaryFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.transport.RuntimeEvent;
-import java.io.ByteArrayOutputStream;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
-import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -40,8 +37,6 @@ import java.util.function.Consumer;
 public final class RuntimeConnection implements AutoCloseable {
 
   private static final String AUTHORIZATION_HEADER = "Authorization";
-  private static final int NORMAL_CLOSURE = 1000;
-  private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(2);
 
   private final MessageRouter router;
   private final WebSocket webSocket;
@@ -56,13 +51,14 @@ public final class RuntimeConnection implements AutoCloseable {
 
   public static RuntimeConnection open(SessionFile session, Duration timeout) {
     MessageRouter router = new MessageRouter();
+    FrameListener listener = new FrameListener(router::accept, router::accept, router::closed);
     WebSocket webSocket =
         await(
             HttpClient.newHttpClient()
                 .newWebSocketBuilder()
                 .header(AUTHORIZATION_HEADER, session.authorizationHeader())
                 .connectTimeout(timeout)
-                .buildAsync(session.webSocketUri(), new FrameListener(router)),
+                .buildAsync(session.webSocketUri(), listener),
             timeout,
             "connect to " + session.webSocketUri());
 
@@ -150,70 +146,7 @@ public final class RuntimeConnection implements AutoCloseable {
 
   @Override
   public void close() {
-    if (!this.webSocket.isOutputClosed()) {
-      this.webSocket
-          .sendClose(NORMAL_CLOSURE, "done")
-          .orTimeout(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
-          .exceptionally(cause -> null)
-          .join();
-    }
-
-    this.webSocket.abort();
+    FrameListener.closeNormally(this.webSocket);
     this.router.closed(new ConnectionClosedException("The connection was closed by the runner."));
-  }
-
-  private static final class FrameListener implements WebSocket.Listener {
-
-    private final MessageRouter router;
-    private final StringBuilder partialFrame = new StringBuilder();
-    private final ByteArrayOutputStream partialBinaryFrame = new ByteArrayOutputStream();
-
-    private FrameListener(MessageRouter router) {
-      this.router = router;
-    }
-
-    @Override
-    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-      this.partialFrame.append(data);
-      if (last) {
-        String frame = this.partialFrame.toString();
-        this.partialFrame.setLength(0);
-        this.router.accept(frame);
-      }
-
-      webSocket.request(1);
-
-      return null;
-    }
-
-    @Override
-    public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
-      byte[] chunk = new byte[data.remaining()];
-      data.get(chunk);
-      this.partialBinaryFrame.writeBytes(chunk);
-      if (last) {
-        byte[] frame = this.partialBinaryFrame.toByteArray();
-        this.partialBinaryFrame.reset();
-        this.router.accept(frame);
-      }
-
-      webSocket.request(1);
-
-      return null;
-    }
-
-    @Override
-    public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-      this.router.closed(
-          new ConnectionClosedException(
-              "The client closed the connection: " + statusCode + " " + reason));
-
-      return null;
-    }
-
-    @Override
-    public void onError(WebSocket webSocket, Throwable error) {
-      this.router.closed(new ConnectionClosedException("The connection failed.", error));
-    }
   }
 }

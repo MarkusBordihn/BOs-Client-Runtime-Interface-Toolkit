@@ -157,6 +157,37 @@
       "errors": ["INVALID_PARAMS", "TIMEOUT"]
     },
     {
+      "command": "capture.item",
+      "summary": "Renders one item offscreen on a transparent background, as the GUI draws it. Needs a loaded world.",
+      "capability": "capture.screenshot",
+      "params": [
+        {
+          "name": "item", "type": "string",
+          "notes": "A registered item id, for example minecraft:diamond."
+        },
+        {
+          "name": "size", "type": "integer", "optional": true,
+          "notes": "Edge length in pixels, 16 to 256, defaults to 64."
+        },
+        {
+          "name": "transfer", "type": "string", "optional": true,
+          "allowedValues": ["binary", "base64", "file"], "notes": "Works as in capture.screenshot."
+        }
+      ],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "capturedAt", "type": "string"},
+        {
+          "name": "image", "type": "object", "shape": "captureImage",
+          "notes": "Always png in space window at scale 1, so the background stays clear."
+        },
+        {"name": "window", "type": "object", "shape": "captureWindow"},
+        {"name": "screen", "type": "object", "shape": "captureScreen"}
+      ],
+      "errors": ["INVALID_PARAMS", "PAYLOAD_TOO_LARGE", "TIMEOUT"]
+    },
+    {
       "command": "capture.screenshot",
       "summary": "Captures the current frame as an image.",
       "capability": "capture.screenshot",
@@ -824,6 +855,163 @@
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
+      "command": "render.settings.get",
+      "summary": "Lists the presentation settings the toolkit currently holds, from render.settings.set and render.profile alike.",
+      "capability": "render.profile",
+      "params": [],
+      "result": [
+        {
+          "name": "settings", "type": "object", "shape": "renderSettings",
+          "notes": "null means the toolkit leaves that setting as the player has it."
+        },
+        {
+          "name": "unsupported", "type": "array", "itemType": "object",
+          "shape": "renderSettingRefusal",
+          "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+        }
+      ],
+      "errors": ["QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "render.settings.reset",
+      "summary": "Puts the named presentation settings back to the values they had before the toolkit changed them.",
+      "capability": "render.profile",
+      "params": [
+        {
+          "name": "keys", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "gui", "hud", "crosshair", "hand", "chat", "dayTime", "daylightCycle", "weather",
+            "weatherCycle", "particles", "clouds", "toasts", "fog", "perspective"
+          ], "notes": "Without it every setting goes back."
+        }
+      ],
+      "result": [
+        {
+          "name": "settings", "type": "object", "shape": "renderSettings",
+          "notes": "null means the toolkit leaves that setting as the player has it."
+        },
+        {
+          "name": "unsupported", "type": "array", "itemType": "object",
+          "shape": "renderSettingRefusal",
+          "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+        }
+      ],
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "render.settings.set",
+      "summary": "Changes only the named presentation settings and keeps every other one as it is. The end of the session that changed them puts every value back.",
+      "capability": "render.profile",
+      "params": [
+        {
+          "name": "gui", "type": "boolean", "optional": true,
+          "notes": "false hides the whole GUI as F1 does, also behind an open screen."
+        },
+        {
+          "name": "hud", "type": "boolean", "optional": true,
+          "notes": "false hides hotbar, health, food, armor, air, experience, mount bars, item name and effects; overlays added by other mods stay visible."
+        },
+        {"name": "crosshair", "type": "boolean", "optional": true},
+        {"name": "hand", "type": "boolean", "optional": true},
+        {
+          "name": "chat", "type": "boolean", "optional": true,
+          "notes": "Hides the chat only on screen, the server still sends messages."
+        },
+        {
+          "name": "dayTime", "type": "integer", "optional": true,
+          "notes": "Ticks from 0 to 23999. Without daylightCycle false the time moves on from there."
+        },
+        {"name": "daylightCycle", "type": "boolean", "optional": true},
+        {
+          "name": "weather", "type": "string", "optional": true,
+          "allowedValues": ["clear", "rain", "thunder"]
+        },
+        {"name": "weatherCycle", "type": "boolean", "optional": true},
+        {
+          "name": "particles", "type": "string", "optional": true,
+          "allowedValues": ["all", "decreased", "minimal"]
+        },
+        {
+          "name": "clouds", "type": "string", "optional": true,
+          "allowedValues": ["off", "fast", "fancy"]
+        },
+        {"name": "toasts", "type": "boolean", "optional": true},
+        {"name": "fog", "type": "boolean", "optional": true},
+        {
+          "name": "perspective", "type": "string", "optional": true,
+          "allowedValues": ["first", "back", "front"]
+        }
+      ],
+      "result": [
+        {
+          "name": "settings", "type": "object", "shape": "renderSettings",
+          "notes": "null means the toolkit leaves that setting as the player has it."
+        },
+        {
+          "name": "unsupported", "type": "array", "itemType": "object",
+          "shape": "renderSettingRefusal",
+          "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+        }
+      ],
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "resources.packs.get",
+      "summary": "Lists the resource packs the client can load and the ones it loads, after looking for new files in the resourcepacks folder.",
+      "capability": "state.resource.packs",
+      "params": [],
+      "result": [
+        {
+          "name": "packs", "type": "array", "itemType": "object", "shape": "resourcePack",
+          "notes": "Every pack the client can load, selected or not."
+        },
+        {
+          "name": "selected", "type": "array", "itemType": "string",
+          "notes": "The ids of the loaded packs, the lowest first, so the last one wins."
+        }
+      ],
+      "errors": ["QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "resources.packs.select",
+      "summary": "Loads exactly the named resource packs in the given order and answers once the resource reload finished. The client puts the packs back when the last session closes and never saves the selection to options.txt.",
+      "capability": "resource.packs",
+      "params": [
+        {
+          "name": "packs", "type": "array", "itemType": "string",
+          "notes": "Pack ids, the lowest first so the last one wins, at most 64. Required and fixed packs, the server pack among them, stay loaded even when the list leaves them out."
+        }
+      ],
+      "result": [
+        {
+          "name": "packs", "type": "array", "itemType": "object", "shape": "resourcePack",
+          "notes": "Every pack the client can load, selected or not."
+        },
+        {
+          "name": "selected", "type": "array", "itemType": "string",
+          "notes": "The ids of the loaded packs, the lowest first, so the last one wins."
+        }
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "resources.reload",
+      "summary": "Reloads the resources of the loaded packs, as F3+T does, and answers once the reload finished.",
+      "capability": "resource.packs",
+      "params": [],
+      "result": [
+        {
+          "name": "packs", "type": "array", "itemType": "object", "shape": "resourcePack",
+          "notes": "Every pack the client can load, selected or not."
+        },
+        {
+          "name": "selected", "type": "array", "itemType": "string",
+          "notes": "The ids of the loaded packs, the lowest first, so the last one wins."
+        }
+      ],
+      "errors": ["POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
       "command": "run.begin",
       "summary": "Starts a test run on this session and records actions, events and snapshots until run.end.",
       "capability": "run",
@@ -1047,6 +1235,26 @@
         {"name": "inventory", "type": "object", "shape": "inventory", "nullable": true}
       ],
       "errors": ["TIMEOUT"]
+    },
+    {
+      "command": "state.itemModel.get",
+      "summary": "Reads the textures the GUI model of an item draws and the packs they come from. Needs a loaded world.",
+      "capability": "state.item.model",
+      "params": [
+        {
+          "name": "item", "type": "string",
+          "notes": "A registered item id, for example minecraft:diamond."
+        }
+      ],
+      "result": [
+        {"name": "sequence", "type": "integer"},
+        {"name": "capturedAt", "type": "string"},
+        {"name": "gameTick", "type": "integer", "nullable": true},
+        {"name": "available", "type": "boolean"},
+        {"name": "scope", "type": "string"},
+        {"name": "itemModel", "type": "object", "shape": "itemModel"}
+      ],
+      "errors": ["INVALID_PARAMS", "TIMEOUT"]
     },
     {
       "command": "state.player.get",
@@ -1454,6 +1662,10 @@
       "scope": "SELF", "source": "client"
     },
     {
+      "id": "resource.packs", "version": "1.0", "stability": "experimental", "environment": "ANY",
+      "scope": "SELF", "source": "client"
+    },
+    {
       "id": "run", "version": "1.0", "stability": "stable", "environment": "ANY", "scope": "SELF",
       "source": "client"
     },
@@ -1490,11 +1702,19 @@
       "scope": "SELF", "source": "client"
     },
     {
+      "id": "state.item.model", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "scope": "SELF", "source": "client"
+    },
+    {
       "id": "state.player.self.basic", "version": "1.0", "stability": "stable",
       "environment": "ANY", "scope": "SELF", "source": "client"
     },
     {
       "id": "state.profile.self", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "scope": "SELF", "source": "client"
+    },
+    {
+      "id": "state.resource.packs", "version": "1.0", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -1637,6 +1857,32 @@
       {"name": "min", "type": "object", "shape": "position"},
       {"name": "max", "type": "object", "shape": "position"}
     ],
+    "itemModel": [
+      {"name": "item", "type": "string"},
+      {
+        "name": "missingModel", "type": "boolean",
+        "notes": "True when the item falls back to the purple and black missing model."
+      },
+      {
+        "name": "sprites", "type": "array", "itemType": "object", "shape": "itemModelResource",
+        "notes": "Every texture the item model draws, with the pack stack of its image file."
+      },
+      {"name": "particle", "type": "object", "shape": "itemModelResource", "nullable": true},
+      {
+        "name": "sources", "type": "array", "itemType": "object", "shape": "itemModelResource",
+        "notes": "The model files this game version read for the item; the set differs between versions."
+      }
+    ],
+    "itemModelResource": [
+      {
+        "name": "location", "type": "string",
+        "notes": "minecraft:item/diamond for a sprite, minecraft:models/item/diamond.json for a model file."
+      },
+      {
+        "name": "packs", "type": "array", "itemType": "string",
+        "notes": "The ids of the packs holding this file, the pack that wins first. Empty when no pack holds it."
+      }
+    ],
     "world": [
       {"name": "dimension", "type": "string"},
       {"name": "dayTime", "type": "integer"},
@@ -1656,6 +1902,10 @@
       {
         "name": "className", "type": "string", "optional": true, "nullable": true,
         "notes": "A vanilla screen is reported under its official name on every loader, never under the obfuscated name a release runs against."
+      },
+      {
+        "name": "classHierarchy", "type": "array", "itemType": "string", "optional": true,
+        "notes": "The class of the screen and its superclasses up to, but not including, the vanilla Screen, each under the name className would report."
       },
       {
         "name": "id", "type": "string", "optional": true, "nullable": true,
@@ -1764,6 +2014,7 @@
     "guiSlot": [
       {"name": "index", "type": "integer"},
       {"name": "active", "type": "boolean"},
+      {"name": "bounds", "type": "object", "shape": "guiBounds"},
       {"name": "item", "type": "object", "shape": "itemStack"}
     ],
     "guiTarget": [
@@ -1949,6 +2200,10 @@
         "name": "screenNot", "type": "string", "optional": true,
         "notes": "Holds while another screen or no screen is open; none waits for any screen."
       },
+      {
+        "name": "screenInstanceOf", "type": "string", "optional": true,
+        "notes": "Holds while the open screen is of that class or extends it, named as in classHierarchy."
+      },
       {"name": "worldLoaded", "type": "boolean", "optional": true},
       {
         "name": "resourcesLoaded", "type": "boolean", "optional": true,
@@ -2031,6 +2286,66 @@
       },
       {"name": "worldApplied", "type": "boolean"},
       {"name": "detail", "type": "string", "nullable": true}
+    ],
+    "renderSettings": [
+      {"name": "gui", "type": "boolean", "nullable": true},
+      {"name": "hud", "type": "boolean", "nullable": true},
+      {"name": "crosshair", "type": "boolean", "nullable": true},
+      {"name": "hand", "type": "boolean", "nullable": true},
+      {"name": "chat", "type": "boolean", "nullable": true},
+      {"name": "dayTime", "type": "integer", "nullable": true},
+      {"name": "daylightCycle", "type": "boolean", "nullable": true},
+      {
+        "name": "weather", "type": "string", "nullable": true,
+        "allowedValues": ["clear", "rain", "thunder"]
+      },
+      {"name": "weatherCycle", "type": "boolean", "nullable": true},
+      {
+        "name": "particles", "type": "string", "nullable": true,
+        "allowedValues": ["all", "decreased", "minimal"]
+      },
+      {
+        "name": "clouds", "type": "string", "nullable": true,
+        "allowedValues": ["off", "fast", "fancy"]
+      },
+      {"name": "toasts", "type": "boolean", "nullable": true},
+      {"name": "fog", "type": "boolean", "nullable": true},
+      {
+        "name": "perspective", "type": "string", "nullable": true,
+        "allowedValues": ["first", "back", "front"]
+      }
+    ],
+    "renderSettingRefusal": [
+      {
+        "name": "key", "type": "string", "allowedValues": [
+        "gui", "hud", "crosshair", "hand", "chat", "dayTime", "daylightCycle", "weather",
+        "weatherCycle", "particles", "clouds", "toasts", "fog", "perspective"
+      ]
+      },
+      {"name": "reason", "type": "string"}
+    ],
+    "resourcePack": [
+      {
+        "name": "id", "type": "string",
+        "notes": "vanilla for the game's own pack, file/<name> for a resourcepacks entry."
+      },
+      {"name": "title", "type": "string"},
+      {
+        "name": "source", "type": "string",
+        "allowedValues": ["default", "builtIn", "feature", "world", "server", "other"]
+      },
+      {
+        "name": "required", "type": "boolean",
+        "notes": "A required pack stays selected whatever a selection leaves out."
+      },
+      {
+        "name": "fixedPosition", "type": "boolean",
+        "notes": "The pack keeps its own place in the order, a selection cannot move it."
+      },
+      {
+        "name": "compatible", "type": "boolean",
+        "notes": "False when the pack was made for another game version; it still loads."
+      }
     ],
     "diagnosticsSnapshot": [
       {"name": "ageMillis", "type": "integer"},

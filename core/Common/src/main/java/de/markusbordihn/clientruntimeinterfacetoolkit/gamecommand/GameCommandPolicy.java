@@ -54,6 +54,7 @@ public final class GameCommandPolicy {
     if (this.blockedRoots.contains(root)) {
       return Optional.empty();
     }
+
     if (this.configuredRoots.contains(root)) {
       return Optional.of(ConfigKey.COMMAND_ALLOWLIST.wireName());
     }

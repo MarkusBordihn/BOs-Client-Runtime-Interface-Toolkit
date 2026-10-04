@@ -100,11 +100,13 @@ public final class EventDispatcher {
     if (subscription == null) {
       return Set.of();
     }
+
     if (events.isEmpty()) {
       subscription.resubscribe(Set.of(), subscription.coalesce());
       this.removeWhenEmpty(session.id(), subscription);
       return Set.of();
     }
+
     Set<EventName> remaining = EnumSet.noneOf(EventName.class);
     remaining.addAll(subscription.familyEvents());
     remaining.removeAll(events);
@@ -188,6 +190,7 @@ public final class EventDispatcher {
         Thread.currentThread().interrupt();
         return;
       }
+
       if (subscription == null) {
         continue;
       }

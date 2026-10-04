@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.ModGameTests;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -28,7 +30,8 @@ public class ClientRuntimeInterfaceToolkitAddonMain {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
-  public ClientRuntimeInterfaceToolkitAddonMain() {
+  public ClientRuntimeInterfaceToolkitAddonMain(IEventBus modEventBus) {
     log.info("Initializing {} (NeoForge) ...", Constants.MOD_NAME);
+    ModGameTests.register(modEventBus);
   }
 }

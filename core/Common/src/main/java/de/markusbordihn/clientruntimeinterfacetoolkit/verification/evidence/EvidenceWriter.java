@@ -32,6 +32,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunNote;
+import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -174,13 +175,7 @@ public final class EvidenceWriter {
     described.addProperty("reason", failure.reason());
     ApiError error = failure.error();
     if (error != null) {
-      JsonObject describedError = new JsonObject();
-      describedError.addProperty("code", error.code().name());
-      describedError.addProperty("message", error.message());
-      if (error.data() != null) {
-        describedError.add("data", error.data());
-      }
-      described.add("error", describedError);
+      described.add("error", MessageCodec.encodeError(error));
     }
 
     return described;
@@ -280,14 +275,14 @@ public final class EvidenceWriter {
   }
 
   public CompletableFuture<Path> write(RunBundle bundle) {
-    return CompletableFuture.supplyAsync(() -> writeBundle(bundle), this.worker);
+    return CompletableFuture.supplyAsync(() -> this.writeBundle(bundle), this.worker);
   }
 
   public CompletableFuture<Path> writeScreenshot(
       RunDescriptor descriptor, String fileName, byte[] image) {
     return CompletableFuture.supplyAsync(
         () -> {
-          Path directory = directoryFor(descriptor);
+          Path directory = this.directoryFor(descriptor);
           try {
             Files.createDirectories(directory);
             Path target = directory.resolve(fileName);
@@ -314,7 +309,7 @@ public final class EvidenceWriter {
   }
 
   private Path writeBundle(RunBundle bundle) {
-    Path directory = directoryFor(bundle.descriptor());
+    Path directory = this.directoryFor(bundle.descriptor());
     try {
       Files.createDirectories(directory);
       writeText(directory.resolve(FILE_RUN), describeRun(bundle).toString());
@@ -327,11 +322,12 @@ public final class EvidenceWriter {
       if (bundle.failure() != null) {
         writeText(directory.resolve(FILE_FAILURE), describeFailure(bundle.failure()).toString());
       }
-      writeLogExcerpt(directory, bundle);
+      this.writeLogExcerpt(directory, bundle);
     } catch (IOException writeFailure) {
       throw new EvidenceWriteException(directory, writeFailure);
     }
-    applyRetention();
+
+    this.applyRetention();
 
     return directory;
   }
@@ -362,7 +358,7 @@ public final class EvidenceWriter {
     }
 
     for (int i = 0; i < runDirectories.size() - this.keepRuns; i++) {
-      remove(runDirectories.get(i));
+      this.remove(runDirectories.get(i));
     }
   }
 

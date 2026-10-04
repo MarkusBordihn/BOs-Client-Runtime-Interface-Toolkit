@@ -20,17 +20,9 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.browser;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum PairingAction implements WireNamed {
   REQUEST,
   CONFIRM,
-  ALLOW;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  ALLOW
 }

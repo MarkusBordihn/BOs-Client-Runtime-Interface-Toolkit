@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEventHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.ModGameTests;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.WorldPinEventHandler;
 import net.minecraft.SharedConstants;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -46,6 +47,9 @@ public class ClientRuntimeInterfaceToolkitMain {
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents(modEventBus);
+
+    log.debug("{} World Pin Event Handler ...", Constants.LOG_REGISTER_PREFIX);
+    WorldPinEventHandler.registerServerEvents();
 
     log.debug("{} Game Test Functions ...", Constants.LOG_REGISTER_PREFIX);
     ModGameTests.register(modEventBus);

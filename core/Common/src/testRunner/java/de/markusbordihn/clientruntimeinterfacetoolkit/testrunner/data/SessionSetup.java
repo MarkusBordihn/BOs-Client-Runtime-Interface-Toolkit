@@ -1,0 +1,132 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public record SessionSetup(
+    Optional<Parameters> world,
+    Optional<Parameters> renderProfile,
+    boolean resetsBetweenTests,
+    boolean recordsRunEvidence,
+    int commandSettleTicks,
+    Optional<List<String>> screenshotLayoutChecks,
+    ScreenshotOptions screenshotOptions) {
+
+  public static final int DEFAULT_COMMAND_SETTLE_TICKS = 5;
+  public static final SessionSetup DEFAULT =
+      new SessionSetup(
+          Optional.empty(),
+          Optional.empty(),
+          true,
+          true,
+          DEFAULT_COMMAND_SETTLE_TICKS,
+          Optional.empty(),
+          ScreenshotOptions.DEFAULT);
+
+  public SessionSetup {
+    Objects.requireNonNull(world, "world");
+    Objects.requireNonNull(renderProfile, "renderProfile");
+    Objects.requireNonNull(screenshotOptions, "screenshotOptions");
+    screenshotLayoutChecks = screenshotLayoutChecks.map(List::copyOf);
+    if (commandSettleTicks < 0) {
+      throw new IllegalArgumentException("A command settles after zero or more ticks.");
+    }
+  }
+
+  public SessionSetup withWorld(Parameters world) {
+    return new SessionSetup(
+        Optional.of(world),
+        this.renderProfile,
+        this.resetsBetweenTests,
+        this.recordsRunEvidence,
+        this.commandSettleTicks,
+        this.screenshotLayoutChecks,
+        this.screenshotOptions);
+  }
+
+  public SessionSetup withRenderProfile(Parameters renderProfile) {
+    return new SessionSetup(
+        this.world,
+        Optional.of(renderProfile),
+        this.resetsBetweenTests,
+        this.recordsRunEvidence,
+        this.commandSettleTicks,
+        this.screenshotLayoutChecks,
+        this.screenshotOptions);
+  }
+
+  public SessionSetup withResetsBetweenTests(boolean resetsBetweenTests) {
+    return new SessionSetup(
+        this.world,
+        this.renderProfile,
+        resetsBetweenTests,
+        this.recordsRunEvidence,
+        this.commandSettleTicks,
+        this.screenshotLayoutChecks,
+        this.screenshotOptions);
+  }
+
+  public SessionSetup withRecordsRunEvidence(boolean recordsRunEvidence) {
+    return new SessionSetup(
+        this.world,
+        this.renderProfile,
+        this.resetsBetweenTests,
+        recordsRunEvidence,
+        this.commandSettleTicks,
+        this.screenshotLayoutChecks,
+        this.screenshotOptions);
+  }
+
+  public SessionSetup withCommandSettleTicks(int commandSettleTicks) {
+    return new SessionSetup(
+        this.world,
+        this.renderProfile,
+        this.resetsBetweenTests,
+        this.recordsRunEvidence,
+        commandSettleTicks,
+        this.screenshotLayoutChecks,
+        this.screenshotOptions);
+  }
+
+  public SessionSetup withScreenshotLayoutChecks(List<String> screenshotLayoutChecks) {
+    return new SessionSetup(
+        this.world,
+        this.renderProfile,
+        this.resetsBetweenTests,
+        this.recordsRunEvidence,
+        this.commandSettleTicks,
+        Optional.of(screenshotLayoutChecks),
+        this.screenshotOptions);
+  }
+
+  public SessionSetup withScreenshotOptions(ScreenshotOptions screenshotOptions) {
+    return new SessionSetup(
+        this.world,
+        this.renderProfile,
+        this.resetsBetweenTests,
+        this.recordsRunEvidence,
+        this.commandSettleTicks,
+        this.screenshotLayoutChecks,
+        screenshotOptions);
+  }
+}

@@ -22,10 +22,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +36,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
+import javax.lang.model.SourceVersion;
 
 public final class ApiSources {
 
@@ -57,67 +62,17 @@ public final class ApiSources {
   private static final Map<String, String> ACCESSOR_NAMES_FOR_RESERVED_GROUPS =
       Map.of("assert", "assertions", "wait", "waits");
 
-  private static final Set<String> RESERVED_NAMES =
-      Set.of(
-          "abstract",
-          "assert",
-          "boolean",
-          "break",
-          "byte",
-          "case",
-          "catch",
-          "char",
-          "class",
-          "clone",
-          "const",
-          "continue",
-          "default",
-          "do",
-          "double",
-          "else",
-          "enum",
-          "equals",
-          "extends",
-          "final",
-          "finalize",
-          "finally",
-          "float",
-          "for",
-          "getClass",
-          "goto",
-          "hashCode",
-          "if",
-          "implements",
-          "import",
-          "instanceof",
-          "int",
-          "interface",
-          "long",
-          "native",
-          "new",
-          "notify",
-          "notifyAll",
-          "package",
-          "private",
-          "protected",
-          "public",
-          "return",
-          "short",
-          "static",
-          "strictfp",
-          "super",
-          "switch",
-          "synchronized",
-          "this",
-          "throw",
-          "throws",
-          "toString",
-          "transient",
-          "try",
-          "void",
-          "volatile",
-          "wait",
-          "while");
+  private static final Set<String> OBJECT_METHOD_NAMES =
+      Arrays.stream(Object.class.getDeclaredMethods())
+          .map(Method::getName)
+          .collect(Collectors.toSet());
+
+  private static final Map<String, ScalarType> SCALAR_TYPES =
+      Map.of(
+          "string", new ScalarType("String", "String", "string", "asString"),
+          "integer", new ScalarType("long", "Long", "integer", "asLong"),
+          "number", new ScalarType("double", "Double", "number", "asDouble"),
+          "boolean", new ScalarType("boolean", "Boolean", "flag", "asBoolean"));
 
   private ApiSources() {}
 
@@ -135,8 +90,12 @@ public final class ApiSources {
 
   public static Map<String, String> sources(JsonObject document, String license) {
     Map<String, String> sources = new TreeMap<>();
+    Set<String> requestOnlyShapes = shapesReachableFrom(document, "params");
+    requestOnlyShapes.removeAll(shapesReachableFrom(document, "result"));
     for (Map.Entry<String, JsonElement> shape : document.getAsJsonObject("shapes").entrySet()) {
-      putRecord(sources, license, pascalCase(shape.getKey()), fields(shape.getValue()));
+      if (!requestOnlyShapes.contains(shape.getKey())) {
+        putRecord(sources, license, pascalCase(shape.getKey()), fields(shape.getValue()));
+      }
     }
 
     Map<String, List<JsonObject>> groups = new LinkedHashMap<>();
@@ -155,6 +114,24 @@ public final class ApiSources {
     putEnum(sources, license, "ApiEvent", constants(document.getAsJsonArray("events"), "name"));
 
     return sources;
+  }
+
+  private static Set<String> shapesReachableFrom(JsonObject document, String commandField) {
+    List<JsonObject> pending = new ArrayList<>();
+    for (JsonElement command : document.getAsJsonArray("commands")) {
+      pending.addAll(fields(command.getAsJsonObject().get(commandField)));
+    }
+
+    JsonObject shapes = document.getAsJsonObject("shapes");
+    Set<String> reached = new HashSet<>();
+    while (!pending.isEmpty()) {
+      JsonObject field = pending.remove(pending.size() - 1);
+      if (field.has("shape") && reached.add(field.get("shape").getAsString())) {
+        pending.addAll(fields(shapes.get(field.get("shape").getAsString())));
+      }
+    }
+
+    return reached;
   }
 
   private static Map<String, String> constants(Iterable<JsonElement> entries, String field) {
@@ -212,7 +189,7 @@ public final class ApiSources {
       appendCommand(methods, imports, command, method, constant);
     }
 
-    String name = pascalCase(group) + FACADE_SUFFIX;
+    String name = facadeName(group);
     StringBuilder text = new StringBuilder(license);
     text.append('\n').append("package ").append(API_PACKAGE).append(";\n\n");
     appendImports(text, imports);
@@ -403,23 +380,16 @@ public final class ApiSources {
   }
 
   private static String typeOf(JsonObject field) {
-    boolean optional = isOptional(field);
-    switch (typeName(field)) {
-      case "array":
-        return "List<" + itemTypeOf(field) + ">";
-      case "string":
-        return optional ? "Optional<String>" : "String";
-      case "integer":
-        return optional ? "Optional<Long>" : "long";
-      case "number":
-        return optional ? "Optional<Double>" : "double";
-      case "boolean":
-        return optional ? "Optional<Boolean>" : "boolean";
-      case "object":
-        return optional ? "Optional<" + objectTypeOf(field) + ">" : objectTypeOf(field);
-      default:
-        return optional ? "Optional<" + JSON_VALUE + ">" : JSON_VALUE;
+    if (isArray(field)) {
+      return "List<" + itemTypeOf(field) + ">";
     }
+
+    ScalarType scalar = SCALAR_TYPES.get(typeName(field));
+    if (scalar == null) {
+      return isOptional(field) ? "Optional<" + objectTypeOf(field) + ">" : objectTypeOf(field);
+    }
+
+    return isOptional(field) ? "Optional<" + scalar.boxedType() + ">" : scalar.requiredType();
   }
 
   private static String objectTypeOf(JsonObject field) {
@@ -428,38 +398,30 @@ public final class ApiSources {
 
   private static String readerOf(JsonObject field) {
     String name = '"' + field.get("name").getAsString() + '"';
+    if (isArray(field)) {
+      return listReaderOf(field, name);
+    }
+
     String found = READER_PARAMETER + ".find(" + name + ")";
     boolean optional = isOptional(field);
-    switch (typeName(field)) {
-      case "array":
-        return listReaderOf(field, name);
-      case "string":
-        return optional
-            ? READER_PARAMETER + ".optionalString(" + name + ")"
-            : READER_PARAMETER + ".string(" + name + ")";
-      case "integer":
-        return optional
-            ? found + ".map(JsonValue::asLong)"
-            : READER_PARAMETER + ".integer(" + name + ")";
-      case "number":
-        return optional
-            ? found + ".map(JsonValue::asDouble)"
-            : READER_PARAMETER + ".number(" + name + ")";
-      case "boolean":
-        return optional
-            ? found + ".map(JsonValue::asBoolean)"
-            : READER_PARAMETER + ".flag(" + name + ")";
-      case "object":
-        if (!field.has("shape")) {
-          return optional ? found : READER_PARAMETER + ".get(" + name + ")";
-        }
-
-        return optional
-            ? found + ".map(" + shapeOf(field) + "::from)"
-            : shapeOf(field) + ".from(" + READER_PARAMETER + ".get(" + name + "))";
-      default:
-        return optional ? found : READER_PARAMETER + ".get(" + name + ")";
+    ScalarType scalar = SCALAR_TYPES.get(typeName(field));
+    if (scalar != null && !optional) {
+      return READER_PARAMETER + "." + scalar.requiredReader() + "(" + name + ")";
     }
+
+    if (scalar != null) {
+      return "string".equals(typeName(field))
+          ? READER_PARAMETER + ".optionalString(" + name + ")"
+          : found + ".map(JsonValue::" + scalar.converter() + ")";
+    }
+
+    if (!field.has("shape")) {
+      return optional ? found : READER_PARAMETER + ".get(" + name + ")";
+    }
+
+    return optional
+        ? found + ".map(" + shapeOf(field) + "::from)"
+        : shapeOf(field) + ".from(" + READER_PARAMETER + ".get(" + name + "))";
   }
 
   private static String listReaderOf(JsonObject field, String name) {
@@ -473,37 +435,17 @@ public final class ApiSources {
   }
 
   private static String itemMapperOf(JsonObject field) {
-    switch (itemTypeName(field)) {
-      case "string":
-        return "JsonValue::asString";
-      case "integer":
-        return "JsonValue::asLong";
-      case "number":
-        return "JsonValue::asDouble";
-      case "boolean":
-        return "JsonValue::asBoolean";
-      case "object":
-        return field.has("shape") ? shapeOf(field) + "::from" : "";
-      default:
-        return "";
+    ScalarType scalar = SCALAR_TYPES.get(itemTypeName(field));
+    if (scalar != null) {
+      return "JsonValue::" + scalar.converter();
     }
+
+    return field.has("shape") ? shapeOf(field) + "::from" : "";
   }
 
   private static String itemTypeOf(JsonObject field) {
-    switch (itemTypeName(field)) {
-      case "string":
-        return "String";
-      case "integer":
-        return "Long";
-      case "number":
-        return "Double";
-      case "boolean":
-        return "Boolean";
-      case "object":
-        return objectTypeOf(field);
-      default:
-        return JSON_VALUE;
-    }
+    ScalarType scalar = SCALAR_TYPES.get(itemTypeName(field));
+    return scalar == null ? objectTypeOf(field) : scalar.boxedType();
   }
 
   private static List<JsonObject> fields(JsonElement element) {
@@ -607,7 +549,7 @@ public final class ApiSources {
   }
 
   private static String safeName(String name) {
-    if (RESERVED_NAMES.contains(name)) {
+    if (SourceVersion.isKeyword(name) || OBJECT_METHOD_NAMES.contains(name)) {
       throw new IllegalStateException(
           "The contract name " + name + " is a Java name this generator cannot emit.");
     }
@@ -618,4 +560,7 @@ public final class ApiSources {
   private static String pathOf(String packageName, String name) {
     return SOURCE_ROOT + "/" + packageName.replace('.', '/') + "/" + name + ".java";
   }
+
+  private record ScalarType(
+      String requiredType, String boxedType, String requiredReader, String converter) {}
 }
