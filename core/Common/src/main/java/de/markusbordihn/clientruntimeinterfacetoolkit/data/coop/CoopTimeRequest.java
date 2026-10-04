@@ -19,8 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
-
 public record CoopTimeRequest(long dayTime) implements CoopRequest {
 
   public static final long MAX_DAY_TIME = 24000L;
@@ -28,10 +26,5 @@ public record CoopTimeRequest(long dayTime) implements CoopRequest {
   @Override
   public CoopRequestType type() {
     return CoopRequestType.TIME;
-  }
-
-  @Override
-  public String capabilityId() {
-    return ToolkitCapability.WORLD_SETUP.capability().id();
   }
 }

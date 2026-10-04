@@ -19,8 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -50,10 +51,6 @@ import org.junit.jupiter.api.Test;
 class ActionParserTest {
 
   private static final double TOLERANCE = 1.0e-9d;
-
-  private static JsonObject params(String json) {
-    return JsonParser.parseString(json).getAsJsonObject();
-  }
 
   @Test
   @DisplayName("Reads a key name, lowercases it and resolves its code")

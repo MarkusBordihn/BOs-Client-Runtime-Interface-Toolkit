@@ -43,9 +43,11 @@ public final class TargetCapture {
     if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) {
       return TargetSnapshot.MISS;
     }
+
     if (hitResult instanceof BlockHitResult blockHitResult) {
       return captureBlock(level, blockHitResult, eyePosition);
     }
+
     if (hitResult instanceof EntityHitResult entityHitResult) {
       return captureEntity(entityHitResult, eyePosition);
     }

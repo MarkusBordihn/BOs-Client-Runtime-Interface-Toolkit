@@ -39,6 +39,7 @@ public final class RunActionRecorder implements ActionRecorder {
     if (throwable != null) {
       return ApiErrorCode.INTERNAL.name();
     }
+
     if (result instanceof CommandResult.Failed failed) {
       return failed.error().code().name();
     }

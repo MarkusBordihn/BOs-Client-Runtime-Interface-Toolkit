@@ -34,6 +34,7 @@ public record ObsEndpoint(String host, int port) {
     if (host == null || host.isBlank()) {
       throw new IllegalArgumentException("An OBS endpoint needs a host.");
     }
+
     if (port < MINIMUM_PORT || port > MAXIMUM_PORT) {
       throw new IllegalArgumentException("An OBS endpoint needs a port of 1 to 65535.");
     }
@@ -53,6 +54,7 @@ public record ObsEndpoint(String host, int port) {
     if (authority.indexOf('/') >= 0 || authority.indexOf('?') >= 0 || authority.indexOf('#') >= 0) {
       return null;
     }
+
     if (authority.indexOf('@') >= 0) {
       return null;
     }
@@ -79,18 +81,9 @@ public record ObsEndpoint(String host, int port) {
       portText = authority.substring(separator + 1);
     }
 
-    if (host.isBlank()) {
-      return null;
-    }
-
     try {
-      int port = Integer.parseInt(portText);
-      if (port < MINIMUM_PORT || port > MAXIMUM_PORT) {
-        return null;
-      }
-
-      return new ObsEndpoint(host, port);
-    } catch (NumberFormatException e) {
+      return new ObsEndpoint(host, Integer.parseInt(portText));
+    } catch (IllegalArgumentException e) {
       return null;
     }
   }

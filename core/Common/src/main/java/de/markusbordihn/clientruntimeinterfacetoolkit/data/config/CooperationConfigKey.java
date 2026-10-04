@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum CooperationConfigKey implements WireNamed {
   // ConfigLoader.render writes the configuration file in this declaration order.
@@ -29,15 +28,8 @@ public enum CooperationConfigKey implements WireNamed {
   COOPERATION_WORLD_SETUP,
   COOPERATION_ALLOW_OFFLINE_MODE;
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
-
   @Override
   public String toString() {
-    return this.wireName;
+    return this.wireName();
   }
 }

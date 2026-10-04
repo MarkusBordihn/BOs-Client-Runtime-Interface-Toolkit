@@ -91,8 +91,7 @@ public final class SoundLevelGuard {
       log.info(
           "Lowered master volume to {} % and muted music: {}, while the toolkit drives this"
               + " client.",
-          soundLimit.masterVolumeLimitPercent(),
-          musicPreference != null);
+          soundLimit.masterVolumeLimitPercent(), musicPreference != null);
     }
   }
 }

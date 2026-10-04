@@ -27,7 +27,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,7 +41,7 @@ class ReplayModProviderTest {
   @Test
   @DisplayName("A missing ReplayMod is listed as unavailable instead of failing")
   void missingReplayModIsListedAsUnavailable() {
-    ReplayModProvider provider = new ReplayModProvider(Optional.empty(), this.clientTaskExecutor);
+    ReplayModProvider provider = new ReplayModProvider(null, this.clientTaskExecutor);
 
     RecordingStatus status = provider.start(DESCRIPTOR).join();
 
@@ -56,8 +55,7 @@ class ReplayModProviderTest {
   void replayModThatIsNotRecordingReportsItsOwnDetail() {
     FakeRecorder recorder = new FakeRecorder();
     recorder.detail = "The ReplayMod recording API failed: boom";
-    ReplayModProvider provider =
-        new ReplayModProvider(Optional.of(recorder), this.clientTaskExecutor);
+    ReplayModProvider provider = new ReplayModProvider(recorder, this.clientTaskExecutor);
 
     RecordingStatus status = provider.status();
 
@@ -70,8 +68,7 @@ class ReplayModProviderTest {
   void startingMarksTheRunAndEveryMarkerReachesReplayMod() {
     FakeRecorder recorder = new FakeRecorder();
     recorder.recording = true;
-    ReplayModProvider provider =
-        new ReplayModProvider(Optional.of(recorder), this.clientTaskExecutor);
+    ReplayModProvider provider = new ReplayModProvider(recorder, this.clientTaskExecutor);
 
     provider.start(DESCRIPTOR).join();
     RecordingStatus status = provider.marker("before the click").join();
@@ -91,8 +88,7 @@ class ReplayModProviderTest {
   void markerWithoutAStartedRunReachesNothing() {
     FakeRecorder recorder = new FakeRecorder();
     recorder.recording = true;
-    ReplayModProvider provider =
-        new ReplayModProvider(Optional.of(recorder), this.clientTaskExecutor);
+    ReplayModProvider provider = new ReplayModProvider(recorder, this.clientTaskExecutor);
 
     Assertions.assertEquals(RecordingState.IDLE, provider.marker("first").join().state());
 
@@ -106,8 +102,7 @@ class ReplayModProviderTest {
   void replayModStoppingMidRunTurnsUnavailable() {
     FakeRecorder recorder = new FakeRecorder();
     recorder.recording = true;
-    ReplayModProvider provider =
-        new ReplayModProvider(Optional.of(recorder), this.clientTaskExecutor);
+    ReplayModProvider provider = new ReplayModProvider(recorder, this.clientTaskExecutor);
     provider.start(DESCRIPTOR).join();
     recorder.recording = false;
 

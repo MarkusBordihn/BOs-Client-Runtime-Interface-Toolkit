@@ -19,19 +19,13 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
-import java.util.Locale;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
-public enum SkinModel {
+public enum SkinModel implements WireNamed {
   CLASSIC,
   SLIM;
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
   public static SkinModel fromMetadataModel(String model) {
     return "slim".equalsIgnoreCase(model) ? SLIM : CLASSIC;
-  }
-
-  public String wireName() {
-    return this.wireName;
   }
 }

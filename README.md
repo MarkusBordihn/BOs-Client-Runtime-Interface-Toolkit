@@ -42,7 +42,7 @@ class OptionsScreenTest {
   void doneButtonClosesOptions() {
     CLIENT.gui().click(Parameters.of().with("target", By.text("Options...").asTarget()));
     CLIENT.gui().click(Parameters.of().with("target", By.text("Done").asTarget()));
-    CLIENT.await(Duration.ofSeconds(5), Until.screen("minecraft:pause"));
+    CLIENT.await(Duration.ofSeconds(5), Until.screen("minecraft:title"));
   }
 }
 ```
@@ -83,6 +83,7 @@ test {
   systemProperty 'clientruntime.runTask', 'runClient'
   systemProperty 'clientruntime.gameDirectory', file('run').absolutePath
   systemProperty 'clientruntime.loader', 'fabric' // or 'forge', 'neoforge'
+  testLogging.showStandardStreams = true
 }
 ```
 
@@ -90,19 +91,14 @@ test {
 class MyModScreenTest {
 
   @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.shared();
+  static final GameClientExtension CLIENT =
+      GameClientExtension.shared(builder -> builder.withWorld(Parameters.of("type", "void")));
 
   @Test
-  void configScreenOpensInAFreshWorld() {
-    CLIENT.api().world().create(Parameters.of("type", "void"));
-    CLIENT.await(Duration.ofMinutes(2), Until.worldLoaded(true));
-    CLIENT.click(By.fromPackage("com.example.mymod").and(By.text("Settings")));
-  }
-
-  @AfterEach
-  void leaveTheWorld() {
-    CLIENT.api().world().leave();
-    CLIENT.await(Duration.ofMinutes(1), Until.worldLoaded(false));
+  void settingsScreenOpensWithItsKey() {
+    CLIENT.pressBindingAndAwaitScreen("key.mymod.settings");
+    CLIENT.assertState(Until.screenInstanceOf("com.example.mymod.client.SettingsScreen"));
+    CLIENT.click(By.fromPackage("com.example.mymod").and(By.text("Reset")));
   }
 }
 ```
@@ -110,12 +106,52 @@ class MyModScreenTest {
 The runner starts `gradlew --console=plain <runTask>` itself. A client still running in the same
 game directory is stopped first, and closing stops the whole process tree, Gradle included. Without
 `clientruntime.runTask` the extension attaches to a client you started by hand, and skips the tests
-when there is none. `world.create` makes a creative, peaceful flat world by default (`type`
-`flat`, `void` or `normal`, plus `gameMode`, `difficulty`, `seed`, `cheats` and `gameRules`) and
-never replaces an existing save. It refuses while a world is loaded, so every test leaves its world
-with `world.leave`, which answers `left: false` when there was none. `By.fromPackage` matches
-widgets by their class, so it only works with `click`, `hover` and `widget`, not inside a raw
-`target`.
+when there is none. `withWorld` makes sure a world is loaded after every session opens, so the
+world stays for the whole run. `world.create` makes a creative, peaceful flat world by default
+(`type` `flat`, `void` or `normal`, plus `gameMode`, `difficulty`, `seed`, `cheats` and
+`gameRules`) and never replaces an existing save; `ensureWorld`, `leaveWorld` and `recreateWorld`
+do the same by hand. Without `gameRules`, the runner turns `sendCommandFeedback` off.
+`By.fromPackage` matches widgets by their class, so it only works with `click`, `hover` and
+`widget`, not inside a raw `target`.
+
+The extension logs every finished test with its duration and the running counts through
+`System.Logger` (`GameClientExtension.progress`): passed and skipped as info, failed as error, and a
+test over `clientruntime.slowTestSeconds` (default 60) as warning. The start of a test is logged as
+debug. Gradle only shows this with `showStandardStreams`; `clientruntime.testProgress=false` turns
+it off.
+
+### What the extension does around every test
+
+- After every test it closes all screens down to the game or the title screen and releases held
+  input. `withoutResetBetweenTests()` turns that off.
+- Every test runs inside an evidence run (`run.begin`/`run.end`). A failed test downloads its
+  bundle to `<TestClass>/<test>-evidence/` next to the screenshots and names the folder in the
+  failure. Tests calling `run.begin` themselves need `withoutRunEvidence()`. Parallel tests share
+  one client, so only the first of them gets a run.
+- `withRenderProfile(Parameters)` applies `render.profile` again after every session opens,
+  because the profile ends with the session.
+- `withAllowedCommands("tp", "give")` sets `command_allowlist` of a launched client.
+
+### Helpers for common steps
+
+- `runCommand(command, Until...)` waits for the given effect, or `withCommandSettleTicks` ticks (5
+  by default). A refusal by the allowlist names the root to allow.
+- `pressKey`, `pressBinding`, `holdKey` and `holdBinding` (both released by `close()`) and
+  `pressBindingAndAwaitScreen` send synthetic keys.
+- `lookAt`, `useHeldItem`, `useOnBlock` and `openBlockScreen` aim at a block and use it;
+  `teleport` moves the player and waits until it arrived. `pressBindingAndAwaitScreen` and
+  `openBlockScreen` take extra conditions for the new screen, such as `Until.screenInstanceOf`.
+- `clickAndAwait(By, Until...)` clicks and waits for the given effect, also on the same screen.
+- `giveItem` and `equip` use `control.inventory.give` and `control.hotbar.select`, without a
+  command. Neither takes NBT, use `runCommand("item replace …")` for that.
+- `isEnabled`, `isVisible` and `awaitWidget(By, Predicate)` read a widget,
+  `By.tooltip`, `By.tooltipTranslationKey` and `withIndex(n)` on any locator find it.
+- `assertNever(Duration, Until...)` fails when one of the conditions holds on any tick within
+  that time.
+- `Until.screenInstanceOf(className)` holds for the screen class and its superclasses, named as in
+  `classHierarchy` of `state.screen.get`.
+- A widget that is not found lists the widgets the screen offered instead. A timed-out wait lists,
+  per condition, whether it held and the actual value, plus the open screen.
 
 A launch with `withLoader(Loader.FORGE)` or `Loader.NEOFORGE` and `withWindowSize(...)` also
 writes the size into `config/fml.toml`, because the early loading window ignores `options.txt`.
@@ -154,6 +190,15 @@ void skinTabShowsThePreview() {
   The first screenshot of a name in a run deletes the numbered files an earlier run left behind.
 - `saveScreenshot(label, screenshot)` writes a PNG already taken with `screenshot(...)` the same
   way, without capturing it again, and refuses any other format.
+- `saveScreenshot(label, ScreenshotOptions)` picks GUI or window space, a maximum width, a crop
+  region and whether the cursor is parked first; `withScreenshotOptions` makes them the default.
+- `withLayoutChecksOnScreenshot(checks...)` checks the layout with every `saveScreenshot` and
+  appends findings to `layout-issues.txt` in the screenshot directory, without failing the test.
+- `saveItemRender(label, item, size)` writes one item rendered offscreen on a transparent
+  background (`capture.item`, 16 to 256 pixels) with the same naming and PNG text.
+- `withResourcePack(Path)` copies a zip or folder into `resourcepacks/` of a launched client before
+  it starts; select it as `file/<name>` with `resources.packs.select`. A selection lasts until the
+  last session closes and never reaches `options.txt`.
 - `Until.layoutClean()` and `assertLayoutClean()` report widgets outside the screen, overlapping
   visible interactive widgets (lists, containers, images and a parent with its own child excluded),
   text wider than its widget and untranslated keys. A widget without text is
@@ -164,13 +209,17 @@ void skinTabShowsThePreview() {
   and `await(Until.noScreen())`.
 - `assertState` throws with expected and actual per condition, `checkState` answers the same
   outcomes without throwing.
-- `Until.screenNot`, `Until.widgetEnabled` and `By.className` (exact class name) complete the
-  selectors. `Until.widgetPresent` and `Until.widgetEnabled` take `By.id`, `By.text`,
-  `By.translationKey` (each with an optional index), `By.position` and, for `widgetPresent` only,
-  `By.slot`. Class, package and combined locators are resolved by the runner, use `widget(By)`
-  for them.
+- `Until.screenNot`, `Until.screenInstanceOf`, `Until.widgetEnabled` and `By.className` (exact
+  class name) complete the selectors. `Until.widgetPresent` and `Until.widgetEnabled` take `By.id`,
+  `By.text`, `By.translationKey` (each with an optional index), `By.position` and, for
+  `widgetPresent` only, `By.slot`. Class, package and combined locators are resolved by the runner,
+  use `widget(By)` for them.
 - `render.profile` with `hud: "hidden"` also hides HUD and chat behind an open screen. Command
-  feedback in the chat is a game rule: run `gamerule sendCommandFeedback false` in the setup.
+  feedback in the chat is a game rule, already off in a world the runner creates; elsewhere run
+  `gamerule sendCommandFeedback false` in the setup.
+- `render.settings.set` changes only the settings it names, for example `{"hud": false}` hides the
+  vanilla HUD but keeps the crosshair. `render.settings.reset` puts back the named `keys` or all
+  of them, and the vanilla `render.profile` resets every setting as well.
 
 ## Test output
 

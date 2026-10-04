@@ -23,8 +23,24 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import java.util.function.BiFunction;
 
 public interface CommandHandler {
+
+  static CommandHandler of(
+      Capability capability, BiFunction<CommandContext, JsonObject, CommandResult> handler) {
+    return new CommandHandler() {
+      @Override
+      public Capability capability() {
+        return capability;
+      }
+
+      @Override
+      public CommandResult handle(CommandContext context, JsonObject params) {
+        return handler.apply(context, params);
+      }
+    };
+  }
 
   Capability capability();
 

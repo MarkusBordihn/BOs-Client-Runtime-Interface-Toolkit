@@ -79,6 +79,7 @@ public final class Subscription {
     if (this.feedEvents.isEmpty()) {
       return this.familyEvents;
     }
+
     Set<EventName> selected = EnumSet.noneOf(EventName.class);
     selected.addAll(this.familyEvents);
     selected.addAll(this.feedEvents);
@@ -112,6 +113,7 @@ public final class Subscription {
     if (!this.familyEvents.contains(event.name()) && !this.feedEvents.contains(event.name())) {
       return;
     }
+
     this.lastSequence = event.sequence();
     this.lastGameTick = event.gameTick();
     if (this.coalesce && !this.coalescer.accept(event)) {
@@ -123,6 +125,7 @@ public final class Subscription {
       if (oldest == null) {
         return;
       }
+
       this.recordDrop(oldest);
     }
   }
@@ -152,6 +155,7 @@ public final class Subscription {
         || nowNanos - this.lastDropReportNanos < DROP_REPORT_INTERVAL_NANOS) {
       return null;
     }
+
     this.lastDropReportNanos = nowNanos;
     Set<EventName> events;
     synchronized (this.droppedEvents) {

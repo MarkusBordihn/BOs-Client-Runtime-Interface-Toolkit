@@ -23,6 +23,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,9 +40,7 @@ public final class Parameters {
   }
 
   public static String requiredString(JsonObject params, String name) {
-    requirePresent(params, name);
-
-    return string(params, name);
+    return stringOf(subjectOf(name), required(params, name));
   }
 
   public static String optionalString(JsonObject params, String name, String fallback) {
@@ -46,13 +48,13 @@ public final class Parameters {
       return fallback;
     }
 
-    return string(params, name);
+    return stringOf(subjectOf(name), params.get(name));
   }
 
   public static String requiredText(JsonObject params, String name, int maximumLength) {
     String text = optionalText(params, name, maximumLength);
     if (text == null) {
-      throw new InvalidParameterException("Parameter " + name + " is required.");
+      throw new InvalidParameterException(subjectOf(name) + " is required.");
     }
 
     return text;
@@ -63,13 +65,14 @@ public final class Parameters {
       return null;
     }
 
-    String text = string(params, name).trim();
+    String text = stringOf(subjectOf(name), params.get(name)).trim();
     if (text.isEmpty()) {
-      throw new InvalidParameterException("Parameter " + name + " must not be empty.");
+      throw new InvalidParameterException(subjectOf(name) + " must not be empty.");
     }
+
     if (text.length() > maximumLength) {
       throw new InvalidParameterException(
-          "Parameter " + name + " must be at most " + maximumLength + " characters.");
+          subjectOf(name) + " must be at most " + maximumLength + " characters.");
     }
 
     return text;
@@ -80,18 +83,19 @@ public final class Parameters {
       return fallback;
     }
 
-    JsonElement value = params.get(name);
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
-      throw new InvalidParameterException("Parameter " + name + " must be a boolean.");
+    return flagOf(subjectOf(name), params.get(name));
+  }
+
+  public static Boolean boxedFlag(JsonObject params, String name) {
+    if (isAbsent(params, name)) {
+      return null;
     }
 
-    return value.getAsBoolean();
+    return flagOf(subjectOf(name), params.get(name));
   }
 
   public static double requiredNumber(JsonObject params, String name) {
-    requirePresent(params, name);
-
-    return number(params, name);
+    return numberOf(subjectOf(name), required(params, name));
   }
 
   public static double optionalNumber(JsonObject params, String name, double fallback) {
@@ -99,7 +103,7 @@ public final class Parameters {
       return fallback;
     }
 
-    return number(params, name);
+    return numberOf(subjectOf(name), params.get(name));
   }
 
   public static Double boxedNumber(JsonObject params, String name) {
@@ -107,13 +111,11 @@ public final class Parameters {
       return null;
     }
 
-    return number(params, name);
+    return numberOf(subjectOf(name), params.get(name));
   }
 
   public static long requiredWholeNumber(JsonObject params, String name) {
-    requirePresent(params, name);
-
-    return wholeNumber(params, name);
+    return wholeNumberOf(subjectOf(name), required(params, name));
   }
 
   public static long optionalWholeNumber(JsonObject params, String name, long fallback) {
@@ -133,9 +135,7 @@ public final class Parameters {
   }
 
   public static int requiredBoundedInt(JsonObject params, String name, int minimum, int maximum) {
-    requirePresent(params, name);
-
-    return boundedInt(params, name, minimum, maximum);
+    return boundedIntOf(subjectOf(name), required(params, name), minimum, maximum);
   }
 
   public static int optionalBoundedInt(
@@ -144,23 +144,15 @@ public final class Parameters {
       return fallback;
     }
 
-    return boundedInt(params, name, minimum, maximum);
+    return requiredBoundedInt(params, name, minimum, maximum);
   }
 
-  public static int optionalIntAtLeast(JsonObject params, String name, int fallback, int minimum) {
-    if (isAbsent(params, name)) {
-      return fallback;
-    }
-
-    return intAtLeast(params, name, minimum);
-  }
-
-  public static Integer boxedIntAtLeast(JsonObject params, String name, int minimum) {
+  public static Integer boxedBoundedInt(JsonObject params, String name, int minimum, int maximum) {
     if (isAbsent(params, name)) {
       return null;
     }
 
-    return intAtLeast(params, name, minimum);
+    return requiredBoundedInt(params, name, minimum, maximum);
   }
 
   public static <E extends Enum<E> & WireNamed> E optionalEnum(
@@ -181,24 +173,18 @@ public final class Parameters {
     return namedEnum(params, name, enumType);
   }
 
-  public static <E extends Enum<E> & WireNamed> E requiredEnum(
-      JsonObject params, String name, Class<E> enumType) {
-    requirePresent(params, name);
-
-    return namedEnum(params, name, enumType);
-  }
-
   public static JsonObject optionalObject(JsonObject params, String name) {
     if (isAbsent(params, name)) {
       return null;
     }
 
-    JsonElement value = params.get(name);
-    if (!value.isJsonObject()) {
-      throw new InvalidParameterException("Parameter " + name + " must be an object.");
-    }
+    return objectOf(subjectOf(name), params.get(name));
+  }
 
-    return value.getAsJsonObject();
+  public static List<String> requiredTexts(
+      JsonObject params, String name, int maximumEntries, int maximumLength) {
+    required(params, name);
+    return optionalTexts(params, name, maximumEntries, maximumLength);
   }
 
   public static List<String> optionalTexts(
@@ -209,32 +195,29 @@ public final class Parameters {
 
     JsonElement value = params.get(name);
     if (!value.isJsonArray()) {
-      throw new InvalidParameterException("Parameter " + name + " must be an array of strings.");
+      throw new InvalidParameterException(subjectOf(name) + " must be an array of strings.");
     }
 
     JsonArray array = value.getAsJsonArray();
     if (array.size() > maximumEntries) {
       throw new InvalidParameterException(
-          "Parameter " + name + " must hold at most " + maximumEntries + " entries.");
+          subjectOf(name) + " must hold at most " + maximumEntries + " entries.");
     }
 
     List<String> texts = new ArrayList<>(array.size());
     for (JsonElement entry : array) {
       if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) {
-        throw new InvalidParameterException("Parameter " + name + " must be an array of strings.");
+        throw new InvalidParameterException(subjectOf(name) + " must be an array of strings.");
       }
 
       String text = entry.getAsString().trim();
       if (text.isEmpty()) {
-        throw new InvalidParameterException("Parameter " + name + " must not hold an empty entry.");
+        throw new InvalidParameterException(subjectOf(name) + " must not hold an empty entry.");
       }
+
       if (text.length() > maximumLength) {
         throw new InvalidParameterException(
-            "Parameter "
-                + name
-                + " must hold entries of at most "
-                + maximumLength
-                + " characters.");
+            subjectOf(name) + " must hold entries of at most " + maximumLength + " characters.");
       }
       texts.add(text);
     }
@@ -242,78 +225,120 @@ public final class Parameters {
     return List.copyOf(texts);
   }
 
-  private static void requirePresent(JsonObject params, String name) {
-    if (isAbsent(params, name)) {
-      throw new InvalidParameterException("Parameter " + name + " is required.");
-    }
-  }
-
-  private static String string(JsonObject params, String name) {
-    JsonElement value = params.get(name);
+  public static String stringOf(String subject, JsonElement value) {
     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new InvalidParameterException("Parameter " + name + " must be a string.");
+      throw new InvalidParameterException(subject + " must be a string.");
     }
 
     return value.getAsString();
   }
 
-  private static double number(JsonObject params, String name) {
-    JsonElement value = params.get(name);
+  public static boolean flagOf(String subject, JsonElement value) {
+    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+      throw new InvalidParameterException(subject + " must be a boolean.");
+    }
+
+    return value.getAsBoolean();
+  }
+
+  public static double numberOf(String subject, JsonElement value) {
     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-      throw new InvalidParameterException("Parameter " + name + " must be a number.");
+      throw new InvalidParameterException(subject + " must be a number.");
     }
 
     double number = value.getAsDouble();
     if (!Double.isFinite(number)) {
-      throw new InvalidParameterException("Parameter " + name + " must be a finite number.");
+      throw new InvalidParameterException(subject + " must be a finite number.");
     }
 
     return number;
   }
 
-  private static long wholeNumber(JsonObject params, String name) {
-    double number = number(params, name);
+  public static long wholeNumberOf(String subject, JsonElement value) {
+    double number = numberOf(subject, value);
     long whole = (long) number;
     if (whole != number) {
-      throw new InvalidParameterException("Parameter " + name + " must be a whole number.");
+      throw new InvalidParameterException(subject + " must be a whole number.");
     }
 
     return whole;
   }
 
-  private static int intAtLeast(JsonObject params, String name, int minimum) {
-    long number = wholeNumber(params, name);
-    if (number < minimum) {
-      throw new InvalidParameterException(
-          "Parameter " + name + " must be at least " + minimum + " but was " + number + ".");
-    }
-    if (number > Integer.MAX_VALUE) {
-      throw new InvalidParameterException(
-          "Parameter "
-              + name
-              + " must be at most "
-              + Integer.MAX_VALUE
-              + " but was "
-              + number
-              + ".");
+  public static JsonObject objectOf(String subject, JsonElement value) {
+    if (!value.isJsonObject()) {
+      throw new InvalidParameterException(subject + " must be an object.");
     }
 
-    return (int) number;
+    return value.getAsJsonObject();
   }
 
-  private static int boundedInt(JsonObject params, String name, int minimum, int maximum) {
-    long number = wholeNumber(params, name);
+  public static double requiredNumberField(String subject, JsonObject object, String field) {
+    return numberOf(subject + "." + field, requiredField(subject, object, field));
+  }
+
+  public static long requiredWholeNumberField(String subject, JsonObject object, String field) {
+    return wholeNumberOf(subject + "." + field, requiredField(subject, object, field));
+  }
+
+  public static String optionalStringField(String subject, JsonObject object, String field) {
+    if (isAbsent(object, field)) {
+      return null;
+    }
+
+    return stringOf(subject + "." + field, object.get(field));
+  }
+
+  public static PositionSnapshot positionOf(String subject, JsonElement value) {
+    JsonObject position = objectOf(subject, value);
+    return new PositionSnapshot(
+        requiredNumberField(subject, position, PositionField.X.wireName()),
+        requiredNumberField(subject, position, PositionField.Y.wireName()),
+        requiredNumberField(subject, position, PositionField.Z.wireName()));
+  }
+
+  public static BlockPositionSnapshot blockPositionOf(String subject, JsonElement value) {
+    JsonObject position = objectOf(subject, value);
+    return new BlockPositionSnapshot(
+        blockCoordinate(subject, position, BlockPositionField.X),
+        blockCoordinate(subject, position, BlockPositionField.Y),
+        blockCoordinate(subject, position, BlockPositionField.Z));
+  }
+
+  private static int blockCoordinate(
+      String subject, JsonObject position, BlockPositionField field) {
+    String name = field.wireName();
+    return boundedIntOf(
+        subject + "." + name,
+        requiredField(subject, position, name),
+        Integer.MIN_VALUE,
+        Integer.MAX_VALUE);
+  }
+
+  private static String subjectOf(String name) {
+    return "Parameter " + name;
+  }
+
+  private static JsonElement required(JsonObject params, String name) {
+    if (isAbsent(params, name)) {
+      throw new InvalidParameterException(subjectOf(name) + " is required.");
+    }
+
+    return params.get(name);
+  }
+
+  private static JsonElement requiredField(String subject, JsonObject object, String field) {
+    if (isAbsent(object, field)) {
+      throw new InvalidParameterException(subject + " needs the field " + field + ".");
+    }
+
+    return object.get(field);
+  }
+
+  private static int boundedIntOf(String subject, JsonElement value, int minimum, int maximum) {
+    long number = wholeNumberOf(subject, value);
     if (number < minimum || number > maximum) {
       throw new InvalidParameterException(
-          "Parameter "
-              + name
-              + " must be between "
-              + minimum
-              + " and "
-              + maximum
-              + " but was "
-              + number
-              + ".");
+          subject + " must be between " + minimum + " and " + maximum + " but was " + number + ".");
     }
 
     return (int) number;
@@ -321,12 +346,11 @@ public final class Parameters {
 
   private static <E extends Enum<E> & WireNamed> E namedEnum(
       JsonObject params, String name, Class<E> enumType) {
-    String wireName = string(params, name);
+    String wireName = stringOf(subjectOf(name), params.get(name));
     E value = WireNamed.fromWireName(enumType, wireName);
     if (value == null) {
       throw new InvalidParameterException(
-          "Parameter "
-              + name
+          subjectOf(name)
               + " must be one of "
               + WireNamed.wireNames(enumType)
               + " but was "

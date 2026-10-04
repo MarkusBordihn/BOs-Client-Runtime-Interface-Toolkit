@@ -30,10 +30,6 @@ public final class AuthenticationHandler {
 
   private final SessionSecretService secretService;
 
-  public AuthenticationHandler(SessionSecret secret) {
-    this(new SessionSecretService(secret));
-  }
-
   public AuthenticationHandler(SessionSecretService secretService) {
     this.secretService = Objects.requireNonNull(secretService, "secretService");
   }

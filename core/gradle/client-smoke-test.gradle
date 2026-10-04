@@ -209,9 +209,11 @@ def registerClientRun = {
     }
 
     testLogging {
-      events 'passed', 'skipped', 'failed'
+      events 'failed'
       exceptionFormat = 'full'
+      showStandardStreams = true
     }
+    systemProperty 'java.util.logging.SimpleFormatter.format', '%4$s %5$s%6$s%n'
 
     doFirst {
       systemProperty 'clientruntime.sessionFile', clientSessionFile.absolutePath

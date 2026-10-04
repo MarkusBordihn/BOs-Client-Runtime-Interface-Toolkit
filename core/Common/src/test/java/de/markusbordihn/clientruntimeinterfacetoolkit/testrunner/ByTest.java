@@ -207,4 +207,42 @@ class ByTest {
     Assertions.assertThrows(
         UnsupportedOperationException.class, () -> By.id("a").and(locator).asTarget());
   }
+
+  @Test
+  @DisplayName("Tooltip locators match the tooltip text or its translation key in the test")
+  void tooltipLocatorsMatchTheTooltip() {
+    List<JsonValue> widgets =
+        List.of(
+            JsonValue.parse("{\"id\":\"a\",\"tooltip\":\"Delete\"}"),
+            JsonValue.parse(
+                "{\"id\":\"b\",\"tooltip\":\"Delete\",\"tooltipTranslationKey\":\"gui.delete\"}"));
+
+    Assertions.assertEquals(
+        "a", By.tooltip("Delete").selectFrom(widgets).orElseThrow().string("id"));
+    Assertions.assertEquals(
+        "b", By.tooltip("Delete", 1).selectFrom(widgets).orElseThrow().string("id"));
+    Assertions.assertEquals(
+        "b", By.tooltipTranslationKey("gui.delete").selectFrom(widgets).orElseThrow().string("id"));
+    Assertions.assertThrows(UnsupportedOperationException.class, By.tooltip("Delete")::asTarget);
+  }
+
+  @Test
+  @DisplayName("An index picks one of several matches of any locator")
+  void withIndexPicksOneMatch() {
+    Assertions.assertEquals(
+        "button_2", By.text("Done").withIndex(1).selectFrom(WIDGETS).orElseThrow().string("id"));
+    Assertions.assertEquals(
+        "{\"text\":\"Done\",\"index\":1}", By.text("Done").withIndex(1).asTarget().toJson());
+    Assertions.assertEquals(
+        "button_1",
+        By.position(15, 65)
+            .and(By.text("Done"))
+            .withIndex(0)
+            .selectFrom(WIDGETS)
+            .orElseThrow()
+            .string("id"));
+    Assertions.assertTrue(By.fromPackage("net.minecraft").withIndex(0).acceptsSeveralMatches());
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> By.fromPackage("net.minecraft").withIndex(-1));
+  }
 }

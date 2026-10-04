@@ -20,10 +20,10 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
@@ -109,7 +109,7 @@ class StatusClientTest {
       Assertions.assertEquals("auth.ok", probe.receive().string("type"));
 
       for (int i = 0; i < BURST_REQUEST_COUNT; i++) {
-        probe.sendRequest("burst-" + i, StatusCommandHandler.COMMAND);
+        probe.sendRequest("burst-" + i, CommandContracts.STATUS.command());
       }
 
       boolean rateLimited = false;

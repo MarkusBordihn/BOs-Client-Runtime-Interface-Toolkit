@@ -37,6 +37,7 @@ public final class ScreenshotFiles {
   public static final Path DEFAULT_DIRECTORY = Path.of(".client_test", "screenshots");
 
   private static final String UNNAMED_FILE_NAME = "screenshot";
+  private static final String EVIDENCE_FOLDER_SUFFIX = "-evidence";
   private static final Pattern UNSAFE_CHARACTERS = Pattern.compile("[^A-Za-z0-9._-]+");
   private static final int MAXIMUM_CLASS_FOLDER_LENGTH = 40;
   private static final int MAXIMUM_TEST_NAME_LENGTH = 40;
@@ -72,29 +73,6 @@ public final class ScreenshotFiles {
     return safeText.substring(0, maximumLength - fullNameHash.length() - 1) + "-" + fullNameHash;
   }
 
-  public Path directory() {
-    return this.directory;
-  }
-
-  public Path next(TestIdentity test, String label) {
-    Path folder =
-        test.testClass().isBlank()
-            ? this.directory
-            : this.directory.resolve(fileNamePart(test.testClass(), MAXIMUM_CLASS_FOLDER_LENGTH));
-    String baseName = baseName(test, label);
-    int number =
-        COUNTERS
-            .computeIfAbsent(
-                folder.resolve(baseName),
-                file -> {
-                  deleteNumberedFiles(folder, baseName);
-                  return new AtomicInteger();
-                })
-            .incrementAndGet();
-
-    return folder.resolve(String.format(Locale.ROOT, "%s-%02d.png", baseName, number));
-  }
-
   private static String baseName(TestIdentity test, String label) {
     String testPart =
         test.testName().isBlank()
@@ -122,5 +100,37 @@ public final class ScreenshotFiles {
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot clear old screenshots of " + baseName, e);
     }
+  }
+
+  public Path directory() {
+    return this.directory;
+  }
+
+  public Path folderOf(TestIdentity test) {
+    if (test.testClass().isBlank()) {
+      return this.directory;
+    }
+
+    return this.directory.resolve(fileNamePart(test.testClass(), MAXIMUM_CLASS_FOLDER_LENGTH));
+  }
+
+  public Path evidenceFolderOf(TestIdentity test) {
+    return this.folderOf(test).resolve(baseName(test, "") + EVIDENCE_FOLDER_SUFFIX);
+  }
+
+  public Path next(TestIdentity test, String label) {
+    Path folder = this.folderOf(test);
+    String baseName = baseName(test, label);
+    int number =
+        COUNTERS
+            .computeIfAbsent(
+                folder.resolve(baseName),
+                file -> {
+                  deleteNumberedFiles(folder, baseName);
+                  return new AtomicInteger();
+                })
+            .incrementAndGet();
+
+    return folder.resolve(String.format(Locale.ROOT, "%s-%02d.png", baseName, number));
   }
 }

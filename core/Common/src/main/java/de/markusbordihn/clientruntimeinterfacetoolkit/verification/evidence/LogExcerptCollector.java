@@ -75,7 +75,7 @@ public final class LogExcerptCollector {
       return "";
     }
 
-    List<String> lines = fromStart(tail(), startedAt);
+    List<String> lines = fromStart(this.tail(), startedAt);
     if (lines.size() > MAXIMUM_LINES) {
       lines = lines.subList(lines.size() - MAXIMUM_LINES, lines.size());
     }

@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.capture;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum ImageFormat implements WireNamed {
   PNG(true, true),
@@ -28,28 +27,12 @@ public enum ImageFormat implements WireNamed {
   WEBP(false, true),
   AUTO(true, false);
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
   private final boolean available;
   private final boolean lossless;
 
   ImageFormat(boolean available, boolean lossless) {
     this.available = available;
     this.lossless = lossless;
-  }
-
-  public static ImageFormat fromWireName(String wireName) {
-    for (ImageFormat format : values()) {
-      if (format.wireName.equals(wireName)) {
-        return format;
-      }
-    }
-
-    return null;
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
   }
 
   public boolean available() {

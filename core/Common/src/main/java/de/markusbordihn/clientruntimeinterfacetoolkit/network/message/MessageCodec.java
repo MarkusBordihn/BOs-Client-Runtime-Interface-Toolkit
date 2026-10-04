@@ -114,6 +114,7 @@ public final class MessageCodec {
     if (!params.isJsonObject()) {
       throw invalid("Field params must be an object.");
     }
+
     return new RequestMessage(optionalId(root), command, params.getAsJsonObject());
   }
 
@@ -124,9 +125,11 @@ public final class MessageCodec {
     } catch (JsonParseException e) {
       throw invalid("Message is not valid JSON.");
     }
+
     if (!root.isJsonObject()) {
       throw invalid("Message must be a JSON object.");
     }
+
     return root.getAsJsonObject();
   }
 
@@ -139,6 +142,7 @@ public final class MessageCodec {
     if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) {
       throw invalid("Field id must be a string.");
     }
+
     return id.getAsString();
   }
 
@@ -150,6 +154,7 @@ public final class MessageCodec {
         || value.getAsString().isEmpty()) {
       throw invalid("Field " + field + " must be a non empty string.");
     }
+
     return value.getAsString();
   }
 

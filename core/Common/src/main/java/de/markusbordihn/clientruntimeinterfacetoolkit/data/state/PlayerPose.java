@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum PlayerPose implements WireNamed {
   STANDING,
@@ -29,12 +28,5 @@ public enum PlayerPose implements WireNamed {
   FALL_FLYING,
   SPIN_ATTACK,
   SLEEPING,
-  DYING;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  DYING
 }

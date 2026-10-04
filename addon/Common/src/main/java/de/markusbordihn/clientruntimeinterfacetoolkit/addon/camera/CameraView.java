@@ -19,14 +19,20 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.RenderFrameHook;
+import java.util.List;
 
 public interface CameraView extends RenderFrameHook {
 
-  void detachOnClientThread(CameraPlacement placement);
+  void showOnClientThread(CameraShot shot, List<PositionSnapshot> requiredPositions);
 
   void release();
 
-  CameraPlacement placement();
+  CameraShot shot();
+
+  boolean isWorldTicking();
+
+  CameraKeyframe captureOnClientThread();
 }

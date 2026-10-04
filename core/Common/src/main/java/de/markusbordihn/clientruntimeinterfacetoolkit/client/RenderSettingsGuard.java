@@ -1,0 +1,299 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.clientruntimeinterfacetoolkit.client;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CloudMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.ParticleLevel;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingsStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.WorldPins;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.ParticleStatus;
+import net.minecraft.client.server.IntegratedServer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+public final class RenderSettingsGuard {
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  private static final long DAY_TICKS = 24000L;
+  private static final String NO_WORLD_REASON =
+      "No world is loaded, the day time and the weather stay as they are.";
+  private static final String REMOTE_SERVER_REASON =
+      "A server owns the day time and the weather, only the client side was pinned.";
+
+  private static volatile RenderSettings active = RenderSettings.EMPTY;
+  private static Boolean hideGuiPreference;
+  private static ParticleStatus particlePreference;
+  private static CloudStatus cloudPreference;
+  private static CameraType perspectivePreference;
+  private static IntegratedServer pinnedServer;
+
+  private RenderSettingsGuard() {}
+
+  public static RenderSettingsStatus apply(RenderSettings requested) {
+    Minecraft minecraft = Minecraft.getInstance();
+    dropLeftWorld(minecraft);
+    RenderSettings world = worldPartOf(requested);
+    String worldRefusal = world.isEmpty() ? null : worldRefusalOf(minecraft);
+    RenderSettings accepted = requested;
+    List<RenderSettingRefusal> refusals = List.of();
+    if (worldRefusal != null) {
+      accepted = requested.without(world.keys());
+      refusals =
+          world.keys().stream().map(key -> new RenderSettingRefusal(key, worldRefusal)).toList();
+    }
+    applyPresentation(minecraft, accepted);
+    applyOptions(minecraft, accepted);
+    if (worldRefusal == null && !world.isEmpty()) {
+      IntegratedServer server = minecraft.getSingleplayerServer();
+      pinnedServer = server;
+      server.execute(() -> WorldPins.pin(server, world));
+    }
+    active = active.merge(accepted);
+    log.info("Applied the render settings {}.", accepted.keys());
+    return statusOf(minecraft, refusals);
+  }
+
+  public static RenderSettingsStatus reset(Set<RenderSettingKey> keys) {
+    Minecraft minecraft = Minecraft.getInstance();
+    dropLeftWorld(minecraft);
+    Set<RenderSettingKey> activeKeys = active.keys();
+    activeKeys.retainAll(keys);
+    if (activeKeys.isEmpty()) {
+      return statusOf(minecraft, List.of());
+    }
+
+    restorePresentation(minecraft, activeKeys);
+    restoreOptions(minecraft, activeKeys);
+    active = active.without(activeKeys);
+    restoreWorld(activeKeys);
+    log.info("Restored the render settings {} of the player.", activeKeys);
+    return statusOf(minecraft, List.of());
+  }
+
+  public static RenderSettingsStatus status() {
+    Minecraft minecraft = Minecraft.getInstance();
+    dropLeftWorld(minecraft);
+    return statusOf(minecraft, List.of());
+  }
+
+  // Options.notificationDisplayTime only shortens a toast, 1.21.1 has no option turning them off.
+  public static void tick() {
+    Minecraft minecraft = Minecraft.getInstance();
+    dropLeftWorld(minecraft);
+    if (isOff(active.toasts())) {
+      minecraft.getToasts().clear();
+    }
+  }
+
+  public static FogOverride fogOverride() {
+    if (isOff(active.fog())) {
+      return FogOverride.CLEAR;
+    }
+
+    return FogOverride.NONE;
+  }
+
+  public static boolean hidesGui() {
+    return isOff(active.gui()) && Minecraft.getInstance().options.hideGui;
+  }
+
+  public static boolean hidesHud() {
+    return isOff(active.hud());
+  }
+
+  public static boolean hidesCrosshair() {
+    return isOff(active.crosshair());
+  }
+
+  public static boolean hidesHand() {
+    return isOff(active.hand());
+  }
+
+  public static boolean hidesChat() {
+    return isOff(active.chat());
+  }
+
+  private static boolean isOff(Boolean setting) {
+    return Boolean.FALSE.equals(setting);
+  }
+
+  private static void applyPresentation(Minecraft minecraft, RenderSettings settings) {
+    Options options = minecraft.options;
+    if (settings.gui() != null) {
+      if (hideGuiPreference == null) {
+        hideGuiPreference = options.hideGui;
+      }
+      options.hideGui = !settings.gui();
+    }
+    if (settings.perspective() != null) {
+      if (perspectivePreference == null) {
+        perspectivePreference = options.getCameraType();
+      }
+      setCameraType(minecraft, cameraTypeOf(settings.perspective()));
+    }
+  }
+
+  private static void restorePresentation(Minecraft minecraft, Set<RenderSettingKey> keys) {
+    if (keys.contains(RenderSettingKey.GUI) && hideGuiPreference != null) {
+      minecraft.options.hideGui = hideGuiPreference;
+      hideGuiPreference = null;
+    }
+    if (keys.contains(RenderSettingKey.PERSPECTIVE) && perspectivePreference != null) {
+      setCameraType(minecraft, perspectivePreference);
+      perspectivePreference = null;
+    }
+  }
+
+  // Same steps as the perspective key in Minecraft.handleKeybinds, not only Options.setCameraType.
+  private static void setCameraType(Minecraft minecraft, CameraType cameraType) {
+    CameraType previous = minecraft.options.getCameraType();
+    minecraft.options.setCameraType(cameraType);
+    if (!previous.isFirstPerson() && cameraType.isFirstPerson()) {
+      minecraft.gameRenderer.checkEntityPostEffect(minecraft.getCameraEntity());
+    } else if (previous.isFirstPerson() && !cameraType.isFirstPerson()) {
+      minecraft.gameRenderer.checkEntityPostEffect(null);
+    }
+    minecraft.levelRenderer.needsUpdate();
+  }
+
+  private static CameraType cameraTypeOf(CameraPerspective perspective) {
+    return switch (perspective) {
+      case FIRST -> CameraType.FIRST_PERSON;
+      case BACK -> CameraType.THIRD_PERSON_BACK;
+      case FRONT -> CameraType.THIRD_PERSON_FRONT;
+    };
+  }
+
+  private static void applyOptions(Minecraft minecraft, RenderSettings settings) {
+    Options options = minecraft.options;
+    if (settings.particles() != null) {
+      if (particlePreference == null) {
+        particlePreference = options.particles().get();
+      }
+      options.particles().set(particleStatusOf(settings.particles()));
+    }
+    if (settings.clouds() != null) {
+      if (cloudPreference == null) {
+        cloudPreference = options.cloudStatus().get();
+      }
+      options.cloudStatus().set(cloudStatusOf(settings.clouds()));
+    }
+    if (isOff(settings.toasts())) {
+      minecraft.getToasts().clear();
+    }
+  }
+
+  private static void restoreOptions(Minecraft minecraft, Set<RenderSettingKey> keys) {
+    Options options = minecraft.options;
+    boolean optionsChanged = false;
+    if (keys.contains(RenderSettingKey.PARTICLES) && particlePreference != null) {
+      options.particles().set(particlePreference);
+      particlePreference = null;
+      optionsChanged = true;
+    }
+    if (keys.contains(RenderSettingKey.CLOUDS) && cloudPreference != null) {
+      options.cloudStatus().set(cloudPreference);
+      cloudPreference = null;
+      optionsChanged = true;
+    }
+    if (optionsChanged) {
+      options.save();
+    }
+  }
+
+  private static ParticleStatus particleStatusOf(ParticleLevel particles) {
+    return switch (particles) {
+      case ALL -> ParticleStatus.ALL;
+      case DECREASED -> ParticleStatus.DECREASED;
+      case MINIMAL -> ParticleStatus.MINIMAL;
+    };
+  }
+
+  private static CloudStatus cloudStatusOf(CloudMode clouds) {
+    return switch (clouds) {
+      case OFF -> CloudStatus.OFF;
+      case FAST -> CloudStatus.FAST;
+      case FANCY -> CloudStatus.FANCY;
+    };
+  }
+
+  private static String worldRefusalOf(Minecraft minecraft) {
+    if (minecraft.level == null) {
+      return NO_WORLD_REASON;
+    }
+
+    if (minecraft.getSingleplayerServer() == null) {
+      return REMOTE_SERVER_REASON;
+    }
+
+    return null;
+  }
+
+  private static void restoreWorld(Set<RenderSettingKey> keys) {
+    Set<RenderSettingKey> worldKeys = EnumSet.noneOf(RenderSettingKey.class);
+    keys.stream().filter(RenderSettingKey::world).forEach(worldKeys::add);
+    IntegratedServer server = pinnedServer;
+    if (worldKeys.isEmpty() || server == null) {
+      return;
+    }
+
+    server.execute(() -> WorldPins.restore(server, worldKeys));
+    if (!active.pinsWorld()) {
+      pinnedServer = null;
+    }
+  }
+
+  private static void dropLeftWorld(Minecraft minecraft) {
+    if (pinnedServer == null || minecraft.getSingleplayerServer() == pinnedServer) {
+      return;
+    }
+
+    pinnedServer = null;
+    active = active.without(worldPartOf(active).keys());
+    log.info("Dropped the day time and the weather settings of the world that was left.");
+  }
+
+  private static RenderSettings worldPartOf(RenderSettings settings) {
+    return settings.only(settings.keys().stream().filter(RenderSettingKey::world).toList());
+  }
+
+  private static RenderSettingsStatus statusOf(
+      Minecraft minecraft, List<RenderSettingRefusal> refusals) {
+    Long levelDayTime = null;
+    if (minecraft.level != null) {
+      levelDayTime = minecraft.level.getDayTime() % DAY_TICKS;
+    }
+
+    return new RenderSettingsStatus(active, refusals, levelDayTime);
+  }
+}

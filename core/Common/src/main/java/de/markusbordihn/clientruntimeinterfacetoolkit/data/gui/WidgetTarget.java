@@ -23,13 +23,45 @@ public sealed interface WidgetTarget {
 
   int NO_INDEX = -1;
 
-  record ById(String id) implements WidgetTarget {}
+  default int index() {
+    return NO_INDEX;
+  }
 
-  record ByText(String text, int index) implements WidgetTarget {}
+  default boolean matches(WidgetDescriptor widget) {
+    return false;
+  }
 
-  record ByTranslationKey(String translationKey, int index) implements WidgetTarget {}
+  record ById(String id) implements WidgetTarget {
+    @Override
+    public boolean matches(WidgetDescriptor widget) {
+      return this.id.equals(widget.id());
+    }
+  }
+
+  record ByText(String text, int index) implements WidgetTarget {
+    @Override
+    public boolean matches(WidgetDescriptor widget) {
+      return this.text.equals(widget.text());
+    }
+  }
+
+  record ByTranslationKey(String translationKey, int index) implements WidgetTarget {
+    @Override
+    public boolean matches(WidgetDescriptor widget) {
+      return this.translationKey.equals(widget.translationKey());
+    }
+  }
 
   record BySlot(int slot) implements WidgetTarget {}
 
-  record ByPosition(double x, double y) implements WidgetTarget {}
+  record ByPosition(double x, double y) implements WidgetTarget {
+    @Override
+    public boolean matches(WidgetDescriptor widget) {
+      WidgetBounds bounds = widget.bounds();
+      return this.x >= bounds.x()
+          && this.y >= bounds.y()
+          && this.x < bounds.x() + bounds.width()
+          && this.y < bounds.y() + bounds.height();
+    }
+  }
 }

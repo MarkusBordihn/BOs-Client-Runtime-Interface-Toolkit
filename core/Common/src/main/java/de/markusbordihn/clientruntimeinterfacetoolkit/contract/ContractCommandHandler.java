@@ -19,10 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -40,19 +39,6 @@ public final class ContractCommandHandler implements CommandHandler {
     this.contractCatalog = Objects.requireNonNull(contractCatalog, "contractCatalog");
   }
 
-  private static String requestedCapability(JsonObject params) {
-    JsonElement value = params.get(PARAM_CAPABILITY);
-    if (value == null || value.isJsonNull()) {
-      return null;
-    }
-    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new InvalidParameterException(
-          "Parameter " + PARAM_CAPABILITY + " must be the id of a single capability.");
-    }
-
-    return value.getAsString();
-  }
-
   @Override
   public Capability capability() {
     return ToolkitCapability.CONTRACT.capability();
@@ -60,6 +46,7 @@ public final class ContractCommandHandler implements CommandHandler {
 
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
-    return CommandResult.ok(this.contractCatalog.document(requestedCapability(params)));
+    return CommandResult.ok(
+        this.contractCatalog.document(Parameters.optionalString(params, PARAM_CAPABILITY, null)));
   }
 }

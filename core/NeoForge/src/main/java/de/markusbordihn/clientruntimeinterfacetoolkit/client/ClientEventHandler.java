@@ -20,7 +20,9 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
@@ -28,12 +30,30 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 
 public final class ClientEventHandler {
+
+  private static final Set<ResourceLocation> HUD_LAYERS =
+      Set.of(
+          VanillaGuiLayers.HOTBAR,
+          VanillaGuiLayers.PLAYER_HEALTH,
+          VanillaGuiLayers.ARMOR_LEVEL,
+          VanillaGuiLayers.FOOD_LEVEL,
+          VanillaGuiLayers.AIR_LEVEL,
+          VanillaGuiLayers.VEHICLE_HEALTH,
+          VanillaGuiLayers.JUMP_METER,
+          VanillaGuiLayers.EXPERIENCE_BAR,
+          VanillaGuiLayers.EXPERIENCE_LEVEL,
+          VanillaGuiLayers.SELECTED_ITEM_NAME,
+          VanillaGuiLayers.SPECTATOR_TOOLTIP,
+          VanillaGuiLayers.EFFECTS);
 
   private ClientEventHandler() {}
 
@@ -44,7 +64,10 @@ public final class ClientEventHandler {
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
-    event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
+    event.enqueueWork(
+        () ->
+            ClientEvents.handleClientStartedEvent(
+                Minecraft.getInstance(), new LoaderContainerScreenOrigin()));
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
@@ -74,7 +97,21 @@ public final class ClientEventHandler {
 
   @SubscribeEvent
   public static void onRenderGuiStart(RenderGuiEvent.Pre event) {
-    if (ClientEvents.shouldSkipHudRender()) {
+    if (ClientEvents.shouldSkipGuiRender()) {
+      event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
+    if (isSkippedLayer(event.getName())) {
+      event.setCanceled(true);
+    }
+  }
+
+  @SubscribeEvent
+  public static void onRenderHand(RenderHandEvent event) {
+    if (ClientEvents.shouldSkipHandRender()) {
       event.setCanceled(true);
     }
   }
@@ -104,5 +141,17 @@ public final class ClientEventHandler {
   @SubscribeEvent
   public static void onGameShuttingDown(GameShuttingDownEvent event) {
     ClientEvents.handleClientStoppingEvent(Minecraft.getInstance());
+  }
+
+  private static boolean isSkippedLayer(ResourceLocation layerName) {
+    if (layerName.equals(VanillaGuiLayers.CROSSHAIR)) {
+      return ClientEvents.shouldSkipCrosshairRender();
+    }
+
+    if (layerName.equals(VanillaGuiLayers.CHAT)) {
+      return ClientEvents.shouldSkipChatRender();
+    }
+
+    return HUD_LAYERS.contains(layerName) && ClientEvents.shouldSkipHudRender();
   }
 }

@@ -111,6 +111,7 @@ public final class GuiResponses {
     JsonObject described = new JsonObject();
     described.addProperty(GuiSlotField.INDEX.wireName(), slot.index());
     described.addProperty(GuiSlotField.ACTIVE.wireName(), slot.active());
+    described.add(GuiSlotField.BOUNDS.wireName(), describeBounds(slot.bounds()));
     described.add(GuiSlotField.ITEM.wireName(), StateResponses.describeItemStack(slot.item()));
     return described;
   }

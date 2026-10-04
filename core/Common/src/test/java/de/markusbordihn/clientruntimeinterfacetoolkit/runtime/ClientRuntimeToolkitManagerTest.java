@@ -73,34 +73,40 @@ class ClientRuntimeToolkitManagerTest {
 
     boolean started =
         ClientRuntimeToolkitManager.start(
-            () -> {
-              throw new AssertionError("A disabled runtime interface captured a frame.");
-            },
-            query -> {
-              throw new AssertionError("A disabled runtime interface inspected a screen.");
-            },
-            position -> {
-              throw new AssertionError("A disabled runtime interface inspected a block.");
-            },
-            query -> {
-              throw new AssertionError("A disabled runtime interface inspected entities.");
-            },
-            config -> {
-              throw new AssertionError("A disabled runtime interface built an input gateway.");
-            },
-            command -> {
-              throw new AssertionError("A disabled runtime interface sent a game command.");
-            },
-            () -> {
-              throw new AssertionError("A disabled runtime interface stopped the client.");
-            },
-            creation -> {
-              throw new AssertionError("A disabled runtime interface created a world.");
-            },
-            () -> {
-              throw new AssertionError("A disabled runtime interface left a world.");
-            },
-            null);
+            new PlatformBindings(
+                () -> {
+                  throw new AssertionError("A disabled runtime interface captured a frame.");
+                },
+                null,
+                query -> {
+                  throw new AssertionError("A disabled runtime interface inspected a screen.");
+                },
+                position -> {
+                  throw new AssertionError("A disabled runtime interface inspected a block.");
+                },
+                query -> {
+                  throw new AssertionError("A disabled runtime interface inspected entities.");
+                },
+                item -> {
+                  throw new AssertionError("A disabled runtime interface inspected an item model.");
+                },
+                config -> {
+                  throw new AssertionError("A disabled runtime interface built an input gateway.");
+                },
+                command -> {
+                  throw new AssertionError("A disabled runtime interface sent a game command.");
+                },
+                () -> {
+                  throw new AssertionError("A disabled runtime interface stopped the client.");
+                },
+                creation -> {
+                  throw new AssertionError("A disabled runtime interface created a world.");
+                },
+                () -> {
+                  throw new AssertionError("A disabled runtime interface left a world.");
+                },
+                null,
+                null));
 
     Assertions.assertFalse(started);
     Assertions.assertEquals(MouseGrabPolicy.VANILLA, ClientRuntimeToolkitManager.mouseGrabPolicy());
@@ -122,32 +128,39 @@ class ClientRuntimeToolkitManagerTest {
 
       boolean started =
           ClientRuntimeToolkitManager.start(
-              () -> {
-                throw new AssertionError("An unbound runtime interface captured a frame.");
-              },
-              query -> {
-                throw new AssertionError("An unbound runtime interface inspected a screen.");
-              },
-              position -> {
-                throw new AssertionError("An unbound runtime interface inspected a block.");
-              },
-              query -> {
-                throw new AssertionError("An unbound runtime interface inspected entities.");
-              },
-              config -> Mockito.mock(InputGateway.class),
-              command -> {
-                throw new AssertionError("An unbound runtime interface sent a game command.");
-              },
-              () -> {
-                throw new AssertionError("An unbound runtime interface stopped the client.");
-              },
-              creation -> {
-                throw new AssertionError("An unbound runtime interface created a world.");
-              },
-              () -> {
-                throw new AssertionError("An unbound runtime interface left a world.");
-              },
-              null);
+              new PlatformBindings(
+                  () -> {
+                    throw new AssertionError("An unbound runtime interface captured a frame.");
+                  },
+                  null,
+                  query -> {
+                    throw new AssertionError("An unbound runtime interface inspected a screen.");
+                  },
+                  position -> {
+                    throw new AssertionError("An unbound runtime interface inspected a block.");
+                  },
+                  query -> {
+                    throw new AssertionError("An unbound runtime interface inspected entities.");
+                  },
+                  item -> {
+                    throw new AssertionError(
+                        "An unbound runtime interface inspected an item model.");
+                  },
+                  config -> Mockito.mock(InputGateway.class),
+                  command -> {
+                    throw new AssertionError("An unbound runtime interface sent a game command.");
+                  },
+                  () -> {
+                    throw new AssertionError("An unbound runtime interface stopped the client.");
+                  },
+                  creation -> {
+                    throw new AssertionError("An unbound runtime interface created a world.");
+                  },
+                  () -> {
+                    throw new AssertionError("An unbound runtime interface left a world.");
+                  },
+                  null,
+                  null));
 
       Assertions.assertFalse(started);
       Assertions.assertFalse(Files.exists(this.toolkitDirectory.resolve("session.json")));

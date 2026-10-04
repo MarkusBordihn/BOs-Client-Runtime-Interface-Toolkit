@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 public enum GuiSlotField implements ShapeField {
   INDEX(of(INTEGER)),
   ACTIVE(of(BOOLEAN)),
+  BOUNDS(object(ShapeName.GUI_BOUNDS)),
   ITEM(object(ShapeName.ITEM_STACK));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.GUI_SLOT, values());

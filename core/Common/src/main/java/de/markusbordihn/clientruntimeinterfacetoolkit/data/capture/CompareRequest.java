@@ -41,10 +41,12 @@ public record CompareRequest(
     if (tolerance < 0 || tolerance > MAXIMUM_TOLERANCE) {
       throw new IllegalArgumentException("tolerance must be within 0.." + MAXIMUM_TOLERANCE);
     }
+
     if (stableFrames != NO_STABLE_FRAMES
         && (stableFrames < MINIMUM_STABLE_FRAMES || stableFrames > MAXIMUM_STABLE_FRAMES)) {
       throw new IllegalArgumentException("stableFrames out of range: " + stableFrames);
     }
+
     if (stableTimeoutMillis < 1 || stableTimeoutMillis > MAXIMUM_STABLE_TIMEOUT_MILLIS) {
       throw new IllegalArgumentException(
           "stableTimeoutMillis out of range: " + stableTimeoutMillis);

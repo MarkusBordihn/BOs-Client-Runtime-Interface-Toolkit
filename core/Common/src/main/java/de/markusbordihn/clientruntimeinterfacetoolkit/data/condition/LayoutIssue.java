@@ -22,7 +22,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import java.util.Objects;
 
-public record LayoutIssue(LayoutCheck check, WidgetDescriptor widget, WidgetDescriptor otherWidget) {
+public record LayoutIssue(
+    LayoutCheck check, WidgetDescriptor widget, WidgetDescriptor otherWidget) {
 
   public LayoutIssue {
     Objects.requireNonNull(check, "check");

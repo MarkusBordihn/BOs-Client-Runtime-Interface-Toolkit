@@ -20,17 +20,9 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.recording;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum RecordingState implements WireNamed {
   IDLE,
   ACTIVE,
-  UNAVAILABLE;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  UNAVAILABLE
 }

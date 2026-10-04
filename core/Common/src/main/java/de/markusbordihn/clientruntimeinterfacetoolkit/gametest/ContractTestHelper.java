@@ -41,7 +41,7 @@ public final class ContractTestHelper {
   public static void contractResourceIsReadableFromTheModJar(GameTestHelper helper) {
     try (InputStream resource = ContractResource.open()) {
       if (resource == null) {
-        helper.fail("The contract resource is not readable from the mod jar!");
+        helper.fail("The contract resource is not readable from the mod jar.");
         return;
       }
 

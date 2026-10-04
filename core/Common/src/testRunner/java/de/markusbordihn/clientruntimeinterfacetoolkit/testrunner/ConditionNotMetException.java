@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.AssertOutcome;
 import java.time.Duration;
 import java.util.List;
 
@@ -44,6 +45,36 @@ public class ConditionNotMetException extends RuntimeException {
     this.conditions = List.copyOf(conditions);
     this.timeout = timeout;
     this.result = result;
+  }
+
+  private ConditionNotMetException(
+      ConditionNotMetException original, List<AssertOutcome> outcomes, String screenId) {
+    super(original.getMessage() + observation(outcomes, screenId), original.getCause());
+    this.mode = original.mode;
+    this.conditions = original.conditions;
+    this.timeout = original.timeout;
+    this.result = original.result;
+    this.setStackTrace(original.getStackTrace());
+  }
+
+  private static String observation(List<AssertOutcome> outcomes, String screenId) {
+    StringBuilder observation = new StringBuilder();
+    for (AssertOutcome outcome : outcomes) {
+      observation
+          .append(System.lineSeparator())
+          .append(outcome.matched() ? "  held:     " : "  not held: ")
+          .append(outcome.condition())
+          .append(", expected ")
+          .append(outcome.expected())
+          .append(", actual ")
+          .append(outcome.actual());
+    }
+
+    return observation
+        .append(System.lineSeparator())
+        .append("  open screen: ")
+        .append(screenId)
+        .toString();
   }
 
   private static String describe(
@@ -71,6 +102,10 @@ public class ConditionNotMetException extends RuntimeException {
 
   private static List<String> unavailable(JsonValue result) {
     return result.find(RESULT_UNAVAILABLE).map(JsonValue::asStringList).orElseGet(List::of);
+  }
+
+  public ConditionNotMetException withObservation(List<AssertOutcome> outcomes, String screenId) {
+    return new ConditionNotMetException(this, outcomes, screenId);
   }
 
   public String mode() {

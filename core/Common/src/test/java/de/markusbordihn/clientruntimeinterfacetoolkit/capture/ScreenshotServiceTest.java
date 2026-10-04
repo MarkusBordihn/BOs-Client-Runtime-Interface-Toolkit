@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
@@ -83,9 +85,8 @@ class ScreenshotServiceTest {
             "config/client_runtime_interface_toolkit/evidence/captures/capture." + extension,
             "/api/v1/evidence/captures/capture." + extension);
       };
-  private ScreenshotService screenshotService = this.serviceOf(ToolkitConfig.DEFAULT, WINDOW);
-
   private final Deque<CapturedFrame> queuedFrames = new ArrayDeque<>();
+  private ScreenshotService screenshotService = this.serviceOf(ToolkitConfig.DEFAULT, WINDOW);
   private int capturedFrames;
 
   private static CapturedFrame withChangedBlock(CapturedFrame frame) {
@@ -111,10 +112,6 @@ class ScreenshotServiceTest {
         .result()
         .getAsJsonObject()
         .getAsJsonObject("comparison");
-  }
-
-  private static ApiErrorCode errorCodeOf(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
   }
 
   private static JsonObject binaryFrameHeaderOf(CommandResult.OkWithBinaryFrame result) {
@@ -534,9 +531,7 @@ class ScreenshotServiceTest {
     JsonObject image =
         imageOf(
             this.awaitResult(
-                ScreenshotRequest.DEFAULT
-                    .withFrameId(frameId)
-                    .withTransfer(ImageTransfer.BASE64)));
+                ScreenshotRequest.DEFAULT.withFrameId(frameId).withTransfer(ImageTransfer.BASE64)));
 
     Assertions.assertEquals(1, this.capturedFrames);
     Assertions.assertEquals("window", image.get("space").getAsString());
@@ -594,8 +589,7 @@ class ScreenshotServiceTest {
     JsonObject changedBounds = comparison.getAsJsonObject("changedBounds");
 
     Assertions.assertEquals(
-        CHANGED_BLOCK.width() * CHANGED_BLOCK.height(),
-        comparison.get("changedPixels").getAsInt());
+        CHANGED_BLOCK.width() * CHANGED_BLOCK.height(), comparison.get("changedPixels").getAsInt());
     Assertions.assertEquals(64 * 36, comparison.get("totalPixels").getAsInt());
     Assertions.assertEquals(CHANGED_BLOCK.x(), changedBounds.get("x").getAsInt());
     Assertions.assertEquals(CHANGED_BLOCK.y(), changedBounds.get("y").getAsInt());
@@ -665,8 +659,7 @@ class ScreenshotServiceTest {
 
     Assertions.assertEquals(4, comparison.get("capturedFrames").getAsInt());
     Assertions.assertEquals(
-        CHANGED_BLOCK.width() * CHANGED_BLOCK.height(),
-        comparison.get("changedPixels").getAsInt());
+        CHANGED_BLOCK.width() * CHANGED_BLOCK.height(), comparison.get("changedPixels").getAsInt());
   }
 
   @Test
@@ -681,7 +674,6 @@ class ScreenshotServiceTest {
 
     Assertions.assertEquals(
         ApiErrorCode.TIMEOUT,
-        errorCodeOf(
-            this.awaitComparison(CompareRequest.of(baseline).withStableFrames(2, 50))));
+        errorCodeOf(this.awaitComparison(CompareRequest.of(baseline).withStableFrames(2, 50))));
   }
 }

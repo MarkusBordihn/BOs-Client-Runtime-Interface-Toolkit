@@ -32,6 +32,11 @@ runs {
     workingDirectory project.file('run/server')
     programArgument '--nogui'
   }
+
+  gameTestServer {
+    workingDirectory project.file('run/gametestserver')
+    systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+  }
 }
 
 dependencies {

@@ -25,6 +25,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
@@ -47,7 +48,10 @@ public final class ClientEventHandler {
   }
 
   private static void onClientSetup(FMLClientSetupEvent event) {
-    event.enqueueWork(() -> ClientEvents.handleClientStartedEvent(Minecraft.getInstance()));
+    event.enqueueWork(
+        () ->
+            ClientEvents.handleClientStartedEvent(
+                Minecraft.getInstance(), new LoaderContainerScreenOrigin()));
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
@@ -75,15 +79,43 @@ public final class ClientEventHandler {
     }
   }
 
-  // Forge 52 dropped RenderGuiEvent; a layer appended to ForgeLayeredDraw draws last instead. Both
-  // vanilla stacks already follow hideGui, only the sleep overlay is drawn regardless.
+  // Forge 52 dropped RenderGuiEvent and RenderGuiOverlayEvent; conditions on the ForgeLayeredDraw
+  // layers and a layer appended last replace them. Both vanilla stacks already follow hideGui, only
+  // the sleep overlay is drawn regardless.
   private static void onAddGuiOverlayLayers(AddGuiOverlayLayersEvent event) {
     event
         .getLayeredDraw()
-        .addConditionTo(ForgeLayeredDraw.SLEEP_OVERLAY, () -> !ClientEvents.shouldSkipHudRender())
+        .addConditionTo(ForgeLayeredDraw.SLEEP_OVERLAY, () -> !ClientEvents.shouldSkipGuiRender())
+        .addConditionTo(
+            ForgeLayeredDraw.PRE_SLEEP_STACK,
+            ForgeLayeredDraw.CROSSHAIR,
+            () -> !ClientEvents.shouldSkipCrosshairRender())
+        .addConditionTo(
+            ForgeLayeredDraw.PRE_SLEEP_STACK,
+            ForgeLayeredDraw.HOTBAR,
+            () -> !ClientEvents.shouldSkipHudRender())
+        .addConditionTo(
+            ForgeLayeredDraw.PRE_SLEEP_STACK,
+            ForgeLayeredDraw.EXPERIENCE,
+            () -> !ClientEvents.shouldSkipHudRender())
+        .addConditionTo(
+            ForgeLayeredDraw.PRE_SLEEP_STACK,
+            ForgeLayeredDraw.POTION_EFFECTS,
+            () -> !ClientEvents.shouldSkipHudRender())
+        .addConditionTo(
+            ForgeLayeredDraw.POST_SLEEP_STACK,
+            ForgeLayeredDraw.CHAT_OVERLAY,
+            () -> !ClientEvents.shouldSkipChatRender())
         .add(
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
             (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
+  }
+
+  @SubscribeEvent
+  public static void onRenderHand(RenderHandEvent event) {
+    if (ClientEvents.shouldSkipHandRender()) {
+      event.setCanceled(true);
+    }
   }
 
   @SubscribeEvent

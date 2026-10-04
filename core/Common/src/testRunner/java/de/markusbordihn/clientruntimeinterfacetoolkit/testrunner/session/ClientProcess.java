@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -37,11 +38,13 @@ public final class ClientProcess implements AutoCloseable {
       System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows");
 
   private final Process process;
+  private final LaunchLog launchLog;
 
   private volatile ProcessHandle game;
 
-  private ClientProcess(Process process) {
+  private ClientProcess(Process process, LaunchLog launchLog) {
     this.process = process;
+    this.launchLog = launchLog;
   }
 
   public static void stop(long processId, Duration timeout) {
@@ -114,7 +117,7 @@ public final class ClientProcess implements AutoCloseable {
     }
 
     try {
-      return new ClientProcess(builder.start());
+      return new ClientProcess(builder.start(), logFile == null ? null : new LaunchLog(logFile));
     } catch (IOException e) {
       throw new SessionUnavailableException(
           "Unable to start " + String.join(" ", command) + " in " + workingDirectory + ".", e);
@@ -146,6 +149,38 @@ public final class ClientProcess implements AutoCloseable {
 
   public int exitCode() {
     return this.process.exitValue();
+  }
+
+  public Optional<String> startupFailure() {
+    boolean exited = !this.process.isAlive();
+    if (this.launchLog != null) {
+      this.launchLog.scan();
+    }
+    List<String> fatalLines = this.launchLog == null ? List.of() : this.launchLog.fatalLines();
+    if (!exited && fatalLines.isEmpty()) {
+      return Optional.empty();
+    }
+
+    StringBuilder failure = new StringBuilder();
+    if (exited) {
+      failure.append("The launch command exited with code ").append(this.exitCode()).append('.');
+    } else {
+      failure.append("The launch log reports a failed start while the launch command still runs.");
+    }
+    fatalLines.forEach(line -> failure.append("\n  ").append(line));
+    if (this.launchLog == null) {
+      return Optional.of(failure.toString());
+    }
+
+    failure
+        .append("\nLast ")
+        .append(LaunchLog.TAIL_LINE_COUNT)
+        .append(" lines of ")
+        .append(this.launchLog.file())
+        .append(':');
+    this.launchLog.tail().forEach(line -> failure.append("\n  | ").append(line));
+
+    return Optional.of(failure.toString());
   }
 
   public boolean awaitExit(Duration timeout) {

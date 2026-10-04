@@ -51,6 +51,11 @@ loom {
       ideConfigGenerated(true)
       runDir("run")
     }
+    gameTest {
+      server()
+      name "Game Test (addon)"
+      vmArg "-Dfabric-api.gametest"
+    }
   }
 }
 

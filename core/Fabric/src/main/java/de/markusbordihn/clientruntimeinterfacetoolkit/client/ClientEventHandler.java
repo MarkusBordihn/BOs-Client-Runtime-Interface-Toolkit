@@ -32,7 +32,8 @@ public final class ClientEventHandler {
 
   public static void registerClientEvents() {
     KeyBindingHelper.registerKeyBinding(ClientEvents.disconnectKeyMapping());
-    ClientLifecycleEvents.CLIENT_STARTED.register(ClientEvents::handleClientStartedEvent);
+    ClientLifecycleEvents.CLIENT_STARTED.register(
+        client -> ClientEvents.handleClientStartedEvent(client, new LoaderContainerScreenOrigin()));
     ClientTickEvents.END_CLIENT_TICK.register(client -> ClientEvents.handleClientTickEvent());
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
 

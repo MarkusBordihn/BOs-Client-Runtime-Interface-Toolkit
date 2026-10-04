@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.PlayerRideableJumping;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -35,6 +36,71 @@ public class GuiMixin {
   @Inject(method = "render", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRender(
       GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipGuiRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderCrosshair(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipCrosshairRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "renderItemHotbar", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderItemHotbar(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderPlayerHealth", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderPlayerHealth(
+      GuiGraphics guiGraphics, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderVehicleHealth", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderVehicleHealth(
+      GuiGraphics guiGraphics, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderJumpMeter", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderJumpMeter(
+      PlayerRideableJumping rideableJumping,
+      GuiGraphics guiGraphics,
+      int x,
+      CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderExperienceBar", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderExperienceBar(
+      GuiGraphics guiGraphics, int x, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderExperienceLevel", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderExperienceLevel(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderSelectedItemName", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderSelectedItemName(
+      GuiGraphics guiGraphics, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "renderEffects", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderEffects(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  private void clientruntimeinterfacetoolkit$skipHud(CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipHudRender()) {
       callbackInfo.cancel();
     }

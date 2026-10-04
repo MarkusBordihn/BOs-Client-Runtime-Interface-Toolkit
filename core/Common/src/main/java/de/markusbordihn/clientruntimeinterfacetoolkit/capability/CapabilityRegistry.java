@@ -51,6 +51,7 @@ public final class CapabilityRegistry {
     if (previous != null) {
       throw new IllegalStateException("Capability is already registered: " + capability.id());
     }
+
     this.contributors.put(capability.id(), contributor);
   }
 
