@@ -146,6 +146,7 @@ public final class LayoutInspection {
     if (!widget.clipped()) {
       return false;
     }
+
     for (WidgetDescriptor list : widgets) {
       if (list.role() == WidgetRole.LIST && widget.id().startsWith(list.id() + ID_SEPARATOR)) {
         return false;

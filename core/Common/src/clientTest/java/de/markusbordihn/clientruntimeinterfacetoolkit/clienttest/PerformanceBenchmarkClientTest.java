@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import java.io.IOException;
@@ -40,7 +41,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class PerformanceBenchmarkClientTest {
 
   @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  static final GameClientExtension CLIENT =
+      GameClientExtension.attachIfAvailable(GameClientBuilder::withoutRunEvidence);
 
   private static final String BENCHMARK_FILE_PROPERTY = "clientruntime.benchmarkFile";
   private static final String BENCHMARK_SECONDS_PROPERTY = "clientruntime.benchmarkSeconds";
@@ -50,23 +52,6 @@ class PerformanceBenchmarkClientTest {
   private static final Duration CHUNK_MESHING_WARM_UP = Duration.ofSeconds(15);
   private static final long BYTES_PER_MEGABYTE = 1024L * 1024L;
   private static final long BYTES_PER_KILOBYTE = 1024L;
-
-  private record ResidentMemory(long currentBytes, long peakBytes) {
-
-    private static final ResidentMemory UNKNOWN = new ResidentMemory(-1L, -1L);
-
-    private String currentMegabytes() {
-      return megabytes(this.currentBytes);
-    }
-
-    private String peakMegabytes() {
-      return megabytes(this.peakBytes);
-    }
-
-    private static String megabytes(long bytes) {
-      return bytes < 0 ? "null" : Long.toString(bytes / BYTES_PER_MEGABYTE);
-    }
-  }
 
   private static ResidentMemory residentMemory(ProcessHandle client) throws IOException {
     Path linuxStatus = Path.of("/proc", Long.toString(client.pid()), "status");
@@ -196,5 +181,22 @@ class PerformanceBenchmarkClientTest {
             residentMemory.peakMegabytes(),
             seconds(startToWorld),
             Runtime.getRuntime().availableProcessors()));
+  }
+
+  private record ResidentMemory(long currentBytes, long peakBytes) {
+
+    private static final ResidentMemory UNKNOWN = new ResidentMemory(-1L, -1L);
+
+    private static String megabytes(long bytes) {
+      return bytes < 0 ? "null" : Long.toString(bytes / BYTES_PER_MEGABYTE);
+    }
+
+    private String currentMegabytes() {
+      return megabytes(this.currentBytes);
+    }
+
+    private String peakMegabytes() {
+      return megabytes(this.peakBytes);
+    }
   }
 }

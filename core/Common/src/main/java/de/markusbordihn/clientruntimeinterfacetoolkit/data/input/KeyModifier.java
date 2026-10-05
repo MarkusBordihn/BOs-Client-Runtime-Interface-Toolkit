@@ -47,6 +47,7 @@ public enum KeyModifier implements WireNamed {
     if (wireName == null) {
       return null;
     }
+
     String normalized = wireName.trim().toLowerCase(Locale.ROOT);
     for (KeyModifier candidate : values()) {
       if (candidate.acceptedWireNames.contains(normalized)) {
@@ -55,6 +56,15 @@ public enum KeyModifier implements WireNamed {
     }
 
     return null;
+  }
+
+  public static int modifierBits(List<KeyModifier> modifiers) {
+    int bits = 0;
+    for (KeyModifier modifier : modifiers) {
+      bits |= modifier.modifierBit;
+    }
+
+    return bits;
   }
 
   @Override

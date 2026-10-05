@@ -8,6 +8,7 @@
     "open": true,
     "loadingOverlay": false,
     "className": "net.minecraft.client.gui.screens.TitleScreen",
+    "classHierarchy": ["net.minecraft.client.gui.screens.TitleScreen"],
     "id": "minecraft:title",
     "title": "Minecraft",
     "titleKey": null,

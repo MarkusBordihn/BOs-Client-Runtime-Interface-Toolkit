@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs.ObsWebSo
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
@@ -43,7 +44,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ObsRecordingClientTest {
 
   @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  static final GameClientExtension CLIENT =
+      GameClientExtension.attachIfAvailable(GameClientBuilder::withoutRunEvidence);
 
   private static final String OBS_REACHABLE = "reachable";
   private static final String PARAMETER_PROVIDER = "provider";
@@ -109,7 +111,7 @@ class ObsRecordingClientTest {
     Assertions.assertTrue(marked.timecode().isPresent(), marked.toString());
 
     RecordingStopResult stopped = CLIENT.recording().stop();
-    Assertions.assertEquals(RecordingState.IDLE.wireName(), stopped.state(), stopped.state());
+    Assertions.assertEquals(RecordingState.IDLE.wireName(), stopped.state(), stopped.toString());
     Assertions.assertTrue(
         stopped.outputPath().isPresent(), "OBS reported no file for the stopped recording.");
   }

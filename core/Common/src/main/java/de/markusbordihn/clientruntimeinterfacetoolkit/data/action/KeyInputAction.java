@@ -59,11 +59,6 @@ public record KeyInputAction(
   }
 
   public int modifierBits() {
-    int bits = 0;
-    for (KeyModifier modifier : this.modifiers) {
-      bits |= modifier.modifierBit();
-    }
-
-    return bits;
+    return KeyModifier.modifierBits(this.modifiers);
   }
 }

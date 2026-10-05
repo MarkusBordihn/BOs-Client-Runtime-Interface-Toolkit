@@ -20,26 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.render;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum RenderProfilePreset implements WireNamed {
   DETERMINISTIC,
-  VANILLA;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  public static RenderProfilePreset fromWireName(String wireName) {
-    for (RenderProfilePreset preset : values()) {
-      if (preset.wireName.equals(wireName)) {
-        return preset;
-      }
-    }
-
-    return null;
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  VANILLA
 }

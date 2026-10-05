@@ -36,6 +36,12 @@ neoForge {
       gameDirectory = project.file('run/server')
       programArgument '--nogui'
     }
+
+    gameTestServer {
+      type = 'gameTestServer'
+      gameDirectory = project.file('run/gametestserver')
+      systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+    }
   }
 
   mods {

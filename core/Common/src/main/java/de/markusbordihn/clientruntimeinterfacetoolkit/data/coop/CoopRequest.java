@@ -19,10 +19,14 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+
 public sealed interface CoopRequest
     permits CoopTeleportRequest, CoopGiveRequest, CoopTimeRequest, CoopPlayerStateRequest {
 
   CoopRequestType type();
 
-  String capabilityId();
+  default String capabilityId() {
+    return ToolkitCapability.WORLD_SETUP.capability().id();
+  }
 }

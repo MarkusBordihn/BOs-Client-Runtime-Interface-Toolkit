@@ -20,24 +20,11 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.render;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum WeatherKind implements WireNamed {
   CLEAR,
   RAIN,
   THUNDER;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  public static WeatherKind fromWireName(String wireName) {
-    for (WeatherKind weather : values()) {
-      if (weather.wireName.equals(wireName)) {
-        return weather;
-      }
-    }
-
-    return null;
-  }
 
   public boolean raining() {
     return this != CLEAR;
@@ -45,10 +32,5 @@ public enum WeatherKind implements WireNamed {
 
   public boolean thundering() {
     return this == THUNDER;
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
   }
 }

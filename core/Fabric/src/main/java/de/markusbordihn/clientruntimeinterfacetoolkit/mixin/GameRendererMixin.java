@@ -19,9 +19,12 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.mixin;
 
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -40,5 +43,16 @@ public class GameRendererMixin {
   @Inject(method = "render()V", at = @At("TAIL"))
   private void clientruntimeinterfacetoolkit$onFrameEnd(CallbackInfo callbackInfo) {
     ClientEvents.handleRenderFrameEndEvent();
+  }
+
+  @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderItemInHand(
+      CameraRenderState cameraRenderState,
+      PlayerRenderState playerRenderState,
+      GpuTextureView depthTextureView,
+      CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipHandRender()) {
+      callbackInfo.cancel();
+    }
   }
 }

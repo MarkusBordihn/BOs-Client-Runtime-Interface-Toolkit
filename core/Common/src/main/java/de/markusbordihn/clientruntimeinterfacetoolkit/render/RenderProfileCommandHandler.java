@@ -43,11 +43,11 @@ public final class RenderProfileCommandHandler implements CommandHandler {
   public static final String PARAM_HUD = "hud";
   public static final String PARAM_PERSPECTIVE = "perspective";
 
-  private final RenderProfileService renderProfileService;
+  private final RenderSettingsService renderSettingsService;
 
-  public RenderProfileCommandHandler(RenderProfileService renderProfileService) {
-    this.renderProfileService =
-        Objects.requireNonNull(renderProfileService, "renderProfileService");
+  public RenderProfileCommandHandler(RenderSettingsService renderSettingsService) {
+    this.renderSettingsService =
+        Objects.requireNonNull(renderSettingsService, "renderSettingsService");
   }
 
   private static RenderProfile profileOf(JsonObject params) {
@@ -106,6 +106,6 @@ public final class RenderProfileCommandHandler implements CommandHandler {
   public CommandResult handle(CommandContext context, JsonObject params) {
     RenderProfile profile = profileOf(params);
 
-    return this.renderProfileService.request(context.session().id(), profile);
+    return this.renderSettingsService.profile(context.session().id(), profile);
   }
 }

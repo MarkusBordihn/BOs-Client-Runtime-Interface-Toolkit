@@ -37,15 +37,4 @@ public final class SecretRedactor {
 
     return SESSION_SECRET_SHAPE.matcher(text).replaceAll(REPLACEMENT);
   }
-
-  public static String redact(String text, String secret) {
-    if (text == null || text.isEmpty()) {
-      return text;
-    }
-    if (secret == null || secret.isEmpty()) {
-      return redact(text);
-    }
-
-    return redact(text.replace(secret, REPLACEMENT));
-  }
 }

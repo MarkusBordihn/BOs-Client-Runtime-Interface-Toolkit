@@ -34,7 +34,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
-import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitServices;
@@ -312,7 +311,8 @@ class ContractCatalogTest {
     try {
       JsonObject contract = withoutDiagnostics.contractCatalog().document();
 
-      Assertions.assertFalse(commandNames(contract).contains(DiagnosticsCommandHandler.COMMAND));
+      Assertions.assertFalse(
+          commandNames(contract).contains(CommandContracts.DIAGNOSTICS.command()));
       Assertions.assertFalse(
           capabilityIds(contract).contains(ToolkitCapability.DIAGNOSTICS.capability().id()));
     } finally {

@@ -19,11 +19,13 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
+import java.util.List;
 import java.util.Locale;
 
 public record ScreenSnapshot(
     boolean open,
     String className,
+    List<String> classHierarchy,
     String id,
     String title,
     String titleKey,
@@ -32,22 +34,14 @@ public record ScreenSnapshot(
     boolean loadingOverlay) {
 
   public static final ScreenSnapshot CLOSED =
-      new ScreenSnapshot(false, null, null, null, null, false, false, false);
+      new ScreenSnapshot(false, null, List.of(), null, null, null, false, false, false);
 
   private static final String VANILLA_PACKAGE_PREFIX = "net.minecraft.";
   private static final String VANILLA_NAMESPACE = "minecraft:";
   private static final String SCREEN_SUFFIX = "Screen";
 
-  public ScreenSnapshot withLoadingOverlay(boolean loadingOverlay) {
-    return new ScreenSnapshot(
-        this.open,
-        this.className,
-        this.id,
-        this.title,
-        this.titleKey,
-        this.pauseScreen,
-        this.containerScreen,
-        loadingOverlay);
+  public ScreenSnapshot {
+    classHierarchy = List.copyOf(classHierarchy);
   }
 
   public static String identifierFor(String className) {
@@ -76,5 +70,18 @@ public record ScreenSnapshot(
     }
 
     return snakeCase.toString();
+  }
+
+  public ScreenSnapshot withLoadingOverlay(boolean loadingOverlay) {
+    return new ScreenSnapshot(
+        this.open,
+        this.className,
+        this.classHierarchy,
+        this.id,
+        this.title,
+        this.titleKey,
+        this.pauseScreen,
+        this.containerScreen,
+        loadingOverlay);
   }
 }

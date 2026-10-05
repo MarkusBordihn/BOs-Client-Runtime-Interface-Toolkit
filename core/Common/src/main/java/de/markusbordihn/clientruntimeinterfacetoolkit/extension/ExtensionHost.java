@@ -362,9 +362,7 @@ public final class ExtensionHost implements RunLifecycleListener {
   @Override
   public void runEnded(RunDescriptor descriptor, RunStatus status) {
     notifyListeners(
-        this.runLifecycleListeners,
-        "run end",
-        listener -> listener.runEnded(descriptor, status));
+        this.runLifecycleListeners, "run end", listener -> listener.runEnded(descriptor, status));
   }
 
   private record Contribution<T>(String modId, T value) {}

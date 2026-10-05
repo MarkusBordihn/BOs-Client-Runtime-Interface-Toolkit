@@ -31,9 +31,7 @@ public final class PngTextMetadata {
 
   public static final String TEXT_CHUNK_TYPE = "iTXt";
 
-  private static final byte[] SIGNATURE = {
-    (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'
-  };
+  private static final byte[] SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
   private static final String HEADER_CHUNK_TYPE = "IHDR";
   private static final int LENGTH_FIELD_BYTES = 4;
   private static final int TYPE_FIELD_BYTES = 4;
@@ -69,6 +67,7 @@ public final class PngTextMetadata {
       if (length < 0 || length > png.length - offset - CHUNK_OVERHEAD_BYTES) {
         throw new IllegalArgumentException("The PNG chunk at byte " + offset + " is cut off.");
       }
+
       if (TEXT_CHUNK_TYPE.equals(chunkType(png, offset))) {
         readText(png, offset + LENGTH_FIELD_BYTES + TYPE_FIELD_BYTES, length, entries);
       }
@@ -90,7 +89,8 @@ public final class PngTextMetadata {
   }
 
   private static String chunkType(byte[] png, int offset) {
-    return new String(png, offset + LENGTH_FIELD_BYTES, TYPE_FIELD_BYTES, StandardCharsets.US_ASCII);
+    return new String(
+        png, offset + LENGTH_FIELD_BYTES, TYPE_FIELD_BYTES, StandardCharsets.US_ASCII);
   }
 
   private static boolean isPngKeyword(String keyword) {
@@ -108,7 +108,8 @@ public final class PngTextMetadata {
 
     byte[] keywordBytes = keyword.getBytes(StandardCharsets.ISO_8859_1);
     byte[] textBytes = text.getBytes(StandardCharsets.UTF_8);
-    return ByteBuffer.allocate(keywordBytes.length + TEXT_CHUNK_SEPARATOR_AND_FLAG_BYTES + textBytes.length)
+    return ByteBuffer.allocate(
+            keywordBytes.length + TEXT_CHUNK_SEPARATOR_AND_FLAG_BYTES + textBytes.length)
         .put(keywordBytes)
         .put((byte) 0)
         .put(UNCOMPRESSED)

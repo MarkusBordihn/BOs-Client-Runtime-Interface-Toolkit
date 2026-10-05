@@ -38,6 +38,7 @@ public final class ToolkitProperties {
   public static final String KEY_WINDOW_HEIGHT = "window_height";
   public static final String KEY_GUI_SCALE = "gui_scale";
   public static final String KEY_RESET_PROFILE_ON_START = "reset_profile_on_start";
+  public static final String KEY_COMMAND_ALLOWLIST = "command_allowlist";
 
   private final Path file;
 

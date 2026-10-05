@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionEvaluator;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -38,23 +37,22 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailu
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeoutException;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import java.util.function.Function;
 
 public final class AssertionService {
 
   private static final String TASK_NAME = AssertStateCommandHandler.COMMAND;
-
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  private static final Function<Throwable, CommandResult> INSPECTION_FAILED =
+      ClientTaskFailures.failedResult(
+          "The client was not inspected before the deadline.",
+          "The assertion could not inspect the client.");
 
   private final RuntimeStateService runtimeStateService;
   private final ClientTaskExecutor clientTaskExecutor;
@@ -79,20 +77,6 @@ public final class AssertionService {
     this.blockInspector = blockInspector;
     this.runService = runService;
     this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
-  }
-
-  private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
-      return ApiError.queueFull("The client tick task queue is full.");
-    }
-
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("The client was not inspected before the deadline.");
-    }
-
-    log.error("The assertion could not inspect the client.", cause);
-    return ApiError.internal();
   }
 
   public CommandResult evaluate(CommandContext context, ConditionSet conditions) {
@@ -121,7 +105,7 @@ public final class AssertionService {
       return CommandResult.deferred(
           snapshot
               .thenApply(published -> this.describe(context, conditions, published, nothingRead))
-              .exceptionally(throwable -> CommandResult.failed(failureOf(throwable))));
+              .exceptionally(INSPECTION_FAILED));
     }
 
     CompletableFuture<CommandResult> result =
@@ -130,7 +114,7 @@ public final class AssertionService {
             .thenCombine(
                 snapshot,
                 (reading, published) -> this.describe(context, conditions, published, reading))
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+            .exceptionally(INSPECTION_FAILED);
 
     return CommandResult.deferred(result);
   }
@@ -152,6 +136,7 @@ public final class AssertionService {
     if (!conditions.requiresInventory()) {
       return CompletableFuture.completedFuture(this.runtimeStateService.published());
     }
+
     this.captureSchedule.markInventoryRead();
     RuntimeSnapshot snapshot = this.runtimeStateService.published();
     if (snapshot.inventory() != null || !snapshot.playerAvailable()) {

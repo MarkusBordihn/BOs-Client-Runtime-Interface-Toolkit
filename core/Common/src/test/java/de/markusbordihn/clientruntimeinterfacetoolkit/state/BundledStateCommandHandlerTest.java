@@ -19,8 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -56,10 +57,6 @@ class BundledStateCommandHandlerTest {
     CapabilityRegistry registry = new CapabilityRegistry();
     ToolkitCapability.ALL.forEach(registry::register);
     return registry;
-  }
-
-  private static JsonObject params(String params) {
-    return JsonParser.parseString(params).getAsJsonObject();
   }
 
   @Test

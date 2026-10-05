@@ -20,25 +20,18 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum MouseButton implements WireNamed {
   LEFT(1, 0),
   RIGHT(3, 1),
   MIDDLE(2, 2);
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
   private final int code;
   private final int containerButton;
 
   MouseButton(int code, int containerButton) {
     this.code = code;
     this.containerButton = containerButton;
-  }
-
-  @Override
-  public String wireName() {
-    return this.wireName;
   }
 
   public int code() {

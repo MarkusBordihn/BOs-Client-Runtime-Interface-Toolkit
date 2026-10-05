@@ -19,8 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -104,7 +105,7 @@ class WaitCommandHandlerTest {
   @Test
   @DisplayName("A requested timeout replaces the configured maximum")
   void requestedTimeoutReplacesTheConfiguredMaximum() {
-    JsonObject params = this.params(PENDING_CONDITION);
+    JsonObject params = params(PENDING_CONDITION);
     params.addProperty("timeoutMillis", 250);
     CompletableFuture<CommandResult> future =
         Assertions.assertInstanceOf(
@@ -128,7 +129,7 @@ class WaitCommandHandlerTest {
   @Test
   @DisplayName("A timeout that is not a number is refused")
   void timeoutThatIsNotANumberIsRefused() {
-    JsonObject params = this.params(PENDING_CONDITION);
+    JsonObject params = params(PENDING_CONDITION);
     params.addProperty("timeoutMillis", "soon");
 
     this.assertFailed(CommandFixtures.handled(this.handler, params), ApiErrorCode.INVALID_PARAMS);
@@ -150,15 +151,11 @@ class WaitCommandHandlerTest {
   }
 
   private CommandResult handle(String params) {
-    return CommandFixtures.handled(this.handler, this.params(params));
-  }
-
-  private JsonObject params(String params) {
-    return JsonParser.parseString(params).getAsJsonObject();
+    return CommandFixtures.handled(this.handler, params(params));
   }
 
   private void assertInvalid(int timeoutMillis) {
-    JsonObject params = this.params(PENDING_CONDITION);
+    JsonObject params = params(PENDING_CONDITION);
     params.addProperty("timeoutMillis", timeoutMillis);
 
     this.assertFailed(CommandFixtures.handled(this.handler, params), ApiErrorCode.INVALID_PARAMS);

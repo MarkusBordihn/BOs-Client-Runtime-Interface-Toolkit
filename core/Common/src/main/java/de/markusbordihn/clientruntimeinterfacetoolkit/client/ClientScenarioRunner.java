@@ -143,7 +143,7 @@ public final class ClientScenarioRunner {
     }
 
     LocalPlayer player = Minecraft.getInstance().player;
-    if (player == null || player.connection == null) {
+    if (player == null) {
       return;
     }
 
@@ -164,7 +164,7 @@ public final class ClientScenarioRunner {
     }
 
     LocalPlayer player = Minecraft.getInstance().player;
-    if (player == null || player.connection == null) {
+    if (player == null) {
       return;
     }
 

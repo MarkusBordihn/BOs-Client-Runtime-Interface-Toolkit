@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
@@ -83,9 +85,8 @@ class ScreenshotServiceTest {
             "config/client_runtime_interface_toolkit/evidence/captures/capture." + extension,
             "/api/v1/evidence/captures/capture." + extension);
       };
-  private ScreenshotService screenshotService = this.serviceOf(ToolkitConfig.DEFAULT, WINDOW);
-
   private final Deque<CapturedFrame> queuedFrames = new ArrayDeque<>();
+  private ScreenshotService screenshotService = this.serviceOf(ToolkitConfig.DEFAULT, WINDOW);
   private int capturedFrames;
 
   private static CapturedFrame withChangedBlock(CapturedFrame frame) {
@@ -111,10 +112,6 @@ class ScreenshotServiceTest {
         .result()
         .getAsJsonObject()
         .getAsJsonObject("comparison");
-  }
-
-  private static ApiErrorCode errorCodeOf(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
   }
 
   private static JsonObject binaryFrameHeaderOf(CommandResult.OkWithBinaryFrame result) {

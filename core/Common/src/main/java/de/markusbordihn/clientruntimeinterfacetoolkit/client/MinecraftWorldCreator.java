@@ -76,6 +76,7 @@ public final class MinecraftWorldCreator {
     if (minecraft.level != null) {
       throw new IllegalStateException("A world is loaded, leave it before creating another one.");
     }
+
     if (minecraft.gui.overlay() != null) {
       throw new IllegalStateException("The client is still loading its resources.");
     }
@@ -205,6 +206,7 @@ public final class MinecraftWorldCreator {
       if (rule == null || !availableRules.contains(rule)) {
         throw new IllegalArgumentException("Unknown game rule " + value.getKey() + ".");
       }
+
       setRule(gameRules, rule, value.getKey(), value.getValue());
     }
 

@@ -82,10 +82,10 @@ public final class ControlOverlay {
     guiRenderer.endFrame();
   }
 
-  // A render profile hiding the HUD must not hide an access notice, only F1 of the player does.
+  // A HUD hidden by render settings must not hide an access notice, only F1 of the player.
   private static boolean isHiddenWithHud(Minecraft minecraft, ControlOverlayFrame frame) {
     return minecraft.gui.hud.isHidden()
-        && !(frame.banner().accessNotice() && RenderProfileGuard.hidesHud());
+        && !(frame.banner().accessNotice() && RenderSettingsGuard.hidesGui());
   }
 
   private static void render(

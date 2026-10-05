@@ -43,10 +43,6 @@ public final class StateSectionAccess {
 
   private StateSectionAccess() {}
 
-  public static Capability capabilityFor(StateSection section) {
-    return SECTION_CAPABILITIES.get(section);
-  }
-
   public static Optional<ApiError> refusalFor(
       Set<StateSection> sections, AccessPolicy accessPolicy, ConnectionMode connectionMode) {
     for (StateSection section : sections) {

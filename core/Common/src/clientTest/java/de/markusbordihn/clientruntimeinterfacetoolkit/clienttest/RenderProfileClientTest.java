@@ -23,7 +23,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CloudMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.ParticleLevel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
@@ -35,12 +37,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Presentation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderProfile;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettings;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateWorldGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -65,6 +69,12 @@ class RenderProfileClientTest {
   private static final String PARAMETER_PITCH = "pitch";
   private static final String PARAMETER_HUD = "hud";
   private static final String PARAMETER_PERSPECTIVE = "perspective";
+  private static final String PARAMETER_CROSSHAIR = "crosshair";
+  private static final String PARAMETER_CHAT = "chat";
+  private static final String PARAMETER_CLOUDS = "clouds";
+  private static final String PARAMETER_FOV = "fov";
+  private static final String PARAMETER_KEYS = "keys";
+  private static final long FIELD_OF_VIEW_DEGREES = 70L;
   private static final double SKY_YAW_DEGREES = 0.0d;
   private static final double SKY_PITCH_DEGREES = -90.0d;
   private static final long NOON = 6000L;
@@ -76,8 +86,6 @@ class RenderProfileClientTest {
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration TRANSIENT_OVERLAY_TIMEOUT = Duration.ofSeconds(90);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(30);
-  private static final String SCREENSHOT_DIRECTORY_PROPERTY = "clientruntime.screenshotDirectory";
-  private static final String DEFAULT_SCREENSHOT_DIRECTORY = "build/client-screenshots";
 
   private static Parameters preset(RenderProfilePreset renderProfilePreset) {
     return Parameters.of(PARAMETER_PRESET, renderProfilePreset.wireName());
@@ -107,6 +115,28 @@ class RenderProfileClientTest {
                 .with(PARAMETER_PITCH, SKY_PITCH_DEGREES));
   }
 
+  private static RenderSettings applySettings(Parameters parameters) {
+    return CLIENT.render().settingsSet(parameters).settings();
+  }
+
+  private static CommandFailedException refusedSettings(Parameters parameters) {
+    return Assertions.assertThrows(
+        CommandFailedException.class, () -> CLIENT.render().settingsSet(parameters));
+  }
+
+  private static Screenshot settledCapture() {
+    lastDifferingCaptures()
+        .ifPresent(
+            differing ->
+                Assertions.fail(
+                    "The frozen scene never settled, compare "
+                        + save(differing.previous(), "unsettled-first")
+                        + " and "
+                        + save(differing.current(), "unsettled-second")));
+
+    return capture();
+  }
+
   private static Optional<CapturePair> lastDifferingCaptures() {
     long deadlineNanos = System.nanoTime() + TRANSIENT_OVERLAY_TIMEOUT.toNanos();
     Screenshot previous = capture();
@@ -134,8 +164,7 @@ class RenderProfileClientTest {
 
   private static Path save(Screenshot screenshot, String name) {
     return screenshot.writeTo(
-        Path.of(System.getProperty(SCREENSHOT_DIRECTORY_PROPERTY, DEFAULT_SCREENSHOT_DIRECTORY))
-            .resolve("render-profile-" + name + "." + screenshot.format()));
+        CLIENT.screenshotDirectory().resolve("render-profile-" + name + "." + screenshot.format()));
   }
 
   private static World world() {
@@ -286,6 +315,77 @@ class RenderProfileClientTest {
         Optional.of(ApiErrorCode.INVALID_PARAMS),
         withVanilla.errorCode(),
         withVanilla.getMessage());
+  }
+
+  @Test
+  @DisplayName("Render settings change only the named values and the vanilla preset resets them")
+  void renderSettingsChangeOnlyNamedValues() {
+    applyProfile(preset(RenderProfilePreset.DETERMINISTIC));
+
+    RenderSettings settings =
+        applySettings(
+            Parameters.of()
+                .with(PARAMETER_CHAT, false)
+                .with(PARAMETER_CLOUDS, CloudMode.FAST.wireName()));
+    Assertions.assertEquals(Optional.of(false), settings.chat(), settings.toString());
+    Assertions.assertEquals(
+        Optional.of(CloudMode.FAST.wireName()), settings.clouds(), settings.toString());
+    Assertions.assertEquals(
+        Optional.of(ParticleLevel.MINIMAL.wireName()), settings.particles(), settings.toString());
+    Assertions.assertEquals(Optional.empty(), settings.gui(), settings.toString());
+    Assertions.assertEquals(settings, CLIENT.render().settingsGet().settings());
+
+    applyProfile(preset(RenderProfilePreset.VANILLA));
+    RenderSettings reset = CLIENT.render().settingsGet().settings();
+    Assertions.assertEquals(Optional.empty(), reset.chat(), reset.toString());
+    Assertions.assertEquals(Optional.empty(), reset.particles(), reset.toString());
+  }
+
+  @Test
+  @DisplayName("Render settings refuse a field of view and a day time beyond a day")
+  void renderSettingsRefuseFieldOfViewAndDayTimeBeyondADay() {
+    CommandFailedException fieldOfView =
+        refusedSettings(Parameters.of().with(PARAMETER_FOV, FIELD_OF_VIEW_DEGREES));
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.INVALID_PARAMS),
+        fieldOfView.errorCode(),
+        fieldOfView.getMessage());
+
+    CommandFailedException beyondADay =
+        refusedSettings(Parameters.of().with(PARAMETER_DAY_TIME, DAY_TIME_BEYOND_A_DAY));
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.INVALID_PARAMS), beyondADay.errorCode(), beyondADay.getMessage());
+  }
+
+  @Test
+  @DisplayName("Hiding the HUD and the crosshair changes the frame and the reset brings it back")
+  void hidingHudAndCrosshairChangesTheFrameAndResetBringsItBack() {
+    assumeInputScenario();
+    applyProfile(frozenScene(NOON));
+    lookAtTheSkyWhereNoMobWalksThroughTheFrame();
+    Presentation before = presentation();
+    Screenshot shown = settledCapture();
+
+    RenderSettings hidden =
+        applySettings(Parameters.of().with(PARAMETER_HUD, false).with(PARAMETER_CROSSHAIR, false));
+    Assertions.assertEquals(Optional.empty(), hidden.gui(), hidden.toString());
+    Assertions.assertEquals(before, presentation());
+    Screenshot withoutHud = settledCapture();
+    Assertions.assertFalse(
+        Arrays.equals(shown.imageBytes(), withoutHud.imageBytes()),
+        "The frame did not change after hiding the HUD, see " + save(withoutHud, "without-hud"));
+
+    CLIENT
+        .render()
+        .settingsReset(Parameters.of().withStrings(PARAMETER_KEYS, List.of("hud", "crosshair")));
+    Screenshot restored = settledCapture();
+    Assertions.assertArrayEquals(
+        shown.imageBytes(),
+        restored.imageBytes(),
+        "The reset did not bring the HUD back, compare "
+            + save(shown, "with-hud")
+            + " and "
+            + save(restored, "restored-hud"));
   }
 
   private record CapturePair(Screenshot previous, Screenshot current) {}

@@ -19,7 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.ModGameTests;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -29,8 +31,9 @@ public class ClientRuntimeInterfaceToolkitAddonMain {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
-  public ClientRuntimeInterfaceToolkitAddonMain() {
+  public ClientRuntimeInterfaceToolkitAddonMain(FMLJavaModLoadingContext context) {
     log.info("Initializing {} (Forge) ...", Constants.MOD_NAME);
+    ModGameTests.register(context.getModBusGroup());
     if (FMLEnvironment.dist.isClient()) {
       new ClientRuntimeInterfaceToolkitAddonClient();
     }

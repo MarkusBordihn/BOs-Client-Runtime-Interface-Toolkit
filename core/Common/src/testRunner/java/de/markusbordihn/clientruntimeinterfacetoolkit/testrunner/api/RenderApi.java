@@ -22,10 +22,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderProfileResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsResetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsSetResult;
 
 public final class RenderApi {
 
   public static final String COMMAND_PROFILE = "render.profile";
+  public static final String COMMAND_SETTINGS_GET = "render.settings.get";
+  public static final String COMMAND_SETTINGS_RESET = "render.settings.reset";
+  public static final String COMMAND_SETTINGS_SET = "render.settings.set";
 
   private final GameClient client;
 
@@ -39,5 +45,29 @@ public final class RenderApi {
 
   public RenderProfileResult profile() {
     return this.profile(Parameters.of());
+  }
+
+  public RenderSettingsGetResult settingsGet(Parameters parameters) {
+    return RenderSettingsGetResult.from(this.client.run(COMMAND_SETTINGS_GET, parameters));
+  }
+
+  public RenderSettingsGetResult settingsGet() {
+    return this.settingsGet(Parameters.of());
+  }
+
+  public RenderSettingsResetResult settingsReset(Parameters parameters) {
+    return RenderSettingsResetResult.from(this.client.run(COMMAND_SETTINGS_RESET, parameters));
+  }
+
+  public RenderSettingsResetResult settingsReset() {
+    return this.settingsReset(Parameters.of());
+  }
+
+  public RenderSettingsSetResult settingsSet(Parameters parameters) {
+    return RenderSettingsSetResult.from(this.client.run(COMMAND_SETTINGS_SET, parameters));
+  }
+
+  public RenderSettingsSetResult settingsSet() {
+    return this.settingsSet(Parameters.of());
   }
 }

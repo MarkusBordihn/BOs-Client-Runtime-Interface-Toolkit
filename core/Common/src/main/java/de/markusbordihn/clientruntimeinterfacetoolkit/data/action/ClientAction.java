@@ -33,5 +33,7 @@ public sealed interface ClientAction
 
   String command();
 
-  boolean batchable();
+  default boolean batchable() {
+    return true;
+  }
 }

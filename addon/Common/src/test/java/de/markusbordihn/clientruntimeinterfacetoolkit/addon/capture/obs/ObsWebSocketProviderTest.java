@@ -270,8 +270,7 @@ class ObsWebSocketProviderTest {
     RecordingStatus status = provider.status();
     Assertions.assertEquals(RecordingState.IDLE, status.state());
     Assertions.assertEquals(
-        "OBS stopped the recording of run " + DESCRIPTOR.runId() + " on its own.",
-        status.detail());
+        "OBS stopped the recording of run " + DESCRIPTOR.runId() + " on its own.", status.detail());
   }
 
   @Test

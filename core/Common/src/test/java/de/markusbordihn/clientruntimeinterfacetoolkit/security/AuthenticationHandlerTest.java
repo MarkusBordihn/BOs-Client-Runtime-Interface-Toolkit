@@ -28,7 +28,7 @@ class AuthenticationHandlerTest {
   private static final String SECRET = "correct-horse-battery-staple";
 
   private final AuthenticationHandler authenticationHandler =
-      new AuthenticationHandler(SessionSecret.of(SECRET));
+      new AuthenticationHandler(new SessionSecretService(SessionSecret.of(SECRET)));
 
   @Test
   @DisplayName("Bearer header is accepted regardless of the scheme casing")

@@ -93,7 +93,7 @@ public final class ObsProtocolHandler extends SimpleChannelInboundHandler<WebSoc
     JsonObject data = new JsonObject();
     data.addProperty(KEY_REQUEST_ID, requestId);
     data.addProperty(KEY_REQUEST_TYPE, requestType);
-    data.add(KEY_REQUEST_DATA, requestData == null ? new JsonObject() : requestData);
+    data.add(KEY_REQUEST_DATA, requestData);
 
     return message(ObsOpCode.REQUEST, data);
   }

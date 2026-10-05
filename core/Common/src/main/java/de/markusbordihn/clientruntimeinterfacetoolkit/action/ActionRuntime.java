@@ -118,6 +118,7 @@ public final class ActionRuntime {
     if (action instanceof GuiAction guiAction) {
       return guiAction.waitTicks();
     }
+
     if (action instanceof CameraLookAction cameraLook) {
       return cameraLook.ticks() - 1;
     }
@@ -161,6 +162,7 @@ public final class ActionRuntime {
     if (executed.missedScreen() != null) {
       return screenMissed(published, executed.missedScreen());
     }
+
     if (executed.expectedScreen().isEmpty()) {
       return CommandResult.ok(response(executed, published));
     }
@@ -226,6 +228,7 @@ public final class ActionRuntime {
     if (refusal.isPresent()) {
       return CommandResult.failed(refusal.get());
     }
+
     CompletableFuture<CommandResult> future = new CompletableFuture<>();
     PendingAction pending =
         new PendingAction(
@@ -248,6 +251,7 @@ public final class ActionRuntime {
       this.failPending(ApiError.capabilityUnavailable("input, no input gateway is installed"));
       return;
     }
+
     this.releaseClosedSessions();
     this.releaseOnConnectionModeChange(this.gateway.environment());
     this.heldInputs.releaseExpired(this.toolkitTick, this.gateway::deliver);
@@ -316,6 +320,7 @@ public final class ActionRuntime {
       pending.fail(refusal.get());
       return;
     }
+
     KeyBindingResolution keyBinding = this.resolveKeyBinding(pending.action());
     ClientAction action = withResolvedKeyCode(pending.action(), keyBinding);
     GuiSnapshot gui = this.inspectedGui(action);
@@ -338,6 +343,7 @@ public final class ActionRuntime {
       pending.fail(plan.refusal());
       return;
     }
+
     if (action instanceof ReleaseAllAction) {
       this.heldInputs.releaseAll(this.gateway::deliver);
       this.cameraTurns.cancelAll();
@@ -398,6 +404,7 @@ public final class ActionRuntime {
     if (environment.connectionMode() == this.lastConnectionMode) {
       return;
     }
+
     this.lastConnectionMode = environment.connectionMode();
     this.heldInputs.releaseAll(this.gateway::deliver);
     this.cameraTurns.cancelAll();

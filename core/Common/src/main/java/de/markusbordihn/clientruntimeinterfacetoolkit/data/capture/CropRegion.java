@@ -25,6 +25,7 @@ public record CropRegion(int x, int y, int width, int height) {
     if (x < 0 || y < 0) {
       throw new IllegalArgumentException("Crop must not start outside the frame: " + x + "," + y);
     }
+
     if (width < 1 || height < 1) {
       throw new IllegalArgumentException("Crop must not be empty: " + width + "x" + height);
     }

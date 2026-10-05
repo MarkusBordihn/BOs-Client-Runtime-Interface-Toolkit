@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum StateResultKey implements WireNamed {
   PLAYER,
@@ -29,6 +28,7 @@ public enum StateResultKey implements WireNamed {
   TARGET,
   BLOCK,
   ENTITIES,
+  ITEM_MODEL,
   WORLD,
   SCREEN,
   WINDOW,
@@ -36,7 +36,7 @@ public enum StateResultKey implements WireNamed {
   PRESENTATION,
   PROFILE;
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
+  private final String wireName = WireNamed.camelCaseOf(this.name());
 
   @Override
   public String wireName() {

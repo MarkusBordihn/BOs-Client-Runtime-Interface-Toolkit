@@ -19,15 +19,26 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.render;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettingRefusalField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfileStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingsStatus;
 
 public final class RenderResponses {
 
   public static final String PROFILE = "profile";
+  public static final String SETTINGS = "settings";
+  public static final String UNSUPPORTED = "unsupported";
 
   private RenderResponses() {}
 
@@ -35,6 +46,42 @@ public final class RenderResponses {
     JsonObject result = new JsonObject();
     result.add(PROFILE, describe(status));
     return result;
+  }
+
+  public static JsonObject settings(RenderSettingsStatus status) {
+    JsonObject described = new JsonObject();
+    RenderSettings settings = status.settings();
+    for (RenderSettingKey key : RenderSettingKey.values()) {
+      described.add(key.wireName(), valueOf(settings.value(key)));
+    }
+    JsonArray unsupported = new JsonArray();
+    for (RenderSettingRefusal refusal : status.unsupported()) {
+      JsonObject entry = new JsonObject();
+      entry.addProperty(RenderSettingRefusalField.KEY.wireName(), refusal.key().wireName());
+      entry.addProperty(RenderSettingRefusalField.REASON.wireName(), refusal.reason());
+      unsupported.add(entry);
+    }
+
+    JsonObject result = new JsonObject();
+    result.add(SETTINGS, described);
+    result.add(UNSUPPORTED, unsupported);
+    return result;
+  }
+
+  private static JsonElement valueOf(Object value) {
+    if (value instanceof Boolean flag) {
+      return new JsonPrimitive(flag);
+    }
+
+    if (value instanceof Number number) {
+      return new JsonPrimitive(number);
+    }
+
+    if (value instanceof WireNamed named) {
+      return new JsonPrimitive(named.wireName());
+    }
+
+    return JsonNull.INSTANCE;
   }
 
   private static JsonObject describe(RenderProfileStatus status) {

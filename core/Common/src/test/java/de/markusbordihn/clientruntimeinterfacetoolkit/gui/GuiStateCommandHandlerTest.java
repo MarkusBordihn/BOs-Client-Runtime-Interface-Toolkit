@@ -19,6 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.gui;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
@@ -43,24 +46,6 @@ class GuiStateCommandHandlerTest {
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private GuiQuery requestedQuery;
-
-  private static ApiErrorCode errorCodeOf(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
-  }
-
-  private static JsonObject params(String name, boolean value) {
-    JsonObject params = new JsonObject();
-    params.addProperty(name, value);
-
-    return params;
-  }
-
-  private static JsonObject params(String name, int value) {
-    JsonObject params = new JsonObject();
-    params.addProperty(name, value);
-
-    return params;
-  }
 
   private GuiStateCommandHandler handler(ToolkitConfig config) {
     return new GuiStateCommandHandler(

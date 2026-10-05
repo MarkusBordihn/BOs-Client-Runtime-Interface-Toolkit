@@ -156,6 +156,14 @@
         "source": "client"
       },
       {
+        "id": "resource.packs",
+        "version": "1.0",
+        "stability": "experimental",
+        "environment": "ANY",
+        "scope": "SELF",
+        "source": "client"
+      },
+      {
         "id": "run",
         "version": "1.0",
         "stability": "stable",
@@ -212,6 +220,14 @@
         "source": "client"
       },
       {
+        "id": "state.item.model",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF",
+        "source": "client"
+      },
+      {
         "id": "state.player.self.basic",
         "version": "1.0",
         "stability": "stable",
@@ -221,6 +237,14 @@
       },
       {
         "id": "state.profile.self",
+        "version": "1.0",
+        "stability": "stable",
+        "environment": "ANY",
+        "scope": "SELF",
+        "source": "client"
+      },
+      {
+        "id": "state.resource.packs",
         "version": "1.0",
         "stability": "stable",
         "environment": "ANY",

@@ -21,14 +21,31 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.time.Duration;
+import java.util.List;
+import java.util.stream.Collectors;
 
 public class WidgetNotFoundException extends RuntimeException {
+
+  private static final int MAXIMUM_LISTED_WIDGETS = 40;
+  private static final List<String> DESCRIBED_FIELDS =
+      List.of(
+          By.FIELD_ID,
+          By.FIELD_TEXT,
+          By.FIELD_TRANSLATION_KEY,
+          By.FIELD_TOOLTIP,
+          By.FIELD_TOOLTIP_TRANSLATION_KEY);
 
   private final By locator;
   private final Duration timeout;
   private final JsonValue screen;
+  private final List<JsonValue> widgets;
 
   public WidgetNotFoundException(By locator, Duration timeout, JsonValue screen) {
+    this(locator, timeout, screen, List.of());
+  }
+
+  public WidgetNotFoundException(
+      By locator, Duration timeout, JsonValue screen, List<JsonValue> widgets) {
     super(
         "No widget matched "
             + locator
@@ -36,10 +53,41 @@ public class WidgetNotFoundException extends RuntimeException {
             + timeout.toMillis()
             + " ms on screen "
             + screenName(screen)
-            + ".");
+            + "."
+            + listed(widgets));
     this.locator = locator;
     this.timeout = timeout;
     this.screen = screen;
+    this.widgets = List.copyOf(widgets);
+  }
+
+  private static String listed(List<JsonValue> widgets) {
+    if (widgets.isEmpty()) {
+      return " The screen has no widgets.";
+    }
+
+    String separator = System.lineSeparator() + "  ";
+    String listedWidgets =
+        widgets.stream()
+            .limit(MAXIMUM_LISTED_WIDGETS)
+            .map(WidgetNotFoundException::describe)
+            .collect(Collectors.joining(separator, separator, ""));
+    if (widgets.size() <= MAXIMUM_LISTED_WIDGETS) {
+      return " Widgets on the screen:" + listedWidgets;
+    }
+
+    return " First "
+        + MAXIMUM_LISTED_WIDGETS
+        + " of "
+        + widgets.size()
+        + " widgets on the screen:"
+        + listedWidgets;
+  }
+
+  private static String describe(JsonValue widget) {
+    return DESCRIBED_FIELDS.stream()
+        .flatMap(field -> widget.optionalString(field).map(value -> field + "=" + value).stream())
+        .collect(Collectors.joining(", ", "{", "}"));
   }
 
   private static String screenName(JsonValue screen) {
@@ -56,5 +104,9 @@ public class WidgetNotFoundException extends RuntimeException {
 
   public JsonValue screen() {
     return this.screen;
+  }
+
+  public List<JsonValue> widgets() {
+    return this.widgets;
   }
 }

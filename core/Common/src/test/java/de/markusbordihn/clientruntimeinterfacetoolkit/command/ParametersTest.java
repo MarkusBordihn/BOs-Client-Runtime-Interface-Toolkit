@@ -19,17 +19,16 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.command;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class ParametersTest {
-
-  private static JsonObject params(String json) {
-    return JsonParser.parseString(json).getAsJsonObject();
-  }
 
   @Test
   @DisplayName("Refuses a fractional integer instead of truncating it")
@@ -53,7 +52,9 @@ class ParametersTest {
   void refusesAnIntegerBeyondTheIntRange() {
     Assertions.assertThrows(
         InvalidParameterException.class,
-        () -> Parameters.optionalIntAtLeast(params("{\"ticks\":4294967297}"), "ticks", 1, 1));
+        () ->
+            Parameters.optionalBoundedInt(
+                params("{\"ticks\":4294967297}"), "ticks", 1, 1, Integer.MAX_VALUE));
   }
 
   @Test
@@ -62,5 +63,87 @@ class ParametersTest {
     Assertions.assertThrows(
         InvalidParameterException.class,
         () -> Parameters.requiredWholeNumber(params("{\"dayTime\":0.5}"), "dayTime"));
+  }
+
+  @Test
+  @DisplayName("Names both bounds and the value of an integer out of range")
+  void namesTheBoundsOfAnIntegerOutOfRange() {
+    InvalidParameterException exception =
+        Assertions.assertThrows(
+            InvalidParameterException.class,
+            () ->
+                Parameters.optionalBoundedInt(
+                    params("{\"ticks\":0}"), "ticks", 1, 1, Integer.MAX_VALUE));
+    Assertions.assertEquals(
+        "Parameter ticks must be between 1 and 2147483647 but was 0.", exception.getMessage());
+  }
+
+  @Test
+  @DisplayName("Falls back only for an absent or null integer")
+  void fallsBackOnlyForAnAbsentOrNullInteger() {
+    Assertions.assertEquals(
+        7, Parameters.optionalBoundedInt(params("{}"), "ticks", 7, 1, Integer.MAX_VALUE));
+    Assertions.assertEquals(
+        7,
+        Parameters.optionalBoundedInt(
+            params("{\"ticks\":null}"), "ticks", 7, 1, Integer.MAX_VALUE));
+    Assertions.assertNull(Parameters.boxedBoundedInt(params("{}"), "ticks", 1, Integer.MAX_VALUE));
+  }
+
+  @Test
+  @DisplayName("Resolves an enum value in any case and with surrounding spaces")
+  void resolvesAnEnumValueInAnyCase() {
+    Assertions.assertEquals(
+        ImageFormat.JPEG,
+        Parameters.optionalEnum(params("format", " Jpeg "), "format", ImageFormat.PNG));
+    Assertions.assertEquals(
+        ImageFormat.PNG, Parameters.optionalEnum(params("{}"), "format", ImageFormat.PNG));
+    Assertions.assertNull(Parameters.boxedEnum(params("{}"), "format", ImageFormat.class));
+  }
+
+  @Test
+  @DisplayName("Lists the allowed values of an unknown enum value")
+  void listsTheAllowedValuesOfAnUnknownEnumValue() {
+    InvalidParameterException exception =
+        Assertions.assertThrows(
+            InvalidParameterException.class,
+            () -> Parameters.boxedEnum(params("format", "gif"), "format", ImageFormat.class));
+    Assertions.assertEquals(
+        "Parameter format must be one of png, jpeg, webp, auto but was gif.",
+        exception.getMessage());
+  }
+
+  @Test
+  @DisplayName("Reads a block position and names a missing coordinate with its subject")
+  void readsABlockPositionAndNamesAMissingCoordinate() {
+    Assertions.assertEquals(
+        new BlockPositionSnapshot(-4, 64, 7),
+        Parameters.blockPositionOf("Parameter position", params("{\"x\":-4,\"y\":64,\"z\":7}")));
+
+    InvalidParameterException exception =
+        Assertions.assertThrows(
+            InvalidParameterException.class,
+            () -> Parameters.blockPositionOf("Parameter position", params("{\"x\":-4,\"y\":64}")));
+    Assertions.assertEquals("Parameter position needs the field z.", exception.getMessage());
+  }
+
+  @Test
+  @DisplayName("Refuses a fractional block coordinate with the coordinate in the message")
+  void refusesAFractionalBlockCoordinate() {
+    InvalidParameterException exception =
+        Assertions.assertThrows(
+            InvalidParameterException.class,
+            () ->
+                Parameters.blockPositionOf(
+                    "Parameter position", params("{\"x\":-4.5,\"y\":64,\"z\":7}")));
+    Assertions.assertEquals("Parameter position.x must be a whole number.", exception.getMessage());
+  }
+
+  @Test
+  @DisplayName("Reads a fractional position with every coordinate")
+  void readsAFractionalPosition() {
+    Assertions.assertEquals(
+        new PositionSnapshot(1.5, 2, -3.25),
+        Parameters.positionOf("Parameter position", params("{\"x\":1.5,\"y\":2,\"z\":-3.25}")));
   }
 }

@@ -47,6 +47,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 public final class CoopPayloadCodec {
 
@@ -75,12 +76,7 @@ public final class CoopPayloadCodec {
     }
 
     try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload))) {
-      CoopMessageType type = CoopMessageType.fromId(in.readUnsignedByte());
-      if (type == null) {
-        throw new CoopProtocolException("Unknown cooperation message type.");
-      }
-
-      CoopMessage message = readMessage(in, type);
+      CoopMessage message = readMessage(in);
       if (in.read() != -1) {
         throw new CoopProtocolException("Trailing bytes after a cooperation message.");
       }
@@ -181,9 +177,9 @@ public final class CoopPayloadCodec {
     out.writeLong(snapshot.gameTick());
   }
 
-  private static CoopMessage readMessage(DataInputStream in, CoopMessageType type)
+  private static CoopMessage readMessage(DataInputStream in)
       throws IOException, CoopProtocolException {
-    return switch (type) {
+    return switch (readType(in, CoopMessageType.values(), CoopMessageType::id, "message")) {
       case HELLO -> new CoopHello(in.readInt());
       case GRANT -> new CoopGrant(in.readInt(), readStringList(in), readString(in));
       case REVOCATION -> new CoopRevocation(readString(in), readString(in));
@@ -194,12 +190,7 @@ public final class CoopPayloadCodec {
 
   private static CoopRequest readRequest(DataInputStream in)
       throws IOException, CoopProtocolException {
-    CoopRequestType type = CoopRequestType.fromId(in.readUnsignedByte());
-    if (type == null) {
-      throw new CoopProtocolException("Unknown cooperation request type.");
-    }
-
-    return switch (type) {
+    return switch (readType(in, CoopRequestType.values(), CoopRequestType::id, "request")) {
       case TELEPORT -> new CoopTeleportRequest(in.readDouble(), in.readDouble(), in.readDouble());
       case GIVE -> new CoopGiveRequest(readString(in), in.readInt());
       case TIME -> new CoopTimeRequest(in.readLong());
@@ -209,12 +200,7 @@ public final class CoopPayloadCodec {
 
   private static CoopResponse readResponse(DataInputStream in)
       throws IOException, CoopProtocolException {
-    CoopResponseType type = CoopResponseType.fromId(in.readUnsignedByte());
-    if (type == null) {
-      throw new CoopProtocolException("Unknown cooperation response type.");
-    }
-
-    return switch (type) {
+    return switch (readType(in, CoopResponseType.values(), CoopResponseType::id, "response")) {
       case REFUSAL -> new CoopRefusal(readString(in), readString(in));
       case ACKNOWLEDGEMENT -> new CoopAcknowledgement(in.readLong());
       case PLAYER_SNAPSHOT ->
@@ -232,6 +218,19 @@ public final class CoopPayloadCodec {
               readString(in),
               in.readLong());
     };
+  }
+
+  private static <E extends Enum<E>> E readType(
+      DataInputStream in, E[] types, ToIntFunction<E> idOf, String kind)
+      throws IOException, CoopProtocolException {
+    int id = in.readUnsignedByte();
+    for (E type : types) {
+      if (idOf.applyAsInt(type) == id) {
+        return type;
+      }
+    }
+
+    throw new CoopProtocolException("Unknown cooperation " + kind + " type.");
   }
 
   private static void writeString(DataOutputStream out, String value) throws IOException {

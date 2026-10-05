@@ -26,10 +26,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.PlayerStateCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.RuntimeProbe;
@@ -72,6 +70,7 @@ class CrossLoaderClientTest {
 
       return normalized;
     }
+
     if (element.isJsonArray()) {
       JsonArray normalized = new JsonArray();
       for (JsonElement item : element.getAsJsonArray()) {
@@ -80,9 +79,11 @@ class CrossLoaderClientTest {
 
       return normalized;
     }
+
     if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
       return new JsonPrimitive(0);
     }
+
     if (LOADER_BOUND_FIELDS.contains(name)) {
       return new JsonPrimitive("");
     }
@@ -132,15 +133,15 @@ class CrossLoaderClientTest {
 
   private JsonObject record() {
     JsonObject recorded = new JsonObject();
-    recorded.add(StatusCommandHandler.COMMAND, normalize(CLIENT.status()));
+    recorded.add(CommandContracts.STATUS.command(), normalize(CLIENT.status()));
 
     try (RuntimeProbe probe = RuntimeProbe.authenticated(CLIENT.session())) {
       Assertions.assertEquals("auth.ok", probe.receive().string("type"));
 
       for (String command :
           List.of(
-              PlayerStateCommandHandler.COMMAND,
-              TargetStateCommandHandler.COMMAND,
+              CommandContracts.STATE_PLAYER.command(),
+              CommandContracts.STATE_TARGET.command(),
               UNKNOWN_COMMAND)) {
         probe.sendRequest(command, command);
         recorded.add(command, normalize(probe.receive()));

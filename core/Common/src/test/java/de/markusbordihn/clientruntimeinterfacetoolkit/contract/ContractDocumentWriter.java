@@ -186,6 +186,7 @@ public final class ContractDocumentWriter {
     if (element.isJsonObject()) {
       return "{" + String.join(", ", members(element.getAsJsonObject())) + "}";
     }
+
     if (element.isJsonArray()) {
       return "[" + String.join(", ", elements(element.getAsJsonArray())) + "]";
     }
@@ -202,6 +203,7 @@ public final class ContractDocumentWriter {
       if (value.isJsonObject()) {
         return false;
       }
+
       if (value.isJsonArray() && !holdsOnlyValues(value.getAsJsonArray())) {
         return false;
       }
