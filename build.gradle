@@ -4,28 +4,42 @@ apply plugin: 'base'
 
 def modules = ['core', 'addon']
 
-def runInModules = { String taskName ->
-  modules.each { moduleName ->
-    logger.lifecycle("Running ${taskName} in module ${moduleName}")
-    def connection = GradleConnector.newConnector()
-        .forProjectDirectory(file("${rootDir}/${moduleName}"))
-        .connect()
-    try {
-      connection.newBuild()
-          .forTasks(taskName)
-          .setStandardOutput(System.out)
-          .setStandardError(System.err)
-          .run()
-    } finally {
-      connection.close()
-    }
+def runInModule = { String moduleName, List<String> taskNames, List<String> arguments = [] ->
+  logger.lifecycle("Running ${taskNames.join(' ')} in module ${moduleName}")
+  def connection = GradleConnector.newConnector()
+      .forProjectDirectory(file("${rootDir}/${moduleName}"))
+      .connect()
+  try {
+    connection.newBuild()
+        .forTasks(*taskNames)
+        .withArguments(*arguments)
+        .setStandardOutput(System.out)
+        .setStandardError(System.err)
+        .run()
+  } finally {
+    connection.close()
   }
+}
+
+def runInModules = { String taskName ->
+  modules.each { moduleName -> runInModule(moduleName, [taskName]) }
 }
 
 tasks.named('build') {
   description = "Builds all modules (${modules.join(', ')})."
   doLast {
     runInModules('build')
+  }
+}
+
+// The core build publishes the jars the add-on tests against. Loom keeps an already remapped core
+// jar of the same version, so the add-on has to refresh its dependencies to pick up the new one.
+tasks.register('fullCheck') {
+  group = 'verification'
+  description = 'Builds and publishes the core, then runs the full checks of the core and the add-on.'
+  doLast {
+    runInModule('core', ['build', 'fullCheck'])
+    runInModule('addon', ['build', 'fullCheck'], ['--refresh-dependencies'])
   }
 }
 

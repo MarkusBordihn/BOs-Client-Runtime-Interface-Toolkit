@@ -41,6 +41,7 @@ final class TestRunEvidence {
   private static final String PARAM_REASON = "reason";
   private static final String RUN_STATUS_PASS = "PASS";
   private static final String RUN_STATUS_FAIL = "FAIL";
+  private static final String EVIDENCE_SCREENSHOT_FILE = "screenshot.png";
   private static final int MAXIMUM_RUN_TEXT_LENGTH = 64;
   private static final int MAXIMUM_RUN_REASON_LENGTH = 512;
 
@@ -155,6 +156,13 @@ final class TestRunEvidence {
       log.log(System.Logger.Level.WARNING, "Unable to copy the evidence bundle " + bundle.get(), e);
 
       return "Evidence bundle: " + bundle.get() + screenNotice;
+    }
+
+    Path evidenceScreenshot = copy.resolve(EVIDENCE_SCREENSHOT_FILE);
+    if (Files.isRegularFile(evidenceScreenshot)) {
+      this.screenshotFiles
+          .overview()
+          .recordScreenshot(test, this.client.suiteName(), evidenceScreenshot);
     }
 
     return "Evidence bundle: " + copy + screenNotice;

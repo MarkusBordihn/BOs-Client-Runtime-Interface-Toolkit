@@ -189,7 +189,8 @@ void skinTabShowsThePreview() {
 - `withLayoutChecksOnScreenshot(checks...)` checks the layout with every `saveScreenshot` and
   appends findings to `layout-issues.txt` in the screenshot directory, without failing the test.
 - `saveItemRender(label, item, size)` writes one item rendered offscreen on a transparent
-  background (`capture.item`, 16 to 256 pixels) with the same naming and PNG text.
+  background (`capture.item`, 16 to 256 pixels) with the same naming and PNG text. It needs a
+  loaded world.
 - `withResourcePack(Path)` copies a zip or folder into `resourcepacks/` of a launched client before
   it starts; select it as `file/<name>` with `resources.packs.select`. A selection lasts until the
   last session closes and never reaches `options.txt`.
@@ -246,4 +247,5 @@ whatever the server offers. Every command names in `contract.get` where it runs,
 - [core/README.md](core/README.md) - the toolkit mod itself.
 - [addon/README.md](addon/README.md) - the optional add-on, attached through the extension API.
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) - what is stable, what is not, and the test runner.
+- [docs/RECORDING.md](docs/RECORDING.md) - recording presets, OBS profiles and tuning tips.
 - `contract.get` - the authoritative description of every command, field and error code.

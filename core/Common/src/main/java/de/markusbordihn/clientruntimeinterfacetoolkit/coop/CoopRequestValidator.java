@@ -19,10 +19,15 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 
 public final class CoopRequestValidator {
 
@@ -32,35 +37,44 @@ public final class CoopRequestValidator {
   private CoopRequestValidator() {}
 
   public static String refusalFor(CoopRequest request) {
-    if (request instanceof CoopTeleportRequest teleport) {
-      return teleportRefusal(teleport);
-    }
-
-    if (request instanceof CoopGiveRequest give) {
-      return giveRefusal(give);
-    }
-
-    if (request instanceof CoopTimeRequest time) {
-      return timeRefusal(time);
-    }
-
-    return null;
+    return switch (request.type()) {
+      case TELEPORT -> {
+        CoopTeleportRequest teleport = (CoopTeleportRequest) request;
+        yield positionRefusal("x, y and z", teleport.x(), teleport.y(), teleport.z());
+      }
+      case GIVE -> giveRefusal((CoopGiveRequest) request);
+      case TIME -> timeRefusal((CoopTimeRequest) request);
+      case PLAYER_STATE, REMOVE, INVENTORY_CLEAR -> null;
+      case FILL -> fillRefusal((CoopFillRequest) request);
+      case SPAWN -> spawnRefusal((CoopSpawnRequest) request);
+      case STRUCTURE -> structureRefusal((CoopStructureRequest) request);
+      case STRUCTURE_SAVE -> structureSaveRefusal((CoopStructureSaveRequest) request);
+    };
   }
 
-  private static String teleportRefusal(CoopTeleportRequest teleport) {
-    if (!withinHorizontal(teleport.x()) || !withinHorizontal(teleport.z())) {
-      return "x and z must stay within " + MAX_HORIZONTAL_DISTANCE + " blocks of the origin.";
+  private static String positionRefusal(String subject, double x, double y, double z) {
+    if (withinHorizontal(x) && withinVertical(y) && withinHorizontal(z)) {
+      return null;
     }
 
-    if (!Double.isFinite(teleport.y()) || Math.abs(teleport.y()) > MAX_VERTICAL_DISTANCE) {
-      return "y must stay within " + MAX_VERTICAL_DISTANCE + " blocks of the origin.";
-    }
+    return subject
+        + " must stay within "
+        + MAX_HORIZONTAL_DISTANCE
+        + " blocks horizontally and "
+        + MAX_VERTICAL_DISTANCE
+        + " blocks vertically of the origin.";
+  }
 
-    return null;
+  private static String positionRefusal(String subject, BlockPositionSnapshot position) {
+    return positionRefusal(subject, position.x(), position.y(), position.z());
   }
 
   private static boolean withinHorizontal(double coordinate) {
     return Double.isFinite(coordinate) && Math.abs(coordinate) <= MAX_HORIZONTAL_DISTANCE;
+  }
+
+  private static boolean withinVertical(double coordinate) {
+    return Double.isFinite(coordinate) && Math.abs(coordinate) <= MAX_VERTICAL_DISTANCE;
   }
 
   private static String giveRefusal(CoopGiveRequest give) {
@@ -72,6 +86,11 @@ public final class CoopRequestValidator {
       return "count must be between 1 and " + CoopGiveRequest.MAX_COUNT + ".";
     }
 
+    if (give.slot() != CoopGiveRequest.ANY_SLOT
+        && (give.slot() < 0 || give.slot() > CoopGiveRequest.LAST_INVENTORY_SLOT)) {
+      return "slot must be between 0 and " + CoopGiveRequest.LAST_INVENTORY_SLOT + ".";
+    }
+
     return null;
   }
 
@@ -81,5 +100,55 @@ public final class CoopRequestValidator {
     }
 
     return null;
+  }
+
+  private static String fillRefusal(CoopFillRequest fill) {
+    if (fill.block().isBlank()) {
+      return "block must not be blank.";
+    }
+
+    return areaRefusal(fill.from(), fill.to());
+  }
+
+  private static String areaRefusal(BlockPositionSnapshot from, BlockPositionSnapshot to) {
+    String fromRefusal = positionRefusal("from", from);
+    if (fromRefusal != null) {
+      return fromRefusal;
+    }
+
+    double blockCount = span(from.x(), to.x()) * span(from.y(), to.y()) * span(from.z(), to.z());
+    if (blockCount > CoopProtocol.MAX_BLOCKS_PER_REQUEST) {
+      return "The area must hold at most " + CoopProtocol.MAX_BLOCKS_PER_REQUEST + " blocks.";
+    }
+
+    return positionRefusal("to", to);
+  }
+
+  private static String spawnRefusal(CoopSpawnRequest spawn) {
+    if (spawn.entityType().isBlank()) {
+      return "type must not be blank.";
+    }
+
+    return positionRefusal("x, y and z", spawn.x(), spawn.y(), spawn.z());
+  }
+
+  private static String structureRefusal(CoopStructureRequest structure) {
+    if (structure.structure().isBlank()) {
+      return "structure must not be blank.";
+    }
+
+    return positionRefusal("position", structure.position());
+  }
+
+  private static String structureSaveRefusal(CoopStructureSaveRequest structure) {
+    if (structure.structure().isBlank()) {
+      return "structure must not be blank.";
+    }
+
+    return areaRefusal(structure.from(), structure.to());
+  }
+
+  private static double span(int from, int to) {
+    return Math.abs((double) to - from) + 1;
   }
 }

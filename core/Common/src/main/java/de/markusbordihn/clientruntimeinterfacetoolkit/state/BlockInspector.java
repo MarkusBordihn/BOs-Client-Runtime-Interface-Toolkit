@@ -21,9 +21,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 
 @FunctionalInterface
 public interface BlockInspector {
@@ -41,14 +38,4 @@ public interface BlockInspector {
   }
 
   BlockStateSnapshot inspect(BlockPositionSnapshot position);
-
-  default Map<BlockPositionSnapshot, BlockStateSnapshot> inspectAll(
-      Set<BlockPositionSnapshot> positions) {
-    Map<BlockPositionSnapshot, BlockStateSnapshot> blocks = new HashMap<>();
-    for (BlockPositionSnapshot position : positions) {
-      blocks.put(position, this.inspect(position));
-    }
-
-    return blocks;
-  }
 }

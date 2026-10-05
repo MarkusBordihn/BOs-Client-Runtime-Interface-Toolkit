@@ -28,20 +28,32 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopInventoryClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +66,7 @@ class CoopCommandHandlersTest {
   private static final String GRANT_ID = "grant-1";
   private static final long GAME_TICK = 4_321L;
   private static final CoopAcknowledgement ACKNOWLEDGEMENT = new CoopAcknowledgement(GAME_TICK);
+  private static final UUID ENTITY = UUID.fromString("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0");
 
   private final CapabilityRegistry registry = new CapabilityRegistry();
   private final List<CoopMessage> sent = new ArrayList<>();
@@ -122,6 +135,28 @@ class CoopCommandHandlersTest {
     return CommandFixtures.handled(new CoopGiveCommandHandler(this.coopCommandService), params);
   }
 
+  private CommandResult fill(JsonObject params) {
+    return CommandFixtures.handled(new CoopFillCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult spawn(JsonObject params) {
+    return CommandFixtures.handled(new CoopSpawnCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult structure(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopStructureCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult structureSave(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopStructureSaveCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult remove(JsonObject params) {
+    return CommandFixtures.handled(new CoopRemoveCommandHandler(this.coopCommandService), params);
+  }
+
   @Test
   @DisplayName("Every cooperation control command needs the world setup capability")
   void controlCommandsNeedTheWorldSetupCapability() {
@@ -134,6 +169,24 @@ class CoopCommandHandlersTest {
     Assertions.assertEquals(
         ToolkitCapability.WORLD_SETUP.capability(),
         new CoopGiveCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopInventoryClearCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopFillCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopSpawnCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopRemoveCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopStructureCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopStructureSaveCommandHandler(this.coopCommandService).capability());
   }
 
   @Test
@@ -178,6 +231,172 @@ class CoopCommandHandlersTest {
   }
 
   @Test
+  @DisplayName("A give request carries the target slot and the item NBT as written")
+  void giveRequestCarriesSlotAndItemNbt() {
+    this.connectAndGrant();
+
+    this.give(
+        CommandFixtures.params("{\"item\": \"minecraft:fishing_rod{Damage:3}\", \"slot\": 40}"));
+
+    Assertions.assertEquals(
+        new CoopGiveRequest("minecraft:fishing_rod{Damage:3}", 1, 40), this.sentRequest());
+  }
+
+  @Test
+  @DisplayName("A clear request reaches the server and reports that it was applied")
+  void inventoryClearRequestIsAppliedOnTheServer() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        CommandFixtures.handled(
+            new CoopInventoryClearCommandHandler(this.coopCommandService),
+            CommandFixtures.params("{}"));
+
+    Assertions.assertEquals(CoopInventoryClearRequest.INSTANCE, this.sentRequest());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(this.answered(pending, ACKNOWLEDGEMENT))
+            .get(CoopResponses.FIELD_APPLIED)
+            .getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A fill request carries both corners and the block state as written")
+  void fillRequestCarriesCornersAndBlockState() {
+    this.connectAndGrant();
+
+    this.fill(
+        CommandFixtures.params(
+            "{\"from\": {\"x\": 3, \"y\": 64, \"z\": -2},"
+                + " \"to\": {\"x\": -1, \"y\": 66, \"z\": 4},"
+                + " \"block\": \"minecraft:lever[powered=true]\"}"));
+
+    Assertions.assertEquals(
+        new CoopFillRequest(
+            new BlockPositionSnapshot(3, 64, -2),
+            new BlockPositionSnapshot(-1, 66, 4),
+            "minecraft:lever[powered=true]"),
+        this.sentRequest());
+  }
+
+  @Test
+  @DisplayName("A spawn request keeps its position and answers the UUID of the spawned entity")
+  void spawnRequestAnswersTheEntity() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.spawn(
+            CommandFixtures.params(
+                "{\"type\": \"minecraft:zombie\", \"x\": 0.5, \"y\": 64, \"z\": -3.5}"));
+    Assertions.assertEquals(
+        new CoopSpawnRequest("minecraft:zombie", 0.5d, 64d, -3.5d, false), this.sentRequest());
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(pending, new CoopEntityAcknowledgement(GAME_TICK, ENTITY)));
+    Assertions.assertTrue(result.get(CoopResponses.FIELD_APPLIED).getAsBoolean());
+    Assertions.assertEquals(ENTITY.toString(), result.get(CoopResponses.FIELD_UUID).getAsString());
+  }
+
+  @Test
+  @DisplayName("A structure request places unrotated and answers the box it placed")
+  void structureRequestAnswersTheBox() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.structure(
+            CommandFixtures.params(
+                "{\"structure\": \"minecraft:igloo/top\","
+                    + " \"position\": {\"x\": 3, \"y\": 64, \"z\": -2}}"));
+    Assertions.assertEquals(
+        new CoopStructureRequest(
+            "minecraft:igloo/top",
+            new BlockPositionSnapshot(3, 64, -2),
+            StructureRotation.NONE,
+            StructureMirror.NONE),
+        this.sentRequest());
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(
+                pending,
+                new CoopStructureAcknowledgement(
+                    GAME_TICK,
+                    new BlockPositionSnapshot(3, 64, -2),
+                    new BlockPositionSnapshot(9, 68, 4))));
+    Assertions.assertTrue(result.get(CoopResponses.FIELD_APPLIED).getAsBoolean());
+    Assertions.assertEquals(
+        3, result.getAsJsonObject(CoopResponses.FIELD_FROM).get("x").getAsInt());
+    Assertions.assertEquals(68, result.getAsJsonObject(CoopResponses.FIELD_TO).get("y").getAsInt());
+  }
+
+  @Test
+  @DisplayName("A structure request carries the rotation and mirror it names")
+  void structureRequestCarriesRotationAndMirror() {
+    this.connectAndGrant();
+
+    this.structure(
+        CommandFixtures.params(
+            "{\"structure\": \"minecraft:igloo/top\","
+                + " \"position\": {\"x\": 0, \"y\": 64, \"z\": 0},"
+                + " \"rotation\": \"clockwise_90\", \"mirror\": \"left_right\"}"));
+
+    Assertions.assertEquals(
+        new CoopStructureRequest(
+            "minecraft:igloo/top",
+            new BlockPositionSnapshot(0, 64, 0),
+            StructureRotation.CLOCKWISE_90,
+            StructureMirror.LEFT_RIGHT),
+        this.sentRequest());
+  }
+
+  @Test
+  @DisplayName("A structure save request carries both corners and answers the box it saved")
+  void structureSaveRequestAnswersTheBox() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.structureSave(
+            CommandFixtures.params(
+                "{\"structure\": \"client_test:stage\","
+                    + " \"from\": {\"x\": 9, \"y\": 68, \"z\": 4},"
+                    + " \"to\": {\"x\": 3, \"y\": 64, \"z\": -2}}"));
+    Assertions.assertEquals(
+        new CoopStructureSaveRequest(
+            "client_test:stage",
+            new BlockPositionSnapshot(9, 68, 4),
+            new BlockPositionSnapshot(3, 64, -2)),
+        this.sentRequest());
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(
+                pending,
+                new CoopStructureAcknowledgement(
+                    GAME_TICK,
+                    new BlockPositionSnapshot(3, 64, -2),
+                    new BlockPositionSnapshot(9, 68, 4))));
+    Assertions.assertTrue(result.get(CoopResponses.FIELD_APPLIED).getAsBoolean());
+    Assertions.assertEquals(
+        3, result.getAsJsonObject(CoopResponses.FIELD_FROM).get("x").getAsInt());
+    Assertions.assertEquals(68, result.getAsJsonObject(CoopResponses.FIELD_TO).get("y").getAsInt());
+  }
+
+  @Test
+  @DisplayName("A remove request carries the UUID of the entity")
+  void removeRequestCarriesTheEntity() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.remove(CommandFixtures.params(CoopRemoveCommandHandler.PARAM_UUID, ENTITY.toString()));
+
+    Assertions.assertEquals(new CoopRemoveRequest(ENTITY), this.sentRequest());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(this.answered(pending, ACKNOWLEDGEMENT))
+            .get(CoopResponses.FIELD_APPLIED)
+            .getAsBoolean());
+  }
+
+  @Test
   @DisplayName("A request with missing or malformed parameters never reaches the server")
   void malformedRequestNeverReachesTheServer() {
     this.connectAndGrant();
@@ -193,6 +412,40 @@ class CoopCommandHandlersTest {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(this.give(CommandFixtures.params(CoopGiveCommandHandler.PARAM_COUNT, 2))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.fill(
+                CommandFixtures.params(
+                    "{\"from\": {\"x\": 0, \"y\": 64, \"z\": 0},"
+                        + " \"block\": \"minecraft:stone\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.fill(
+                CommandFixtures.params(
+                    "{\"from\": {\"x\": 0.5, \"y\": 64, \"z\": 0},"
+                        + " \"to\": {\"x\": 0, \"y\": 64, \"z\": 0},"
+                        + " \"block\": \"minecraft:stone\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(this.spawn(CommandFixtures.params("{\"type\": \"minecraft:zombie\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.remove(CommandFixtures.params(CoopRemoveCommandHandler.PARAM_UUID, "zombie"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.structure(CommandFixtures.params("{\"structure\": \"minecraft:igloo/top\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.structure(
+                CommandFixtures.params(
+                    "{\"structure\": \"minecraft:igloo/top\","
+                        + " \"position\": {\"x\": 0, \"y\": 64, \"z\": 0},"
+                        + " \"rotation\": \"clockwise_45\"}"))));
     Assertions.assertTrue(this.sent.isEmpty(), this.sent.toString());
   }
 

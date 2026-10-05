@@ -72,10 +72,6 @@ tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
 
-ext.clientManualRunDirectory = file('run')
-ext.clientSmokeTestRunTask = 'runClientTest'
-ext.clientSmokeTestRunDirectory = file('run/clienttest')
-apply from: rootProject.file('../core/gradle/client-smoke-test.gradle')
 apply from: rootProject.file('gradle/client-test-runs.gradle')
 
 publishing {

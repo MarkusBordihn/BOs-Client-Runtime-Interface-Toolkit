@@ -32,6 +32,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
@@ -234,6 +237,24 @@ public final class ConditionEvaluator {
           describeExpectedItem(itemInSlot),
           describeItem(stack),
           itemMatches(itemInSlot, stack));
+    }
+    if (condition instanceof StateCondition.ItemCount itemCount) {
+      InventorySnapshot inventory = snapshot.inventory();
+      return outcome(
+          WaitConditionField.ITEM_COUNT,
+          "at least " + itemCount.atLeast() + " " + itemCount.item(),
+          inventory == null
+              ? ConditionOutcome.UNKNOWN
+              : itemCount.countIn(inventory) + " " + itemCount.item(),
+          inventory != null && itemCount.countIn(inventory) >= itemCount.atLeast());
+    }
+    if (condition instanceof StateCondition.EntityPresent entityPresent) {
+      EntityListSnapshot entities = context.entities().get(entityPresent.query());
+      return outcome(
+          WaitConditionField.ENTITY_PRESENT,
+          describeExpectedEntity(entityPresent),
+          describeEntities(entities),
+          entityPresent.matches(entities));
     }
     if (condition instanceof StateCondition.Settled settled) {
       long stableTicks = snapshot.sequence() - context.screenStableSince();
@@ -478,6 +499,35 @@ public final class ConditionEvaluator {
     return (block.isEmpty() ? "loaded" : block)
         + " at "
         + describeBlockPosition(blockStateIs.position());
+  }
+
+  private static String describeExpectedEntity(StateCondition.EntityPresent entityPresent) {
+    EntityQuery query = entityPresent.query();
+    String entity = query.uuid() != null ? query.uuid() : query.type();
+
+    return (entityPresent.present() ? "" : "no ")
+        + (entity == null ? "entity" : entity)
+        + " within "
+        + query.radius()
+        + " blocks";
+  }
+
+  private static String describeEntities(EntityListSnapshot entities) {
+    if (entities == null) {
+      return ConditionOutcome.UNKNOWN;
+    }
+
+    if (!entities.worldLoaded()) {
+      return "no world";
+    }
+
+    if (entities.entities().isEmpty()) {
+      return ConditionOutcome.NONE;
+    }
+
+    EntitySnapshot nearest = entities.entities().get(0);
+
+    return nearest.type() + " " + nearest.uuid() + " " + nearest.distance() + " blocks away";
   }
 
   private static String describeBlock(BlockStateSnapshot block) {

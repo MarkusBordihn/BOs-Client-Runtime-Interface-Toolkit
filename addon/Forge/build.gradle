@@ -80,10 +80,6 @@ processResources {
   from project(":Common").sourceSets.main.resources
 }
 
-ext.clientManualRunDirectory = file('run/client')
-ext.clientSmokeTestRunTask = 'runClientTest'
-ext.clientSmokeTestRunDirectory = file('run/clienttest')
-apply from: rootProject.file('../core/gradle/client-smoke-test.gradle')
 apply from: rootProject.file('gradle/client-test-runs.gradle')
 
 jar {

@@ -31,6 +31,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtur
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.ArrayList;
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,11 +49,12 @@ class ItemCaptureCommandHandlerTest {
   private static final String DIAMOND = "minecraft:diamond";
 
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
+  private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private final ScreenshotService screenshotService =
       new ScreenshotService(
           ToolkitConfig.DEFAULT,
           this.clientTaskExecutor,
-          new RuntimeStateService(),
+          this.runtimeStateService,
           () -> CaptureFixtures.frame(32, 18),
           (extension, image) -> new CaptureFile("captures/capture." + extension, "/url"));
   private final List<Integer> renderedSizes = new ArrayList<>();
@@ -69,7 +72,8 @@ class ItemCaptureCommandHandlerTest {
         }
       };
   private final ItemCaptureCommandHandler handler =
-      new ItemCaptureCommandHandler(this.screenshotService, this.itemFrameSource);
+      new ItemCaptureCommandHandler(
+          this.screenshotService, this.runtimeStateService, this.itemFrameSource);
 
   private static ApiErrorCode refusalCodeOf(ItemCaptureCommandHandler handler, JsonObject params) {
     return Assertions.assertInstanceOf(
@@ -82,6 +86,11 @@ class ItemCaptureCommandHandlerTest {
     JsonObject params = params("item", item);
     params.addProperty("size", size);
     return params;
+  }
+
+  @BeforeEach
+  void enterWorld() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
   }
 
   @AfterEach
@@ -145,9 +154,20 @@ class ItemCaptureCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Without a loaded world the command is unavailable")
+  void withoutWorldTheCommandIsUnavailable() {
+    this.runtimeStateService.publish(SnapshotFixtures.atMenu());
+
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, refusalCodeOf(this.handler, params("item", DIAMOND)));
+    Assertions.assertTrue(this.renderedSizes.isEmpty());
+  }
+
+  @Test
   @DisplayName("Without an item renderer the command is unavailable")
   void missingRendererIsUnavailable() {
-    ItemCaptureCommandHandler unbound = new ItemCaptureCommandHandler(this.screenshotService, null);
+    ItemCaptureCommandHandler unbound =
+        new ItemCaptureCommandHandler(this.screenshotService, this.runtimeStateService, null);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE, refusalCodeOf(unbound, params("item", DIAMOND)));

@@ -23,7 +23,13 @@ public enum CoopRequestType {
   TELEPORT(0),
   GIVE(1),
   TIME(2),
-  PLAYER_STATE(3);
+  PLAYER_STATE(3),
+  FILL(4),
+  SPAWN(5),
+  REMOVE(6),
+  STRUCTURE(7),
+  STRUCTURE_SAVE(8),
+  INVENTORY_CLEAR(9);
 
   private final int id;
 

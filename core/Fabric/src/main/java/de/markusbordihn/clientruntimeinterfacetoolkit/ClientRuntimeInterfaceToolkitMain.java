@@ -48,6 +48,11 @@ public class ClientRuntimeInterfaceToolkitMain implements ModInitializer {
     Constants.LOADER_NAME = "fabric";
     Constants.MOD_VERSION = modVersion();
     Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().getName();
+    Constants.LOADED_MOD_IDS =
+        FabricLoader.getInstance().getAllMods().stream()
+            .map(modContainer -> modContainer.getMetadata().getId())
+            .sorted()
+            .toList();
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents();

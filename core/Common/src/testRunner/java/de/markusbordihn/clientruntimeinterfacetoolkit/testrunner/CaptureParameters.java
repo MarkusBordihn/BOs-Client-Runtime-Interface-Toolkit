@@ -34,6 +34,9 @@ final class CaptureParameters {
   private static final String PARAM_RETAIN = "retain";
   private static final String PARAM_REGION = "region";
   private static final String PARAM_AWAIT_STABLE = "awaitStable";
+  private static final String PARAM_AWAIT_RATIO = "awaitRatio";
+  private static final String PARAM_ABOVE = "above";
+  private static final String PARAM_AT_MOST = "atMost";
   private static final String PARAM_FRAMES = "frames";
   private static final String PARAM_TIMEOUT_MILLIS = "timeoutMillis";
   private static final String PARAM_X = "x";
@@ -71,6 +74,17 @@ final class CaptureParameters {
             stableParameters.with(PARAM_TIMEOUT_MILLIS, awaitStable.timeout().get().toMillis());
       }
       parameters = parameters.with(PARAM_AWAIT_STABLE, stableParameters);
+    }
+    if (options.awaitRatio().isPresent()) {
+      CompareOptions.AwaitedRatio awaitRatio = options.awaitRatio().get();
+      String boundName =
+          awaitRatio.bound() == CompareOptions.RatioBound.ABOVE ? PARAM_ABOVE : PARAM_AT_MOST;
+      Parameters ratioParameters = Parameters.of().with(boundName, awaitRatio.ratio());
+      if (awaitRatio.timeout().isPresent()) {
+        ratioParameters =
+            ratioParameters.with(PARAM_TIMEOUT_MILLIS, awaitRatio.timeout().get().toMillis());
+      }
+      parameters = parameters.with(PARAM_AWAIT_RATIO, ratioParameters);
     }
 
     return parameters;

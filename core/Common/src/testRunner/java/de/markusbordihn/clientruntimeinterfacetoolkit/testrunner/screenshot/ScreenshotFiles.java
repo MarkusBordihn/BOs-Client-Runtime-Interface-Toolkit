@@ -106,6 +106,10 @@ public final class ScreenshotFiles {
     return this.directory;
   }
 
+  public ScreenshotOverview overview() {
+    return ScreenshotOverview.of(this);
+  }
+
   public Path folderOf(TestIdentity test) {
     if (test.testClass().isBlank()) {
       return this.directory;

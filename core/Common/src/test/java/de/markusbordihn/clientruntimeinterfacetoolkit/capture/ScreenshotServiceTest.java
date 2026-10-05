@@ -24,6 +24,8 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.Comman
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.AwaitedRatio;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.AwaitedRatio.RatioBound;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
@@ -491,19 +493,20 @@ class ScreenshotServiceTest {
   }
 
   @Test
-  @DisplayName("Requests beyond the screenshot rate limit are refused")
-  void requestsBeyondTheRateLimitAreRefused() {
+  @DisplayName("Requests within a second of the rate limit queue, later ones are refused")
+  void requestsBeyondTheRateLimitQueueThenAreRefused() {
     this.useConfig(ToolkitConfig.DEFAULT.with(ConfigKey.SCREENSHOT_RATE_LIMIT_PER_SECOND, "2"));
 
-    List<CommandResult> results =
-        List.of(
-            this.screenshotService.request(CommandFixtures.context(), ScreenshotRequest.DEFAULT),
-            this.screenshotService.request(CommandFixtures.context(), ScreenshotRequest.DEFAULT),
-            this.screenshotService.request(CommandFixtures.context(), ScreenshotRequest.DEFAULT));
+    List<CommandResult> results = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      results.add(
+          this.screenshotService.request(CommandFixtures.context(), ScreenshotRequest.DEFAULT));
+    }
 
-    Assertions.assertInstanceOf(CommandResult.Deferred.class, results.get(0));
-    Assertions.assertInstanceOf(CommandResult.Deferred.class, results.get(1));
-    Assertions.assertEquals(ApiErrorCode.RATE_LIMITED, errorCodeOf(results.get(2)));
+    for (int i = 0; i < 4; i++) {
+      Assertions.assertInstanceOf(CommandResult.Deferred.class, results.get(i), "Request " + i);
+    }
+    Assertions.assertEquals(ApiErrorCode.RATE_LIMITED, errorCodeOf(results.get(4)));
 
     this.clientTaskExecutor.drain(ThreadAffinity.RENDER_FRAME);
   }
@@ -675,5 +678,39 @@ class ScreenshotServiceTest {
     Assertions.assertEquals(
         ApiErrorCode.TIMEOUT,
         errorCodeOf(this.awaitComparison(CompareRequest.of(baseline).withStableFrames(2, 50))));
+  }
+
+  @Test
+  @DisplayName("awaitRatio captures until the changed ratio passes its bound")
+  void awaitRatioCapturesUntilTheBoundIsReached() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME, WINDOW_FRAME, WINDOW_FRAME, withChangedBlock(WINDOW_FRAME));
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject comparison =
+        comparisonOf(
+            this.awaitComparison(
+                CompareRequest.of(baseline)
+                    .withAwaitedRatio(
+                        new AwaitedRatio(
+                            RatioBound.ABOVE, 0.0, CompareRequest.DEFAULT_STABLE_TIMEOUT_MILLIS))));
+
+    Assertions.assertEquals(3, comparison.get("capturedFrames").getAsInt());
+    Assertions.assertTrue(comparison.get("ratioReached").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("awaitRatio answers the last comparison once its timeout passed")
+  void awaitRatioAnswersTheLastComparisonAfterItsTimeout() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME);
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject comparison =
+        comparisonOf(
+            this.awaitComparison(
+                CompareRequest.of(baseline)
+                    .withAwaitedRatio(new AwaitedRatio(RatioBound.ABOVE, 0.0, 50))));
+
+    Assertions.assertFalse(comparison.get("ratioReached").getAsBoolean());
+    Assertions.assertEquals(0, comparison.get("changedPixels").getAsInt());
   }
 }

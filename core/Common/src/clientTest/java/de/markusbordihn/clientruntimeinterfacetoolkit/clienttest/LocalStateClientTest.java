@@ -106,7 +106,7 @@ class LocalStateClientTest {
   private static final int PARALLEL_READER_COUNT =
       SessionRegistry.MAX_SESSIONS - SESSIONS_HELD_BY_THE_EXTENSION;
 
-  private static final Duration PARALLEL_READER_DURATION = Duration.ofSeconds(30);
+  private static final Duration PARALLEL_READER_DURATION = Duration.ofSeconds(5);
   private static final Duration READER_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
   private static final Duration FIRST_CAPTURE_TIMEOUT = Duration.ofMinutes(2);

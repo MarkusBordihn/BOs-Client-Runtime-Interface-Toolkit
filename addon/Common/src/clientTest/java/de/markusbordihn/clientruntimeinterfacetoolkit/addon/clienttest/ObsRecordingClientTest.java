@@ -21,17 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs.ObsWebSocketProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingMarkerResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStartResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStopResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
-import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -42,15 +38,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class ObsRecordingClientTest {
 
-  @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
 
   private static final String OBS_REACHABLE = "reachable";
   private static final String PARAMETER_PROVIDER = "provider";
-  private static final String PARAMETER_NAME = "name";
-  private static final String PARAMETER_STATUS = "status";
   private static final String PARAMETER_LABEL = "label";
-  private static final String RUN_NAME = "obs recording";
   private static final String MARKER_LABEL = "obs marker";
   private static final long CONNECT_TIMEOUT_MILLIS = 20_000L;
   private static final long POLL_INTERVAL_MILLIS = 250L;
@@ -75,18 +67,12 @@ class ObsRecordingClientTest {
   }
 
   @AfterEach
-  void stopTheRecordingAndEndTheRun() {
+  void stopTheRecording() {
     if (!isObsReachable()) {
       return;
     }
 
     CLIENT.recording().stop();
-    try {
-      CLIENT.api().run().end(Parameters.of(PARAMETER_STATUS, RunStatus.PASS.name()));
-    } catch (CommandFailedException e) {
-      Assertions.assertEquals(
-          Optional.of(ApiErrorCode.POLICY_DENIED), e.errorCode(), e.getMessage());
-    }
     CLIENT
         .recording()
         .select(Parameters.of(PARAMETER_PROVIDER, ScreenshotOnlyProvider.PROVIDER_ID));
@@ -95,8 +81,6 @@ class ObsRecordingClientTest {
   @Test
   @DisplayName("OBS confirms the start, takes a marker and reports its file on the stop")
   void obsRecordsARun() {
-    CLIENT.api().run().begin(Parameters.of(PARAMETER_NAME, RUN_NAME));
-
     RecordingStartResult started =
         CLIENT
             .recording()

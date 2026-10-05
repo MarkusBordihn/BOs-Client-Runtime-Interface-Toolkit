@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsOutp
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsRecordStateChange;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsSettings;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsStats;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
@@ -70,11 +71,13 @@ public final class ObsWebSocketProvider implements RecordingProvider {
   private final String markerTextSource;
   private final int requestTimeoutMillis;
   private final RunNotes runNotes;
+  private final ObsProfileSwitcher profileSwitcher;
   private final AtomicInteger markerCounter = new AtomicInteger();
 
   private volatile Consumer<RecordingStatus> statusListener = status -> {};
   private volatile RunDescriptor descriptor;
   private volatile CompletableFuture<Void> startConfirmation;
+  private volatile CompletableFuture<Void> stopConfirmation;
   private volatile boolean stopRequested;
   private volatile String interruption;
   private volatile ObsStats recordingStartStats;
@@ -99,6 +102,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     this.markerTextSource = markerTextSource == null ? "" : markerTextSource;
     this.requestTimeoutMillis = requestTimeoutMillis;
     this.runNotes = Objects.requireNonNull(runNotes, "runNotes");
+    this.profileSwitcher = new ObsProfileSwitcher(sender);
     this.sender.onRecordStateChanged(this::recordStateChanged);
   }
 
@@ -220,6 +224,38 @@ public final class ObsWebSocketProvider implements RecordingProvider {
   }
 
   @Override
+  public CompletableFuture<RecordingStatus> start(
+      RunDescriptor runDescriptor, RecordingPreset preset) {
+    if (!preset.changesDisplay() || this.status().state() == RecordingState.UNAVAILABLE) {
+      return this.start(runDescriptor);
+    }
+
+    return this.profileSwitcher
+        .switchTo(preset)
+        .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
+        .handle(
+            (switched, throwable) -> {
+              if (throwable != null) {
+                throw this.failure(throwable, "the profile switch");
+              }
+
+              return switched;
+            })
+        .thenCompose(switched -> this.start(runDescriptor))
+        .whenComplete(
+            (status, throwable) -> {
+              if (throwable != null) {
+                this.profileSwitcher.restore();
+              }
+            });
+  }
+
+  @Override
+  public boolean recordsGameWindow() {
+    return true;
+  }
+
+  @Override
   public CompletableFuture<RecordingStatus> marker(String label) {
     if (this.descriptor == null) {
       return CompletableFuture.completedFuture(this.status());
@@ -278,6 +314,8 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     }
 
     this.stopRequested = true;
+    CompletableFuture<Void> outputStopped = new CompletableFuture<>();
+    this.stopConfirmation = outputStopped;
 
     return this.sender
         .request(REQUEST_STOP_RECORD, new JsonObject())
@@ -292,6 +330,8 @@ public final class ObsWebSocketProvider implements RecordingProvider {
               return ObsProtocolHandler.responseString(
                   response, ObsProtocolHandler.KEY_OUTPUT_PATH);
             })
+        .thenCompose(
+            outputPath -> this.restoreProfileAfter(outputStopped).thenApply(restored -> outputPath))
         .thenCompose(
             outputPath ->
                 this.statsOrNull("the stop")
@@ -315,6 +355,26 @@ public final class ObsWebSocketProvider implements RecordingProvider {
   public void close() {
     this.descriptor = null;
     this.sender.close();
+  }
+
+  private CompletableFuture<Void> restoreProfileAfter(CompletableFuture<Void> outputStopped) {
+    if (!this.profileSwitcher.hasProfileToRestore()) {
+      this.stopConfirmation = null;
+      return CompletableFuture.completedFuture(null);
+    }
+
+    return outputStopped
+        .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
+        .handle(
+            (stopped, throwable) -> {
+              this.stopConfirmation = null;
+              if (throwable != null) {
+                log.warn("OBS did not report the end of the recording, the profile switches back.");
+              }
+
+              return null;
+            })
+        .thenCompose(stopped -> this.profileSwitcher.restore());
   }
 
   private CompletableFuture<ObsStats> statsOrNull(String action) {
@@ -355,6 +415,11 @@ public final class ObsWebSocketProvider implements RecordingProvider {
       return;
     }
 
+    CompletableFuture<Void> stopped = this.stopConfirmation;
+    if (stopped != null) {
+      stopped.complete(null);
+    }
+
     if (started != null) {
       started.completeExceptionally(
           new IllegalStateException("OBS stopped the recording before it started."));
@@ -368,6 +433,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     }
 
     this.descriptor = null;
+    this.profileSwitcher.restore();
     this.interruption = "OBS stopped the recording of run " + active.runId() + " on its own.";
     log.warn("OBS stopped the recording of run {} without being asked to.", active.runId());
     JsonObject note = new JsonObject();

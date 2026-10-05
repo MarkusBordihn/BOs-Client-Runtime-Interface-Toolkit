@@ -32,17 +32,23 @@ final class LaunchLog {
   static final int TAIL_LINE_COUNT = 20;
 
   private static final int TAIL_BYTE_COUNT = 16 * 1024;
-  private static final int MAX_FATAL_LINE_COUNT = 5;
+  private static final int MAX_FATAL_LINE_COUNT = 10;
 
   // Forge FML and Fabric Loader keep the client alive behind their loading error screen or dialog.
   private static final List<String> FATAL_MARKERS =
       List.of(
-          "Failed to complete lifecycle event", "Incompatible mods found!", "#@!@# Game crashed!");
+          "Missing or unsupported mandatory dependencies",
+          "Unsupported installed optional dependencies",
+          "Failed to complete lifecycle event",
+          "Incompatible mods found!",
+          "A critical error occurred",
+          "Crash report saved to");
 
   private final Path file;
   private final List<String> fatalLines = new ArrayList<>();
 
   private long scannedBytes;
+  private boolean insideFatalRecord;
 
   LaunchLog(Path file) {
     this.file = file;
@@ -50,6 +56,14 @@ final class LaunchLog {
 
   private static boolean containsFatalMarker(String line) {
     return FATAL_MARKERS.stream().anyMatch(line::contains);
+  }
+
+  private static boolean continuesLogRecord(String line) {
+    return !line.isEmpty() && Character.isWhitespace(line.charAt(0));
+  }
+
+  private static boolean isStackFrame(String line) {
+    return line.strip().startsWith("at ");
   }
 
   private static byte[] readToEnd(RandomAccessFile reader, long start) throws IOException {
@@ -80,7 +94,11 @@ final class LaunchLog {
 
   void scan() {
     for (String line : this.readNewCompleteLines()) {
-      if (this.fatalLines.size() < MAX_FATAL_LINE_COUNT && containsFatalMarker(line)) {
+      this.insideFatalRecord =
+          containsFatalMarker(line) || (this.insideFatalRecord && continuesLogRecord(line));
+      if (this.insideFatalRecord
+          && !isStackFrame(line)
+          && this.fatalLines.size() < MAX_FATAL_LINE_COUNT) {
         this.fatalLines.add(line.strip());
       }
     }

@@ -71,6 +71,7 @@ public final class ClientRuntimeToolkitManager {
   private static volatile SoundLimit soundLimit = SoundLimit.NONE;
   private static volatile PerformanceLimit performanceLimit = PerformanceLimit.NONE;
   private static volatile boolean skipFirstLaunchHints;
+  private static volatile boolean confirmExperimentalWorldWarning;
 
   private ClientRuntimeToolkitManager() {}
 
@@ -101,6 +102,7 @@ public final class ClientRuntimeToolkitManager {
     soundLimit = SoundLimit.of(config);
     performanceLimit = PerformanceLimit.of(config);
     skipFirstLaunchHints = config.skipFirstLaunchHints();
+    confirmExperimentalWorldWarning = config.confirmExperimentalWorldWarning();
     controlOverlayState.start(
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
 
@@ -207,6 +209,10 @@ public final class ClientRuntimeToolkitManager {
     return skipFirstLaunchHints;
   }
 
+  public static boolean confirmExperimentalWorldWarning() {
+    return confirmExperimentalWorldWarning;
+  }
+
   public static ControlOverlayFrame controlOverlayFrame(
       boolean toolkitDrivesClient, boolean toolkitHoldsMouse) {
     ToolkitServices runningServices = services;
@@ -249,6 +255,7 @@ public final class ClientRuntimeToolkitManager {
     soundLimit = SoundLimit.NONE;
     performanceLimit = PerformanceLimit.NONE;
     skipFirstLaunchHints = false;
+    confirmExperimentalWorldWarning = false;
     controlOverlayState.stop();
     if (transport == null) {
       return;

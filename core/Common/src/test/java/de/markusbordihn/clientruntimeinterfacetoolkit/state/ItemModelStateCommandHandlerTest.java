@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +63,11 @@ class ItemModelStateCommandHandlerTest {
           this.clientTaskExecutor,
           item -> DIAMOND.equals(item) ? Optional.of(DIAMOND_MODEL) : Optional.empty());
 
+  @BeforeEach
+  void enterWorld() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+  }
+
   private CommandResult awaitResult(CommandResult result) throws Exception {
     CommandResult.Deferred deferred =
         Assertions.assertInstanceOf(CommandResult.Deferred.class, result);
@@ -81,8 +87,6 @@ class ItemModelStateCommandHandlerTest {
   @Test
   @DisplayName("A registered item reports its sprites with the winning pack first")
   void registeredItemReportsSpritesAndPacks() throws Exception {
-    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
-
     JsonObject result =
         CommandFixtures.resultOf(
             this.awaitResult(CommandFixtures.handled(this.handler, params("item", DIAMOND))));
@@ -117,6 +121,16 @@ class ItemModelStateCommandHandlerTest {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(CommandFixtures.handled(this.handler, new JsonObject())));
+  }
+
+  @Test
+  @DisplayName("Without a loaded world the command is unavailable")
+  void withoutWorldTheCommandIsUnavailable() {
+    this.runtimeStateService.publish(SnapshotFixtures.atMenu());
+
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE,
+        errorCodeOf(CommandFixtures.handled(this.handler, params("item", DIAMOND))));
   }
 
   @Test

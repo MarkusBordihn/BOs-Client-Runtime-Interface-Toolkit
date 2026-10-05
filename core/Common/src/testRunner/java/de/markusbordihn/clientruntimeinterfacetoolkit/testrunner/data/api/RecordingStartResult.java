@@ -29,7 +29,9 @@ public record RecordingStartResult(
     long markers,
     Optional<String> detail,
     String runId,
-    List<String> providers) {
+    List<String> providers,
+    String preset,
+    Optional<String> displayMode) {
 
   public static RecordingStartResult from(JsonValue value) {
     return new RecordingStartResult(
@@ -38,6 +40,8 @@ public record RecordingStartResult(
         value.integer("markers"),
         value.optionalString("detail"),
         value.string("runId"),
-        value.list("providers").stream().map(JsonValue::asString).toList());
+        value.list("providers").stream().map(JsonValue::asString).toList(),
+        value.string("preset"),
+        value.optionalString("displayMode"));
   }
 }

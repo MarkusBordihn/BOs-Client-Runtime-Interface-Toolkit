@@ -43,11 +43,6 @@ dependencies {
   testImplementation 'org.apache.logging.log4j:log4j-api:2.19.0'
   testRuntimeOnly 'org.apache.logging.log4j:log4j-core:2.19.0'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-  clientTestImplementation(
-      "${core_group}:${core_mod_id}-common-${minecraft_version}:${core_version}:testrunner") {
-    changing = true
-  }
 }
 
 test {

@@ -21,16 +21,61 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 
 public enum RuntimeProfile implements WireNamed {
-  ATTENDED(MouseGrabPolicy.ATTENDED, true, ControlOverlayMode.HINT, 100, false, false, 0, 0, false),
-  TEST(MouseGrabPolicy.NEVER, true, ControlOverlayMode.INTRO, 10, true, true, 30, 4, true),
-  MOVIE(MouseGrabPolicy.NEVER, true, ControlOverlayMode.INTRO, 100, true, false, 0, 0, false),
-  OBSERVER(MouseGrabPolicy.VANILLA, false, ControlOverlayMode.OFF, 100, false, false, 0, 0, false),
+  ATTENDED(
+      MouseGrabPolicy.ATTENDED,
+      true,
+      ControlOverlayMode.HINT,
+      100,
+      false,
+      false,
+      false,
+      0,
+      0,
+      false,
+      RecordingPreset.FULL_HD),
+  TEST(
+      MouseGrabPolicy.NEVER,
+      true,
+      ControlOverlayMode.INTRO,
+      10,
+      true,
+      true,
+      true,
+      30,
+      4,
+      true,
+      RecordingPreset.TEST),
+  MOVIE(
+      MouseGrabPolicy.NEVER,
+      true,
+      ControlOverlayMode.INTRO,
+      100,
+      true,
+      false,
+      false,
+      0,
+      0,
+      false,
+      RecordingPreset.FULL_HD),
+  OBSERVER(
+      MouseGrabPolicy.VANILLA,
+      false,
+      ControlOverlayMode.OFF,
+      100,
+      false,
+      false,
+      false,
+      0,
+      0,
+      false,
+      RecordingPreset.UNCHANGED),
   CUSTOM;
 
   private final Map<ConfigKey, String> pinnedValues;
@@ -46,9 +91,11 @@ public enum RuntimeProfile implements WireNamed {
       int masterVolumeLimitPercent,
       boolean muteMusic,
       boolean skipFirstLaunchHints,
+      boolean confirmExperimentalWorldWarning,
       int frameRateLimit,
       int renderDistanceLimit,
-      boolean reducedGraphics) {
+      boolean reducedGraphics,
+      RecordingPreset recordingPreset) {
     Map<ConfigKey, String> values = new EnumMap<>(ConfigKey.class);
     values.put(ConfigKey.MOUSE_GRAB_POLICY, mouseGrabPolicy.wireName());
     values.put(ConfigKey.DISABLE_PAUSE_ON_LOST_FOCUS, Boolean.toString(disablePauseOnLostFocus));
@@ -56,9 +103,13 @@ public enum RuntimeProfile implements WireNamed {
     values.put(ConfigKey.MASTER_VOLUME_LIMIT_PERCENT, Integer.toString(masterVolumeLimitPercent));
     values.put(ConfigKey.MUTE_MUSIC, Boolean.toString(muteMusic));
     values.put(ConfigKey.SKIP_FIRST_LAUNCH_HINTS, Boolean.toString(skipFirstLaunchHints));
+    values.put(
+        ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING,
+        Boolean.toString(confirmExperimentalWorldWarning));
     values.put(ConfigKey.FRAME_RATE_LIMIT, Integer.toString(frameRateLimit));
     values.put(ConfigKey.RENDER_DISTANCE_LIMIT, Integer.toString(renderDistanceLimit));
     values.put(ConfigKey.REDUCED_GRAPHICS, Boolean.toString(reducedGraphics));
+    values.put(ConfigKey.RECORDING_PRESET, recordingPreset.wireName());
     this.pinnedValues = Collections.unmodifiableMap(values);
   }
 

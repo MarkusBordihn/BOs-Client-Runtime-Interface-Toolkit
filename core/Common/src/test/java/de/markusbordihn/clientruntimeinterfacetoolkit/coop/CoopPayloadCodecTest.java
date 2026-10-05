@@ -20,20 +20,32 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopInventoryClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRevocation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -60,6 +72,8 @@ class CoopPayloadCodecTest {
           "survival",
           4242L);
 
+  private static final UUID ENTITY = UUID.fromString("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0");
+
   private static Stream<CoopMessage> messages() {
     return Stream.of(
         new CoopHello(CoopProtocol.VERSION),
@@ -68,9 +82,44 @@ class CoopPayloadCodecTest {
         new CoopRevocation("secret", "The server is stopping."),
         new CoopRequestEnvelope("secret", 7, new CoopTeleportRequest(1.5d, 64.0d, -2.5d)),
         new CoopRequestEnvelope("secret", 8, new CoopGiveRequest("minecraft:stone", 64)),
+        new CoopRequestEnvelope(
+            "secret", 8, new CoopGiveRequest("minecraft:fishing_rod{Damage:3}", 1, 40)),
         new CoopRequestEnvelope("secret", 9, new CoopTimeRequest(6000L)),
         new CoopRequestEnvelope("secret", 10, CoopPlayerStateRequest.INSTANCE),
+        new CoopRequestEnvelope("secret", 10, CoopInventoryClearRequest.INSTANCE),
+        new CoopRequestEnvelope(
+            "secret",
+            11,
+            new CoopFillRequest(
+                new BlockPositionSnapshot(-3, -64, 5),
+                new BlockPositionSnapshot(4, 70, -2),
+                "minecraft:oak_stairs[facing=east]")),
+        new CoopRequestEnvelope(
+            "secret", 12, new CoopSpawnRequest("minecraft:zombie", 1.5d, 64.0d, -2.5d, true)),
+        new CoopRequestEnvelope("secret", 13, new CoopRemoveRequest(ENTITY)),
+        new CoopRequestEnvelope(
+            "secret",
+            14,
+            new CoopStructureRequest(
+                "minecraft:igloo/top",
+                new BlockPositionSnapshot(-3, -64, 5),
+                StructureRotation.CLOCKWISE_90,
+                StructureMirror.FRONT_BACK)),
+        new CoopRequestEnvelope(
+            "secret",
+            15,
+            new CoopStructureSaveRequest(
+                "client_test:stage",
+                new BlockPositionSnapshot(4, 70, -2),
+                new BlockPositionSnapshot(-3, -64, 5))),
         new CoopResponseEnvelope(7, new CoopAcknowledgement(4242L)),
+        new CoopResponseEnvelope(12, new CoopEntityAcknowledgement(4242L, ENTITY)),
+        new CoopResponseEnvelope(
+            14,
+            new CoopStructureAcknowledgement(
+                4242L,
+                new BlockPositionSnapshot(-3, -64, 5),
+                new BlockPositionSnapshot(3, -60, 11))),
         new CoopResponseEnvelope(8, new CoopRefusal("POLICY_DENIED", "Not granted.")),
         new CoopResponseEnvelope(9, SNAPSHOT));
   }

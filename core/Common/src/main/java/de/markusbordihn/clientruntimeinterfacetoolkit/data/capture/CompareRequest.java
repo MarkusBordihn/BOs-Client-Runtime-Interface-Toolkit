@@ -27,6 +27,7 @@ public record CompareRequest(
     CropRegion region,
     int stableFrames,
     int stableTimeoutMillis,
+    AwaitedRatio awaitedRatio,
     boolean retain) {
 
   public static final int MAXIMUM_TOLERANCE = 255;
@@ -51,15 +52,23 @@ public record CompareRequest(
       throw new IllegalArgumentException(
           "stableTimeoutMillis out of range: " + stableTimeoutMillis);
     }
+
+    if (stableFrames != NO_STABLE_FRAMES && awaitedRatio != null) {
+      throw new IllegalArgumentException("awaitStable and awaitRatio exclude each other.");
+    }
   }
 
   public static CompareRequest of(String baseline) {
     return new CompareRequest(
-        baseline, 0, null, NO_STABLE_FRAMES, DEFAULT_STABLE_TIMEOUT_MILLIS, false);
+        baseline, 0, null, NO_STABLE_FRAMES, DEFAULT_STABLE_TIMEOUT_MILLIS, null, false);
   }
 
   public boolean awaitsStableFrames() {
     return this.stableFrames != NO_STABLE_FRAMES;
+  }
+
+  public boolean awaitsRatio() {
+    return this.awaitedRatio != null;
   }
 
   public CompareRequest withTolerance(int tolerance) {
@@ -69,6 +78,7 @@ public record CompareRequest(
         this.region,
         this.stableFrames,
         this.stableTimeoutMillis,
+        this.awaitedRatio,
         this.retain);
   }
 
@@ -79,12 +89,30 @@ public record CompareRequest(
         region,
         this.stableFrames,
         this.stableTimeoutMillis,
+        this.awaitedRatio,
         this.retain);
   }
 
   public CompareRequest withStableFrames(int stableFrames, int stableTimeoutMillis) {
     return new CompareRequest(
-        this.baseline, this.tolerance, this.region, stableFrames, stableTimeoutMillis, this.retain);
+        this.baseline,
+        this.tolerance,
+        this.region,
+        stableFrames,
+        stableTimeoutMillis,
+        this.awaitedRatio,
+        this.retain);
+  }
+
+  public CompareRequest withAwaitedRatio(AwaitedRatio awaitedRatio) {
+    return new CompareRequest(
+        this.baseline,
+        this.tolerance,
+        this.region,
+        this.stableFrames,
+        this.stableTimeoutMillis,
+        awaitedRatio,
+        this.retain);
   }
 
   public CompareRequest withRetain(boolean retain) {
@@ -94,6 +122,7 @@ public record CompareRequest(
         this.region,
         this.stableFrames,
         this.stableTimeoutMillis,
+        this.awaitedRatio,
         retain);
   }
 }

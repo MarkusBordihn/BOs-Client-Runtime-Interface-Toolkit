@@ -19,11 +19,21 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopInventoryClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -33,9 +43,41 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class CoopRequestValidatorTest {
 
+  private static final int MAX_HORIZONTAL = (int) CoopRequestValidator.MAX_HORIZONTAL_DISTANCE;
+  private static final int MAX_VERTICAL = (int) CoopRequestValidator.MAX_VERTICAL_DISTANCE;
+
+  private static CoopFillRequest fill(int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {
+    return new CoopFillRequest(
+        new BlockPositionSnapshot(fromX, fromY, fromZ),
+        new BlockPositionSnapshot(toX, toY, toZ),
+        "minecraft:stone");
+  }
+
+  private static CoopFillRequest singleBlock(String block) {
+    BlockPositionSnapshot position = new BlockPositionSnapshot(0, 64, 0);
+    return new CoopFillRequest(position, position, block);
+  }
+
+  private static CoopStructureRequest structure(String structure, int x, int y, int z) {
+    return new CoopStructureRequest(
+        structure,
+        new BlockPositionSnapshot(x, y, z),
+        StructureRotation.NONE,
+        StructureMirror.NONE);
+  }
+
+  private static CoopStructureSaveRequest structureSave(
+      String structure, int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {
+    return new CoopStructureSaveRequest(
+        structure,
+        new BlockPositionSnapshot(fromX, fromY, fromZ),
+        new BlockPositionSnapshot(toX, toY, toZ));
+  }
+
   private static Stream<CoopRequest> acceptedRequests() {
     return Stream.of(
         CoopPlayerStateRequest.INSTANCE,
+        CoopInventoryClearRequest.INSTANCE,
         new CoopTeleportRequest(0.0d, 0.0d, 0.0d),
         new CoopTeleportRequest(
             CoopRequestValidator.MAX_HORIZONTAL_DISTANCE,
@@ -43,8 +85,33 @@ class CoopRequestValidatorTest {
             -CoopRequestValidator.MAX_HORIZONTAL_DISTANCE),
         new CoopGiveRequest("minecraft:stone", 1),
         new CoopGiveRequest("minecraft:stone", CoopGiveRequest.MAX_COUNT),
+        new CoopGiveRequest("minecraft:stone", 1, 0),
+        new CoopGiveRequest("minecraft:stone", 1, CoopGiveRequest.LAST_INVENTORY_SLOT),
+        new CoopGiveRequest("minecraft:fishing_rod{Damage:3}", 1, CoopGiveRequest.ANY_SLOT),
         new CoopTimeRequest(0L),
-        new CoopTimeRequest(CoopTimeRequest.MAX_DAY_TIME));
+        new CoopTimeRequest(CoopTimeRequest.MAX_DAY_TIME),
+        fill(0, 64, 0, 0, 64, 0),
+        fill(31, 95, 31, 0, 64, 0),
+        fill(
+            MAX_HORIZONTAL,
+            MAX_VERTICAL,
+            -MAX_HORIZONTAL,
+            MAX_HORIZONTAL,
+            MAX_VERTICAL,
+            1 - MAX_HORIZONTAL),
+        singleBlock("minecraft:air"),
+        new CoopSpawnRequest("minecraft:zombie", 0.5d, 64.0d, -0.5d, false),
+        new CoopSpawnRequest(
+            "minecraft:armor_stand",
+            CoopRequestValidator.MAX_HORIZONTAL_DISTANCE,
+            -CoopRequestValidator.MAX_VERTICAL_DISTANCE,
+            -CoopRequestValidator.MAX_HORIZONTAL_DISTANCE,
+            true),
+        new CoopRemoveRequest(new UUID(0L, 1L)),
+        structure("minecraft:igloo/top", 0, 64, 0),
+        structure("minecraft:igloo/top", -MAX_HORIZONTAL, MAX_VERTICAL, MAX_HORIZONTAL),
+        structureSave("client_test:stage", 0, 64, 0, 0, 64, 0),
+        structureSave("client_test:stage", 31, 95, 31, 0, 64, 0));
   }
 
   private static Stream<CoopRequest> refusedRequests() {
@@ -58,8 +125,36 @@ class CoopRequestValidatorTest {
         new CoopGiveRequest("   ", 1),
         new CoopGiveRequest("minecraft:stone", 0),
         new CoopGiveRequest("minecraft:stone", CoopGiveRequest.MAX_COUNT + 1),
+        new CoopGiveRequest("minecraft:stone", 1, CoopGiveRequest.ANY_SLOT - 1),
+        new CoopGiveRequest("minecraft:stone", 1, CoopGiveRequest.LAST_INVENTORY_SLOT + 1),
         new CoopTimeRequest(-1L),
-        new CoopTimeRequest(CoopTimeRequest.MAX_DAY_TIME + 1L));
+        new CoopTimeRequest(CoopTimeRequest.MAX_DAY_TIME + 1L),
+        fill(0, 64, 0, 32, 95, 31),
+        fill(Integer.MIN_VALUE, 64, 0, Integer.MIN_VALUE, 64, 0),
+        fill(MAX_HORIZONTAL + 1, 64, 0, MAX_HORIZONTAL + 1, 64, 0),
+        fill(0, -MAX_VERTICAL - 1, 0, 0, -MAX_VERTICAL - 1, 0),
+        fill(-MAX_HORIZONTAL, 64, 0, MAX_HORIZONTAL, 64, 0),
+        singleBlock(" "),
+        new CoopSpawnRequest(" ", 0.0d, 64.0d, 0.0d, false),
+        new CoopSpawnRequest("minecraft:zombie", Double.NaN, 64.0d, 0.0d, false),
+        new CoopSpawnRequest(
+            "minecraft:zombie",
+            0.0d,
+            CoopRequestValidator.MAX_VERTICAL_DISTANCE + 1.0d,
+            0.0d,
+            false),
+        new CoopSpawnRequest(
+            "minecraft:zombie",
+            0.0d,
+            64.0d,
+            CoopRequestValidator.MAX_HORIZONTAL_DISTANCE + 1.0d,
+            false),
+        structure(" ", 0, 64, 0),
+        structure("minecraft:igloo/top", MAX_HORIZONTAL + 1, 64, 0),
+        structure("minecraft:igloo/top", 0, -MAX_VERTICAL - 1, 0),
+        structureSave(" ", 0, 64, 0, 0, 64, 0),
+        structureSave("client_test:stage", 0, 64, 0, 32, 95, 31),
+        structureSave("client_test:stage", MAX_HORIZONTAL + 1, 64, 0, MAX_HORIZONTAL + 1, 64, 0));
   }
 
   @ParameterizedTest

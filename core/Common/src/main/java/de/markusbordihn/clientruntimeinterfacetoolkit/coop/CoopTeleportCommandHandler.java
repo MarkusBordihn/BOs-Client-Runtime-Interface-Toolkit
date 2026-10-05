@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import java.util.Objects;
 
@@ -55,6 +56,7 @@ public final class CoopTeleportCommandHandler implements CommandHandler {
             Parameters.requiredNumber(params, PARAM_Y),
             Parameters.requiredNumber(params, PARAM_Z));
 
-    return this.coopCommandService.applied(request);
+    return this.coopCommandService.dispatch(
+        request, CoopAcknowledgement.class, CoopResponses::applied);
   }
 }

@@ -19,30 +19,60 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import net.minecraft.ResourceLocationException;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Clearable;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
@@ -75,15 +105,91 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   private static boolean isOperatorItem(Item item) {
     return OPERATOR_ITEMS.contains(item)
         || (item instanceof BlockItem blockItem
-            && blockItem
-                    .getBlock()
-                    .defaultBlockState()
-                    .getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
-                < 0);
+            && isOperatorBlock(blockItem.getBlock().defaultBlockState()));
+  }
+
+  private static boolean isOperatorBlock(BlockState state) {
+    return state.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0;
+  }
+
+  private static BlockPos blockPosition(BlockPositionSnapshot position) {
+    return new BlockPos(position.x(), position.y(), position.z());
+  }
+
+  private static <T> Optional<T> byId(String id, Function<ResourceLocation, Optional<T>> lookup) {
+    ResourceLocation location = ResourceLocation.tryParse(id);
+    return location == null ? Optional.empty() : lookup.apply(location);
+  }
+
+  private static CoopRefusal areaRefusal(ServerLevel level, BoundingBox box) {
+    if (level.isOutsideBuildHeight(box.minY()) || level.isOutsideBuildHeight(box.maxY())) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "The area lies outside the build height.");
+    }
+
+    WorldBorder border = level.getWorldBorder();
+    if (!border.isWithinBounds(new BlockPos(box.minX(), box.minY(), box.minZ()))
+        || !border.isWithinBounds(new BlockPos(box.maxX(), box.maxY(), box.maxZ()))) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "The area lies outside the world border.");
+    }
+
+    if (!level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "The area is not loaded.");
+    }
+
+    return null;
+  }
+
+  private static boolean containsOperatorBlock(
+      StructureTemplate template, BlockPos origin, StructurePlaceSettings settings) {
+    for (Block block : BuiltInRegistries.BLOCK) {
+      if (isOperatorBlock(block.defaultBlockState())
+          && !template.filterBlocks(origin, settings, block, false).isEmpty()) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private static boolean isFixture(Entity entity) {
+    return entity.getTags().contains(CoopSpawnRequest.FIXTURE_TAG);
+  }
+
+  private static int fixtureCount(ServerLevel level) {
+    int count = 0;
+    for (Entity entity : level.getAllEntities()) {
+      if (isFixture(entity)) {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
+  private static CoopRefusal notSummonable(CoopSpawnRequest request) {
+    return refusal(
+        ApiErrorCode.INVALID_PARAMS, "Entity type " + request.entityType() + " is not summonable.");
   }
 
   private static CoopRefusal refusal(ApiErrorCode code, String message) {
     return new CoopRefusal(code.name(), message);
+  }
+
+  private static CoopResponse clearInventory(ServerPlayer player, ServerLevel level) {
+    player
+        .getInventory()
+        .clearOrCountMatchingItems(stack -> true, -1, player.inventoryMenu.getCraftSlots());
+    player.containerMenu.broadcastChanges();
+    player.inventoryMenu.slotsChanged(player.getInventory());
+    return new CoopAcknowledgement(level.getGameTime());
+  }
+
+  private static CoopStructureAcknowledgement structureAcknowledgement(
+      ServerLevel level, BoundingBox box) {
+    return new CoopStructureAcknowledgement(
+        level.getGameTime(),
+        new BlockPositionSnapshot(box.minX(), box.minY(), box.minZ()),
+        new BlockPositionSnapshot(box.maxX(), box.maxY(), box.maxZ()));
   }
 
   @Override
@@ -105,19 +211,19 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     }
 
     ServerLevel level = serverPlayer.serverLevel();
-    if (request instanceof CoopTeleportRequest teleport) {
-      return this.teleport(serverPlayer, level, teleport);
-    }
-
-    if (request instanceof CoopGiveRequest give) {
-      return this.give(serverPlayer, level, give);
-    }
-
-    if (request instanceof CoopTimeRequest time) {
-      return this.setDayTime(time);
-    }
-
-    return snapshot(serverPlayer, level);
+    return switch (request.type()) {
+      case TELEPORT -> this.teleport(serverPlayer, level, (CoopTeleportRequest) request);
+      case GIVE -> this.give(serverPlayer, level, (CoopGiveRequest) request);
+      case TIME -> this.setDayTime((CoopTimeRequest) request);
+      case PLAYER_STATE -> snapshot(serverPlayer, level);
+      case FILL -> this.fill(serverPlayer, level, (CoopFillRequest) request);
+      case SPAWN -> this.spawn(serverPlayer, level, (CoopSpawnRequest) request);
+      case REMOVE -> this.remove((CoopRemoveRequest) request);
+      case STRUCTURE -> this.placeStructure(serverPlayer, level, (CoopStructureRequest) request);
+      case STRUCTURE_SAVE ->
+          this.saveStructure(serverPlayer, level, (CoopStructureSaveRequest) request);
+      case INVENTORY_CLEAR -> clearInventory(serverPlayer, level);
+    };
   }
 
   private CoopResponse teleport(
@@ -132,22 +238,31 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   }
 
   private CoopResponse give(ServerPlayer player, ServerLevel level, CoopGiveRequest request) {
-    ResourceLocation itemId = ResourceLocation.tryParse(request.itemId());
-    Optional<Item> item =
-        itemId == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(itemId);
-    if (item.isEmpty()) {
+    ItemParser.ItemResult parsed;
+    try {
+      StringReader reader = new StringReader(request.itemId());
+      parsed = ItemParser.parseForItem(BuiltInRegistries.ITEM.asLookup(), reader);
+      if (reader.canRead()) {
+        return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown item " + request.itemId() + ".");
+      }
+    } catch (CommandSyntaxException e) {
       return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown item " + request.itemId() + ".");
     }
 
-    if (isOperatorItem(item.get())
-        && !player.hasPermissions(OPERATOR_PERMISSION_LEVEL)
-        && !this.server.isSingleplayerOwner(player.getGameProfile())) {
+    Item item = parsed.item().value();
+    if ((isOperatorItem(item) || parsed.nbt() != null) && !this.mayUseOperatorContent(player)) {
       return refusal(
           ApiErrorCode.POLICY_DENIED, "Item " + request.itemId() + " is reserved for operators.");
     }
 
-    ItemStack stack = new ItemStack(item.get(), request.count());
-    if (!player.getInventory().add(stack) && !stack.isEmpty()) {
+    ItemStack stack = new ItemStack(item, request.count());
+    if (parsed.nbt() != null) {
+      stack.setTag(parsed.nbt().copy());
+    }
+
+    if (request.slot() != CoopGiveRequest.ANY_SLOT) {
+      player.getInventory().setItem(request.slot(), stack);
+    } else if (!player.getInventory().add(stack) && !stack.isEmpty()) {
       player.drop(stack, false);
     }
 
@@ -159,5 +274,204 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     ServerLevel overworld = this.server.overworld();
     overworld.setDayTime(request.dayTime());
     return new CoopAcknowledgement(overworld.getGameTime());
+  }
+
+  private CoopResponse fill(ServerPlayer player, ServerLevel level, CoopFillRequest request) {
+    BlockState state;
+    try {
+      state =
+          BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), request.block(), false)
+              .blockState();
+    } catch (CommandSyntaxException e) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown block " + request.block() + ".");
+    }
+
+    if (isOperatorBlock(state) && !this.mayUseOperatorContent(player)) {
+      return refusal(
+          ApiErrorCode.POLICY_DENIED, "Block " + request.block() + " is reserved for operators.");
+    }
+
+    BoundingBox box =
+        BoundingBox.fromCorners(blockPosition(request.from()), blockPosition(request.to()));
+    CoopRefusal areaRefusal = areaRefusal(level, box);
+    if (areaRefusal != null) {
+      return areaRefusal;
+    }
+
+    // As vanilla FillCommand: containers are cleared so they drop nothing, neighbours update last.
+    Iterable<BlockPos> positions =
+        BlockPos.betweenClosed(
+            box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
+    for (BlockPos position : positions) {
+      Clearable.tryClear(level.getBlockEntity(position));
+      level.setBlock(position, state, Block.UPDATE_CLIENTS);
+    }
+    for (BlockPos position : positions) {
+      level.blockUpdated(position, state.getBlock());
+    }
+
+    return new CoopAcknowledgement(level.getGameTime());
+  }
+
+  private CoopResponse spawn(ServerPlayer player, ServerLevel level, CoopSpawnRequest request) {
+    Optional<EntityType<?>> type =
+        byId(request.entityType(), BuiltInRegistries.ENTITY_TYPE::getOptional);
+    if (type.isEmpty() || !type.get().isEnabled(level.enabledFeatures())) {
+      return refusal(
+          ApiErrorCode.INVALID_PARAMS, "Unknown entity type " + request.entityType() + ".");
+    }
+
+    if (type.get() == EntityType.PLAYER || !type.get().canSummon()) {
+      return notSummonable(request);
+    }
+
+    CoopRefusal areaRefusal =
+        areaRefusal(
+            level, new BoundingBox(BlockPos.containing(request.x(), request.y(), request.z())));
+    if (areaRefusal != null) {
+      return areaRefusal;
+    }
+
+    if (fixtureCount(level) >= CoopSpawnRequest.MAX_FIXTURES_PER_LEVEL) {
+      return refusal(
+          ApiErrorCode.POLICY_DENIED,
+          "This level already holds "
+              + CoopSpawnRequest.MAX_FIXTURES_PER_LEVEL
+              + " spawned entities, remove some first.");
+    }
+
+    Entity entity = type.get().create(level);
+    if (entity == null) {
+      return notSummonable(request);
+    }
+
+    if (entity.onlyOpCanSetNbt() && !this.mayUseOperatorContent(player)) {
+      return refusal(
+          ApiErrorCode.POLICY_DENIED,
+          "Entity type " + request.entityType() + " is reserved for operators.");
+    }
+
+    // As /summon with NBT: finalizeSpawn is skipped, so no random equipment, variant or rider.
+    entity.moveTo(request.x(), request.y(), request.z(), 0.0f, 0.0f);
+    entity.addTag(CoopSpawnRequest.FIXTURE_TAG);
+    if (entity instanceof Mob mob) {
+      mob.setNoAi(request.noAi());
+      mob.setPersistenceRequired();
+    }
+
+    if (!level.tryAddFreshEntityWithPassengers(entity)) {
+      return refusal(ApiErrorCode.INTERNAL, "The entity could not be added to the level.");
+    }
+
+    return new CoopEntityAcknowledgement(level.getGameTime(), entity.getUUID());
+  }
+
+  private CoopResponse remove(CoopRemoveRequest request) {
+    for (ServerLevel level : this.server.getAllLevels()) {
+      Entity entity = level.getEntity(request.entity());
+      if (entity == null) {
+        continue;
+      }
+
+      if (!isFixture(entity) || entity instanceof Player) {
+        return refusal(
+            ApiErrorCode.POLICY_DENIED,
+            "Only entities spawned by control.entity.spawn can be removed.");
+      }
+
+      entity.discard();
+      return new CoopAcknowledgement(level.getGameTime());
+    }
+
+    return new CoopAcknowledgement(this.server.overworld().getGameTime());
+  }
+
+  private CoopResponse placeStructure(
+      ServerPlayer player, ServerLevel level, CoopStructureRequest request) {
+    Optional<StructureTemplate> template =
+        byId(request.structure(), this.server.getStructureManager()::get);
+    if (template.isEmpty()) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown structure " + request.structure() + ".");
+    }
+
+    Vec3i size = template.get().getSize();
+    if ((long) size.getX() * size.getY() * size.getZ() > CoopProtocol.MAX_BLOCKS_PER_REQUEST) {
+      return refusal(
+          ApiErrorCode.INVALID_PARAMS,
+          "The structure must hold at most " + CoopProtocol.MAX_BLOCKS_PER_REQUEST + " blocks.");
+    }
+
+    StructurePlaceSettings settings =
+        new StructurePlaceSettings()
+            .setRotation(Rotation.valueOf(request.rotation().name()))
+            .setMirror(Mirror.valueOf(request.mirror().name()))
+            .setIgnoreEntities(true);
+    BlockPos origin = blockPosition(request.position());
+    BoundingBox box = template.get().getBoundingBox(settings, origin);
+    CoopRefusal areaRefusal = areaRefusal(level, box);
+    if (areaRefusal != null) {
+      return areaRefusal;
+    }
+
+    if (!this.mayUseOperatorContent(player)
+        && containsOperatorBlock(template.get(), origin, settings)) {
+      return refusal(
+          ApiErrorCode.POLICY_DENIED,
+          "Structure " + request.structure() + " holds blocks reserved for operators.");
+    }
+
+    if (!template
+        .get()
+        .placeInWorld(level, origin, origin, settings, level.getRandom(), Block.UPDATE_CLIENTS)) {
+      return refusal(
+          ApiErrorCode.INVALID_PARAMS, "Structure " + request.structure() + " holds no blocks.");
+    }
+
+    return structureAcknowledgement(level, box);
+  }
+
+  private CoopResponse saveStructure(
+      ServerPlayer player, ServerLevel level, CoopStructureSaveRequest request) {
+    if (!this.server.isSingleplayerOwner(player.getGameProfile())) {
+      return refusal(
+          ApiErrorCode.POLICY_DENIED, "Only the host of a singleplayer world can save structures.");
+    }
+
+    ResourceLocation id = ResourceLocation.tryParse(request.structure());
+    if (id == null) {
+      return refusal(
+          ApiErrorCode.INVALID_PARAMS, "Invalid structure id " + request.structure() + ".");
+    }
+
+    BoundingBox box =
+        BoundingBox.fromCorners(blockPosition(request.from()), blockPosition(request.to()));
+    CoopRefusal areaRefusal = areaRefusal(level, box);
+    if (areaRefusal != null) {
+      return areaRefusal;
+    }
+
+    StructureTemplateManager structureManager = this.server.getStructureManager();
+    try {
+      structureManager
+          .getOrCreate(id)
+          .fillFromWorld(
+              level,
+              new BlockPos(box.minX(), box.minY(), box.minZ()),
+              new Vec3i(box.getXSpan(), box.getYSpan(), box.getZSpan()),
+              false,
+              Blocks.STRUCTURE_VOID);
+      if (!structureManager.save(id)) {
+        return refusal(ApiErrorCode.INTERNAL, "Unable to write structure " + id + ".");
+      }
+    } catch (ResourceLocationException e) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, e.getMessage());
+    }
+
+    return structureAcknowledgement(level, box);
+  }
+
+  private boolean mayUseOperatorContent(ServerPlayer player) {
+    return player.hasPermissions(OPERATOR_PERMISSION_LEVEL)
+        || this.server.isSingleplayerOwner(player.getGameProfile());
   }
 }

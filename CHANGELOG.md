@@ -6,19 +6,21 @@ the [GitHub History][history] instead.
 ### 1.1.0 (beta)
 
 - Fixed a frozen day time or weather being saved into the world when leaving it.
-- Changed the test runner to record every test as evidence run, opt out with `withoutRunEvidence()`.
-- Changed the test runner to close all screens and release held input after every test.
-- Added `capture.item` and `state.itemModel.get`, rendering an item and naming its sprite packs.
-- Added `resources.packs.get`, `resources.packs.select` and `resources.reload` for resource packs.
-- Added `render.settings`, hiding the HUD, the crosshair, the hand and the chat one by one.
-- Added the screen class hierarchy, the `screenInstanceOf` condition and slots for `gui.hover`.
-- Added `addon.camera.play` and `addon.camera.keyframe.capture`, moving the camera along keyframes.
-- Added world, command, render profile and resource pack helpers to the test runner.
-- Added key, aim, teleport, `giveItem` and `equip` helpers to the test runner.
-- Added `clickAndAwait`, `awaitWidget`, `assertNever`, tooltip locators and `withIndex` helpers.
-- Added frame comparison, item renders and screenshot options to the test runner.
-- Improved failure reports with the offered widgets, the actual condition values and the evidence.
-- Improved the test runner to stop waiting for a crashed client and to log each test's duration.
+- Fixed the test runner failing to create a world on Forge while mods are still loading.
+- Fixed the test runner losing the first key press after a new world, sent to "Loading terrain".
+- Fixed failure reports of waits with `settled` hiding the actual condition values.
+- Changed the cooperation protocol to version 2, so client and server must run the same version.
+- Changed the test runner to close all screens, release input and record evidence after each test.
+- Changed `assertState` and `assertLayoutClean` to throw an `AssertionError` on a failed condition.
+- Changed client test runs to fail when Forge reports a mod loading warning.
+- Changed OBS recordings to 1080p at 120 FPS; `recording_preset=unchanged` keeps the old setup.
+- Added item renders, resource pack control and `render.settings` hiding HUD, hand and chat.
+- Added server-side fill, entity spawn and remove, structure place and save, and inventory clear.
+- Added `itemCount`, `entityPresent` and `screenInstanceOf` wait conditions.
+- Added test runner helpers for worlds, fixtures, structures, inventory, input and screenshots.
+- Added `addon.camera.play`, moving the camera along captured keyframes.
+- Added a client test Gradle plugin, replacing the client test script copied into each mod.
+- Added OBS recording presets up to 2160p, borderless or fullscreen, each with its own OBS profile.
 
 ### 1.0.0 (beta)
 

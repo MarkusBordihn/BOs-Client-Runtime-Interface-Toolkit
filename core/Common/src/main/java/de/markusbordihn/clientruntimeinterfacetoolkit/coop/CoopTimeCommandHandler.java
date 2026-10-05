@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import java.util.Objects;
 
@@ -50,6 +51,7 @@ public final class CoopTimeCommandHandler implements CommandHandler {
     CoopTimeRequest request =
         new CoopTimeRequest(Parameters.requiredWholeNumber(params, PARAM_DAY_TIME));
 
-    return this.coopCommandService.applied(request);
+    return this.coopCommandService.dispatch(
+        request, CoopAcknowledgement.class, CoopResponses::applied);
   }
 }

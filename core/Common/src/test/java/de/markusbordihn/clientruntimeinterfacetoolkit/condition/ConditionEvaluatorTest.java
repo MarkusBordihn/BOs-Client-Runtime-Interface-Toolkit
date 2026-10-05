@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOutcome;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
@@ -32,6 +33,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
@@ -451,6 +455,17 @@ class ConditionEvaluatorTest {
   }
 
   @Test
+  @DisplayName("An item count condition adds up the item over the whole inventory")
+  void itemCountConditionAddsUpTheWholeInventory() {
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.ItemCount("minecraft:cobblestone", 42)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.ItemCount("minecraft:cobblestone", 43)));
+    Assertions.assertTrue(this.satisfied(new StateCondition.ItemCount("minecraft:dirt", 0)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.ItemCount("minecraft:dirt", 1)));
+  }
+
+  @Test
   @DisplayName("A settled condition needs a stable screen and an empty client queue")
   void settledConditionNeedsStableScreenAndEmptyQueue() {
     StateCondition settled = new StateCondition.Settled(5L);
@@ -501,6 +516,55 @@ class ConditionEvaluatorTest {
     Assertions.assertFalse(this.satisfiedWithContext(this.blockState(null, Map.of()), unloaded));
     Assertions.assertFalse(
         this.satisfiedWithContext(this.blockState(null, Map.of()), ConditionContext.EMPTY));
+  }
+
+  @Test
+  @DisplayName("An entity condition matches a present or absent entity and names the nearest one")
+  void entityConditionMatchesPresentOrAbsentEntity() {
+    EntityQuery villagers = new EntityQuery(16, "minecraft:villager", null, 1);
+    EntitySnapshot villager =
+        SnapshotFixtures.entity("00000000-0000-0000-0000-000000000001", "minecraft:villager", 3.5d);
+    ConditionContext withVillager =
+        ConditionContext.EMPTY.withEntities(
+            Map.of(villagers, new EntityListSnapshot(true, List.of(villager), false)));
+    ConditionContext withoutVillager =
+        ConditionContext.EMPTY.withEntities(
+            Map.of(villagers, new EntityListSnapshot(true, List.of(), false)));
+
+    Assertions.assertTrue(
+        this.satisfiedWithContext(new StateCondition.EntityPresent(villagers, true), withVillager));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(
+            new StateCondition.EntityPresent(villagers, false), withVillager));
+    Assertions.assertTrue(
+        this.satisfiedWithContext(
+            new StateCondition.EntityPresent(villagers, false), withoutVillager));
+    ConditionOutcome outcome =
+        ConditionEvaluator.inspect(
+                this.all(new StateCondition.EntityPresent(villagers, false)),
+                this.inWorld,
+                null,
+                Set.of(),
+                withVillager)
+            .get(0);
+    Assertions.assertEquals("no minecraft:villager within 16 blocks", outcome.expected());
+    Assertions.assertEquals(
+        "minecraft:villager 00000000-0000-0000-0000-000000000001 3.5 blocks away",
+        outcome.actual());
+  }
+
+  @Test
+  @DisplayName("Without a world or an inspection no entity condition matches, not even an absence")
+  void entityConditionWithoutWorldOrInspectionMatchesNothing() {
+    EntityQuery villagers = new EntityQuery(16, "minecraft:villager", null, 1);
+    ConditionContext noWorld =
+        ConditionContext.EMPTY.withEntities(Map.of(villagers, EntityListSnapshot.NO_WORLD));
+
+    Assertions.assertFalse(
+        this.satisfiedWithContext(new StateCondition.EntityPresent(villagers, false), noWorld));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(
+            new StateCondition.EntityPresent(villagers, false), ConditionContext.EMPTY));
   }
 
   @Test

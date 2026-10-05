@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -32,6 +33,12 @@ public record ConditionSet(List<StateCondition> conditions, boolean requireAll) 
 
   public boolean requiresScreenInspection() {
     return this.conditions.stream().anyMatch(StateCondition::requiresScreenInspection);
+  }
+
+  public boolean requiresClientInspection() {
+    return this.requiresScreenInspection()
+        || this.requiresBlockInspection()
+        || this.requiresEntityInspection();
   }
 
   public boolean requiresInventory() {
@@ -50,6 +57,17 @@ public record ConditionSet(List<StateCondition> conditions, boolean requireAll) 
     return this.conditions.stream()
         .filter(StateCondition.BlockStateIs.class::isInstance)
         .map(condition -> ((StateCondition.BlockStateIs) condition).position())
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  public boolean requiresEntityInspection() {
+    return this.conditions.stream().anyMatch(StateCondition::requiresEntityInspection);
+  }
+
+  public Set<EntityQuery> entityQueries() {
+    return this.conditions.stream()
+        .filter(StateCondition.EntityPresent.class::isInstance)
+        .map(condition -> ((StateCondition.EntityPresent) condition).query())
         .collect(Collectors.toUnmodifiableSet());
   }
 }

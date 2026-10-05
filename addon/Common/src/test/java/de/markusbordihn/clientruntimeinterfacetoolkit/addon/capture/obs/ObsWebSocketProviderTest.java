@@ -19,9 +19,11 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsConnectionState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsOutputState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
@@ -39,6 +41,7 @@ class ObsWebSocketProviderTest {
   private static final RunDescriptor DESCRIPTOR =
       new RunDescriptor("101112-abcd", "hotbar", List.of(), "s1", Instant.EPOCH);
   private static final int REQUEST_TIMEOUT_MILLIS = 5000;
+  private static final String FULL_HD_PROFILE = "Minecraft Toolkit 1080p (1920x1080)";
 
   private final FakeObsRequestSender sender = new FakeObsRequestSender();
   private final List<Note> notes = new ArrayList<>();
@@ -48,6 +51,46 @@ class ObsWebSocketProviderTest {
         Assertions.assertThrows(CompletionException.class, future::join);
 
     return exception.getCause().getMessage();
+  }
+
+  private static JsonObject profileList(String currentProfileName, String... profileNames) {
+    JsonArray profiles = new JsonArray();
+    for (String profileName : profileNames) {
+      profiles.add(profileName);
+    }
+    JsonObject responseData = new JsonObject();
+    responseData.addProperty("currentProfileName", currentProfileName);
+    responseData.add("profiles", profiles);
+    JsonObject response = new JsonObject();
+    response.add("responseData", responseData);
+
+    return response;
+  }
+
+  private List<JsonObject> requestsOf(String requestType) {
+    List<JsonObject> requests = new ArrayList<>();
+    for (int i = 0; i < this.sender.requestTypes().size(); i++) {
+      if (this.sender.requestTypes().get(i).equals(requestType)) {
+        requests.add(this.sender.request(i));
+      }
+    }
+
+    return requests;
+  }
+
+  private String lastProfileSwitch() {
+    List<JsonObject> switches = this.requestsOf("SetCurrentProfile");
+
+    return switches.get(switches.size() - 1).get("profileName").getAsString();
+  }
+
+  private ObsWebSocketProvider startedWithFullHdProfile() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond("GetProfileList", profileList("Untitled", "Untitled", FULL_HD_PROFILE));
+    ObsWebSocketProvider provider = this.provider("");
+    provider.start(DESCRIPTOR, RecordingPreset.FULL_HD).join();
+
+    return provider;
   }
 
   private ObsWebSocketProvider provider(String sceneName) {
@@ -351,6 +394,97 @@ class ObsWebSocketProviderTest {
     provider.close();
 
     Assertions.assertTrue(this.sender.closed());
+  }
+
+  @Test
+  @DisplayName("A preset switches to its existing profile and sets its video before recording")
+  void presetSwitchesToItsExistingProfile() {
+    this.startedWithFullHdProfile();
+
+    Assertions.assertEquals(
+        List.of(
+            "GetProfileList", "SetCurrentProfile", "SetVideoSettings", "GetStats", "StartRecord"),
+        this.sender.requestTypes());
+    Assertions.assertEquals(FULL_HD_PROFILE, this.lastProfileSwitch());
+    JsonObject videoSettings = this.requestsOf("SetVideoSettings").get(0);
+    Assertions.assertEquals(1920, videoSettings.get("baseWidth").getAsInt());
+    Assertions.assertEquals(1080, videoSettings.get("outputHeight").getAsInt());
+    Assertions.assertEquals(60, videoSettings.get("fpsNumerator").getAsInt());
+  }
+
+  @Test
+  @DisplayName("A missing preset profile is created from the settings of the current one")
+  void missingProfileIsCreatedFromTheCurrentOne() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond("GetProfileList", profileList("Untitled", "Untitled"));
+    this.sender.respond(
+        "GetProfileParameter", FakeObsRequestSender.response("parameterValue", "copied"));
+    this.sender.respond("GetVersion", FakeObsRequestSender.response("obsVersion", "30.2.3"));
+
+    this.provider("").start(DESCRIPTOR, RecordingPreset.ULTRA_HD).join();
+
+    String profileName = "Minecraft Toolkit 2160p (3840x2160)";
+    Assertions.assertEquals(
+        profileName, this.requestsOf("CreateProfile").get(0).get("profileName").getAsString());
+    List<JsonObject> parameters = this.requestsOf("SetProfileParameter");
+    Assertions.assertEquals(7, parameters.size());
+    Assertions.assertEquals("copied", parameters.get(0).get("parameterValue").getAsString());
+    Assertions.assertEquals("hybrid_mp4", parameters.get(6).get("parameterValue").getAsString());
+    Assertions.assertEquals(profileName, this.lastProfileSwitch());
+    Assertions.assertTrue(
+        this.sender.requestTypes().indexOf("SetVideoSettings")
+            < this.sender.requestTypes().indexOf("StartRecord"));
+  }
+
+  @Test
+  @DisplayName("The unchanged preset leaves the OBS profile alone")
+  void unchangedPresetLeavesTheProfileAlone() {
+    this.sender.ready().confirmingStart();
+
+    this.provider("").start(DESCRIPTOR, RecordingPreset.UNCHANGED).join();
+
+    Assertions.assertEquals(List.of("GetStats", "StartRecord"), this.sender.requestTypes());
+  }
+
+  @Test
+  @DisplayName("Stopping switches back to the previous profile only after OBS reports stopped")
+  void stoppingRestoresTheProfileAfterTheStoppedEvent() {
+    ObsWebSocketProvider provider = this.startedWithFullHdProfile();
+
+    CompletableFuture<RecordingStatus> stopped = provider.stop();
+
+    Assertions.assertFalse(stopped.isDone());
+    Assertions.assertEquals(FULL_HD_PROFILE, this.lastProfileSwitch());
+
+    this.sender.emit(ObsOutputState.STOPPED);
+
+    Assertions.assertEquals(RecordingState.IDLE, stopped.join().state());
+    Assertions.assertEquals("Untitled", this.lastProfileSwitch());
+  }
+
+  @Test
+  @DisplayName("A recording OBS stopped on its own switches back to the previous profile")
+  void selfStoppedRecordingRestoresTheProfile() {
+    this.startedWithFullHdProfile();
+
+    this.sender.emit(ObsOutputState.STOPPED);
+
+    Assertions.assertEquals("Untitled", this.lastProfileSwitch());
+  }
+
+  @Test
+  @DisplayName("A failed profile switch fails the start and switches back")
+  void failedProfileSwitchFailsTheStart() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond("GetProfileList", profileList("Untitled", "Untitled", FULL_HD_PROFILE));
+    this.sender.fail("SetVideoSettings", "OBS refused the request: output running");
+    ObsWebSocketProvider provider = this.provider("");
+
+    Assertions.assertEquals(
+        "OBS refused the request: output running",
+        failureMessage(provider.start(DESCRIPTOR, RecordingPreset.FULL_HD)));
+    Assertions.assertEquals("Untitled", this.lastProfileSwitch());
+    Assertions.assertFalse(this.sender.requestTypes().contains("StartRecord"));
   }
 
   private record Note(RunDescriptor run, String name, JsonObject data) {}

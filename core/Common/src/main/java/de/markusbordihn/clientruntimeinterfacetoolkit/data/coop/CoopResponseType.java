@@ -22,7 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 public enum CoopResponseType {
   REFUSAL(0),
   ACKNOWLEDGEMENT(1),
-  PLAYER_SNAPSHOT(2);
+  PLAYER_SNAPSHOT(2),
+  ENTITY_ACKNOWLEDGEMENT(3),
+  STRUCTURE_ACKNOWLEDGEMENT(4);
 
   private final int id;
 

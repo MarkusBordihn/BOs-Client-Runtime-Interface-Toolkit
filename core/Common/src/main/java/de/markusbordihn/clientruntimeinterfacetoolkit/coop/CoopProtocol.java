@@ -21,8 +21,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 public final class CoopProtocol {
 
-  public static final int VERSION = 1;
+  public static final int VERSION = 2;
   public static final String CHANNEL_PATH = "coop";
+
+  // Forge NetworkRegistry drops the whole connection on a mismatch, so only VERSION is raised.
   public static final String NETWORK_VERSION = "1";
 
   public static final int MAX_PAYLOAD_BYTES = 8 * 1024;
@@ -30,6 +32,9 @@ public final class CoopProtocol {
   public static final int MAX_CAPABILITIES = 16;
   public static final int MAX_REQUESTS_PER_SECOND = 10;
   public static final long REQUEST_TIMEOUT_MILLIS = 5000L;
+
+  // The block limit of the vanilla /fill command.
+  public static final int MAX_BLOCKS_PER_REQUEST = 32768;
 
   private CoopProtocol() {}
 }

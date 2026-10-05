@@ -240,6 +240,21 @@ class ToolkitConfigLoaderTest {
   }
 
   @Test
+  @DisplayName("Only the test profile confirms the experimental world warning")
+  void onlyTheTestProfileConfirmsTheExperimentalWorldWarning() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      if (profile == RuntimeProfile.CUSTOM) {
+        continue;
+      }
+
+      Assertions.assertEquals(
+          Boolean.toString(profile == RuntimeProfile.TEST),
+          profile.pinnedValues().get(ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING),
+          profile.wireName());
+    }
+  }
+
+  @Test
   @DisplayName("The test profile lowers frame rate, render distance and graphics")
   void testProfileLowersThePerformanceOptions() throws IOException {
     this.writeConfiguration(
@@ -506,9 +521,11 @@ class ToolkitConfigLoaderTest {
             ConfigKey.MASTER_VOLUME_LIMIT_PERCENT,
             ConfigKey.MUTE_MUSIC,
             ConfigKey.SKIP_FIRST_LAUNCH_HINTS,
+            ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING,
             ConfigKey.FRAME_RATE_LIMIT,
             ConfigKey.RENDER_DISTANCE_LIMIT,
-            ConfigKey.REDUCED_GRAPHICS);
+            ConfigKey.REDUCED_GRAPHICS,
+            ConfigKey.RECORDING_PRESET);
 
     for (RuntimeProfile profile : RuntimeProfile.values()) {
       Assertions.assertTrue(

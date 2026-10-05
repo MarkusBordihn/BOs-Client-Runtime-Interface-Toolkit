@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
@@ -336,7 +337,7 @@ class GameClientBuilderTest {
   }
 
   @Test
-  @DisplayName("A launch writes a free port and the test profile before the client starts")
+  @DisplayName("A launch writes a free port, the test profile and the screenshot budget first")
   void launchWritesItsConfiguration() {
     GameClientBuilder builder =
         GameClient.launch()
@@ -351,6 +352,9 @@ class GameClientBuilderTest {
     Assertions.assertEquals("0", written.get(ToolkitProperties.KEY_PORT));
     Assertions.assertEquals(
         RuntimeProfile.TEST.wireName(), written.get(ToolkitProperties.KEY_RUNTIME_PROFILE));
+    Assertions.assertEquals(
+        Integer.toString(ToolkitConfig.MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND),
+        written.get(ToolkitProperties.KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND));
     Assertions.assertEquals("854", written.get(ToolkitProperties.KEY_WINDOW_WIDTH));
     Assertions.assertEquals("480", written.get(ToolkitProperties.KEY_WINDOW_HEIGHT));
     Assertions.assertEquals("2", written.get(ToolkitProperties.KEY_GUI_SCALE));

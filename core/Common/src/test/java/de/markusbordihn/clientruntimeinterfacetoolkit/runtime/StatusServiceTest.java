@@ -67,15 +67,21 @@ class StatusServiceTest {
   private String modVersion;
   private String minecraftVersion;
   private String loaderName;
+  private List<String> loadedModIds;
+  private List<String> modLoadingWarnings;
 
   @BeforeEach
   void setUp() {
     this.modVersion = Constants.MOD_VERSION;
     this.minecraftVersion = Constants.MINECRAFT_VERSION;
     this.loaderName = Constants.LOADER_NAME;
+    this.loadedModIds = Constants.LOADED_MOD_IDS;
+    this.modLoadingWarnings = Constants.MOD_LOADING_WARNINGS;
     Constants.MOD_VERSION = "0.1.0";
     Constants.MINECRAFT_VERSION = "1.20.1";
     Constants.LOADER_NAME = "fabric";
+    Constants.LOADED_MOD_IDS = List.of("client_runtime_interface_toolkit", "minecraft");
+    Constants.MOD_LOADING_WARNINGS = List.of();
 
     this.registry.register(ToolkitCapability.STATE_CLIENT.capability());
     this.registry.register(NEEDS_WORLD);
@@ -93,6 +99,8 @@ class StatusServiceTest {
     Constants.MOD_VERSION = this.modVersion;
     Constants.MINECRAFT_VERSION = this.minecraftVersion;
     Constants.LOADER_NAME = this.loaderName;
+    Constants.LOADED_MOD_IDS = this.loadedModIds;
+    Constants.MOD_LOADING_WARNINGS = this.modLoadingWarnings;
   }
 
   @Test
@@ -104,11 +112,26 @@ class StatusServiceTest {
     Assertions.assertEquals("0.1.0", status.get("toolkitVersion").getAsString());
     Assertions.assertEquals("1.20.1", status.get("minecraftVersion").getAsString());
     Assertions.assertEquals("fabric", status.get("loader").getAsString());
+    Assertions.assertEquals(
+        "[\"client_runtime_interface_toolkit\",\"minecraft\"]", status.get("mods").toString());
+    Assertions.assertEquals("[]", status.get("modLoadingWarnings").toString());
     Assertions.assertEquals("attended", status.get("runtimeProfile").getAsString());
     Assertions.assertEquals("full", status.get("controlAccess").getAsString());
     Assertions.assertEquals("MENU", status.get("connectionMode").getAsString());
     Assertions.assertFalse(status.get("worldLoaded").getAsBoolean());
     Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Status lists the mod loading warnings of the loader")
+  void statusListsModLoadingWarnings() {
+    Constants.MOD_LOADING_WARNINGS = List.of("Mod example uses the deprecated logoFile property");
+
+    JsonObject status = this.statusService.status(ConnectionMode.MENU);
+
+    Assertions.assertEquals(
+        "[\"Mod example uses the deprecated logoFile property\"]",
+        status.get("modLoadingWarnings").toString());
   }
 
   @Test
