@@ -171,6 +171,38 @@ class SessionDiscoveryTest {
   }
 
   @Test
+  @DisplayName("Waiting stops at the first reported startup failure instead of the timeout")
+  void awaitFailsFastOnStartupFailure() {
+    SessionDiscovery discovery = new SessionDiscovery(this.toolkitDirectory, ALIVE);
+
+    SessionUnavailableException failure =
+        Assertions.assertTimeoutPreemptively(
+            Duration.ofSeconds(5),
+            () ->
+                Assertions.assertThrows(
+                    SessionUnavailableException.class,
+                    () ->
+                        discovery.await(
+                            Duration.ofMinutes(5),
+                            () -> Optional.of("The launch command exited with code 1."))));
+
+    Assertions.assertTrue(failure.getMessage().contains("exited with code 1"));
+    Assertions.assertTrue(failure.getMessage().contains(SessionFile.FILE_NAME));
+  }
+
+  @Test
+  @DisplayName("An announced session wins over a startup failure reported at the same time")
+  void announcedSessionWinsOverStartupFailure() throws IOException {
+    this.write(SessionFile.FILE_NAME, sessionJson(52345, CLIENT_PROCESS_ID));
+    SessionDiscovery discovery = new SessionDiscovery(this.toolkitDirectory, ALIVE);
+
+    SessionFile session =
+        discovery.await(Duration.ofSeconds(5), () -> Optional.of("The launch log reports one."));
+
+    Assertions.assertEquals(CLIENT_PROCESS_ID, session.processId());
+  }
+
+  @Test
   @DisplayName("Clearing removes the files of an earlier run")
   void clearRemovesBothFiles() throws IOException {
     this.write(SessionFile.FILE_NAME, sessionJson(52345, CLIENT_PROCESS_ID));

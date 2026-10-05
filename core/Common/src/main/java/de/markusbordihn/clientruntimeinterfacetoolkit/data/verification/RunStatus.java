@@ -19,30 +19,16 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.verification;
 
-import java.util.Arrays;
-import java.util.stream.Collectors;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
-public enum RunStatus {
+public enum RunStatus implements WireNamed {
   PASS,
   FAIL,
   ABORTED;
 
-  public static RunStatus fromWireName(String wireName) {
-    for (RunStatus candidate : values()) {
-      if (candidate.name().equals(wireName)) {
-        return candidate;
-      }
-    }
-
-    return null;
-  }
-
-  public static String[] names() {
-    return Arrays.stream(values()).map(Enum::name).toArray(String[]::new);
-  }
-
-  public static String wireNames() {
-    return Arrays.stream(values()).map(Enum::name).collect(Collectors.joining(", "));
+  @Override
+  public String wireName() {
+    return this.name();
   }
 
   public boolean keepsEvidence() {

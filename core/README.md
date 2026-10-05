@@ -49,7 +49,7 @@ Feature requests that weaken these protections will not be accepted.
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-26.2', version: '1.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-26.2', version: '1.1.0'
 ```
 
 ```java

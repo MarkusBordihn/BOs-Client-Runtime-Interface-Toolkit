@@ -20,6 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraDetachCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraKeyframeCaptureCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraPlayCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraReleaseCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraStateCommandHandler;
@@ -32,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.replaymod.Re
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsSettings;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ClientTickHook;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionCommand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.RenderFrameHook;
@@ -89,6 +92,13 @@ public final class ToolkitAddonExtension implements ToolkitExtension {
             CameraDetachCommandHandler.CONTRACT,
             new CameraDetachCommandHandler(this.cameraService, context.clientTaskExecutor())),
         new ExtensionCommand(
+            CameraPlayCommandHandler.CONTRACT,
+            new CameraPlayCommandHandler(this.cameraService, context.clientTaskExecutor())),
+        new ExtensionCommand(
+            CameraKeyframeCaptureCommandHandler.CONTRACT,
+            new CameraKeyframeCaptureCommandHandler(
+                this.cameraService, context.clientTaskExecutor())),
+        new ExtensionCommand(
             CameraReleaseCommandHandler.CONTRACT,
             new CameraReleaseCommandHandler(this.cameraService)),
         new ExtensionCommand(
@@ -106,6 +116,11 @@ public final class ToolkitAddonExtension implements ToolkitExtension {
   }
 
   @Override
+  public ClientTickHook clientTickHook(ExtensionContext context) {
+    return this.cameraService;
+  }
+
+  @Override
   public RenderFrameHook renderFrameHook(ExtensionContext context) {
     return this.cameraService.view();
   }
@@ -117,7 +132,9 @@ public final class ToolkitAddonExtension implements ToolkitExtension {
     if (provider != null) {
       providers.add(provider);
     }
-    providers.add(new ReplayModProvider(ReplayModBridge.discover(), context.clientTaskExecutor()));
+    providers.add(
+        new ReplayModProvider(
+            ReplayModBridge.discover().orElse(null), context.clientTaskExecutor()));
 
     return providers;
   }

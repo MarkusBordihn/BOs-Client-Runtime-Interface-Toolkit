@@ -54,6 +54,7 @@ public final class EventSelectionParser {
     if (value == null || value.isJsonNull()) {
       return new JsonArray();
     }
+
     if (!value.isJsonArray()) {
       throw new InvalidParameterException(
           "Parameter " + parameter + " must be an array of " + WireNamed.wireNames(type) + ".");

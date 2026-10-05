@@ -27,10 +27,13 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
@@ -47,38 +50,78 @@ final class CameraResponses {
   static final String FIELD_Z = "z";
   static final String FIELD_YAW = "yaw";
   static final String FIELD_PITCH = "pitch";
+  static final String FIELD_PATH = "path";
+  static final String FIELD_PATH_ID = "pathId";
+  static final String FIELD_STATE = "state";
+  static final String FIELD_ELAPSED_TICKS = "elapsedTicks";
+  static final String FIELD_DURATION_TICKS = "durationTicks";
+  static final String FIELD_DETAIL = "detail";
 
   static final FieldContract[] STATE_FIELDS = {
     of(FIELD_DETACHED, BOOLEAN).noting("False while the view follows the player's eyes."),
     of(FIELD_MODE, STRING).orNull().allowing(CameraMode.class),
     of(FIELD_POSITION, OBJECT).orNull().noting("The eye position as x, y and z."),
     of(FIELD_YAW, NUMBER).orNull(),
-    of(FIELD_PITCH, NUMBER).orNull()
+    of(FIELD_PITCH, NUMBER).orNull(),
+    of(FIELD_PATH, OBJECT)
+        .orNull()
+        .noting(
+            "The last path played as pathId, state (running, completed, cancelled or failed),"
+                + " elapsedTicks, durationTicks including both holds and detail with the reason"
+                + " it ended; kept until the next play.")
   };
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private CameraResponses() {}
 
-  static JsonObject state(CameraPlacement placement) {
+  static JsonObject state(CameraShot shot, CameraPathStatus pathStatus) {
     JsonObject result = new JsonObject();
-    result.addProperty(FIELD_DETACHED, placement != null);
-    if (placement == null) {
+    result.addProperty(FIELD_DETACHED, shot != null);
+    if (shot == null) {
       result.add(FIELD_MODE, null);
       result.add(FIELD_POSITION, null);
       result.add(FIELD_YAW, null);
       result.add(FIELD_PITCH, null);
-      return result;
+    } else {
+      CameraPlacement placement = shot.placementAt(0.0f);
+      result.addProperty(FIELD_MODE, shot.mode().wireName());
+      result.add(
+          FIELD_POSITION,
+          positionOf(new PositionSnapshot(placement.eyeX(), placement.eyeY(), placement.eyeZ())));
+      result.addProperty(FIELD_YAW, placement.yawDegrees());
+      result.addProperty(FIELD_PITCH, placement.pitchDegrees());
     }
+    result.add(FIELD_PATH, pathStatus == null ? null : pathOf(pathStatus));
 
-    JsonObject position = new JsonObject();
-    position.addProperty(FIELD_X, placement.eyeX());
-    position.addProperty(FIELD_Y, placement.eyeY());
-    position.addProperty(FIELD_Z, placement.eyeZ());
-    result.addProperty(FIELD_MODE, CameraMode.FIXED.wireName());
-    result.add(FIELD_POSITION, position);
-    result.addProperty(FIELD_YAW, placement.yawDegrees());
-    result.addProperty(FIELD_PITCH, placement.pitchDegrees());
+    return result;
+  }
+
+  static JsonObject keyframe(CameraKeyframe keyframe) {
+    JsonObject result = new JsonObject();
+    result.add(FIELD_POSITION, positionOf(keyframe.position()));
+    result.addProperty(FIELD_YAW, keyframe.yawDegrees());
+    result.addProperty(FIELD_PITCH, keyframe.pitchDegrees());
+
+    return result;
+  }
+
+  static JsonObject positionOf(PositionSnapshot position) {
+    JsonObject result = new JsonObject();
+    result.addProperty(FIELD_X, position.x());
+    result.addProperty(FIELD_Y, position.y());
+    result.addProperty(FIELD_Z, position.z());
+
+    return result;
+  }
+
+  private static JsonObject pathOf(CameraPathStatus status) {
+    JsonObject result = new JsonObject();
+    result.addProperty(FIELD_PATH_ID, status.pathId());
+    result.addProperty(FIELD_STATE, status.state().wireName());
+    result.addProperty(FIELD_ELAPSED_TICKS, status.elapsedTicks());
+    result.addProperty(FIELD_DURATION_TICKS, status.durationTicks());
+    result.addProperty(FIELD_DETAIL, status.detail());
 
     return result;
   }

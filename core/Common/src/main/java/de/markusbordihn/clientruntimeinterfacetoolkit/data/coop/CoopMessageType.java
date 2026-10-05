@@ -32,16 +32,6 @@ public enum CoopMessageType {
     this.id = id;
   }
 
-  public static CoopMessageType fromId(int id) {
-    for (CoopMessageType type : values()) {
-      if (type.id == id) {
-        return type;
-      }
-    }
-
-    return null;
-  }
-
   public int id() {
     return this.id;
   }

@@ -118,6 +118,7 @@ public final class WaitService {
     if (conditions.conditions().stream().noneMatch(StateCondition.TicksElapsed.class::isInstance)) {
       return conditions;
     }
+
     List<StateCondition> resolved = new ArrayList<>(conditions.conditions().size());
     for (StateCondition condition : conditions.conditions()) {
       if (condition instanceof StateCondition.TicksElapsed ticksElapsed) {
@@ -199,6 +200,7 @@ public final class WaitService {
     if (this.pending.isEmpty()) {
       return;
     }
+
     GuiSnapshot screen = this.inspectScreen();
     ConditionContext context = this.context().withBlocks(this.inspectBlocks());
     long now = this.nanoTimeSource.getAsLong();
@@ -222,6 +224,7 @@ public final class WaitService {
     if (this.pending.isEmpty()) {
       return;
     }
+
     long now = this.nanoTimeSource.getAsLong();
     RuntimeSnapshot snapshot = this.runtimeStateService.published();
     Iterator<PendingWait> waits = this.pending.iterator();
@@ -274,6 +277,7 @@ public final class WaitService {
       this.inspectedScreen = null;
       return null;
     }
+
     if (this.inspectedScreen == null
         || this.inspectionTick % SCREEN_INSPECTION_TICK_INTERVAL == 0) {
       this.inspectedScreen = this.screenInspector.inspect(this.screenQuery);
@@ -287,6 +291,7 @@ public final class WaitService {
     if (this.blockInspector == null) {
       return Map.of();
     }
+
     Set<BlockPositionSnapshot> positions = new HashSet<>();
     for (PendingWait wait : this.pending) {
       positions.addAll(wait.conditions().blockPositions());

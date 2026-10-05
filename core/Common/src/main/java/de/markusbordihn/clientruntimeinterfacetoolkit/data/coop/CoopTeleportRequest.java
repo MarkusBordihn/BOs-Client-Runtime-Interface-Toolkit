@@ -19,17 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
-
 public record CoopTeleportRequest(double x, double y, double z) implements CoopRequest {
 
   @Override
   public CoopRequestType type() {
     return CoopRequestType.TELEPORT;
-  }
-
-  @Override
-  public String capabilityId() {
-    return ToolkitCapability.WORLD_SETUP.capability().id();
   }
 }

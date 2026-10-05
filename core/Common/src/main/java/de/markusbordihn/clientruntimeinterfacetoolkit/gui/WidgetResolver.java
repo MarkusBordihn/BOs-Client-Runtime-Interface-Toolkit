@@ -28,7 +28,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetMatch;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import java.util.List;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public final class WidgetResolver {
@@ -44,21 +43,14 @@ public final class WidgetResolver {
     if (target instanceof WidgetTarget.ById byId) {
       return byIdentifier(snapshot, byId.id(), requireEnabled);
     }
+
     if (target instanceof WidgetTarget.ByText byText) {
-      return byPredicate(
-          snapshot,
-          widget -> byText.text().equals(widget.text()),
-          "text " + byText.text(),
-          byText.index(),
-          requireEnabled);
+      return byTarget(snapshot, target, "text " + byText.text(), requireEnabled);
     }
+
     if (target instanceof WidgetTarget.ByTranslationKey byTranslationKey) {
-      return byPredicate(
-          snapshot,
-          widget -> byTranslationKey.translationKey().equals(widget.translationKey()),
-          "translationKey " + byTranslationKey.translationKey(),
-          byTranslationKey.index(),
-          requireEnabled);
+      return byTarget(
+          snapshot, target, "translationKey " + byTranslationKey.translationKey(), requireEnabled);
     }
     if (target instanceof WidgetTarget.BySlot bySlot) {
       return bySlotIndex(snapshot, bySlot.slot());
@@ -95,14 +87,13 @@ public final class WidgetResolver {
     return WidgetMatch.refusedWith(ApiError.invalidParams("No widget with id " + id + " is open."));
   }
 
-  private static WidgetMatch byPredicate(
-      GuiSnapshot snapshot,
-      Predicate<WidgetDescriptor> matches,
-      String description,
-      int index,
-      boolean requireEnabled) {
+  private static WidgetMatch byTarget(
+      GuiSnapshot snapshot, WidgetTarget target, String description, boolean requireEnabled) {
     List<WidgetDescriptor> visible =
-        snapshot.widgets().stream().filter(WidgetDescriptor::visible).filter(matches).toList();
+        snapshot.widgets().stream()
+            .filter(WidgetDescriptor::visible)
+            .filter(target::matches)
+            .toList();
     if (visible.isEmpty()) {
       return WidgetMatch.refusedWith(
           ApiError.invalidParams("No visible widget with " + description + " is open."));
@@ -113,6 +104,8 @@ public final class WidgetResolver {
     if (candidates.isEmpty()) {
       return WidgetMatch.refusedWith(DISABLED_WIDGET);
     }
+
+    int index = target.index();
     if (index != WidgetTarget.NO_INDEX) {
       if (index >= candidates.size()) {
         return WidgetMatch.refusedWith(
@@ -128,6 +121,7 @@ public final class WidgetResolver {
 
       return WidgetMatch.of(candidates.get(index));
     }
+
     if (candidates.size() > 1) {
       return WidgetMatch.refusedWith(
           ApiError.invalidParams(

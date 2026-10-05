@@ -19,9 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.ScreenStateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.DiagnosticsGetResult;
@@ -72,7 +70,7 @@ class DiagnosticsClientTest {
   void diagnosticsAnswerEveryDocumentedSection() {
     DiagnosticsGetResult diagnostics = CLIENT.diagnostics().get();
 
-    Assertions.assertEquals(SECTIONS, CLIENT.run(DiagnosticsCommandHandler.COMMAND).names());
+    Assertions.assertEquals(SECTIONS, CLIENT.run(CommandContracts.DIAGNOSTICS.command()).names());
     Assertions.assertTrue(diagnostics.uptimeMillis() > 0L);
     Assertions.assertTrue(
         diagnostics.sessions().active() > 0, "The asking session is not counted as active.");
@@ -81,7 +79,7 @@ class DiagnosticsClientTest {
   @Test
   @DisplayName("Diagnostics never carry an address, a name or a path")
   void diagnosticsNeverCarryAnAddressANameOrAPath() {
-    assertEveryValueIsANumber(CLIENT.run(DiagnosticsCommandHandler.COMMAND), "diagnostics");
+    assertEveryValueIsANumber(CLIENT.run(CommandContracts.DIAGNOSTICS.command()), "diagnostics");
   }
 
   @Test
@@ -90,7 +88,7 @@ class DiagnosticsClientTest {
     long before = CLIENT.diagnostics().get().requests().total();
 
     for (int i = 0; i < PROBE_REQUEST_COUNT; i++) {
-      CLIENT.run(StatusCommandHandler.COMMAND);
+      CLIENT.run(CommandContracts.STATUS.command());
     }
 
     long after = CLIENT.diagnostics().get().requests().total();
@@ -103,7 +101,7 @@ class DiagnosticsClientTest {
   @Test
   @DisplayName("Diagnostics report the snapshot the client keeps publishing")
   void diagnosticsReportThePublishedSnapshot() throws InterruptedException {
-    CLIENT.run(ScreenStateCommandHandler.COMMAND);
+    CLIENT.run(CommandContracts.STATE_SCREEN.command());
 
     DiagnosticsSnapshot snapshot = snapshotAfterPublication();
 

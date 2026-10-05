@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -52,10 +54,6 @@ class BlockStateCommandHandlerTest {
     params.addProperty("z", LEVER_POSITION.z());
 
     return params;
-  }
-
-  private static ApiErrorCode errorCodeOf(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
   }
 
   private BlockStateCommandHandler handler(BlockInspector blockInspector) {

@@ -52,8 +52,12 @@ public final class CompanionSubscribeCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     int ratePerSecond =
-        Parameters.optionalIntAtLeast(
-            params, PARAM_RATE_PER_SECOND, CompanionFeedService.DEFAULT_RATE_PER_SECOND, 1);
+        Parameters.optionalBoundedInt(
+            params,
+            PARAM_RATE_PER_SECOND,
+            CompanionFeedService.DEFAULT_RATE_PER_SECOND,
+            1,
+            Integer.MAX_VALUE);
 
     return CommandResult.ok(
         CompanionResponses.subscribed(

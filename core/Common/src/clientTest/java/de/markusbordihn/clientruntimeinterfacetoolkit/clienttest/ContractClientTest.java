@@ -22,11 +22,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractResource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.StatusCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
@@ -78,9 +77,9 @@ class ContractClientTest {
         commandNames(contract)
             .containsAll(
                 List.of(
-                    StatusCommandHandler.COMMAND,
+                    CommandContracts.STATUS.command(),
                     ContractCommandHandler.COMMAND,
-                    DiagnosticsCommandHandler.COMMAND,
+                    CommandContracts.DIAGNOSTICS.command(),
                     SessionRotateCommandHandler.COMMAND)));
   }
 

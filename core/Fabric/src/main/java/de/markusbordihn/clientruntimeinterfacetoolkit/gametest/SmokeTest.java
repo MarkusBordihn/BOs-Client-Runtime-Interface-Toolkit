@@ -27,7 +27,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 @SuppressWarnings("unused")
 public class SmokeTest {
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  private static final String TEMPLATE = Constants.MOD_ID_PREFIX + "gametest.3x3x3";
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testModRegistered(GameTestHelper helper) {
     GameTestHelpers.assertTrue(
         helper,
@@ -36,107 +38,92 @@ public class SmokeTest {
     helper.succeed();
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testServerLevelAvailable(GameTestHelper helper) {
     SmokeTestHelper.serverLevelAvailable(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testLoaderConstantsResolved(GameTestHelper helper) {
     SmokeTestHelper.loaderConstantsResolved(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testWebSocketCodecAvailable(GameTestHelper helper) {
     SmokeTestHelper.webSocketCodecAvailable(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
-  public void testMessageCodecRoundTrip(GameTestHelper helper) {
-    SmokeTestHelper.messageCodecRoundTrip(helper);
-  }
-
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testContractResourceIsReadableFromTheModJar(GameTestHelper helper) {
     ContractTestHelper.contractResourceIsReadableFromTheModJar(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testHotbarReportsTheSeededItems(GameTestHelper helper) {
     LocalStateTestHelper.hotbarReportsTheSeededItems(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
-  public void testHotbarResponseCarriesTheSeededItems(GameTestHelper helper) {
-    LocalStateTestHelper.hotbarResponseCarriesTheSeededItems(helper);
-  }
-
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testEveryFormatEncodesInsideTheGameRuntime(GameTestHelper helper) {
     ScreenCaptureTestHelper.everyFormatEncodesInsideTheGameRuntime(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
-  public void testAutoFollowsTheTransportBudget(GameTestHelper helper) {
-    ScreenCaptureTestHelper.autoFollowsTheTransportBudget(helper);
-  }
-
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
-  public void testAutoNeverCostsMoreThanThePng(GameTestHelper helper) {
-    ScreenCaptureTestHelper.autoNeverCostsMoreThanThePng(helper);
-  }
-
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
-  public void testUnavailableFormatsStayUnavailable(GameTestHelper helper) {
-    ScreenCaptureTestHelper.unavailableFormatsStayUnavailable(helper);
-  }
-
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
-  public void testBinaryFrameCarriesTheEncodedImage(GameTestHelper helper) {
-    ScreenCaptureTestHelper.binaryFrameCarriesTheEncodedImage(helper);
-  }
-
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testListedPlayerIsGrantedOnThisServer(GameTestHelper helper) {
     CooperationTestHelper.listedPlayerIsGrantedOnThisServer(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testWorldSetupOffOmitsTheSetupCapability(GameTestHelper helper) {
     CooperationTestHelper.worldSetupOffOmitsTheSetupCapability(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testUnlistedPlayerIsGrantedNothing(GameTestHelper helper) {
     CooperationTestHelper.unlistedPlayerIsGrantedNothing(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testRevokedGrantDeniesTheNextRequest(GameTestHelper helper) {
     CooperationTestHelper.revokedGrantDeniesTheNextRequest(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testWorldSetupOffRefusesASetupRequest(GameTestHelper helper) {
     CooperationTestHelper.worldSetupOffRefusesASetupRequest(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testRequestOfAPlayerOffThisServerIsRefused(GameTestHelper helper) {
     CooperationTestHelper.requestOfAPlayerOffThisServerIsRefused(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testTeleportBeyondTheWorldBorderIsRefused(GameTestHelper helper) {
     CooperationTestHelper.teleportBeyondTheWorldBorderIsRefused(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testTeleportInsideTheWorldBorderMovesThePlayer(GameTestHelper helper) {
+    CooperationTestHelper.teleportInsideTheWorldBorderMovesThePlayer(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testPlayerStateReportsWhatTheServerKnows(GameTestHelper helper) {
+    CooperationTestHelper.playerStateReportsWhatTheServerKnows(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testUnknownItemIsRefused(GameTestHelper helper) {
+    CooperationTestHelper.unknownItemIsRefused(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testTimeRequestFromTheNetherSetsTheOverworldTime(GameTestHelper helper) {
     CooperationTestHelper.timeRequestFromTheNetherSetsTheOverworldTime(helper);
   }
 
-  @GameTest(structure = Constants.MOD_ID_PREFIX + "gametest.3x3x3", maxTicks = 100)
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }

@@ -20,62 +20,68 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 
 public enum ConfigKey implements WireNamed {
   // ConfigLoader.render writes the configuration file in this declaration order.
-  RUNTIME_PROFILE,
-  ENABLED,
-  BIND_ADDRESS,
-  PORT,
-  REMOTE_CONNECTIONS,
-  AUTHENTICATION,
-  RATE_LIMIT_PER_SECOND,
-  RATE_LIMIT_BURST,
-  ALLOWED_ORIGINS,
-  DISABLE_PAUSE_ON_LOST_FOCUS,
-  SCREENSHOT_RATE_LIMIT_PER_SECOND,
-  SCREENSHOT_MAX_WINDOW_PIXELS,
-  MAX_BINARY_FRAME_BYTES,
-  CONTROL_ACCESS,
-  ALLOW_MULTIPLAYER_CONTROL,
-  SERVER_COOPERATION,
-  MOUSE_GRAB_POLICY,
-  CONTROL_OVERLAY,
-  MASTER_VOLUME_LIMIT_PERCENT,
-  MUTE_MUSIC,
-  SKIP_FIRST_LAUNCH_HINTS,
-  FRAME_RATE_LIMIT,
-  RENDER_DISTANCE_LIMIT,
-  REDUCED_GRAPHICS,
-  WINDOW_WIDTH,
-  WINDOW_HEIGHT,
-  GUI_SCALE,
-  RESET_PROFILE_ON_START,
-  ACTION_QUEUE_CAPACITY,
-  ACTION_DEADLINE_MILLIS,
-  GUI_MAX_WIDGETS,
-  GUI_MAX_DEPTH,
-  EVENT_QUEUE_CAPACITY,
-  WAIT_MAX_TIMEOUT_MILLIS,
-  COMMAND_RUN_ENABLED,
-  COMMAND_ALLOWLIST,
-  COMMAND_BLOCKLIST,
-  DIAGNOSTICS_ENABLED,
-  EVIDENCE_ENABLED,
-  EVIDENCE_KEEP_RUNS,
-  EVIDENCE_SNAPSHOT_RING_SIZE,
-  COMPANION_FEED_MAX_RATE_PER_SECOND;
+  // A literal: RuntimeProfile pins its values by ConfigKey, so naming RuntimeProfile.ATTENDED here
+  // would close a class initialization cycle between both enums.
+  RUNTIME_PROFILE("attended"),
+  ENABLED("true"),
+  BIND_ADDRESS(ToolkitConfig.LOOPBACK_ADDRESS),
+  PORT("25599"),
+  REMOTE_CONNECTIONS("false"),
+  AUTHENTICATION("true"),
+  RATE_LIMIT_PER_SECOND("20"),
+  RATE_LIMIT_BURST("40"),
+  ALLOWED_ORIGINS(""),
+  DISABLE_PAUSE_ON_LOST_FOCUS("true"),
+  SCREENSHOT_RATE_LIMIT_PER_SECOND("2"),
+  SCREENSHOT_MAX_WINDOW_PIXELS("8294400"),
+  MAX_BINARY_FRAME_BYTES("8388608"),
+  CONTROL_ACCESS(ControlAccess.FULL.wireName()),
+  ALLOW_MULTIPLAYER_CONTROL("false"),
+  SERVER_COOPERATION(ServerCooperation.ACCEPT.wireName()),
+  MOUSE_GRAB_POLICY(MouseGrabPolicy.ATTENDED.wireName()),
+  CONTROL_OVERLAY(ControlOverlayMode.HINT.wireName()),
+  MASTER_VOLUME_LIMIT_PERCENT(Integer.toString(ToolkitConfig.MAXIMUM_VOLUME_PERCENT)),
+  MUTE_MUSIC("false"),
+  SKIP_FIRST_LAUNCH_HINTS("false"),
+  FRAME_RATE_LIMIT(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
+  RENDER_DISTANCE_LIMIT(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
+  REDUCED_GRAPHICS("false"),
+  WINDOW_WIDTH(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),
+  WINDOW_HEIGHT(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),
+  GUI_SCALE(Integer.toString(ToolkitConfig.GUI_SCALE_UNCHANGED)),
+  RESET_PROFILE_ON_START("false"),
+  ACTION_QUEUE_CAPACITY("32"),
+  ACTION_DEADLINE_MILLIS("2000"),
+  GUI_MAX_WIDGETS("500"),
+  GUI_MAX_DEPTH("12"),
+  EVENT_QUEUE_CAPACITY("256"),
+  WAIT_MAX_TIMEOUT_MILLIS("60000"),
+  COMMAND_RUN_ENABLED("true"),
+  COMMAND_ALLOWLIST(""),
+  COMMAND_BLOCKLIST(String.join(",", ToolkitConfig.DEFAULT_COMMAND_BLOCKLIST)),
+  DIAGNOSTICS_ENABLED("true"),
+  EVIDENCE_ENABLED("true"),
+  EVIDENCE_KEEP_RUNS("20"),
+  EVIDENCE_SNAPSHOT_RING_SIZE("200"),
+  COMPANION_FEED_MAX_RATE_PER_SECOND("5");
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
+  private final String defaultValue;
 
-  @Override
-  public String wireName() {
-    return this.wireName;
+  ConfigKey(String defaultValue) {
+    this.defaultValue = defaultValue;
+  }
+
+  public String defaultValue() {
+    return this.defaultValue;
   }
 
   @Override
   public String toString() {
-    return this.wireName;
+    return this.wireName();
   }
 }

@@ -30,6 +30,7 @@ public record Until(Parameters condition) {
   private static final String SEQUENCE_ABOVE = "sequenceAbove";
   private static final String SCREEN = "screen";
   private static final String SCREEN_NOT = "screenNot";
+  private static final String SCREEN_INSTANCE_OF = "screenInstanceOf";
   private static final String WORLD_LOADED = "worldLoaded";
   private static final String RESOURCES_LOADED = "resourcesLoaded";
   private static final String PLAYER_AVAILABLE = "playerAvailable";
@@ -66,6 +67,10 @@ public record Until(Parameters condition) {
 
   public static Until screenNot(String screenId) {
     return new Until(Parameters.of(SCREEN_NOT, screenId));
+  }
+
+  public static Until screenInstanceOf(String className) {
+    return new Until(Parameters.of(SCREEN_INSTANCE_OF, className));
   }
 
   public static Until sequenceAbove(long sequence) {
@@ -105,8 +110,7 @@ public record Until(Parameters condition) {
       throw new IllegalArgumentException("A slot has no enabled state, use widgetPresent.");
     }
 
-    return new Until(
-        Parameters.of().with(WIDGET_PRESENT, locator.asTarget().with(ENABLED, true)));
+    return new Until(Parameters.of().with(WIDGET_PRESENT, locator.asTarget().with(ENABLED, true)));
   }
 
   public static Until layoutClean() {

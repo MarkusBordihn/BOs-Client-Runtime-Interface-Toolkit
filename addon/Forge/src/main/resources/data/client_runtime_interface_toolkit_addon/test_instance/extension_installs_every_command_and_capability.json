@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "client_runtime_interface_toolkit_addon:extension_installs_every_command_and_capability",
+  "environment": "minecraft:default",
+  "structure": "client_runtime_interface_toolkit_addon:gametest.3x3x3",
+  "max_ticks": 100
+}

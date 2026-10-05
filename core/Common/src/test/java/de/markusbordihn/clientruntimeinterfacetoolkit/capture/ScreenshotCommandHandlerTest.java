@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -50,12 +52,6 @@ class ScreenshotCommandHandlerTest {
           (extension, image) -> new CaptureFile("captures/capture." + extension, "/url"));
   private final ScreenshotCommandHandler handler =
       new ScreenshotCommandHandler(this.screenshotService);
-
-  private static JsonObject params(String name, String value) {
-    JsonObject params = new JsonObject();
-    params.addProperty(name, value);
-    return params;
-  }
 
   private static JsonObject crop(int x, int y, int width, int height) {
     JsonObject crop = new JsonObject();

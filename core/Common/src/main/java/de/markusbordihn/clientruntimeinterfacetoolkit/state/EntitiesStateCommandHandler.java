@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonObject;
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
@@ -32,14 +31,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeoutException;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public final class EntitiesStateCommandHandler implements CommandHandler {
 
@@ -51,7 +46,6 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
 
   private static final int MAXIMUM_TYPE_LENGTH = 128;
   private static final int UUID_LENGTH = 36;
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final RuntimeStateService runtimeStateService;
   private final ClientTaskExecutor clientTaskExecutor;
@@ -93,20 +87,6 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
     }
   }
 
-  private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
-    if (cause instanceof RejectedExecutionException) {
-      return ApiError.queueFull("The client tick task queue is full.");
-    }
-
-    if (cause instanceof TimeoutException) {
-      return ApiError.timeout("The entities were not read before the deadline.");
-    }
-
-    log.error("Reading the entities failed.", cause);
-    return ApiError.internal();
-  }
-
   @Override
   public Capability capability() {
     return ToolkitCapability.STATE_ENTITIES.capability();
@@ -127,7 +107,10 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
                 entities ->
                     CommandResult.ok(
                         StateResponses.entities(this.runtimeStateService.latest(), entities)))
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+            .exceptionally(
+                ClientTaskFailures.failedResult(
+                    "The entities were not read before the deadline.",
+                    "Reading the entities failed."));
 
     return CommandResult.deferred(result);
   }

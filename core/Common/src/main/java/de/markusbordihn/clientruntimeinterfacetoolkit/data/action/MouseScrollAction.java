@@ -27,9 +27,4 @@ public record MouseScrollAction(double delta) implements ClientAction {
   public String command() {
     return COMMAND;
   }
-
-  @Override
-  public boolean batchable() {
-    return true;
-  }
 }

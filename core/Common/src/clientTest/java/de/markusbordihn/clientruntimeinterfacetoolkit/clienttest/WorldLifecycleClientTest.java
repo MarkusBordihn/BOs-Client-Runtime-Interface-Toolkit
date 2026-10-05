@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WorldApi;
@@ -39,7 +40,6 @@ class WorldLifecycleClientTest {
   @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
 
   private static final String LEVEL_NAME = "Client Test World";
-  private static final String TITLE_SCREEN_ID = "minecraft:title";
   private static final Duration WORLD_TIMEOUT = Duration.ofMinutes(3);
 
   private static WorldApi world() {
@@ -58,7 +58,7 @@ class WorldLifecycleClientTest {
     CLIENT.await(WORLD_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
 
     Assertions.assertTrue(world().leave().left());
-    CLIENT.await(WORLD_TIMEOUT, Until.worldLoaded(false), Until.screen(TITLE_SCREEN_ID));
+    CLIENT.await(WORLD_TIMEOUT, Until.worldLoaded(false), Until.screen(GameClient.TITLE_SCREEN_ID));
 
     Assertions.assertFalse(world().leave().left());
   }

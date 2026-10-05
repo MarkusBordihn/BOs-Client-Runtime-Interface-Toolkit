@@ -81,7 +81,10 @@ public final class ObsWebSocketProvider implements RecordingProvider {
   private volatile ObsStats recordingStopStats;
 
   public ObsWebSocketProvider(
-      ObsRequestSender sender, String sceneName, String markerTextSource, int requestTimeoutMillis) {
+      ObsRequestSender sender,
+      String sceneName,
+      String markerTextSource,
+      int requestTimeoutMillis) {
     this(sender, sceneName, markerTextSource, requestTimeoutMillis, (run, name, data) -> false);
   }
 
@@ -206,6 +209,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
               if (throwable != null) {
                 throw this.failure(throwable, "the start");
               }
+
               this.markerCounter.set(0);
               this.recordingStartStats = startStats.join();
               this.recordingStopStats = null;
@@ -220,6 +224,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     if (this.descriptor == null) {
       return CompletableFuture.completedFuture(this.status());
     }
+
     this.markerCounter.incrementAndGet();
 
     CompletableFuture<String> timecode =
@@ -271,6 +276,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     if (stopped == null) {
       return CompletableFuture.completedFuture(this.status());
     }
+
     this.stopRequested = true;
 
     return this.sender
@@ -360,6 +366,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     if (active == null || this.stopRequested) {
       return;
     }
+
     this.descriptor = null;
     this.interruption = "OBS stopped the recording of run " + active.runId() + " on its own.";
     log.warn("OBS stopped the recording of run {} without being asked to.", active.runId());

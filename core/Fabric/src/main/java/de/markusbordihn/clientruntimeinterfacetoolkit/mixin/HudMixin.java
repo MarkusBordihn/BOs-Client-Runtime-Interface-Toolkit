@@ -35,6 +35,32 @@ public class HudMixin {
   @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRender(
       GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipGuiRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderCrosshair(
+      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipCrosshairRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderHotbarAndDecorations(
+      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderEffects(
+      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
+  }
+
+  private void clientruntimeinterfacetoolkit$skipHud(CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipHudRender()) {
       callbackInfo.cancel();
     }

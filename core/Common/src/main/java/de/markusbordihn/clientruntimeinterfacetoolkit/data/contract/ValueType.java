@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
 
 public enum ValueType implements WireNamed {
   OBJECT,
@@ -28,13 +27,5 @@ public enum ValueType implements WireNamed {
   STRING,
   INTEGER,
   NUMBER,
-  BOOLEAN,
-  ANY;
-
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
-  }
+  BOOLEAN
 }

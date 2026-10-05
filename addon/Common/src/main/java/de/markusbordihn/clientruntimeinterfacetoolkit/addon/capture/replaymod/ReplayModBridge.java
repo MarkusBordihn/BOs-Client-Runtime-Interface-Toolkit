@@ -140,6 +140,7 @@ public final class ReplayModBridge implements ReplayModRecorder {
     if (this.failure != null) {
       return;
     }
+
     this.failure = "The ReplayMod recording API failed: " + throwable;
     log.warn("ReplayMod could not be reached, the provider stays unavailable.", throwable);
   }

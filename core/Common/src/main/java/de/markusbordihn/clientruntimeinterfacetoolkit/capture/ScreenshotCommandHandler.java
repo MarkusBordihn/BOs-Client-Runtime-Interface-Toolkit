@@ -24,6 +24,7 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
@@ -57,7 +58,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
     request =
         request
             .withSpace(Parameters.optionalEnum(params, PARAM_SPACE, request.space()))
-            .withMaxWidth(Parameters.boxedIntAtLeast(params, PARAM_MAX_WIDTH, 1))
+            .withMaxWidth(Parameters.boxedBoundedInt(params, PARAM_MAX_WIDTH, 1, Integer.MAX_VALUE))
             .withTransfer(Parameters.optionalEnum(params, PARAM_TRANSFER, request.transfer()))
             .withCrop(region(params, PARAM_CROP))
             .withFrameId(Parameters.optionalString(params, PARAM_FRAME_ID, null));
@@ -120,7 +121,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
   }
 
   private static ImageFormat format(String wireName) {
-    ImageFormat format = ImageFormat.fromWireName(wireName);
+    ImageFormat format = WireNamed.fromWireName(ImageFormat.class, wireName);
     if (format == null) {
       throw new InvalidParameterException(
           "Parameter format must be one of png, jpeg, auto but was " + wireName + ".");

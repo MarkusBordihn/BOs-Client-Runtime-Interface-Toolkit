@@ -32,7 +32,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedSer
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientSession;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
@@ -49,23 +48,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.SnapshotDiffer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionHost;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtension;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSender;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
-import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
-import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.HttpEndpointHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
-import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileController;
-import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunActionRecorder;
@@ -78,13 +69,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitService;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 
 public record ToolkitServices(
     CapabilityRegistry capabilityRegistry,
     RuntimeStateService runtimeStateService,
     LocalProfileService localProfileService,
-    StatusService statusHandler,
+    StatusService statusService,
     SessionLabelService sessionLabelService,
     CommandDispatcher commandDispatcher,
     CaptureSchedule captureSchedule,
@@ -94,7 +84,8 @@ public record ToolkitServices(
     EventDispatcher eventDispatcher,
     CompanionFeedService companionFeedService,
     WaitService waitService,
-    RenderProfileService renderProfileService,
+    RenderSettingsService renderSettingsService,
+    ResourcePackService resourcePackService,
     Optional<ActionRuntime> actionRuntime,
     Metrics metrics,
     ContractCatalog contractCatalog,
@@ -108,34 +99,11 @@ public record ToolkitServices(
   private static final String LOG_FILE = "logs/latest.log";
 
   public static ToolkitServices create(ToolkitConfig config, FrameSource frameSource) {
-    return create(
-        config,
-        frameSource,
-        null,
-        null,
-        null,
-        toolkitConfig -> null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        List.of());
+    return create(config, PlatformBindings.framesOnly(frameSource), List.of());
   }
 
   public static ToolkitServices create(
-      ToolkitConfig config,
-      FrameSource frameSource,
-      ScreenInspector screenInspector,
-      BlockInspector blockInspector,
-      EntityInspector entityInspector,
-      Function<ToolkitConfig, InputGateway> inputGatewayFactory,
-      GameCommandSender gameCommandSender,
-      ClientShutdown clientShutdown,
-      WorldCreator worldCreator,
-      WorldLeaver worldLeaver,
-      RenderProfileController renderProfileController,
-      List<ToolkitExtension> extensions) {
+      ToolkitConfig config, PlatformBindings platform, List<ToolkitExtension> extensions) {
     CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
     ToolkitCapability.forConfig(
             config.controlAccess(),
@@ -159,7 +127,7 @@ public record ToolkitServices(
                     EventName.COOPERATION_GRANT_CHANGED,
                     CoopResponses.grantState(grantState)));
     BooleanSupplier coopControlGranted = coopClientSession::controlGranted;
-    StatusService statusHandler =
+    StatusService statusService =
         new StatusService(
             capabilityRegistry,
             runtimeStateService,
@@ -184,9 +152,14 @@ public record ToolkitServices(
     extensionHost.warnAboutUnclaimedSettings(config);
     ScreenshotService screenshotService =
         new ScreenshotService(
-            config, clientTaskExecutor, runtimeStateService, frameSource, captureFileSink);
+            config,
+            clientTaskExecutor,
+            runtimeStateService,
+            platform.frameSource(),
+            captureFileSink);
     GuiInspectionService guiInspectionService =
-        new GuiInspectionService(config, clientTaskExecutor, runtimeStateService, screenInspector);
+        new GuiInspectionService(
+            config, clientTaskExecutor, runtimeStateService, platform.screenInspector());
     CompanionFeedService companionFeedService =
         new CompanionFeedService(
             eventDispatcher, localProfileService::latest, config.companionFeedMaxRatePerSecond());
@@ -197,8 +170,8 @@ public record ToolkitServices(
             runtimeStateService,
             localProfileService,
             captureSchedule,
-            screenInspector,
-            blockInspector,
+            platform.screenInspector(),
+            platform.blockInspector(),
             clientTaskExecutor);
 
     EvidenceScreenshotSource screenshotSource =
@@ -223,101 +196,45 @@ public record ToolkitServices(
     ContractCatalog contractCatalog = new ContractCatalog(commandDispatcher, capabilityRegistry);
     SessionSecretService sessionSecretService = new SessionSecretService();
     SessionLabelService sessionLabelService = new SessionLabelService();
-    ToolkitCommands.registerSession(
-        commandDispatcher,
-        statusHandler,
-        sessionLabelService,
-        contractCatalog,
-        sessionSecretService,
-        originGrantService);
-    ToolkitCommands.registerState(
-        commandDispatcher,
-        runtimeStateService,
-        localProfileService,
-        captureSchedule,
-        accessPolicy,
-        guiInspectionService,
-        clientTaskExecutor,
-        blockInspector,
-        entityInspector);
-    ToolkitCommands.registerObservation(
-        commandDispatcher, screenshotService, eventDispatcher, companionFeedService);
-    ToolkitCommands.registerVerification(
-        commandDispatcher,
-        config,
-        waitService,
-        accessPolicy,
-        runtimeStateService,
-        clientTaskExecutor,
-        captureSchedule,
-        screenInspector,
-        blockInspector,
-        runService);
-    if (config.evidenceEnabled() && config.controlAccess() != ControlAccess.NONE) {
-      ToolkitCommands.registerEvidence(commandDispatcher, runService, recordingRegistry);
-    }
-
     Optional<ActionRuntime> actionRuntime =
-        createActionRuntime(config, screenInspector, inputGatewayFactory, coopControlGranted);
-    ToolkitCommands.registerActions(commandDispatcher, actionRuntime);
-    RenderProfileService renderProfileService =
-        new RenderProfileService(clientTaskExecutor, renderProfileController);
-    if (config.controlAccess() != ControlAccess.NONE) {
-      ToolkitCommands.registerControl(
-          commandDispatcher,
-          config,
-          renderProfileService,
-          clientTaskExecutor,
-          clientShutdown,
-          worldCreator,
-          worldLeaver,
-          runtimeStateService,
-          gameCommandSender,
-          coopControlGranted);
-    }
-
-    if (config.serverCooperation().accepted()) {
-      ToolkitCommands.registerCoop(
-          commandDispatcher, config, new CoopCommandService(coopClientSession));
-    }
-
+        createActionRuntime(config, platform, coopControlGranted);
+    RenderSettingsService renderSettingsService =
+        new RenderSettingsService(clientTaskExecutor, platform.renderSettingsController());
+    ResourcePackService resourcePackService =
+        new ResourcePackService(
+            config, clientTaskExecutor, platform.resourcePackController(), coopControlGranted);
     Metrics metrics = new Metrics();
-    if (config.diagnosticsEnabled()) {
-      ToolkitCommands.registerDiagnostics(
-          commandDispatcher,
-          metrics,
-          runtimeStateService,
-          clientTaskExecutor,
-          eventDispatcher,
-          actionRuntime);
-    }
+    ToolkitServices services =
+        new ToolkitServices(
+            capabilityRegistry,
+            runtimeStateService,
+            localProfileService,
+            statusService,
+            sessionLabelService,
+            commandDispatcher,
+            captureSchedule,
+            clientTaskExecutor,
+            screenshotService,
+            guiInspectionService,
+            eventDispatcher,
+            companionFeedService,
+            waitService,
+            renderSettingsService,
+            resourcePackService,
+            actionRuntime,
+            metrics,
+            contractCatalog,
+            sessionSecretService,
+            originGrantService,
+            runService,
+            recordingRegistry,
+            coopClientSession,
+            extensionHost);
+    new ToolkitCommands(services, config, platform, accessPolicy).register();
     extensionHost.connect(commandDispatcher, runService::addNote);
     extensionHost.installCommands(commandDispatcher, capabilityRegistry);
 
-    return new ToolkitServices(
-        capabilityRegistry,
-        runtimeStateService,
-        localProfileService,
-        statusHandler,
-        sessionLabelService,
-        commandDispatcher,
-        captureSchedule,
-        clientTaskExecutor,
-        screenshotService,
-        guiInspectionService,
-        eventDispatcher,
-        companionFeedService,
-        waitService,
-        renderProfileService,
-        actionRuntime,
-        metrics,
-        contractCatalog,
-        sessionSecretService,
-        originGrantService,
-        runService,
-        recordingRegistry,
-        coopClientSession,
-        extensionHost);
+    return services;
   }
 
   private static void publishNow(
@@ -331,17 +248,17 @@ public record ToolkitServices(
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
-      ToolkitConfig config,
-      ScreenInspector screenInspector,
-      Function<ToolkitConfig, InputGateway> inputGatewayFactory,
-      BooleanSupplier coopControlGranted) {
+      ToolkitConfig config, PlatformBindings platform, BooleanSupplier coopControlGranted) {
     if (config.controlAccess() == ControlAccess.NONE) {
       return Optional.empty();
     }
 
     return Optional.of(
         new ActionRuntime(
-            config, inputGatewayFactory.apply(config), screenInspector, coopControlGranted));
+            config,
+            platform.inputGatewayFactory().apply(config),
+            platform.screenInspector(),
+            coopControlGranted));
   }
 
   public CaptureDemand captureDemand(int connectedSessions) {
@@ -383,9 +300,10 @@ public record ToolkitServices(
     this.metrics.recordTick(this.metrics.nanoTime() - startedAtNanos);
   }
 
-  public void sessionClosed(String sessionId) {
+  public void sessionClosed(String sessionId, int remainingSessions) {
     this.actionRuntime.ifPresent(runtime -> runtime.sessionClosed(sessionId));
-    this.renderProfileService.sessionClosed(sessionId);
+    this.renderSettingsService.sessionClosed(sessionId);
+    this.resourcePackService.sessionClosed(remainingSessions);
     this.companionFeedService.sessionClosed(sessionId);
     this.eventDispatcher.sessionClosed(sessionId);
     this.waitService.sessionClosed(sessionId);
@@ -423,7 +341,8 @@ public record ToolkitServices(
   public void stop() {
     this.extensionHost.toolkitStopping();
     this.actionRuntime.ifPresent(ActionRuntime::stop);
-    this.renderProfileService.stop();
+    this.renderSettingsService.stop();
+    this.resourcePackService.stop();
     this.waitService.stop();
     this.runService.stop();
     this.runtimeStateService.stop();

@@ -113,6 +113,7 @@ class LocalProfileServiceTest {
       if (profile != null && condition.test(profile)) {
         return profile;
       }
+
       Thread.onSpinWait();
     }
 

@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateG
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateGuiGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateHotbarGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateInventoryGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateItemModelGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateProfileGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateScreenGetResult;
@@ -42,6 +43,7 @@ public final class StateApi {
   public static final String COMMAND_GUI_GET = "state.gui.get";
   public static final String COMMAND_HOTBAR_GET = "state.hotbar.get";
   public static final String COMMAND_INVENTORY_GET = "state.inventory.get";
+  public static final String COMMAND_ITEM_MODEL_GET = "state.itemModel.get";
   public static final String COMMAND_PLAYER_GET = "state.player.get";
   public static final String COMMAND_PROFILE_GET = "state.profile.get";
   public static final String COMMAND_SCREEN_GET = "state.screen.get";
@@ -93,6 +95,10 @@ public final class StateApi {
 
   public StateInventoryGetResult inventoryGet() {
     return this.inventoryGet(Parameters.of());
+  }
+
+  public StateItemModelGetResult itemModelGet(Parameters parameters) {
+    return StateItemModelGetResult.from(this.client.run(COMMAND_ITEM_MODEL_GET, parameters));
   }
 
   public StatePlayerGetResult playerGet(Parameters parameters) {
