@@ -47,6 +47,7 @@ class ResourcePacksClientTest {
   private static final String PARAMETER_PACKS = "packs";
   private static final String VANILLA_PACK = "vanilla";
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
+  private static final Duration RELOAD_TIMEOUT = Duration.ofMinutes(1);
 
   @BeforeAll
   static void awaitTheScenarioWorld() {
@@ -77,6 +78,7 @@ class ResourcePacksClientTest {
     ResourcesPacksSelectResult selectResult =
         CLIENT.resources().packsSelect(Parameters.EMPTY.withStrings(PARAMETER_PACKS, selected));
     ResourcesReloadResult reloadResult = CLIENT.resources().reload();
+    CLIENT.await(RELOAD_TIMEOUT, Until.resourcesLoaded());
 
     Assertions.assertEquals(selected, selectResult.selected(), selectResult.toString());
     Assertions.assertEquals(selected, reloadResult.selected(), reloadResult.toString());

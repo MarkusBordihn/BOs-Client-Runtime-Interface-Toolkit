@@ -173,6 +173,10 @@ public final class ToolkitConfig {
     return this.intValue(ConfigKey.RENDER_DISTANCE_LIMIT);
   }
 
+  public int renderDistance() {
+    return this.intValue(ConfigKey.RENDER_DISTANCE);
+  }
+
   public boolean reducedGraphics() {
     return this.booleanValue(ConfigKey.REDUCED_GRAPHICS);
   }

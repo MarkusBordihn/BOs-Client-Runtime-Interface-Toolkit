@@ -53,6 +53,7 @@ public enum ConfigKey implements WireNamed {
   CONFIRM_EXPERIMENTAL_WORLD_WARNING("false"),
   FRAME_RATE_LIMIT(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
   RENDER_DISTANCE_LIMIT(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
+  RENDER_DISTANCE(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
   REDUCED_GRAPHICS("false"),
   WINDOW_WIDTH(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),
   WINDOW_HEIGHT(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),

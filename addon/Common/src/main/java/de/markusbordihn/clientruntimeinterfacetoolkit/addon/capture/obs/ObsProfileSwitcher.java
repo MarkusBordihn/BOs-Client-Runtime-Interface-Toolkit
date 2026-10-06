@@ -42,6 +42,7 @@ final class ObsProfileSwitcher {
   static final String REQUEST_GET_PROFILE_PARAMETER = "GetProfileParameter";
   static final String REQUEST_SET_PROFILE_PARAMETER = "SetProfileParameter";
   static final String REQUEST_SET_VIDEO_SETTINGS = "SetVideoSettings";
+  static final String REQUEST_GET_VIDEO_SETTINGS = "GetVideoSettings";
   static final String REQUEST_GET_VERSION = "GetVersion";
   static final String FIELD_PROFILE_NAME = "profileName";
   static final String FIELD_PROFILES = "profiles";
@@ -50,6 +51,8 @@ final class ObsProfileSwitcher {
   static final String FIELD_PARAMETER_NAME = "parameterName";
   static final String FIELD_PARAMETER_VALUE = "parameterValue";
   static final String FIELD_OBS_VERSION = "obsVersion";
+  static final String FIELD_BASE_WIDTH = "baseWidth";
+  static final String FIELD_BASE_HEIGHT = "baseHeight";
 
   static final List<ObsProfileParameter> COPIED_PARAMETERS =
       List.of(
@@ -66,10 +69,12 @@ final class ObsProfileSwitcher {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final ObsRequestSender sender;
+  private final ObsGameCaptureFitter gameCaptureFitter;
   private final AtomicReference<String> profileToRestore = new AtomicReference<>();
 
-  ObsProfileSwitcher(ObsRequestSender sender) {
+  ObsProfileSwitcher(ObsRequestSender sender, ObsGameCaptureFitter gameCaptureFitter) {
     this.sender = Objects.requireNonNull(sender, "sender");
+    this.gameCaptureFitter = Objects.requireNonNull(gameCaptureFitter, "gameCaptureFitter");
   }
 
   static String profileName(RecordingPreset preset) {
@@ -111,8 +116,8 @@ final class ObsProfileSwitcher {
     JsonObject videoSettings = new JsonObject();
     videoSettings.addProperty("fpsNumerator", preset.recordedFrameRate());
     videoSettings.addProperty("fpsDenominator", 1);
-    videoSettings.addProperty("baseWidth", preset.width());
-    videoSettings.addProperty("baseHeight", preset.height());
+    videoSettings.addProperty(FIELD_BASE_WIDTH, preset.width());
+    videoSettings.addProperty(FIELD_BASE_HEIGHT, preset.height());
     videoSettings.addProperty("outputWidth", preset.width());
     videoSettings.addProperty("outputHeight", preset.height());
 
@@ -145,11 +150,46 @@ final class ObsProfileSwitcher {
             (response, throwable) -> {
               if (throwable != null) {
                 log.warn("OBS did not switch back to profile {}.", previousProfileName, throwable);
-              } else {
-                log.info("OBS switched back to profile {}.", previousProfileName);
+                return false;
               }
 
-              return null;
+              log.info("OBS switched back to profile {}.", previousProfileName);
+              return true;
+            })
+        .thenCompose(
+            switchedBack -> {
+              if (!switchedBack) {
+                return CompletableFuture.completedFuture(null);
+              }
+
+              return this.fitGameCaptureToCurrentCanvas();
+            });
+  }
+
+  private CompletableFuture<Void> fitGameCaptureToCurrentCanvas() {
+    return this.sender
+        .request(REQUEST_GET_VIDEO_SETTINGS, new JsonObject())
+        .handle(
+            (videoSettings, throwable) -> {
+              if (throwable != null) {
+                log.warn("OBS did not report the canvas size of the restored profile.", throwable);
+                return null;
+              }
+
+              return ObsProtocolHandler.objectOrNull(
+                  videoSettings, ObsProtocolHandler.KEY_RESPONSE_DATA);
+            })
+        .thenCompose(
+            videoSettings -> {
+              int canvasWidth =
+                  ObsProtocolHandler.numberOrZero(videoSettings, FIELD_BASE_WIDTH).intValue();
+              int canvasHeight =
+                  ObsProtocolHandler.numberOrZero(videoSettings, FIELD_BASE_HEIGHT).intValue();
+              if (canvasWidth <= 0 || canvasHeight <= 0) {
+                return CompletableFuture.completedFuture(null);
+              }
+
+              return this.gameCaptureFitter.fitToCanvas(canvasWidth, canvasHeight);
             });
   }
 

@@ -4,7 +4,7 @@ plugins {
 }
 
 base {
-  archivesName = "${mod_id}-gradle-plugin"
+  archivesName = "${mod_id}-gradle-plugin-${minecraft_version}"
 }
 
 gradlePlugin {
@@ -41,4 +41,10 @@ publishing {
   }.configureEach {
     artifactId = base.archivesName.get()
   }
+}
+
+// The marker coordinate is the plugin id without a Minecraft version, so every toolkit branch would
+// overwrite it. Consumers resolve the versioned artifact with useModule instead.
+tasks.withType(AbstractPublishToMaven).configureEach { publishTask ->
+  publishTask.onlyIf { !publishTask.publication.name.endsWith('PluginMarkerMaven') }
 }

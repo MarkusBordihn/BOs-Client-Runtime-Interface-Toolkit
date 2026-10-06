@@ -38,6 +38,7 @@ public enum RuntimeProfile implements WireNamed {
       false,
       0,
       0,
+      0,
       false,
       RecordingPreset.FULL_HD),
   TEST(
@@ -50,7 +51,21 @@ public enum RuntimeProfile implements WireNamed {
       true,
       30,
       4,
+      0,
       true,
+      RecordingPreset.TEST),
+  BENCHMARK(
+      MouseGrabPolicy.NEVER,
+      true,
+      ControlOverlayMode.INTRO,
+      10,
+      true,
+      true,
+      true,
+      0,
+      0,
+      12,
+      false,
       RecordingPreset.TEST),
   MOVIE(
       MouseGrabPolicy.NEVER,
@@ -60,6 +75,7 @@ public enum RuntimeProfile implements WireNamed {
       true,
       false,
       false,
+      0,
       0,
       0,
       false,
@@ -72,6 +88,7 @@ public enum RuntimeProfile implements WireNamed {
       false,
       false,
       false,
+      0,
       0,
       0,
       false,
@@ -94,6 +111,7 @@ public enum RuntimeProfile implements WireNamed {
       boolean confirmExperimentalWorldWarning,
       int frameRateLimit,
       int renderDistanceLimit,
+      int renderDistance,
       boolean reducedGraphics,
       RecordingPreset recordingPreset) {
     Map<ConfigKey, String> values = new EnumMap<>(ConfigKey.class);
@@ -108,6 +126,7 @@ public enum RuntimeProfile implements WireNamed {
         Boolean.toString(confirmExperimentalWorldWarning));
     values.put(ConfigKey.FRAME_RATE_LIMIT, Integer.toString(frameRateLimit));
     values.put(ConfigKey.RENDER_DISTANCE_LIMIT, Integer.toString(renderDistanceLimit));
+    values.put(ConfigKey.RENDER_DISTANCE, Integer.toString(renderDistance));
     values.put(ConfigKey.REDUCED_GRAPHICS, Boolean.toString(reducedGraphics));
     values.put(ConfigKey.RECORDING_PRESET, recordingPreset.wireName());
     this.pinnedValues = Collections.unmodifiableMap(values);

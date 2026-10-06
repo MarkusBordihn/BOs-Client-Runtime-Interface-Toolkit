@@ -9,11 +9,19 @@ the [GitHub History][history] instead.
 - Fixed the test runner failing to create a world on Forge while mods are still loading.
 - Fixed the test runner losing the first key press after a new world, sent to "Loading terrain".
 - Fixed failure reports of waits with `settled` hiding the actual condition values.
+- Fixed the screenshot overview showing "Screenshot unreadable" for a deleted screenshot.
+- Fixed the toolkit's own game tests running along with the game tests of every Fabric mod using it.
+- Fixed client test Gradle plugins of different Minecraft versions overwriting each other locally.
+- Fixed OBS recordings at 1440p and 2160p showing only the top-left part of the game window.
+- Changed the client test Gradle plugin to load through its per Minecraft version artifact.
 - Changed the cooperation protocol to version 2, so client and server must run the same version.
 - Changed the test runner to close all screens, release input and record evidence after each test.
 - Changed `assertState` and `assertLayoutClean` to throw an `AssertionError` on a failed condition.
 - Changed client test runs to fail when Forge reports a mod loading warning.
 - Changed OBS recordings to 1080p at 120 FPS; `recording_preset=unchanged` keeps the old setup.
+- Changed preset recordings to fit Game and Window Capture sources in the OBS scene to the canvas.
+- Changed preset recordings to scale the GUI, so the HUD keeps its 1080p share of the picture.
+- Added the `benchmark` runtime profile, keeping the graphics and setting render distance 12.
 - Added item renders, resource pack control and `render.settings` hiding HUD, hand and chat.
 - Added server-side fill, entity spawn and remove, structure place and save, and inventory clear.
 - Added `itemCount`, `entityPresent` and `screenInstanceOf` wait conditions.

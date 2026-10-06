@@ -320,7 +320,11 @@ public final class ScreenshotOverview {
     List<OverviewTile> includedTiles;
     Map<TestIdentity, TestOutcome> outcomesSnapshot;
     synchronized (this) {
-      includedTiles = this.tiles.stream().filter(included).toList();
+      includedTiles =
+          this.tiles.stream()
+              .filter(included)
+              .filter(tile -> Files.exists(tile.file()))
+              .toList();
       outcomesSnapshot = Map.copyOf(this.outcomes);
     }
     write(folder, includedTiles, outcomesSnapshot);

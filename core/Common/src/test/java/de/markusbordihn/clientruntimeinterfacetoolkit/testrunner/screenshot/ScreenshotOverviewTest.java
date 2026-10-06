@@ -92,6 +92,24 @@ class ScreenshotOverviewTest {
   }
 
   @Test
+  @DisplayName("A screenshot deleted after it was recorded leaves the overview")
+  void deletedScreenshotLeavesTheOverview() throws IOException {
+    ScreenshotFiles files = new ScreenshotFiles(this.directory);
+    ScreenshotOverview overview = files.overview();
+    overview.recordScreenshot(
+        DIALOG_TEST, Optional.empty(), this.screenshot(files, DIALOG_TEST, 64, 64));
+    Path deletedScreenshot = this.screenshot(files, DIALOG_TEST, 64, 64);
+    overview.recordScreenshot(DIALOG_TEST, Optional.empty(), deletedScreenshot);
+    Files.delete(deletedScreenshot);
+
+    overview.writeRunOverview();
+
+    BufferedImage written =
+        ImageIO.read(this.directory.resolve(ScreenshotOverview.FILE_NAME).toFile());
+    Assertions.assertEquals(12 + 480 + 12, written.getWidth());
+  }
+
+  @Test
   @DisplayName("A run without screenshots writes no overview")
   void runWithoutScreenshotsWritesNothing() {
     new ScreenshotFiles(this.directory).overview().writeRunOverview();

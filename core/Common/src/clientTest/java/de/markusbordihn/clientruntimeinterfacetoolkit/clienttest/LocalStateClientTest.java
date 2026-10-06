@@ -137,6 +137,13 @@ class LocalStateClientTest {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
+  private static void assumeTheLocalPlayerMayChange() {
+    ClientScenario scenario = ClientScenarios.requested();
+    Assumptions.assumeFalse(
+        ClientScenarios.isRequested() && !scenario.observableChanges(),
+        "The " + scenario.id() + " scenario keeps the local player still.");
+  }
+
   private static void assertUnavailableShape(
       boolean available, Optional<?> payload, String scope, String section) {
     Assertions.assertFalse(available, section);
@@ -439,6 +446,7 @@ class LocalStateClientTest {
   @DisplayName("TC-007 A position change becomes visible under a newer sequence")
   void positionChangeBecomesVisible() throws InterruptedException {
     assumeWorldLoaded();
+    assumeTheLocalPlayerMayChange();
 
     StatePlayerGetResult first = CLIENT.state().playerGet();
     Position firstPosition = first.player().orElseThrow().position();
@@ -456,6 +464,7 @@ class LocalStateClientTest {
   @DisplayName("TC-008 A health change becomes visible under a newer sequence")
   void healthChangeBecomesVisible() throws InterruptedException {
     assumeWorldLoaded();
+    assumeTheLocalPlayerMayChange();
 
     StatePlayerGetResult first = CLIENT.state().playerGet();
     double firstHealth = first.player().orElseThrow().vitals().health();

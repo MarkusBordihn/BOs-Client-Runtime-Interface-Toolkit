@@ -15,9 +15,10 @@ the window alone.
 | `2160p`            | 3840x2160   | 60           | 120              | YouTube uploads in 4K         |
 | `unchanged`        | as it is    | as in OBS    | as it is         | keep window and OBS untouched |
 
-`runtime_profile` picks the preset: `attended` and `movie` record at `1080p`, `test` records at
-`test`, `observer` leaves everything `unchanged`, and `custom` reads `recording_preset`. A single
-recording can ask for another one with the `preset` parameter of `recording.start`.
+`runtime_profile` picks the preset: `attended` and `movie` record at `1080p`, `test` and
+`benchmark` record at `test`, `observer` leaves everything `unchanged`, and `custom` reads
+`recording_preset`. A single recording can ask for another one with the `preset` parameter of
+`recording.start`.
 
 A preset never exceeds the monitor. If the monitor the game window is on is smaller than the preset
 in either direction, `recording.start` is refused with the size it needed and the size it found.
@@ -31,9 +32,11 @@ in either direction, `recording.start` is refused with the size it needed and th
   when the monitor resolution matches the preset exactly. `windowed` refuses a preset that fills the
   monitor, since a window frame would no longer fit.
 
-While recording, the game frame limit is lowered to the value in the table if it was higher. Once
-the recording ends, stops on its own or the session closes, the toolkit restores the window
-position, size, frame, maximized and fullscreen state, and the frame limit. A frame limit you
+While recording, the game frame limit is lowered to the value in the table if it was higher, and
+the GUI scale is set so that the HUD and screens take the same share of the picture as at 1080p:
+scale 4 at 1080p becomes 5 at `1440p`, 8 at `2160p` and 3 at `test`. Once the recording ends,
+stops on its own or the session closes, the toolkit restores the window position, size, frame,
+maximized and fullscreen state, the frame limit and the GUI scale. A frame limit or GUI scale you
 changed yourself during the recording is kept.
 
 ## OBS profiles
@@ -56,9 +59,12 @@ For every preset the add-on keeps its own OBS profile, so you configure nothing:
 - After the recording OBS switches back to the profile that was active before. OBS refuses a profile
   switch while it is still recording, so the switch waits until OBS reports the recording stopped.
 
-Set up the scene once: a **Game Capture** (or Window Capture) source of the Minecraft window at
-position 0,0 with a scale of 100 % ("Transform" -> "Reset Transform"). Because the window always has
-the size of the canvas, the same scene fits every preset.
+Set up the scene once with a **Game Capture** (or Window Capture) source of the Minecraft window.
+OBS keeps the position and size of a source in canvas pixels, so a source set up at 1080p covers
+only the top-left quarter of a 2160p canvas. Before every preset recording and again after
+switching back to your own profile, the add-on therefore fits every Game Capture and Window Capture
+of the current program scene into the canvas. Other sources such as images or text keep their
+position and size and do not follow the canvas.
 
 ## Tuning tips
 

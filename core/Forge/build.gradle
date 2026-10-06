@@ -18,9 +18,11 @@ configurations {
 
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
 
-// JetBrains Runtime only; Temurin on CI refuses to start with it.
-def jetBrainsRuntime = (System.getProperty('java.vm.vendor', '')
-    + System.getProperty('java.vendor', '')).contains('JetBrains')
+// JetBrains Runtime only; Temurin on CI refuses to start with it. The run tasks use the toolchain
+// launcher, so its vendor decides, not the JVM running this build.
+def jetBrainsRuntime = javaToolchains.launcherFor(java.toolchain)
+    .map { launcher -> launcher.metadata.vendor.contains('JetBrains') }
+    .getOrElse(false)
 minecraft {
   mappings channel: 'official', version: "${project.minecraft_version}"
 

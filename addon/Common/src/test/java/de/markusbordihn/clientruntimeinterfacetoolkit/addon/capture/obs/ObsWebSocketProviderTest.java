@@ -67,6 +67,16 @@ class ObsWebSocketProviderTest {
     return response;
   }
 
+  private static JsonObject videoSettings(int baseWidth, int baseHeight) {
+    JsonObject responseData = new JsonObject();
+    responseData.addProperty("baseWidth", baseWidth);
+    responseData.addProperty("baseHeight", baseHeight);
+    JsonObject response = new JsonObject();
+    response.add("responseData", responseData);
+
+    return response;
+  }
+
   private List<JsonObject> requestsOf(String requestType) {
     List<JsonObject> requests = new ArrayList<>();
     for (int i = 0; i < this.sender.requestTypes().size(); i++) {
@@ -403,7 +413,12 @@ class ObsWebSocketProviderTest {
 
     Assertions.assertEquals(
         List.of(
-            "GetProfileList", "SetCurrentProfile", "SetVideoSettings", "GetStats", "StartRecord"),
+            "GetProfileList",
+            "SetCurrentProfile",
+            "SetVideoSettings",
+            "GetStats",
+            "GetCurrentProgramScene",
+            "StartRecord"),
         this.sender.requestTypes());
     Assertions.assertEquals(FULL_HD_PROFILE, this.lastProfileSwitch());
     JsonObject videoSettings = this.requestsOf("SetVideoSettings").get(0);
@@ -485,6 +500,72 @@ class ObsWebSocketProviderTest {
         failureMessage(provider.start(DESCRIPTOR, RecordingPreset.FULL_HD)));
     Assertions.assertEquals("Untitled", this.lastProfileSwitch());
     Assertions.assertFalse(this.sender.requestTypes().contains("StartRecord"));
+  }
+
+  @Test
+  @DisplayName("A preset fits the game and window captures of the program scene to its canvas")
+  void presetFitsTheGameCaptureToItsCanvas() {
+    this.sender.respond(
+        "GetCurrentProgramScene",
+        FakeObsRequestSender.response("currentProgramSceneName", "Minecraft"));
+    this.sender.respond(
+        "GetSceneItemList",
+        FakeObsRequestSender.sceneItemList("game_capture", "image_source", "window_capture"));
+    this.sender.ready().confirmingStart();
+    this.sender.respond(
+        "GetProfileList",
+        profileList("Untitled", "Untitled", "Minecraft Toolkit 2160p (3840x2160)"));
+
+    this.provider("").start(DESCRIPTOR, RecordingPreset.ULTRA_HD).join();
+
+    List<JsonObject> transforms = this.requestsOf("SetSceneItemTransform");
+    Assertions.assertEquals(
+        List.of(1, 3),
+        transforms.stream().map(request -> request.get("sceneItemId").getAsInt()).toList());
+    JsonObject transform = transforms.get(0).getAsJsonObject("sceneItemTransform");
+    Assertions.assertEquals("Minecraft", transforms.get(0).get("sceneName").getAsString());
+    Assertions.assertEquals("OBS_BOUNDS_SCALE_INNER", transform.get("boundsType").getAsString());
+    Assertions.assertEquals(3840, transform.get("boundsWidth").getAsInt());
+    Assertions.assertEquals(2160, transform.get("boundsHeight").getAsInt());
+    Assertions.assertTrue(
+        this.sender.requestTypes().lastIndexOf("SetSceneItemTransform")
+            < this.sender.requestTypes().indexOf("StartRecord"));
+  }
+
+  @Test
+  @DisplayName("A failed game capture fit still starts the recording")
+  void failedFitStillStartsTheRecording() {
+    this.sender.respond(
+        "GetCurrentProgramScene",
+        FakeObsRequestSender.response("currentProgramSceneName", "Minecraft"));
+    this.sender.fail("GetSceneItemList", "OBS refused the request: no such scene");
+
+    ObsWebSocketProvider provider = this.startedWithFullHdProfile();
+
+    Assertions.assertEquals(RecordingState.ACTIVE, provider.status().state());
+    Assertions.assertFalse(this.sender.requestTypes().contains("SetSceneItemTransform"));
+  }
+
+  @Test
+  @DisplayName("Switching back fits the game capture to the canvas of the previous profile")
+  void switchingBackFitsTheGameCaptureToThePreviousCanvas() {
+    this.sender.respond(
+        "GetCurrentProgramScene",
+        FakeObsRequestSender.response("currentProgramSceneName", "Minecraft"));
+    this.sender.respond("GetSceneItemList", FakeObsRequestSender.sceneItemList("game_capture"));
+    this.sender.respond("GetVideoSettings", videoSettings(2560, 1440));
+    ObsWebSocketProvider provider = this.startedWithFullHdProfile();
+
+    CompletableFuture<RecordingStatus> stopped = provider.stop();
+    this.sender.emit(ObsOutputState.STOPPED);
+    stopped.join();
+
+    List<JsonObject> transforms = this.requestsOf("SetSceneItemTransform");
+    JsonObject restoredTransform =
+        transforms.get(transforms.size() - 1).getAsJsonObject("sceneItemTransform");
+    Assertions.assertEquals(2, transforms.size());
+    Assertions.assertEquals(2560, restoredTransform.get("boundsWidth").getAsInt());
+    Assertions.assertEquals(1440, restoredTransform.get("boundsHeight").getAsInt());
   }
 
   private record Note(RunDescriptor run, String name, JsonObject data) {}

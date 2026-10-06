@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -71,6 +72,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
   private final String markerTextSource;
   private final int requestTimeoutMillis;
   private final RunNotes runNotes;
+  private final ObsGameCaptureFitter gameCaptureFitter;
   private final ObsProfileSwitcher profileSwitcher;
   private final AtomicInteger markerCounter = new AtomicInteger();
 
@@ -102,7 +104,8 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     this.markerTextSource = markerTextSource == null ? "" : markerTextSource;
     this.requestTimeoutMillis = requestTimeoutMillis;
     this.runNotes = Objects.requireNonNull(runNotes, "runNotes");
-    this.profileSwitcher = new ObsProfileSwitcher(sender);
+    this.gameCaptureFitter = new ObsGameCaptureFitter(sender);
+    this.profileSwitcher = new ObsProfileSwitcher(sender, this.gameCaptureFitter);
     this.sender.onRecordStateChanged(this::recordStateChanged);
   }
 
@@ -192,6 +195,11 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
   @Override
   public CompletableFuture<RecordingStatus> start(RunDescriptor runDescriptor) {
+    return this.startRecording(runDescriptor, this::switchScene);
+  }
+
+  private CompletableFuture<RecordingStatus> startRecording(
+      RunDescriptor runDescriptor, Supplier<CompletableFuture<?>> sceneSetup) {
     RecordingStatus status = this.status();
     if (status.state() == RecordingState.UNAVAILABLE) {
       return CompletableFuture.completedFuture(status);
@@ -203,7 +211,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     CompletableFuture<ObsStats> startStats = this.statsOrNull("the start");
 
     return startStats
-        .thenCompose(stats -> this.switchScene())
+        .thenCompose(stats -> sceneSetup.get())
         .thenCompose(sceneResponse -> this.sender.request(REQUEST_START_RECORD, new JsonObject()))
         .thenCompose(startResponse -> started)
         .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
@@ -241,7 +249,16 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
               return switched;
             })
-        .thenCompose(switched -> this.start(runDescriptor))
+        .thenCompose(
+            switched ->
+                this.startRecording(
+                    runDescriptor,
+                    () ->
+                        this.switchScene()
+                            .thenCompose(
+                                sceneResponse ->
+                                    this.gameCaptureFitter.fitToCanvas(
+                                        preset.width(), preset.height()))))
         .whenComplete(
             (status, throwable) -> {
               if (throwable != null) {

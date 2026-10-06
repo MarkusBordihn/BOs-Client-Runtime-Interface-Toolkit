@@ -232,8 +232,9 @@ can be deleted at any time.
 
 Every toolkit file lives in `config/client_runtime_interface_toolkit/`. `runtime_profile` decides
 how far the toolkit reaches into the client: `attended` (default, a click hands the mouse straight
-back), `test` and `movie` for unattended runs, `observer` for reading only. `control_access=none`
-builds the controlling half of the runtime not at all.
+back), `test` and `movie` for unattended runs, `benchmark` for unattended runs at render distance
+12, `observer` for reading only. `control_access=none` builds the controlling half of the runtime
+not at all.
 
 `control.player.teleport`, `control.inventory.give`, `control.world.time` and
 `state.server.player.get` need a server that runs them. The host of a singleplayer or opened world

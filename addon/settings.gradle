@@ -2,6 +2,13 @@ pluginManagement {
   plugins {
     id 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test' version "${core_version}"
   }
+  resolutionStrategy {
+    eachPlugin {
+      if (requested.id.id == 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test') {
+        useModule("${core_group}:${core_mod_id}-gradle-plugin-${minecraft_version}:${core_version}")
+      }
+    }
+  }
   repositories {
     gradlePluginPortal()
     maven {

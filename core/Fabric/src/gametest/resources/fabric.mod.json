@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "client_runtime_interface_toolkit_gametest",
+  "version": "${version}",
+  "name": "Client Runtime Interface Toolkit Game Tests",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.SmokeTest",
+      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.LoaderRuntimeTest",
+      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.LocalStateTest",
+      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.CooperationTest"
+    ]
+  },
+  "depends": {
+    "client_runtime_interface_toolkit": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

@@ -49,16 +49,27 @@ class PerformanceLimitTest {
   void testProfileLimitsEverything() {
     PerformanceLimit performanceLimit = pinnedBy(RuntimeProfile.TEST);
 
-    Assertions.assertEquals(new PerformanceLimit(30, 4, true), performanceLimit);
+    Assertions.assertEquals(new PerformanceLimit(30, 4, 0, true), performanceLimit);
     Assertions.assertTrue(performanceLimit.limitsFrameRate());
     Assertions.assertTrue(performanceLimit.limitsRenderDistance());
+  }
+
+  @Test
+  @DisplayName("The benchmark profile sets the render distance and nothing else")
+  void benchmarkProfileSetsTheRenderDistance() {
+    PerformanceLimit performanceLimit = pinnedBy(RuntimeProfile.BENCHMARK);
+
+    Assertions.assertEquals(new PerformanceLimit(0, 0, 12, false), performanceLimit);
+    Assertions.assertTrue(performanceLimit.setsRenderDistance());
+    Assertions.assertFalse(performanceLimit.limitsRenderDistance());
+    Assertions.assertFalse(performanceLimit.changesNothing());
   }
 
   @Test
   @DisplayName("Every other profile leaves the graphics as the player set them")
   void otherProfilesChangeNothing() {
     for (RuntimeProfile profile : RuntimeProfile.values()) {
-      if (profile != RuntimeProfile.TEST) {
+      if (profile != RuntimeProfile.TEST && profile != RuntimeProfile.BENCHMARK) {
         Assertions.assertTrue(pinnedBy(profile).changesNothing(), profile.wireName());
       }
     }

@@ -50,15 +50,16 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       # runtime_profile                  How far the toolkit reaches into a running client. attended
       #                                  hands the mouse back as soon as somebody clicks into the
       #                                  window, test and movie keep the desktop cursor free for the
-      #                                  whole run, observer leaves the client to the player, custom
-      #                                  leaves every option below to this file. Every profile
-      #                                  except custom sets mouse_grab_policy,
-      #                                  disable_pause_on_lost_focus, control_overlay,
-      #                                  master_volume_limit_percent, mute_music,
+      #                                  whole run, benchmark does the same with the player's
+      #                                  graphics at a render distance of 12, observer leaves the
+      #                                  client to the player, custom leaves every option below to
+      #                                  this file. Every profile except custom sets
+      #                                  mouse_grab_policy, disable_pause_on_lost_focus,
+      #                                  control_overlay, master_volume_limit_percent, mute_music,
       #                                  skip_first_launch_hints,
       #                                  confirm_experimental_world_warning, frame_rate_limit,
-      #                                  render_distance_limit, reduced_graphics and
-      #                                  recording_preset itself and writes its values back here.
+      #                                  render_distance_limit, render_distance, reduced_graphics
+      #                                  and recording_preset itself and writes its values back here.
       #                                  No profile ever changes a port, an origin, a rate limit, a
       #                                  queue size, control_access or allow_multiplayer_control.
       # enabled                          Starts the local runtime interface on client start.
@@ -132,6 +133,11 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  attached or a client test runs, 2 to 32. The simulation
       #                                  distance follows it down to its own minimum of 5. 0 leaves
       #                                  both alone.
+      # render_distance                  Render distance in chunks, 2 to 32, set once when a session
+      #                                  attaches or a client test starts, so the game may change it
+      #                                  afterwards. The simulation distance follows it, at least 5.
+      #                                  Takes precedence over render_distance_limit. 0 leaves both
+      #                                  alone.
       # reduced_graphics                 Switches to fast graphics without clouds and entity shadows
       #                                  while a session is attached or a client test runs, and
       #                                  restores the player's choice when the session ends.
@@ -434,6 +440,7 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     normalizeBoolean(properties, ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING);
     normalizeOptionalLimit(properties, ConfigKey.FRAME_RATE_LIMIT, 10, 260);
     normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE_LIMIT, 2, 32);
+    normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE, 2, 32);
     normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS);
     normalizeInt(
         properties,

@@ -24,6 +24,7 @@ import java.util.Locale;
 public enum RuntimeProfile {
   ATTENDED,
   TEST,
+  BENCHMARK,
   MOVIE,
   OBSERVER,
   CUSTOM;

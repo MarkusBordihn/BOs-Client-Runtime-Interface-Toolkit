@@ -4,7 +4,7 @@ def pauseSuppressedMarker =
 def pauseRestoredPattern = /Restored pauseOnLostFocus to (\w+)\./
 def captureCostPattern =
     /Captured the local player state over \d+ ticks after \d+ warm up ticks, / +
-        /(\d+) ns on average and (\d+) ns at worst\./
+        /(\d+) ns as median, (\d+) ns on average and (\d+) ns at worst\./
 def captureCostBudgetNanos =
     (project.findProperty('clientruntime.captureCostBudgetNanos') ?: 150_000) as long
 
@@ -105,14 +105,16 @@ def captureCostFailure = { List<String> logLines ->
     return null
   }
 
-  def averageNanos = captureCost.group(1) as long
-  logger.lifecycle("The ${project.name} client captured the local player state in ${averageNanos} ns"
-      + " on average and ${captureCost.group(2)} ns at worst.")
-  if (averageNanos <= captureCostBudgetNanos) {
+  // A world streams its chunks while the measurement runs, and a single stalled tick moves the
+  // average by more than the whole budget, so the median decides.
+  def medianNanos = captureCost.group(1) as long
+  logger.lifecycle("The ${project.name} client captured the local player state in ${medianNanos} ns"
+      + " as median, ${captureCost.group(2)} ns on average and ${captureCost.group(3)} ns at worst.")
+  if (medianNanos <= captureCostBudgetNanos) {
     return null
   }
 
-  return ("The average capture cost of ${averageNanos} ns exceeds the budget of"
+  return ("The median capture cost of ${medianNanos} ns exceeds the budget of"
       + " ${captureCostBudgetNanos} ns.").toString()
 }
 

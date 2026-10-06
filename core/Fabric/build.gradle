@@ -25,9 +25,26 @@ dependencies {
   implementation("com.google.code.gson:gson:${gson_version}") { transitive = false }
 }
 
+// Separate test mod, so consumers of the published jar do not run the toolkit's own game tests.
+sourceSets {
+  gametest {
+    compileClasspath += main.compileClasspath + main.output
+    runtimeClasspath += main.runtimeClasspath + main.output
+  }
+}
+
 loom {
   // Access Widener
   accessWidenerPath = file("src/main/resources/${mod_namespace}.accesswidener")
+
+  mods {
+    "${mod_id}" {
+      sourceSet sourceSets.main
+    }
+    "${mod_id}_gametest" {
+      sourceSet sourceSets.gametest
+    }
+  }
 
   // Run configurations
   runs {
@@ -67,6 +84,7 @@ loom {
     gameTest {
       server()
       name "Game Test"
+      source sourceSets.gametest
       vmArg "-Dfabric-api.gametest"
     }
   }
@@ -83,7 +101,15 @@ processResources {
   }
 }
 
-tasks.withType(JavaCompile).configureEach {
+processGametestResources {
+  inputs.property "version", project.version
+
+  filesMatching("fabric.mod.json") {
+    expand "version": project.version
+  }
+}
+
+tasks.named('compileJava') {
   source(project(":Common").sourceSets.main.allSource)
 }
 

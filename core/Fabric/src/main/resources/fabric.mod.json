@@ -20,12 +20,6 @@
     ],
     "client": [
       "de.markusbordihn.clientruntimeinterfacetoolkit.ClientRuntimeInterfaceToolkitClient"
-    ],
-    "fabric-gametest": [
-      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.SmokeTest",
-      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.LoaderRuntimeTest",
-      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.LocalStateTest",
-      "de.markusbordihn.clientruntimeinterfacetoolkit.gametest.CooperationTest"
     ]
   },
   "mixins": [
