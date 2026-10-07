@@ -1220,7 +1220,9 @@ public final class CommandContracts {
               of(CoopFillCommandHandler.PARAM_BLOCK, STRING)
                   .noting(
                       "A block state such as minecraft:oak_stairs[facing=east], without NBT."
-                          + " Containers in the box are emptied before they are replaced."))
+                          + " Containers in the box are emptied before they are replaced, and"
+                          + " entities left in it afterwards are removed, except players and"
+                          + " entities spawned by control.entity.spawn."))
           .withResult(coopResult());
 
   public static final CommandContract CONTROL_WORLD_STRUCTURE_PLACE =
@@ -1231,7 +1233,9 @@ public final class CommandContracts {
               of(CoopStructureCommandHandler.PARAM_STRUCTURE, STRING)
                   .noting(
                       "A template id such as minecraft:igloo/top, read from the data packs, the mods"
-                          + " and the generated folder of the world. Entities in it are left out."),
+                          + " and the generated folder of the world. Entities in it are left out,"
+                          + " and entities left in the placed box are removed, except players and"
+                          + " entities spawned by control.entity.spawn."),
               object(CoopStructureCommandHandler.PARAM_POSITION, ShapeName.BLOCK_POSITION)
                   .noting("The template corner that rotation and mirror turn around."),
               of(CoopStructureCommandHandler.PARAM_ROTATION, STRING)
@@ -1285,9 +1289,26 @@ public final class CommandContracts {
               of(CoopSpawnCommandHandler.PARAM_X, NUMBER),
               of(CoopSpawnCommandHandler.PARAM_Y, NUMBER),
               of(CoopSpawnCommandHandler.PARAM_Z, NUMBER).noting("The position must be loaded."),
+              of(CoopSpawnCommandHandler.PARAM_YAW, NUMBER)
+                  .optional()
+                  .noting("Degrees as in /tp, 0 faces south. Turns body and head alike."),
+              of(CoopSpawnCommandHandler.PARAM_PITCH, NUMBER)
+                  .optional()
+                  .noting("Degrees from -90, looking up, to 90, looking down."),
+              of(CoopSpawnCommandHandler.PARAM_NBT, STRING)
+                  .optional()
+                  .noting(
+                      "SNBT merged into the entity as /summon does, such as"
+                          + " {Color:14b,Sheared:1b} for a shorn red sheep, at most "
+                          + CoopProtocol.MAX_NBT_BYTES
+                          + " bytes. Reserved for operators and the host of a singleplayer"
+                          + " world. Passengers and UUID are refused, and x, y, z, yaw and"
+                          + " pitch win over Pos and Rotation."),
               of(CoopSpawnCommandHandler.PARAM_NO_AI, BOOLEAN)
                   .optional()
-                  .noting("Applies to mobs only. A spawned mob never despawns on its own."))
+                  .noting(
+                      "Applies to mobs only, NoAI in nbt is kept. A spawned mob never despawns"
+                          + " on its own."))
           .withResult(spawnResult());
 
   public static final CommandContract CONTROL_ENTITY_REMOVE =

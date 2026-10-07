@@ -27,11 +27,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient.Held
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.WidgetNotFoundException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CommandRunResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemStack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
@@ -79,6 +81,8 @@ class TestRunnerHelpersClientTest {
   private static final String PLANKS_BLOCK = "minecraft:oak_planks";
   private static final String STRUCTURE_RESOURCE = "/structures/glass_and_planks.nbt";
   private static final String FIXTURE_ENTITY = "minecraft:pig";
+  private static final String SHEEP_ENTITY = "minecraft:sheep";
+  private static final String SHORN_RED_SHEEP_NBT = "{Color:14b,Sheared:1b}";
   private static final String GIVEN_ITEM = "minecraft:oak_planks";
   private static final String FIRST_HOTBAR_ITEM = "minecraft:stone";
   private static final String DAMAGED_FISHING_ROD = "minecraft:fishing_rod{Damage:3}";
@@ -323,6 +327,36 @@ class TestRunnerHelpersClientTest {
     CLIENT.cleanUpFixtures();
 
     CLIENT.await(OBSERVATION_TIMEOUT, Until.entityAbsent(spawned));
+  }
+
+  @Test
+  @DisplayName("spawnEntity applies rotation and NBT at a position counted from a test area")
+  void spawnEntityAppliesRotationAndNbt() {
+    Position player = playerPositionWithWorldSetup();
+    TestArea scene =
+        TestArea.block(
+            (int) Math.floor(player.x()),
+            (int) Math.floor(player.y()),
+            (int) Math.floor(player.z()));
+    Position sheepPosition = scene.positionAt(FIXTURE_ENTITY_DISTANCE_BLOCKS + 0.5d, 0.0d, 0.5d);
+
+    UUID entity =
+        CLIENT.spawnEntity(
+            EntitySpawn.of(SHEEP_ENTITY, sheepPosition)
+                .withRotation(TELEPORT_YAW_DEGREES, 0.0f)
+                .withNbt(SHORN_RED_SHEEP_NBT)
+                .withNoAi(true));
+    Entity sheep =
+        CLIENT.awaitEntity(
+            Parameters.of("uuid", entity.toString()).with("radius", FIXTURE_ENTITY_RADIUS_BLOCKS),
+            spawned ->
+                Math.abs(spawned.rotation().yaw() - TELEPORT_YAW_DEGREES)
+                    <= ROTATION_TOLERANCE_DEGREES,
+            OBSERVATION_TIMEOUT);
+
+    Assertions.assertEquals(SHEEP_ENTITY, sheep.type());
+    Assertions.assertEquals(sheepPosition.x(), sheep.position().x(), POSITION_TOLERANCE_BLOCKS);
+    CLIENT.cleanUpFixtures();
   }
 
   @Test

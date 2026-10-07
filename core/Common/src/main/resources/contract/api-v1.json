@@ -327,8 +327,18 @@
         {"name": "y", "type": "number"},
         {"name": "z", "type": "number", "notes": "The position must be loaded."},
         {
-          "name": "noAi", "type": "boolean", "optional": true,
-          "notes": "Applies to mobs only. A spawned mob never despawns on its own."
+          "name": "yaw", "type": "number", "optional": true,
+          "notes": "Degrees as in /tp, 0 faces south. Turns body and head alike."
+        },
+        {
+          "name": "pitch", "type": "number", "optional": true,
+          "notes": "Degrees from -90, looking up, to 90, looking down."
+        },
+        {
+          "name": "nbt", "type": "string", "optional": true, "notes": "SNBT merged into the entity as /summon does, such as {Color:14b,Sheared:1b} for a shorn red sheep, at most 2048 bytes. Reserved for operators and the host of a singleplayer world. Passengers and UUID are refused, and x, y, z, yaw and pitch win over Pos and Rotation."
+        },
+        {
+          "name": "noAi", "type": "boolean", "optional": true, "notes": "Applies to mobs only, NoAI in nbt is kept. A spawned mob never despawns on its own."
         }
       ],
       "result": [
@@ -455,7 +465,7 @@
           "name": "to", "type": "object", "shape": "blockPosition", "notes": "Both corners belong to the box, which holds at most 32768 blocks and must be loaded."
         },
         {
-          "name": "block", "type": "string", "notes": "A block state such as minecraft:oak_stairs[facing=east], without NBT. Containers in the box are emptied before they are replaced."
+          "name": "block", "type": "string", "notes": "A block state such as minecraft:oak_stairs[facing=east], without NBT. Containers in the box are emptied before they are replaced, and entities left in it afterwards are removed, except players and entities spawned by control.entity.spawn."
         }
       ],
       "result": [
@@ -473,7 +483,7 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "structure", "type": "string", "notes": "A template id such as minecraft:igloo/top, read from the data packs, the mods and the generated folder of the world. Entities in it are left out."
+          "name": "structure", "type": "string", "notes": "A template id such as minecraft:igloo/top, read from the data packs, the mods and the generated folder of the world. Entities in it are left out, and entities left in the placed box are removed, except players and entities spawned by control.entity.spawn."
         },
         {
           "name": "position", "type": "object", "shape": "blockPosition",

@@ -28,11 +28,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSav
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import java.nio.charset.StandardCharsets;
 
 public final class CoopRequestValidator {
 
   public static final double MAX_HORIZONTAL_DISTANCE = 3.0E7d;
   public static final double MAX_VERTICAL_DISTANCE = 1.0E4d;
+  public static final float MAX_PITCH_DEGREES = 90.0f;
 
   private CoopRequestValidator() {}
 
@@ -127,6 +129,16 @@ public final class CoopRequestValidator {
   private static String spawnRefusal(CoopSpawnRequest spawn) {
     if (spawn.entityType().isBlank()) {
       return "type must not be blank.";
+    }
+
+    if (!Float.isFinite(spawn.yaw())
+        || !Float.isFinite(spawn.pitch())
+        || Math.abs(spawn.pitch()) > MAX_PITCH_DEGREES) {
+      return "yaw must be finite and pitch within -90 and 90 degrees.";
+    }
+
+    if (spawn.nbt().getBytes(StandardCharsets.UTF_8).length > CoopProtocol.MAX_NBT_BYTES) {
+      return "nbt must be at most " + CoopProtocol.MAX_NBT_BYTES + " bytes.";
     }
 
     return positionRefusal("x, y and z", spawn.x(), spawn.y(), spawn.z());

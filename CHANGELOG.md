@@ -12,7 +12,9 @@ the [GitHub History][history] instead.
 - Fixed the screenshot overview showing "Screenshot unreadable" for a deleted screenshot.
 - Fixed the toolkit's own game tests running along with the game tests of every Fabric mod using it.
 - Fixed client test Gradle plugins of different Minecraft versions overwriting each other locally.
+- Fixed the OBS `capture.stats` note reporting no output frames for a recording with a preset.
 - Fixed OBS recordings at 1440p and 2160p showing only the top-left part of the game window.
+- Fixed dropped items and mobs staying behind in an area replaced by a fill or a placed structure.
 - Changed the client test Gradle plugin to load through its per Minecraft version artifact.
 - Changed the cooperation protocol to version 2, so client and server must run the same version.
 - Changed the test runner to close all screens, release input and record evidence after each test.
@@ -24,6 +26,8 @@ the [GitHub History][history] instead.
 - Added the `benchmark` runtime profile, keeping the graphics and setting render distance 12.
 - Added item renders, resource pack control and `render.settings` hiding HUD, hand and chat.
 - Added server-side fill, entity spawn and remove, structure place and save, and inventory clear.
+- Added `yaw`, `pitch` and operator-only `nbt` to entity spawns, e.g. a shorn red sheep.
+- Added `TestArea.blockAt` and `positionAt`, counting scene coordinates from the area's corner.
 - Added `itemCount`, `entityPresent` and `screenInstanceOf` wait conditions.
 - Added test runner helpers for worlds, fixtures, structures, inventory, input and screenshots.
 - Added `addon.camera.play`, moving the camera along captured keyframes.

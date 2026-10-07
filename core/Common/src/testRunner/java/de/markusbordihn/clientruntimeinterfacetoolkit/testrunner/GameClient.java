@@ -39,6 +39,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WaitApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WorldApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
@@ -51,6 +52,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.AssertStateResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureCompareResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureItemResult;
@@ -62,6 +64,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Contro
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Inventory;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemStack;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsSetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
@@ -157,6 +160,7 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_BLOCK = "block";
   private static final String PARAM_TYPE = "type";
   private static final String PARAM_NO_AI = "noAi";
+  private static final String PARAM_NBT = "nbt";
   private static final String PARAM_UUID = "uuid";
   private static final String PARAM_STRUCTURE = "structure";
   private static final String PARAM_POSITION = "position";
@@ -880,6 +884,11 @@ public class GameClient implements AutoCloseable {
     this.await(Until.targetBlockAt(x, y, z));
   }
 
+  public void lookAt(BlockPosition block) {
+    this.lookAt(
+        Math.toIntExact(block.x()), Math.toIntExact(block.y()), Math.toIntExact(block.z()));
+  }
+
   public void useHeldItem() {
     this.input()
         .mouseButton(Parameters.of(PARAM_BUTTON, BUTTON_RIGHT).with(PARAM_ACTION, ACTION_CLICK));
@@ -890,11 +899,24 @@ public class GameClient implements AutoCloseable {
     this.useHeldItem();
   }
 
+  public void useOnBlock(BlockPosition block) {
+    this.lookAt(block);
+    this.useHeldItem();
+  }
+
   public JsonValue openBlockScreen(int x, int y, int z, Until... screenConditions) {
     String previousScreenId = this.screenId();
     this.useOnBlock(x, y, z);
 
     return this.awaitScreenChange(previousScreenId, this.waitTimeout, screenConditions);
+  }
+
+  public JsonValue openBlockScreen(BlockPosition block, Until... screenConditions) {
+    return this.openBlockScreen(
+        Math.toIntExact(block.x()),
+        Math.toIntExact(block.y()),
+        Math.toIntExact(block.z()),
+        screenConditions);
   }
 
   public void teleport(double x, double y, double z) {
@@ -913,8 +935,24 @@ public class GameClient implements AutoCloseable {
             Parameters.of(PARAM_MODE, MODE_ABSOLUTE).with(PARAM_YAW, yaw).with(PARAM_PITCH, pitch));
   }
 
+  public void teleport(Position position) {
+    this.teleport(position.x(), position.y(), position.z());
+  }
+
+  public void teleport(Position position, float yaw, float pitch) {
+    this.teleport(position.x(), position.y(), position.z(), yaw, pitch);
+  }
+
   public void setBlock(int x, int y, int z, String block) {
     this.fill(TestArea.block(x, y, z), block);
+  }
+
+  public void setBlock(BlockPosition position, String block) {
+    this.setBlock(
+        Math.toIntExact(position.x()),
+        Math.toIntExact(position.y()),
+        Math.toIntExact(position.z()),
+        block);
   }
 
   public void fill(TestArea area, String block) {
@@ -925,20 +963,38 @@ public class GameClient implements AutoCloseable {
   }
 
   public UUID spawnEntity(String type, double x, double y, double z) {
-    return this.spawnEntity(type, x, y, z, false);
+    return this.spawnEntity(EntitySpawn.of(type, x, y, z));
   }
 
   public UUID spawnEntity(String type, double x, double y, double z, boolean noAi) {
+    return this.spawnEntity(EntitySpawn.of(type, x, y, z).withNoAi(noAi));
+  }
+
+  public UUID spawnEntity(EntitySpawn spawn) {
+    Position position = spawn.position();
+    Parameters parameters =
+        Parameters.of()
+            .with(PARAM_TYPE, spawn.type())
+            .with(PARAM_X, position.x())
+            .with(PARAM_Y, position.y())
+            .with(PARAM_Z, position.z())
+            .with(PARAM_YAW, spawn.yaw())
+            .with(PARAM_PITCH, spawn.pitch())
+            .with(PARAM_NO_AI, spawn.noAi());
     ControlEntitySpawnResult result =
         this.control()
             .entitySpawn(
-                Parameters.of()
-                    .with(PARAM_TYPE, type)
-                    .with(PARAM_X, x)
-                    .with(PARAM_Y, y)
-                    .with(PARAM_Z, z)
-                    .with(PARAM_NO_AI, noAi));
-    requireApplied(result.applied(), "spawn " + type + " at " + x + ", " + y + ", " + z);
+                spawn.nbt().map(nbt -> parameters.with(PARAM_NBT, nbt)).orElse(parameters));
+    requireApplied(
+        result.applied(),
+        "spawn "
+            + spawn.type()
+            + " at "
+            + position.x()
+            + ", "
+            + position.y()
+            + ", "
+            + position.z());
     UUID entity = UUID.fromString(result.uuid());
     this.worldFixtures.spawned(entity);
     return entity;

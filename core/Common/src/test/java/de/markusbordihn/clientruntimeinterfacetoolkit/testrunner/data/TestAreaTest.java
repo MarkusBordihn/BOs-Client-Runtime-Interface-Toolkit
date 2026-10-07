@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -50,6 +52,23 @@ class TestAreaTest {
   @DisplayName("Corners in any order describe the same area")
   void cornersInAnyOrder() {
     Assertions.assertEquals(new TestArea(-2, 60, -5, 4, 70, 3), new TestArea(4, 60, 3, -2, 70, -5));
+  }
+
+  @Test
+  @DisplayName("Scene coordinates count from the minimum corner, whatever corner came first")
+  void sceneCoordinatesCountFromTheMinimumCorner() {
+    TestArea area = TestArea.between(12, 70, -3, 4, 64, 5);
+
+    Assertions.assertEquals(new BlockPosition(6, 65, -1), area.blockAt(2, 1, 2));
+    Assertions.assertEquals(new Position(6.5d, 65.0d, -0.5d), area.positionAt(2.5d, 1.0d, 2.5d));
+  }
+
+  @Test
+  @DisplayName("Scene coordinates may lie outside the area")
+  void sceneCoordinatesMayLieOutsideTheArea() {
+    TestArea area = TestArea.between(0, 64, 0, 3, 64, 3);
+
+    Assertions.assertEquals(new BlockPosition(-1, 65, 4), area.blockAt(-1, 1, 4));
   }
 
   @Test

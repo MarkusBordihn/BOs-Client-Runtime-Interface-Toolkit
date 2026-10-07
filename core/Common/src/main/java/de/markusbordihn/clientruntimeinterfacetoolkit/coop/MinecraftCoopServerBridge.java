@@ -49,6 +49,8 @@ import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -73,12 +75,15 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.phys.AABB;
 
 public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
   private static final int OPERATOR_PERMISSION_LEVEL = 2;
   private static final Set<Item> OPERATOR_ITEMS =
       Set.of(Items.DEBUG_STICK, Items.COMMAND_BLOCK_MINECART, Items.STRUCTURE_VOID);
+  // Riders would skip the type check and the fixture tag, and a given UUID could clash.
+  private static final Set<String> REFUSED_NBT_KEYS = Set.of("Passengers", "UUID");
 
   private final MinecraftServer server;
 
@@ -164,6 +169,17 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     }
 
     return count;
+  }
+
+  // Block#updateOrDestroy drops crops losing their support while the box is replaced, not before.
+  private static void removeEntitiesLeftAfterPlacement(ServerLevel level, BoundingBox box) {
+    for (Entity entity :
+        level.getEntitiesOfClass(
+            Entity.class,
+            AABB.of(box),
+            candidate -> !(candidate instanceof Player) && !isFixture(candidate))) {
+      entity.discard();
+    }
   }
 
   private static CoopRefusal notSummonable(CoopSpawnRequest request) {
@@ -309,6 +325,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     for (BlockPos position : positions) {
       level.blockUpdated(position, state.getBlock());
     }
+    removeEntitiesLeftAfterPlacement(level, box);
 
     return new CoopAcknowledgement(level.getGameTime());
   }
@@ -323,6 +340,26 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
     if (type.get() == EntityType.PLAYER || !type.get().canSummon()) {
       return notSummonable(request);
+    }
+
+    CompoundTag nbt = new CompoundTag();
+    if (!request.nbt().isEmpty()) {
+      if (!this.mayUseOperatorContent(player)) {
+        return refusal(ApiErrorCode.POLICY_DENIED, "Entity NBT is reserved for operators.");
+      }
+
+      try {
+        nbt = TagParser.parseTag(request.nbt());
+      } catch (CommandSyntaxException e) {
+        return refusal(ApiErrorCode.INVALID_PARAMS, "Invalid entity NBT: " + e.getMessage());
+      }
+
+      for (String key : REFUSED_NBT_KEYS) {
+        if (nbt.contains(key)) {
+          return refusal(
+              ApiErrorCode.INVALID_PARAMS, key + " cannot be set on a spawned entity.");
+        }
+      }
     }
 
     CoopRefusal areaRefusal =
@@ -352,10 +389,15 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     }
 
     // As /summon with NBT: finalizeSpawn is skipped, so no random equipment, variant or rider.
-    entity.moveTo(request.x(), request.y(), request.z(), 0.0f, 0.0f);
+    if (!nbt.isEmpty()) {
+      entity.load(entity.saveWithoutId(new CompoundTag()).merge(nbt));
+    }
+    entity.moveTo(request.x(), request.y(), request.z(), request.yaw(), request.pitch());
+    entity.setYHeadRot(request.yaw());
+    entity.setYBodyRot(request.yaw());
     entity.addTag(CoopSpawnRequest.FIXTURE_TAG);
     if (entity instanceof Mob mob) {
-      mob.setNoAi(request.noAi());
+      mob.setNoAi(request.noAi() || mob.isNoAi());
       mob.setPersistenceRequired();
     }
 
@@ -426,6 +468,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       return refusal(
           ApiErrorCode.INVALID_PARAMS, "Structure " + request.structure() + " holds no blocks.");
     }
+    removeEntitiesLeftAfterPlacement(level, box);
 
     return structureAcknowledgement(level, box);
   }

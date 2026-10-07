@@ -298,6 +298,22 @@ class CoopCommandHandlersTest {
   }
 
   @Test
+  @DisplayName("A spawn request passes its rotation and NBT on")
+  void spawnRequestPassesRotationAndNbtOn() throws Exception {
+    this.connectAndGrant();
+
+    this.spawn(
+        CommandFixtures.params(
+            "{\"type\": \"minecraft:sheep\", \"x\": 0.5, \"y\": 64, \"z\": -3.5,"
+                + " \"yaw\": 90, \"pitch\": -15.5, \"nbt\": \"{Color:14b,Sheared:1b}\"}"));
+
+    Assertions.assertEquals(
+        new CoopSpawnRequest(
+            "minecraft:sheep", 0.5d, 64d, -3.5d, 90.0f, -15.5f, "{Color:14b,Sheared:1b}", false),
+        this.sentRequest());
+  }
+
+  @Test
   @DisplayName("A structure request places unrotated and answers the box it placed")
   void structureRequestAnswersTheBox() throws Exception {
     this.connectAndGrant();

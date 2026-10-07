@@ -114,8 +114,33 @@ public class CooperationTest {
   }
 
   @GameTest(template = TEMPLATE)
+  public void testEntityNbtAndRotationApplyForAnOperator(GameTestHelper helper) {
+    CooperationTestHelper.entityNbtAndRotationApplyForAnOperator(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testEntityNbtIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.entityNbtIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testRidersUuidAndMalformedEntityNbtAreRefused(GameTestHelper helper) {
+    CooperationTestHelper.ridersUuidAndMalformedEntityNbtAreRefused(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
   public void testStructureIsPlacedByIdAndUnknownOnesAreRefused(GameTestHelper helper) {
     CooperationTestHelper.structureIsPlacedByIdAndUnknownOnesAreRefused(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testFillRemovesTheCropsItDropped(GameTestHelper helper) {
+    CooperationTestHelper.fillRemovesTheCropsItDropped(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testStructureRemovesLeftoverEntitiesButKeepsFixtures(GameTestHelper helper) {
+    CooperationTestHelper.structureRemovesLeftoverEntitiesButKeepsFixtures(helper);
   }
 
   @GameTest(template = TEMPLATE)

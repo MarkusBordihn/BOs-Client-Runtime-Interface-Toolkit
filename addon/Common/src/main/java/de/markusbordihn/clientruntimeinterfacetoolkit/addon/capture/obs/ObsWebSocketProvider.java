@@ -348,8 +348,6 @@ public final class ObsWebSocketProvider implements RecordingProvider {
                   response, ObsProtocolHandler.KEY_OUTPUT_PATH);
             })
         .thenCompose(
-            outputPath -> this.restoreProfileAfter(outputStopped).thenApply(restored -> outputPath))
-        .thenCompose(
             outputPath ->
                 this.statsOrNull("the stop")
                     .thenApply(
@@ -364,8 +362,12 @@ public final class ObsWebSocketProvider implements RecordingProvider {
                                   this.markerCounter.get(),
                                   outputPath));
 
-                          return this.status().withOutputPath(outputPath);
-                        }));
+                          return outputPath;
+                        }))
+        .thenCompose(
+            outputPath ->
+                this.restoreProfileAfter(outputStopped)
+                    .thenApply(restored -> this.status().withOutputPath(outputPath)));
   }
 
   @Override

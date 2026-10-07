@@ -22,14 +22,28 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import java.util.Objects;
 
-public record CoopSpawnRequest(String entityType, double x, double y, double z, boolean noAi)
+public record CoopSpawnRequest(
+    String entityType,
+    double x,
+    double y,
+    double z,
+    float yaw,
+    float pitch,
+    String nbt,
+    boolean noAi)
     implements CoopRequest {
 
   public static final String FIXTURE_TAG = Constants.MOD_ID + ".fixture";
   public static final int MAX_FIXTURES_PER_LEVEL = 256;
+  public static final String NO_NBT = "";
 
   public CoopSpawnRequest {
     Objects.requireNonNull(entityType, "entityType");
+    Objects.requireNonNull(nbt, "nbt");
+  }
+
+  public CoopSpawnRequest(String entityType, double x, double y, double z, boolean noAi) {
+    this(entityType, x, y, z, 0.0f, 0.0f, NO_NBT, noAi);
   }
 
   @Override

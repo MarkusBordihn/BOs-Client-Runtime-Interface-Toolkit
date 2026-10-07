@@ -58,6 +58,10 @@ class CoopRequestValidatorTest {
     return new CoopFillRequest(position, position, block);
   }
 
+  private static CoopSpawnRequest spawn(float yaw, float pitch, String nbt) {
+    return new CoopSpawnRequest("minecraft:sheep", 0.5d, 64.0d, 0.5d, yaw, pitch, nbt, false);
+  }
+
   private static CoopStructureRequest structure(String structure, int x, int y, int z) {
     return new CoopStructureRequest(
         structure,
@@ -107,6 +111,11 @@ class CoopRequestValidatorTest {
             -CoopRequestValidator.MAX_VERTICAL_DISTANCE,
             -CoopRequestValidator.MAX_HORIZONTAL_DISTANCE,
             true),
+        spawn(-180.0f, -CoopRequestValidator.MAX_PITCH_DEGREES, "{Color:14b,Sheared:1b}"),
+        spawn(
+            540.0f,
+            CoopRequestValidator.MAX_PITCH_DEGREES,
+            "a".repeat(CoopProtocol.MAX_NBT_BYTES)),
         new CoopRemoveRequest(new UUID(0L, 1L)),
         structure("minecraft:igloo/top", 0, 64, 0),
         structure("minecraft:igloo/top", -MAX_HORIZONTAL, MAX_VERTICAL, MAX_HORIZONTAL),
@@ -149,6 +158,11 @@ class CoopRequestValidatorTest {
             64.0d,
             CoopRequestValidator.MAX_HORIZONTAL_DISTANCE + 1.0d,
             false),
+        spawn(Float.NaN, 0.0f, CoopSpawnRequest.NO_NBT),
+        spawn(0.0f, Float.POSITIVE_INFINITY, CoopSpawnRequest.NO_NBT),
+        spawn(0.0f, CoopRequestValidator.MAX_PITCH_DEGREES + 0.5f, CoopSpawnRequest.NO_NBT),
+        spawn(0.0f, -CoopRequestValidator.MAX_PITCH_DEGREES - 0.5f, CoopSpawnRequest.NO_NBT),
+        spawn(0.0f, 0.0f, "ä".repeat(CoopProtocol.MAX_NBT_BYTES / 2 + 1)),
         structure(" ", 0, 64, 0),
         structure("minecraft:igloo/top", MAX_HORIZONTAL + 1, 64, 0),
         structure("minecraft:igloo/top", 0, -MAX_VERTICAL - 1, 0),

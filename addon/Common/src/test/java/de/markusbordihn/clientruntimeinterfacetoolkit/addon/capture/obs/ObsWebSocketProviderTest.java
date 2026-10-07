@@ -478,6 +478,21 @@ class ObsWebSocketProviderTest {
   }
 
   @Test
+  @DisplayName("Stopping takes the stats before the profile switch resets the OBS video output")
+  void stoppingTakesTheStatsBeforeSwitchingBack() {
+    ObsWebSocketProvider provider = this.startedWithFullHdProfile();
+
+    CompletableFuture<RecordingStatus> stopped = provider.stop();
+    this.sender.emit(ObsOutputState.STOPPED);
+    stopped.join();
+
+    List<String> requestTypes = this.sender.requestTypes();
+    Assertions.assertTrue(
+        requestTypes.lastIndexOf("GetStats") < requestTypes.lastIndexOf("SetCurrentProfile"),
+        requestTypes.toString());
+  }
+
+  @Test
   @DisplayName("A recording OBS stopped on its own switches back to the previous profile")
   void selfStoppedRecordingRestoresTheProfile() {
     this.startedWithFullHdProfile();

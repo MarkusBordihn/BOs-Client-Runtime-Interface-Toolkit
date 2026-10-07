@@ -37,6 +37,9 @@ public final class CoopSpawnCommandHandler implements CommandHandler {
   public static final String PARAM_X = "x";
   public static final String PARAM_Y = "y";
   public static final String PARAM_Z = "z";
+  public static final String PARAM_YAW = "yaw";
+  public static final String PARAM_PITCH = "pitch";
+  public static final String PARAM_NBT = "nbt";
   public static final String PARAM_NO_AI = "noAi";
 
   private final CoopCommandService coopCommandService;
@@ -58,6 +61,11 @@ public final class CoopSpawnCommandHandler implements CommandHandler {
             Parameters.requiredNumber(params, PARAM_X),
             Parameters.requiredNumber(params, PARAM_Y),
             Parameters.requiredNumber(params, PARAM_Z),
+            (float) Parameters.optionalNumber(params, PARAM_YAW, 0.0d),
+            (float) Parameters.optionalNumber(params, PARAM_PITCH, 0.0d),
+            Objects.requireNonNullElse(
+                Parameters.optionalText(params, PARAM_NBT, CoopProtocol.MAX_NBT_BYTES),
+                CoopSpawnRequest.NO_NBT),
             Parameters.optionalFlag(params, PARAM_NO_AI, false));
 
     return this.coopCommandService.dispatch(

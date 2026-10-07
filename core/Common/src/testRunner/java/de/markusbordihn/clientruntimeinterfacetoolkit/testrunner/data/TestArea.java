@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,6 +66,15 @@ public record TestArea(int minX, int minY, int minZ, int maxX, int maxY, int max
 
   private static int lastOf(int start, int step, int max) {
     return Math.min(start + step - 1, max);
+  }
+
+  public BlockPosition blockAt(int fromMinX, int fromMinY, int fromMinZ) {
+    return new BlockPosition(
+        this.minX + (long) fromMinX, this.minY + (long) fromMinY, this.minZ + (long) fromMinZ);
+  }
+
+  public Position positionAt(double fromMinX, double fromMinY, double fromMinZ) {
+    return new Position(this.minX + fromMinX, this.minY + fromMinY, this.minZ + fromMinZ);
   }
 
   public List<TestArea> slabs() {

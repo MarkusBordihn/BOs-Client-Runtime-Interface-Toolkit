@@ -96,6 +96,30 @@ class CoopPayloadCodecTest {
                 "minecraft:oak_stairs[facing=east]")),
         new CoopRequestEnvelope(
             "secret", 12, new CoopSpawnRequest("minecraft:zombie", 1.5d, 64.0d, -2.5d, true)),
+        new CoopRequestEnvelope(
+            "secret",
+            12,
+            new CoopSpawnRequest(
+                "minecraft:sheep",
+                0.5d,
+                64.0d,
+                0.5d,
+                90.0f,
+                -12.5f,
+                "{Color:14b,Sheared:1b}",
+                false)),
+        new CoopRequestEnvelope(
+            "secret",
+            12,
+            new CoopSpawnRequest(
+                "minecraft:sheep",
+                0.5d,
+                64.0d,
+                0.5d,
+                0.0f,
+                0.0f,
+                "a".repeat(CoopProtocol.MAX_NBT_BYTES),
+                false)),
         new CoopRequestEnvelope("secret", 13, new CoopRemoveRequest(ENTITY)),
         new CoopRequestEnvelope(
             "secret",
@@ -174,6 +198,22 @@ class CoopPayloadCodecTest {
     Assertions.assertThrows(
         IllegalStateException.class,
         () -> CoopPayloadCodec.encode(new CoopRevocation("secret", tooLong)));
+  }
+
+  @Test
+  @DisplayName("Entity NBT beyond its limit is refused before it is written")
+  void oversizedEntityNbtIsRefused() {
+    String tooLong = "a".repeat(CoopProtocol.MAX_NBT_BYTES + 1);
+
+    Assertions.assertThrows(
+        IllegalStateException.class,
+        () ->
+            CoopPayloadCodec.encode(
+                new CoopRequestEnvelope(
+                    "secret",
+                    12,
+                    new CoopSpawnRequest(
+                        "minecraft:sheep", 0.5d, 64.0d, 0.5d, 0.0f, 0.0f, tooLong, false))));
   }
 
   @Test

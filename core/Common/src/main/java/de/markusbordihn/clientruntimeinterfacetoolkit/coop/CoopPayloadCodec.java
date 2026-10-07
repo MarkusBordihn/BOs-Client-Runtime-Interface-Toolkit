@@ -175,6 +175,9 @@ public final class CoopPayloadCodec {
     out.writeDouble(spawn.x());
     out.writeDouble(spawn.y());
     out.writeDouble(spawn.z());
+    out.writeFloat(spawn.yaw());
+    out.writeFloat(spawn.pitch());
+    writeString(out, spawn.nbt(), CoopProtocol.MAX_NBT_BYTES);
     out.writeBoolean(spawn.noAi());
   }
 
@@ -277,7 +280,14 @@ public final class CoopPayloadCodec {
           new CoopFillRequest(readBlockPosition(in), readBlockPosition(in), readString(in));
       case SPAWN ->
           new CoopSpawnRequest(
-              readString(in), in.readDouble(), in.readDouble(), in.readDouble(), in.readBoolean());
+              readString(in),
+              in.readDouble(),
+              in.readDouble(),
+              in.readDouble(),
+              in.readFloat(),
+              in.readFloat(),
+              readString(in, CoopProtocol.MAX_NBT_BYTES),
+              in.readBoolean());
       case REMOVE -> new CoopRemoveRequest(readUuid(in));
       case STRUCTURE ->
           new CoopStructureRequest(
@@ -339,8 +349,13 @@ public final class CoopPayloadCodec {
   }
 
   private static void writeString(DataOutputStream out, String value) throws IOException {
+    writeString(out, value, CoopProtocol.MAX_STRING_BYTES);
+  }
+
+  private static void writeString(DataOutputStream out, String value, int maximumBytes)
+      throws IOException {
     byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
-    if (encoded.length > CoopProtocol.MAX_STRING_BYTES) {
+    if (encoded.length > maximumBytes) {
       throw new IllegalStateException("Cooperation text is too long: " + encoded.length);
     }
 
@@ -349,8 +364,13 @@ public final class CoopPayloadCodec {
   }
 
   private static String readString(DataInputStream in) throws IOException, CoopProtocolException {
+    return readString(in, CoopProtocol.MAX_STRING_BYTES);
+  }
+
+  private static String readString(DataInputStream in, int maximumBytes)
+      throws IOException, CoopProtocolException {
     int length = in.readUnsignedShort();
-    if (length > CoopProtocol.MAX_STRING_BYTES) {
+    if (length > maximumBytes) {
       throw new CoopProtocolException("Cooperation text is too long: " + length);
     }
 
