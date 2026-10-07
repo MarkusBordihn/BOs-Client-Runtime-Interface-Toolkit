@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsConnectionState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.capture.ObsOutputState;
@@ -45,6 +46,22 @@ public final class FakeObsRequestSender implements ObsRequestSender {
   public static JsonObject response(String key, String value) {
     JsonObject responseData = new JsonObject();
     responseData.addProperty(key, value);
+    JsonObject response = new JsonObject();
+    response.add("responseData", responseData);
+
+    return response;
+  }
+
+  public static JsonObject sceneItemList(String... inputKinds) {
+    JsonArray sceneItems = new JsonArray();
+    for (int i = 0; i < inputKinds.length; i++) {
+      JsonObject sceneItem = new JsonObject();
+      sceneItem.addProperty("sceneItemId", i + 1);
+      sceneItem.addProperty("inputKind", inputKinds[i]);
+      sceneItems.add(sceneItem);
+    }
+    JsonObject responseData = new JsonObject();
+    responseData.add("sceneItems", sceneItems);
     JsonObject response = new JsonObject();
     response.add("responseData", responseData);
 

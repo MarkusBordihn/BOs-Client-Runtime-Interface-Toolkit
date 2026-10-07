@@ -23,7 +23,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.ResourcesApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ResourcePack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ResourcesPacksGetResult;
@@ -48,16 +47,13 @@ class ResourcePacksClientTest {
   private static final String PARAMETER_PACKS = "packs";
   private static final String VANILLA_PACK = "vanilla";
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
+  private static final Duration RELOAD_TIMEOUT = Duration.ofMinutes(1);
 
   @BeforeAll
   static void awaitTheScenarioWorld() {
     if (ClientScenarios.isRequested()) {
       CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
     }
-  }
-
-  private static ResourcesApi resources() {
-    return CLIENT.api().resources();
   }
 
   private static Set<String> packIdsOf(List<ResourcePack> packs) {
@@ -67,7 +63,7 @@ class ResourcePacksClientTest {
   @Test
   @DisplayName("The pack listing selects the vanilla pack and only packs it lists")
   void packListingSelectsOnlyListedPacks() {
-    ResourcesPacksGetResult listing = resources().packsGet();
+    ResourcesPacksGetResult listing = CLIENT.resources().packsGet();
     Set<String> listed = packIdsOf(listing.packs());
 
     Assertions.assertTrue(listing.selected().contains(VANILLA_PACK), listing.toString());
@@ -75,23 +71,16 @@ class ResourcePacksClientTest {
   }
 
   @Test
-  @DisplayName("Selecting the current packs again keeps the selection and its order")
-  void selectingTheCurrentPacksKeepsTheSelection() {
-    List<String> selected = resources().packsGet().selected();
+  @DisplayName("Selecting the current packs again and a reload both keep the selection and order")
+  void selectionAndReloadKeepTheSelectedPacks() {
+    List<String> selected = CLIENT.resources().packsGet().selected();
 
-    ResourcesPacksSelectResult result =
-        resources().packsSelect(Parameters.EMPTY.withStrings(PARAMETER_PACKS, selected));
+    ResourcesPacksSelectResult selectResult =
+        CLIENT.resources().packsSelect(Parameters.EMPTY.withStrings(PARAMETER_PACKS, selected));
+    ResourcesReloadResult reloadResult = CLIENT.resources().reload();
+    CLIENT.await(RELOAD_TIMEOUT, Until.resourcesLoaded());
 
-    Assertions.assertEquals(selected, result.selected(), result.toString());
-  }
-
-  @Test
-  @DisplayName("A resource reload keeps the selected packs")
-  void reloadKeepsTheSelectedPacks() {
-    List<String> selected = resources().packsGet().selected();
-
-    ResourcesReloadResult result = resources().reload();
-
-    Assertions.assertEquals(selected, result.selected(), result.toString());
+    Assertions.assertEquals(selected, selectResult.selected(), selectResult.toString());
+    Assertions.assertEquals(selected, reloadResult.selected(), reloadResult.toString());
   }
 }

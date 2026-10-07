@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ItemCaptureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.Objects;
 
 public final class ItemCaptureCommandHandler implements CommandHandler {
@@ -41,11 +42,15 @@ public final class ItemCaptureCommandHandler implements CommandHandler {
   private static final String PARAM_TRANSFER = "transfer";
 
   private final ScreenshotService screenshotService;
+  private final RuntimeStateService runtimeStateService;
   private final ItemFrameSource itemFrameSource;
 
   public ItemCaptureCommandHandler(
-      ScreenshotService screenshotService, ItemFrameSource itemFrameSource) {
+      ScreenshotService screenshotService,
+      RuntimeStateService runtimeStateService,
+      ItemFrameSource itemFrameSource) {
     this.screenshotService = Objects.requireNonNull(screenshotService, "screenshotService");
+    this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
     this.itemFrameSource = itemFrameSource;
   }
 
@@ -79,6 +84,10 @@ public final class ItemCaptureCommandHandler implements CommandHandler {
     if (this.itemFrameSource == null) {
       return CommandResult.failed(
           ApiError.capabilityUnavailable(COMMAND + ", no item renderer is installed"));
+    }
+
+    if (!this.runtimeStateService.latest().connectionMode().hasWorld()) {
+      return CommandResult.failed(ApiError.worldNotLoaded(COMMAND));
     }
 
     if (!this.itemFrameSource.isRegisteredItem(request.item())) {

@@ -29,7 +29,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandH
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSpawnCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureSaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
@@ -143,7 +149,13 @@ class ToolkitServicesTest {
           WorldLeaveCommandHandler.COMMAND,
           CoopTeleportCommandHandler.COMMAND,
           CoopGiveCommandHandler.COMMAND,
-          CoopTimeCommandHandler.COMMAND);
+          CoopInventoryClearCommandHandler.COMMAND,
+          CoopTimeCommandHandler.COMMAND,
+          CoopFillCommandHandler.COMMAND,
+          CoopSpawnCommandHandler.COMMAND,
+          CoopStructureCommandHandler.COMMAND,
+          CoopStructureSaveCommandHandler.COMMAND,
+          CoopRemoveCommandHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
   private static final int INVENTORY_PAYLOAD_LIMIT_BYTES = 12 * 1024;
 
@@ -252,7 +264,13 @@ class ToolkitServicesTest {
             CommandContracts.STATE_SERVER_PLAYER_GET.command(),
             CoopTeleportCommandHandler.COMMAND,
             CoopGiveCommandHandler.COMMAND,
-            CoopTimeCommandHandler.COMMAND),
+            CoopInventoryClearCommandHandler.COMMAND,
+            CoopTimeCommandHandler.COMMAND,
+            CoopFillCommandHandler.COMMAND,
+            CoopSpawnCommandHandler.COMMAND,
+            CoopStructureCommandHandler.COMMAND,
+            CoopStructureSaveCommandHandler.COMMAND,
+            CoopRemoveCommandHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 

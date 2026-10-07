@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
@@ -28,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverla
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,7 +49,12 @@ public final class ControlOverlay {
   private static final int HORIZONTAL_PADDING = 6;
   private static final int VERTICAL_PADDING = 3;
   private static final int LINE_SPACING = 2;
-  private static final int TEXT_COLOR = 0xFFFFFF;
+  private static final int ACCENT_WIDTH = 2;
+  private static final float TEXT_SIZE_STEP = 0.75F;
+  private static final int TITLE_COLOR = 0xFFFFFF;
+  private static final int DETAIL_COLOR = 0xB0B0B0;
+  private static final int CONTROL_ACCENT_COLOR = 0x4CAF50;
+  private static final int NOTICE_ACCENT_COLOR = 0xF0A030;
   private static final int BACKGROUND_COLOR = 0x101010;
   private static final int BACKGROUND_OPACITY = 0xC0;
   private static final int MINIMUM_ALPHA = 4;
@@ -89,7 +96,7 @@ public final class ControlOverlay {
     modelViewStack.translation(0.0F, 0.0F, GUI_DEPTH_OFFSET);
     RenderSystem.applyModelViewMatrix();
     GuiGraphics guiGraphics = new GuiGraphics(minecraft, minecraft.renderBuffers().bufferSource());
-    render(guiGraphics, minecraft.font, frame);
+    render(guiGraphics, minecraft.font, frame, window.getGuiScale());
     guiGraphics.flush();
     modelViewStack.popMatrix();
     RenderSystem.applyModelViewMatrix();
@@ -101,45 +108,89 @@ public final class ControlOverlay {
         && !(frame.banner().accessNotice() && RenderSettingsGuard.hidesGui());
   }
 
-  private static void render(GuiGraphics guiGraphics, Font font, ControlOverlayFrame frame) {
-    int maximumLineWidth = guiGraphics.guiWidth() - 2 * (SIDE_MARGIN + HORIZONTAL_PADDING);
-    List<FormattedCharSequence> lines =
-        lines(frame).stream().flatMap(line -> font.split(line, maximumLineWidth).stream()).toList();
+  private static void render(
+      GuiGraphics guiGraphics, Font font, ControlOverlayFrame frame, double guiScale) {
+    List<Component> lines = lines(frame);
+    long titlePixelSize = smallerPixelSize(guiScale);
+    float panelScale = (float) (titlePixelSize / guiScale);
+    float detailScale = (float) smallerPixelSize(titlePixelSize) / titlePixelSize;
+    int textLeft = SIDE_MARGIN + ACCENT_WIDTH + HORIZONTAL_PADDING;
+    int maximumLineWidth =
+        (int) (guiGraphics.guiWidth() / panelScale) - textLeft - HORIZONTAL_PADDING - SIDE_MARGIN;
+    List<FormattedCharSequence> titleLines = font.split(lines.get(0), maximumLineWidth);
+    List<FormattedCharSequence> detailLines =
+        lines.subList(1, lines.size()).stream()
+            .flatMap(line -> font.split(line, (int) (maximumLineWidth / detailScale)).stream())
+            .toList();
     int lineHeight = font.lineHeight + LINE_SPACING;
-    int widestLine = lines.stream().mapToInt(font::width).max().orElse(0);
-    int left = (guiGraphics.guiWidth() - widestLine) / 2;
+    int widestLine =
+        Math.max(
+            titleLines.stream().mapToInt(font::width).max().orElse(0),
+            (int)
+                Math.ceil(
+                    detailLines.stream().mapToInt(font::width).max().orElse(0) * detailScale));
     int top = TOP_MARGIN + VERTICAL_PADDING;
+    int detailTop = top + titleLines.size() * lineHeight;
+    int bottom =
+        (int) Math.ceil(detailTop + detailLines.size() * lineHeight * detailScale)
+            - LINE_SPACING
+            + VERTICAL_PADDING;
+    PoseStack poseStack = guiGraphics.pose();
+    poseStack.pushPose();
+    poseStack.scale(panelScale, panelScale, 1.0F);
     guiGraphics.fill(
-        left - HORIZONTAL_PADDING,
+        SIDE_MARGIN,
         TOP_MARGIN,
-        left + widestLine + HORIZONTAL_PADDING,
-        top + lines.size() * lineHeight - LINE_SPACING + VERTICAL_PADDING,
+        textLeft + widestLine + HORIZONTAL_PADDING,
+        bottom,
         alpha(frame, BACKGROUND_OPACITY) | BACKGROUND_COLOR);
+    guiGraphics.fill(
+        SIDE_MARGIN,
+        TOP_MARGIN,
+        SIDE_MARGIN + ACCENT_WIDTH,
+        bottom,
+        alpha(frame, 0xFF)
+            | (frame.banner().accessNotice() ? NOTICE_ACCENT_COLOR : CONTROL_ACCENT_COLOR));
 
-    for (int i = 0; i < lines.size(); i++) {
-      FormattedCharSequence line = lines.get(i);
+    for (int i = 0; i < titleLines.size(); i++) {
       guiGraphics.drawString(
           font,
-          line,
-          left + (widestLine - font.width(line)) / 2,
+          titleLines.get(i),
+          textLeft,
           top + i * lineHeight,
-          alpha(frame, 0xFF) | TEXT_COLOR,
+          alpha(frame, 0xFF) | TITLE_COLOR,
           false);
     }
+
+    poseStack.pushPose();
+    poseStack.translate(textLeft, detailTop, 0.0F);
+    poseStack.scale(detailScale, detailScale, 1.0F);
+    for (int i = 0; i < detailLines.size(); i++) {
+      guiGraphics.drawString(
+          font, detailLines.get(i), 0, i * lineHeight, alpha(frame, 0xFF) | DETAIL_COLOR, false);
+    }
+    poseStack.popPose();
+    poseStack.popPose();
+  }
+
+  // Font glyphs are pixel art; PoseStack#scale by a fractional screen pixel blurs them.
+  private static long smallerPixelSize(double screenPixelsPerTextPixel) {
+    return Math.max(1L, Math.round(screenPixelsPerTextPixel * TEXT_SIZE_STEP));
   }
 
   private static List<Component> lines(ControlOverlayFrame frame) {
     if (frame.banner() == ControlOverlayBanner.CONTROL_ACCESS) {
       return List.of(
-          Component.translatable(TRANSLATION_PREFIX + "control_access.title"),
+          bold(Component.translatable(TRANSLATION_PREFIX + "control_access.title")),
           Component.translatable(TRANSLATION_PREFIX + "control_access.hint"),
           disconnectHint());
     }
 
     if (frame.banner() == ControlOverlayBanner.BROWSER_PAIRING) {
       return List.of(
-          Component.translatable(
-              TRANSLATION_PREFIX + "browser_pairing.title", frame.arguments().get(0)),
+          bold(
+              Component.translatable(
+                  TRANSLATION_PREFIX + "browser_pairing.title", frame.arguments().get(0))),
           Component.translatable(
               TRANSLATION_PREFIX + "browser_pairing.code", frame.arguments().get(1)),
           disconnectHint());
@@ -147,22 +198,40 @@ public final class ControlOverlay {
 
     if (frame.banner() == ControlOverlayBanner.BROWSER_GRANT) {
       return List.of(
-          Component.translatable(TRANSLATION_PREFIX + "browser_grant", frame.arguments().get(0)),
+          bold(
+              Component.translatable(
+                  TRANSLATION_PREFIX + "browser_grant", frame.arguments().get(0))),
           disconnectHint());
     }
 
     if (frame.banner() == ControlOverlayBanner.TAKE_CONTROL) {
-      return List.of(Component.translatable(TRANSLATION_PREFIX + "take_control"), disconnectHint());
+      return List.of(
+          bold(Component.translatable(TRANSLATION_PREFIX + "take_control")), disconnectHint());
     }
 
     Component activity = activity(frame.profile());
     if (frame.arguments().isEmpty()) {
-      return List.of(withProfileName(frame.profile(), activity), disconnectHint());
+      return List.of(bold(withProfileName(frame.profile(), activity)), disconnectHint());
     }
 
     return List.of(
-        withProfileName(frame.profile(), Component.literal(frame.arguments().get(0))),
-        joined(activity, disconnectHint()));
+        titleWithBoldCategory(frame.arguments().get(0)),
+        withProfileName(frame.profile(), joined(activity, disconnectHint())));
+  }
+
+  private static Component titleWithBoldCategory(String label) {
+    int separatorIndex = label.lastIndexOf(PART_SEPARATOR);
+    if (separatorIndex < 0) {
+      return bold(Component.literal(label));
+    }
+
+    return Component.empty()
+        .append(bold(Component.literal(label.substring(0, separatorIndex))))
+        .append(label.substring(separatorIndex));
+  }
+
+  private static Component bold(Component component) {
+    return component.copy().withStyle(ChatFormatting.BOLD);
   }
 
   private static Component withProfileName(RuntimeProfile profile, Component line) {

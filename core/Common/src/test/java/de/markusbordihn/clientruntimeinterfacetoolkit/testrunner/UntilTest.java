@@ -36,6 +36,10 @@ import org.junit.jupiter.api.Test;
 
 class UntilTest {
 
+  private static final Parameters VILLAGERS_NEARBY =
+      Parameters.of("type", "minecraft:villager").with("radius", 8);
+  private static final Parameters ENTITY_BY_UUID =
+      Parameters.of("uuid", "0a1b2c3d-0000-0000-0000-00000000e0c1").with("radius", 32);
   private static final List<Until> EVERY_CONDITION =
       List.of(
           Until.sequenceAbove(12),
@@ -62,6 +66,9 @@ class UntilTest {
           Until.dayTimeWithin(0, 12000),
           Until.itemInSlot(0, "minecraft:stone"),
           Until.itemInSlot(0, "minecraft:stone", 3),
+          Until.itemCount("minecraft:stone", 3),
+          Until.entityPresent(VILLAGERS_NEARBY),
+          Until.entityAbsent(ENTITY_BY_UUID),
           Until.ticksElapsed(20),
           Until.settled(5));
 
@@ -168,6 +175,16 @@ class UntilTest {
     Assertions.assertEquals(
         "{\"itemInSlot\":{\"slot\":0,\"item\":\"minecraft:stone\",\"count\":3}}",
         Until.itemInSlot(0, "minecraft:stone", 3).condition().toJson());
+    Assertions.assertEquals(
+        "{\"itemCount\":{\"item\":\"minecraft:stone\",\"atLeast\":3}}",
+        Until.itemCount("minecraft:stone", 3).condition().toJson());
+    Assertions.assertEquals(
+        "{\"entityPresent\":{\"type\":\"minecraft:villager\",\"radius\":8}}",
+        Until.entityPresent(VILLAGERS_NEARBY).condition().toJson());
+    Assertions.assertEquals(
+        "{\"entityPresent\":{\"uuid\":\"0a1b2c3d-0000-0000-0000-00000000e0c1\",\"radius\":32,"
+            + "\"present\":false}}",
+        Until.entityAbsent(ENTITY_BY_UUID).condition().toJson());
     Assertions.assertEquals("{\"settled\":{\"ticks\":5}}", Until.settled(5).condition().toJson());
     Assertions.assertEquals(
         "{\"widgetPresent\":{\"text\":\"Done\",\"enabled\":true}}",

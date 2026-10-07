@@ -24,7 +24,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
@@ -69,44 +68,31 @@ public final class CoopCommandService {
     return ApiError.internal();
   }
 
-  private static CommandResult result(
-      CoopResponse response, Function<CoopResponse, JsonObject> mapper) {
+  private static <R extends CoopResponse> CommandResult result(
+      CoopResponse response, Class<R> type, Function<R, JsonObject> mapper) {
     if (response instanceof CoopRefusal refusal) {
       return CommandResult.failed(refusalOf(refusal));
     }
 
-    JsonObject mapped = mapper.apply(response);
-    if (mapped == null) {
+    if (!type.isInstance(response)) {
       log.error("The server answered a cooperation request with a {}.", response.type());
       return CommandResult.failed(ApiError.internal());
     }
 
-    return CommandResult.ok(mapped);
-  }
-
-  public CommandResult applied(CoopRequest request) {
-    return this.dispatch(
-        request,
-        response ->
-            response instanceof CoopAcknowledgement acknowledgement
-                ? CoopResponses.applied(acknowledgement)
-                : null);
+    return CommandResult.ok(mapper.apply(type.cast(response)));
   }
 
   public CommandResult playerState() {
     return this.dispatch(
-        CoopPlayerStateRequest.INSTANCE,
-        response ->
-            response instanceof ServerPlayerSnapshot snapshot
-                ? CoopResponses.playerState(snapshot)
-                : null);
+        CoopPlayerStateRequest.INSTANCE, ServerPlayerSnapshot.class, CoopResponses::playerState);
   }
 
-  private CommandResult dispatch(CoopRequest request, Function<CoopResponse, JsonObject> mapper) {
+  public <R extends CoopResponse> CommandResult dispatch(
+      CoopRequest request, Class<R> type, Function<R, JsonObject> mapper) {
     CompletableFuture<CommandResult> result =
         this.session
             .request(request)
-            .thenApply(response -> result(response, mapper))
+            .thenApply(response -> result(response, type, mapper))
             .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
 
     return CommandResult.deferred(result);

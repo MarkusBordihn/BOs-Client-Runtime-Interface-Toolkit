@@ -21,22 +21,31 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemModel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemModelResource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateItemModelGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Base64;
+import java.util.Optional;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.function.Executable;
 
 class ItemCaptureClientTest {
 
@@ -53,6 +62,7 @@ class ItemCaptureClientTest {
   private static final String VANILLA_PACK = "vanilla";
 
   private static final int CAPTURE_SIZE = 32;
+  private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
 
   private static Parameters itemCapture(String item, int size) {
     return Parameters.of(PARAMETER_ITEM, item)
@@ -71,9 +81,49 @@ class ItemCaptureClientTest {
     return image.getRGB(x, y) >>> 24;
   }
 
+  private static void assumeWorldLoaded() {
+    if (!ClientScenarios.isRequested()) {
+      Assumptions.assumeTrue(
+          StatusGetResult.from(CLIENT.status()).worldLoaded(),
+          "The running client has no world loaded, both item commands need one.");
+      return;
+    }
+
+    CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true));
+  }
+
+  private static void assumeNoWorld() {
+    Assumptions.assumeFalse(
+        ClientScenarios.isRequested(),
+        "A client test scenario drives the client into a world it hosts itself.");
+  }
+
+  private static void assertRefusedForMissingWorld(Executable command) {
+    CommandFailedException refused = Assertions.assertThrows(CommandFailedException.class, command);
+
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.CAPABILITY_UNAVAILABLE),
+        refused.errorCode(),
+        refused.getMessage());
+    Assertions.assertTrue(
+        refused.getMessage().contains("needs a loaded world"), refused.getMessage());
+  }
+
+  @Test
+  @DisplayName("Without a loaded world both item commands are refused")
+  void withoutWorldBothItemCommandsAreRefused() {
+    assumeNoWorld();
+
+    assertRefusedForMissingWorld(() -> CLIENT.capture().item(itemCapture(DIAMOND, CAPTURE_SIZE)));
+    assertRefusedForMissingWorld(
+        () -> CLIENT.state().itemModelGet(Parameters.of(PARAMETER_ITEM, DIAMOND)));
+  }
+
   @Test
   @DisplayName("An item capture is a PNG of the requested size on a clear background")
   void itemCaptureIsAPngOfTheRequestedSize() throws IOException {
+    assumeWorldLoaded();
+
     CaptureImage image = CLIENT.capture().item(itemCapture(DIAMOND, CAPTURE_SIZE)).image();
 
     Assertions.assertEquals(ImageFormat.PNG.wireName(), image.format(), image.toString());
@@ -91,6 +141,8 @@ class ItemCaptureClientTest {
   @Test
   @DisplayName("The item model names the sprite and the pack it comes from")
   void itemModelNamesTheSpriteAndItsPack() {
+    assumeWorldLoaded();
+
     StateItemModelGetResult result =
         CLIENT.state().itemModelGet(Parameters.of(PARAMETER_ITEM, DIAMOND));
     Assertions.assertTrue(result.available(), result.toString());

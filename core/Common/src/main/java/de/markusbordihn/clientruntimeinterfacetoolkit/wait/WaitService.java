@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionEvaluator;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -32,22 +33,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -65,8 +61,7 @@ public final class WaitService {
   private final RuntimeStateService runtimeStateService;
   private final LocalProfileService localProfileService;
   private final CaptureSchedule captureSchedule;
-  private final ScreenInspector screenInspector;
-  private final BlockInspector blockInspector;
+  private final ClientInspectors inspectors;
   private final ClientTaskExecutor clientTaskExecutor;
   private final GuiQuery screenQuery;
   private final LongSupplier nanoTimeSource;
@@ -80,16 +75,14 @@ public final class WaitService {
       RuntimeStateService runtimeStateService,
       LocalProfileService localProfileService,
       CaptureSchedule captureSchedule,
-      ScreenInspector screenInspector,
-      BlockInspector blockInspector,
+      ClientInspectors inspectors,
       ClientTaskExecutor clientTaskExecutor) {
     this(
         config,
         runtimeStateService,
         localProfileService,
         captureSchedule,
-        screenInspector,
-        blockInspector,
+        inspectors,
         clientTaskExecutor,
         System::nanoTime);
   }
@@ -99,15 +92,13 @@ public final class WaitService {
       RuntimeStateService runtimeStateService,
       LocalProfileService localProfileService,
       CaptureSchedule captureSchedule,
-      ScreenInspector screenInspector,
-      BlockInspector blockInspector,
+      ClientInspectors inspectors,
       ClientTaskExecutor clientTaskExecutor,
       LongSupplier nanoTimeSource) {
     this.runtimeStateService = runtimeStateService;
     this.localProfileService = localProfileService;
     this.captureSchedule = captureSchedule;
-    this.screenInspector = screenInspector;
-    this.blockInspector = blockInspector;
+    this.inspectors = inspectors;
     this.clientTaskExecutor = clientTaskExecutor;
     this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
     this.maxTimeoutMillis = config.waitMaxTimeoutMillis();
@@ -157,21 +148,18 @@ public final class WaitService {
       ConditionSet conditions,
       Set<StateSection> include,
       int timeoutMillis) {
-    if (conditions.requiresScreenInspection() && this.screenInspector == null) {
+    Optional<String> missingInspector = this.inspectors.missingInspector(conditions);
+    if (missingInspector.isPresent()) {
       return CommandResult.failed(
-          ApiError.capabilityUnavailable("wait, no screen inspector is installed"));
-    }
-    if (conditions.requiresBlockInspection() && this.blockInspector == null) {
-      return CommandResult.failed(
-          ApiError.capabilityUnavailable("wait, no block inspector is installed"));
+          ApiError.capabilityUnavailable(
+              "wait, no " + missingInspector.get() + " inspector is installed"));
     }
     if (include.contains(StateSection.INVENTORY) || conditions.requiresInventory()) {
       this.captureSchedule.markInventoryRead();
     }
     RuntimeSnapshot snapshot = this.runtimeStateService.published();
     ConditionSet resolved = withResolvedTicks(conditions, snapshot.sequence());
-    if (!resolved.requiresScreenInspection()
-        && !resolved.requiresBlockInspection()
+    if (!resolved.requiresClientInspection()
         && ConditionEvaluator.satisfied(resolved, snapshot, null, Set.of(), this.context())) {
       return CommandResult.ok(
           WaitResponses.satisfied(snapshot, 0L, include, this.localProfileService.latest()));
@@ -201,8 +189,9 @@ public final class WaitService {
       return;
     }
 
-    GuiSnapshot screen = this.inspectScreen();
-    ConditionContext context = this.context().withBlocks(this.inspectBlocks());
+    ConditionSet awaited = this.awaitedConditions();
+    GuiSnapshot screen = this.inspectScreen(awaited);
+    ConditionContext context = this.inspectors.read(awaited, this.context());
     long now = this.nanoTimeSource.getAsLong();
     Iterator<PendingWait> waits = this.pending.iterator();
     while (waits.hasNext()) {
@@ -272,41 +261,27 @@ public final class WaitService {
     return waiting;
   }
 
-  private GuiSnapshot inspectScreen() {
-    if (this.screenInspector == null || !this.inspectionRequired()) {
+  private ConditionSet awaitedConditions() {
+    List<StateCondition> awaited = new ArrayList<>();
+    for (PendingWait wait : this.pending) {
+      awaited.addAll(wait.conditions().conditions());
+    }
+
+    return new ConditionSet(awaited, true);
+  }
+
+  private GuiSnapshot inspectScreen(ConditionSet awaited) {
+    if (this.inspectors.screen() == null || !awaited.requiresScreenInspection()) {
       this.inspectedScreen = null;
       return null;
     }
 
     if (this.inspectedScreen == null
         || this.inspectionTick % SCREEN_INSPECTION_TICK_INTERVAL == 0) {
-      this.inspectedScreen = this.screenInspector.inspect(this.screenQuery);
+      this.inspectedScreen = this.inspectors.screen().inspect(this.screenQuery);
     }
     this.inspectionTick++;
 
     return this.inspectedScreen;
-  }
-
-  private Map<BlockPositionSnapshot, BlockStateSnapshot> inspectBlocks() {
-    if (this.blockInspector == null) {
-      return Map.of();
-    }
-
-    Set<BlockPositionSnapshot> positions = new HashSet<>();
-    for (PendingWait wait : this.pending) {
-      positions.addAll(wait.conditions().blockPositions());
-    }
-
-    return positions.isEmpty() ? Map.of() : this.blockInspector.inspectAll(positions);
-  }
-
-  private boolean inspectionRequired() {
-    for (PendingWait wait : this.pending) {
-      if (wait.conditions().requiresScreenInspection()) {
-        return true;
-      }
-    }
-
-    return false;
   }
 }

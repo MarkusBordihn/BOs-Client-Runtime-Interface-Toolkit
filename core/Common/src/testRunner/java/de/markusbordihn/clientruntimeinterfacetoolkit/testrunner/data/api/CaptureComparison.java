@@ -28,7 +28,8 @@ public record CaptureComparison(
     double changedRatio,
     Optional<CaptureCrop> changedBounds,
     Optional<String> frameId,
-    Optional<Long> capturedFrames) {
+    Optional<Long> capturedFrames,
+    Optional<Boolean> ratioReached) {
 
   public static CaptureComparison from(JsonValue value) {
     return new CaptureComparison(
@@ -37,6 +38,7 @@ public record CaptureComparison(
         value.number("changedRatio"),
         value.find("changedBounds").map(CaptureCrop::from),
         value.optionalString("frameId"),
-        value.find("capturedFrames").map(JsonValue::asLong));
+        value.find("capturedFrames").map(JsonValue::asLong),
+        value.find("ratioReached").map(JsonValue::asBoolean));
   }
 }

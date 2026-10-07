@@ -59,6 +59,10 @@ public record ApiError(ApiErrorCode code, String message, JsonObject data) {
         ApiErrorCode.CAPABILITY_UNAVAILABLE, "No local player is available for this action.");
   }
 
+  public static ApiError worldNotLoaded(String command) {
+    return new ApiError(ApiErrorCode.CAPABILITY_UNAVAILABLE, command + " needs a loaded world.");
+  }
+
   public static ApiError payloadTooLarge(String detail) {
     return new ApiError(ApiErrorCode.PAYLOAD_TOO_LARGE, detail);
   }

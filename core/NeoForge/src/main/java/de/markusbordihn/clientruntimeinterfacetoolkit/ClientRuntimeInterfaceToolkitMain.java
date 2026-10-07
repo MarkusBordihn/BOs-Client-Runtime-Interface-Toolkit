@@ -24,8 +24,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.render.WorldPinEventHandle
 import net.minecraft.SharedConstants;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforgespi.language.IModInfo;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -43,6 +45,8 @@ public class ClientRuntimeInterfaceToolkitMain {
     Constants.LOADER_NAME = "neoforge";
     Constants.MOD_VERSION = modContainer.getModInfo().getVersion().toString();
     Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().getName();
+    Constants.LOADED_MOD_IDS =
+        ModList.get().getMods().stream().map(IModInfo::getModId).sorted().toList();
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents(modEventBus);

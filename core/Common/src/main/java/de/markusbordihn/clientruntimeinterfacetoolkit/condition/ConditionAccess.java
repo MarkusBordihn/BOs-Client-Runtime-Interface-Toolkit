@@ -32,10 +32,18 @@ public final class ConditionAccess {
 
   public static Optional<ApiError> refusalFor(
       ConditionSet conditions, AccessPolicy accessPolicy, ConnectionMode connectionMode) {
-    if (!conditions.requiresBlockInspection()) {
+    if (conditions.requiresBlockInspection()) {
+      Optional<ApiError> refusal =
+          accessPolicy.refusalFor(ToolkitCapability.STATE_BLOCK.capability(), connectionMode);
+      if (refusal.isPresent()) {
+        return refusal;
+      }
+    }
+
+    if (!conditions.requiresEntityInspection()) {
       return Optional.empty();
     }
 
-    return accessPolicy.refusalFor(ToolkitCapability.STATE_BLOCK.capability(), connectionMode);
+    return accessPolicy.refusalFor(ToolkitCapability.STATE_ENTITIES.capability(), connectionMode);
   }
 }

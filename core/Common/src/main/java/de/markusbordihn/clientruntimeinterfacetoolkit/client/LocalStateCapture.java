@@ -46,7 +46,9 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -111,7 +113,16 @@ public final class LocalStateCapture {
         .withWorldState(
             captureInventory(demand, player),
             TargetCapture.capture(level, minecraft.hitResult, player.getEyePosition()),
-            WorldCapture.capture(level));
+            WorldCapture.capture(level, levelIdOf(minecraft)));
+  }
+
+  private static String levelIdOf(Minecraft minecraft) {
+    IntegratedServer server = minecraft.getSingleplayerServer();
+    if (server == null) {
+      return null;
+    }
+
+    return server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
   }
 
   private static InventorySnapshot captureInventory(CaptureDemand demand, LocalPlayer player) {

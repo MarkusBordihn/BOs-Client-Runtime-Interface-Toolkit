@@ -33,6 +33,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaFiel
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitEntityField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemCountField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitLayoutField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
@@ -41,6 +43,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetFi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
@@ -50,6 +53,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public final class ConditionParser {
@@ -67,6 +71,13 @@ public final class ConditionParser {
   private static final String FIELD_SLOT = WaitItemSlotField.SLOT.wireName();
   private static final String FIELD_ITEM = WaitItemSlotField.ITEM.wireName();
   private static final String FIELD_COUNT = WaitItemSlotField.COUNT.wireName();
+  private static final String FIELD_COUNTED_ITEM = WaitItemCountField.ITEM.wireName();
+  private static final String FIELD_AT_LEAST = WaitItemCountField.AT_LEAST.wireName();
+  private static final String FIELD_ENTITY_TYPE = WaitEntityField.TYPE.wireName();
+  private static final String FIELD_ENTITY_UUID = WaitEntityField.UUID.wireName();
+  private static final String FIELD_ENTITY_RADIUS = WaitEntityField.RADIUS.wireName();
+  private static final String FIELD_ENTITY_PRESENT = WaitEntityField.PRESENT.wireName();
+  private static final int NEAREST_ENTITY_ONLY = 1;
   private static final String FIELD_TICKS = WaitSettleField.TICKS.wireName();
   private static final String FIELD_CHECKS = WaitLayoutField.CHECKS.wireName();
   private static final String FIELD_IGNORE = WaitLayoutField.IGNORE.wireName();
@@ -139,6 +150,8 @@ public final class ConditionParser {
       case BLOCK_STATE -> blockState(subject, value);
       case DAY_TIME_WITHIN -> dayTimeWithin(subject, value);
       case ITEM_IN_SLOT -> itemInSlot(subject, value);
+      case ITEM_COUNT -> itemCount(subject, value);
+      case ENTITY_PRESENT -> entityPresent(subject, value);
       case TICKS_ELAPSED ->
           new StateCondition.TicksElapsed(
               positiveTicks(subject, Parameters.wholeNumberOf(subject, value)));
@@ -320,51 +333,69 @@ public final class ConditionParser {
   }
 
   private static long dayTime(String subject, JsonObject range, String field) {
-    long tick = Parameters.requiredWholeNumberField(subject, range, field);
-    if (tick < 0 || tick >= WorldSnapshot.TICKS_PER_DAY) {
-      throw new InvalidParameterException(
-          subject
-              + " needs "
-              + field
-              + " between 0 and "
-              + (WorldSnapshot.TICKS_PER_DAY - 1)
-              + ".");
-    }
-
-    return tick;
+    return Parameters.requiredBoundedIntField(
+        subject, range, field, 0, (int) WorldSnapshot.TICKS_PER_DAY - 1);
   }
 
   private static StateCondition itemInSlot(String subject, JsonElement value) {
     JsonObject target = Parameters.objectOf(subject, value);
-    long slot = Parameters.requiredWholeNumberField(subject, target, FIELD_SLOT);
-    if (slot < InventorySnapshot.CURSOR_SLOT || slot >= InventorySnapshot.SLOT_COUNT) {
-      throw new InvalidParameterException(
-          subject
-              + " needs a "
-              + FIELD_SLOT
-              + " between "
-              + InventorySnapshot.CURSOR_SLOT
-              + " and "
-              + (InventorySnapshot.SLOT_COUNT - 1)
-              + ".");
-    }
-    String item = Parameters.optionalStringField(subject, target, FIELD_ITEM);
-    if (item == null) {
-      throw new InvalidParameterException(subject + " needs the field " + FIELD_ITEM + ".");
-    }
-
+    int slot =
+        Parameters.requiredBoundedIntField(
+            subject,
+            target,
+            FIELD_SLOT,
+            InventorySnapshot.CURSOR_SLOT,
+            InventorySnapshot.SLOT_COUNT - 1);
+    String item = requiredItem(subject, target, FIELD_ITEM);
     if (Parameters.isAbsent(target, FIELD_COUNT)) {
-      return new StateCondition.ItemInSlot((int) slot, item, null);
+      return new StateCondition.ItemInSlot(slot, item, null);
     }
 
-    long expectedCount =
-        Parameters.wholeNumberOf(subject + "." + FIELD_COUNT, target.get(FIELD_COUNT));
-    if (expectedCount < 0) {
+    return new StateCondition.ItemInSlot(
+        slot,
+        item,
+        Parameters.requiredBoundedIntField(subject, target, FIELD_COUNT, 0, Integer.MAX_VALUE));
+  }
+
+  private static StateCondition itemCount(String subject, JsonElement value) {
+    JsonObject target = Parameters.objectOf(subject, value);
+
+    return new StateCondition.ItemCount(
+        requiredItem(subject, target, FIELD_COUNTED_ITEM),
+        Parameters.requiredBoundedIntField(subject, target, FIELD_AT_LEAST, 0, Integer.MAX_VALUE));
+  }
+
+  private static String requiredItem(String subject, JsonObject target, String field) {
+    return nonBlankString(subject + "." + field, Parameters.requiredField(subject, target, field));
+  }
+
+  private static StateCondition entityPresent(String subject, JsonElement value) {
+    JsonObject target = Parameters.objectOf(subject, value);
+    String type = Parameters.optionalStringField(subject, target, FIELD_ENTITY_TYPE);
+    if (type != null && type.isBlank()) {
       throw new InvalidParameterException(
-          subject + " needs a " + FIELD_COUNT + " of zero or more.");
+          subject + "." + FIELD_ENTITY_TYPE + " must not be blank.");
+    }
+    EntityQuery query =
+        new EntityQuery(
+            Parameters.optionalBoundedIntField(
+                subject,
+                target,
+                FIELD_ENTITY_RADIUS,
+                EntityQuery.DEFAULT_RADIUS,
+                1,
+                EntityQuery.MAXIMUM_RADIUS),
+            type,
+            Objects.toString(
+                Parameters.optionalUuidField(subject, target, FIELD_ENTITY_UUID), null),
+            NEAREST_ENTITY_ONLY);
+    boolean present = true;
+    if (!Parameters.isAbsent(target, FIELD_ENTITY_PRESENT)) {
+      present =
+          Parameters.flagOf(subject + "." + FIELD_ENTITY_PRESENT, target.get(FIELD_ENTITY_PRESENT));
     }
 
-    return new StateCondition.ItemInSlot((int) slot, item, (int) expectedCount);
+    return new StateCondition.EntityPresent(query, present);
   }
 
   private static StateCondition settled(String subject, JsonElement value) {

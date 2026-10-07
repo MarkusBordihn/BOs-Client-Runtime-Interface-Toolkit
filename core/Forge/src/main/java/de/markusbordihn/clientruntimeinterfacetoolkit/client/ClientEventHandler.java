@@ -34,24 +34,33 @@ import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.ModLoader;
+import net.minecraftforge.fml.ModLoadingWarning;
+import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 
 public final class ClientEventHandler {
 
   private ClientEventHandler() {}
 
   public static void registerClientEvents(IEventBus modEventBus) {
-    modEventBus.addListener(ClientEventHandler::onClientSetup);
+    modEventBus.addListener(ClientEventHandler::onLoadComplete);
     modEventBus.addListener(ClientEventHandler::onAddGuiOverlayLayers);
     modEventBus.addListener(ClientEventHandler::onRegisterKeyMappings);
     MinecraftForge.EVENT_BUS.register(ClientEventHandler.class);
   }
 
-  private static void onClientSetup(FMLClientSetupEvent event) {
+  // FML skips this stage after any earlier loading error, and then never starts the Forge event
+  // bus that drives the toolkit, so announcing a session before it would leave a dead session.
+  private static void onLoadComplete(FMLLoadCompleteEvent event) {
     event.enqueueWork(
-        () ->
-            ClientEvents.handleClientStartedEvent(
-                Minecraft.getInstance(), new LoaderContainerScreenOrigin()));
+        () -> {
+          ClientEvents.handleModLoadingWarnings(
+              ModLoader.get().getWarnings().stream()
+                  .map(ModLoadingWarning::formatToString)
+                  .toList());
+          ClientEvents.handleClientStartedEvent(
+              Minecraft.getInstance(), new LoaderContainerScreenOrigin());
+        });
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {

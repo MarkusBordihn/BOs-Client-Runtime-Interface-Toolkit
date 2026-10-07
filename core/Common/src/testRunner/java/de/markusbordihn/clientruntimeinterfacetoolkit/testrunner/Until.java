@@ -45,6 +45,8 @@ public record Until(Parameters condition) {
   private static final String BLOCK_STATE = "blockState";
   private static final String DAY_TIME_WITHIN = "dayTimeWithin";
   private static final String ITEM_IN_SLOT = "itemInSlot";
+  private static final String ITEM_COUNT = "itemCount";
+  private static final String ENTITY_PRESENT = "entityPresent";
   private static final String TICKS_ELAPSED = "ticksElapsed";
   private static final String SETTLED = "settled";
   private static final String ENABLED = "enabled";
@@ -194,6 +196,20 @@ public record Until(Parameters condition) {
                 Parameters.of().with("slot", slot).with("item", item).with("count", count)));
   }
 
+  public static Until itemCount(String item, int atLeast) {
+    return new Until(
+        Parameters.of()
+            .with(ITEM_COUNT, Parameters.of().with("item", item).with("atLeast", atLeast)));
+  }
+
+  public static Until entityPresent(Parameters query) {
+    return new Until(Parameters.of().with(ENTITY_PRESENT, query));
+  }
+
+  public static Until entityAbsent(Parameters query) {
+    return entityPresent(query.with("present", false));
+  }
+
   public static Until ticksElapsed(long ticks) {
     return new Until(Parameters.of().with(TICKS_ELAPSED, ticks));
   }
@@ -208,5 +224,9 @@ public record Until(Parameters condition) {
 
   public boolean countsFromTheRequest() {
     return EVENT_RECEIVED.equals(this.name()) || TICKS_ELAPSED.equals(this.name());
+  }
+
+  public boolean isWaitOnly() {
+    return this.countsFromTheRequest() || SETTLED.equals(this.name());
   }
 }

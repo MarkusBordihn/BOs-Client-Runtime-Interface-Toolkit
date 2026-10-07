@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.PlatformBindings;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -53,6 +54,11 @@ public final class ClientEvents {
     return ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive();
   }
 
+  public static void handleModLoadingWarnings(List<String> warnings) {
+    Constants.MOD_LOADING_WARNINGS = List.copyOf(warnings);
+    warnings.forEach(warning -> log.error("Mod loading reported a warning: {}", warning));
+  }
+
   public static void handleClientStartedEvent(
       Minecraft client, ContainerScreenOrigin containerScreenOrigin) {
     if (!ClientRuntimeToolkitManager.start(
@@ -69,7 +75,8 @@ public final class ClientEvents {
             MinecraftWorldCreator::startCreatingInFreeFolder,
             MinecraftWorldLeaver::leaveToTitleScreen,
             new MinecraftRenderSettingsController(),
-            new MinecraftResourcePackController()))) {
+            new MinecraftResourcePackController(),
+            new MinecraftRecordingDisplayController()))) {
       return;
     }
 
@@ -84,6 +91,7 @@ public final class ClientEvents {
     MouseGrabGuard.apply(ClientRuntimeToolkitManager.mouseGrabPolicy(), isToolkitAttached());
     ClientScenarioRunner.tick();
     RenderSettingsGuard.tick();
+    RecordingDisplayGuard.tick();
     if (++ticksWithoutRenderFrame > STALLED_RENDER_TICKS) {
       ClientRuntimeToolkitManager.drainRenderFrame();
     }
@@ -96,6 +104,8 @@ public final class ClientEvents {
     PerformanceLimitGuard.apply(
         ClientRuntimeToolkitManager.performanceLimit(), isToolkitAttached());
     FirstLaunchHintGuard.apply(ClientRuntimeToolkitManager.skipFirstLaunchHints());
+    ExperimentalWorldWarningGuard.apply(
+        ClientRuntimeToolkitManager.confirmExperimentalWorldWarning(), isToolkitAttached());
 
     CaptureDemand demand = ClientRuntimeToolkitManager.captureDemand();
     if (!demand.due()) {
@@ -187,6 +197,7 @@ public final class ClientEvents {
     FocusPauseGuard.restore();
     SoundLevelGuard.restore();
     PerformanceLimitGuard.restore();
+    RecordingDisplayGuard.restore();
     RenderSettingsGuard.reset(EnumSet.allOf(RenderSettingKey.class));
   }
 }

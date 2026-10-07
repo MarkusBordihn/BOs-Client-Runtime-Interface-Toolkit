@@ -22,7 +22,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 
 public sealed interface CoopRequest
-    permits CoopTeleportRequest, CoopGiveRequest, CoopTimeRequest, CoopPlayerStateRequest {
+    permits CoopTeleportRequest,
+        CoopGiveRequest,
+        CoopTimeRequest,
+        CoopPlayerStateRequest,
+        CoopFillRequest,
+        CoopSpawnRequest,
+        CoopRemoveRequest,
+        CoopStructureRequest,
+        CoopStructureSaveRequest,
+        CoopInventoryClearRequest {
 
   CoopRequestType type();
 

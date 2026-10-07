@@ -19,12 +19,15 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.api.ApiVersion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EnabledIfCommand;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EnabledIfModLoaded;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
@@ -42,6 +45,9 @@ class StatusClientTest {
   static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
   private static final int BURST_REQUEST_COUNT = 100;
+  private static final String MINECRAFT_MOD_ID = "minecraft";
+  private static final String MISSING_MOD_ID = "client_test_missing_mod";
+  private static final String MISSING_COMMAND = "client_test.missing";
 
   private static List<String> capabilityIds(JsonValue status) {
     return status.list("capabilities").stream().map(capability -> capability.string("id")).toList();
@@ -77,6 +83,39 @@ class StatusClientTest {
     Assertions.assertEquals(session.toolkitVersion(), status.string("toolkitVersion"));
     Assertions.assertEquals(session.minecraftVersion(), status.string("minecraftVersion"));
     Assertions.assertEquals(session.loader(), status.string("loader"));
+  }
+
+  @Test
+  @DisplayName("Status lists the toolkit and the game among the loaded mods")
+  void statusListsLoadedMods() {
+    List<String> mods = CLIENT.status().get("mods").asStringList();
+
+    Assertions.assertTrue(mods.contains(Constants.MOD_ID), mods::toString);
+    Assertions.assertTrue(mods.contains(MINECRAFT_MOD_ID), mods::toString);
+    Assertions.assertFalse(mods.contains(MISSING_MOD_ID), mods::toString);
+  }
+
+  @Test
+  @EnabledIfModLoaded({Constants.MOD_ID, MINECRAFT_MOD_ID})
+  @EnabledIfCommand("status.get")
+  @DisplayName("A test whose mods are loaded and whose command is offered runs")
+  void metRequirementsLetTheTestRun() {
+    Assertions.assertTrue(CLIENT.isModLoaded(Constants.MOD_ID));
+    Assertions.assertTrue(CLIENT.offersCommand("status.get"));
+  }
+
+  @Test
+  @EnabledIfModLoaded(MISSING_MOD_ID)
+  @DisplayName("A test requiring a mod the client lacks is skipped")
+  void missingModSkipsTheTest() {
+    Assertions.fail("The test ran although " + MISSING_MOD_ID + " is not loaded.");
+  }
+
+  @Test
+  @EnabledIfCommand(MISSING_COMMAND)
+  @DisplayName("A test requiring a command the client lacks is skipped")
+  void missingCommandSkipsTheTest() {
+    Assertions.fail("The test ran although " + MISSING_COMMAND + " is not offered.");
   }
 
   @Test

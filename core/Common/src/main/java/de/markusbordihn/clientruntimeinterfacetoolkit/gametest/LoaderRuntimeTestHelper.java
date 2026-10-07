@@ -23,17 +23,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import io.netty.channel.ChannelHandler;
 import net.minecraft.gametest.framework.GameTestHelper;
 
-public final class SmokeTestHelper {
+public final class LoaderRuntimeTestHelper {
 
   private static final String WEBSOCKET_HANDLER_CLASS =
       "io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler";
 
-  private SmokeTestHelper() {}
-
-  public static void serverLevelAvailable(GameTestHelper helper) {
-    GameTestHelpers.assertNotNull(helper, "Server level is not available!", helper.getLevel());
-    helper.succeed();
-  }
+  private LoaderRuntimeTestHelper() {}
 
   public static void loaderConstantsResolved(GameTestHelper helper) {
     GameTestHelpers.assertNotEquals(
@@ -58,7 +53,8 @@ public final class SmokeTestHelper {
     Class<?> handlerClass;
     try {
       handlerClass =
-          Class.forName(WEBSOCKET_HANDLER_CLASS, false, SmokeTestHelper.class.getClassLoader());
+          Class.forName(
+              WEBSOCKET_HANDLER_CLASS, false, LoaderRuntimeTestHelper.class.getClassLoader());
     } catch (ClassNotFoundException e) {
       helper.fail("The embedded netty-codec-http is not readable from the mod class loader.");
       return;

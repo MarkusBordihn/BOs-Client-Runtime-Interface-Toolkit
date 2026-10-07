@@ -10,8 +10,12 @@ def obsRunKeys = [
 // Nothing listens on port 1, so the client loads the OBS transport and only its connect fails.
 def unreachableObsUrl = 'ws://127.0.0.1:1'
 
+def toolkitConfigDirectory =
+    file("${rootProject.clientRuntimeTest.gameDirectory.get()}/config/${core_mod_id}")
+def toolkitPropertiesFile = new File(toolkitConfigDirectory, 'toolkit.properties')
+def obsSecrets = []
+
 def writeObsRunSettings = { Map<String, String> obsSettings ->
-  def toolkitPropertiesFile = project.clientToolkitPropertiesFile
   def properties = new Properties()
   if (toolkitPropertiesFile.isFile()) {
     toolkitPropertiesFile.withInputStream { stream -> properties.load(stream) }
@@ -25,9 +29,9 @@ def writeObsRunSettings = { Map<String, String> obsSettings ->
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }
 
-// Also runs before every start, since a killed run never reaches its stop task.
+// Also runs before every start, since a killed run never reaches its log task.
 def removeObsRunSettings = {
-  new File(project.clientToolkitConfigDirectory, obsPasswordFileName).delete()
+  new File(toolkitConfigDirectory, obsPasswordFileName).delete()
   writeObsRunSettings([:])
 }
 
@@ -59,63 +63,34 @@ def readObsTestSettings = {
       password: settings.getProperty('obs_websocket_password', '').trim()]
 }
 
-registerClientRun('clientSmokeTest', '', developmentWindow,
-    "Starts the ${project.name} client with the add-on, runs the add-on client tests against it" +
-        ' and stops it again.')
+def runSettingsWriters = [
+    clientSmokeTest: { writeObsRunSettings([obs_websocket_url: unreachableObsUrl]) },
+    clientObsTest: {
+      obsSecrets.clear()
+      def obsTestSettings = readObsTestSettings()
+      def runSettings = obsTestSettings.runSettings
+      if (!obsTestSettings.password.isEmpty()) {
+        obsSecrets << obsTestSettings.password
+        def passwordFile = new File(toolkitConfigDirectory, obsPasswordFileName)
+        passwordFile.parentFile.mkdirs()
+        passwordFile.text = obsTestSettings.password
+        runSettings.obs_websocket_password_file = obsPasswordFileName
+      }
+      writeObsRunSettings(runSettings)
+    }]
 
-tasks.named('startClientSmokeTest') {
+def runNames = rootProject.clientRuntimeTest.runs.names
+
+tasks.matching { task -> task.name in runNames }.configureEach { runTask ->
+  runTask.doFirst {
+    removeObsRunSettings()
+    runSettingsWriters.get(runTask.name)?.call()
+  }
+}
+
+tasks.matching { task -> task.name.endsWith('Log') && task.name[0..-4] in runNames }.configureEach {
   doFirst {
     removeObsRunSettings()
-    writeObsRunSettings([obs_websocket_url: unreachableObsUrl])
   }
-}
-
-tasks.named('clientSmokeTest') {
-  systemProperty 'clientruntime.obs', 'unreachable'
-}
-
-tasks.named('stopClientSmokeTest') {
-  doLast {
-    removeObsRunSettings()
-  }
-}
-
-registerClientRun('clientCameraTest', 'input', developmentWindow,
-    "Starts the ${project.name} client with the add-on, lets it create a world that changes" +
-        ' nothing on its own, moves the view away from the player and back and stops it again.')
-
-tasks.named('startClientCameraTest') {
-  doFirst {
-    removeObsRunSettings()
-  }
-}
-
-registerClientRun('clientObsTest', '', developmentWindow,
-    "Starts the ${project.name} client with the add-on, records through the OBS set up in" +
-        ' ~/.client_runtime_interface_toolkit/obs-client-test.properties and stops it again.')
-
-tasks.named('startClientObsTest') {
-  doFirst {
-    removeObsRunSettings()
-    def obsTestSettings = readObsTestSettings()
-    def runSettings = obsTestSettings.runSettings
-    if (!obsTestSettings.password.isEmpty()) {
-      project.clientRunSecrets << obsTestSettings.password
-      def passwordFile = new File(project.clientToolkitConfigDirectory, obsPasswordFileName)
-      passwordFile.parentFile.mkdirs()
-      passwordFile.text = obsTestSettings.password
-      runSettings.obs_websocket_password_file = obsPasswordFileName
-    }
-    writeObsRunSettings(runSettings)
-  }
-}
-
-tasks.named('clientObsTest') {
-  systemProperty 'clientruntime.obs', 'reachable'
-}
-
-tasks.named('stopClientObsTest') {
-  doLast {
-    removeObsRunSettings()
-  }
+  secrets.addAll(provider { obsSecrets })
 }

@@ -75,7 +75,7 @@ class ScreenCaptureClientTest {
   private static final String PARAMETER_MAX_WIDTH = "maxWidth";
   private static final String PARAMETER_KEY = "key";
 
-  private static final int BURST_REQUEST_COUNT = 10;
+  private static final int BURST_REQUEST_COUNT = 40;
   private static final int RATE_LIMIT_RETRY_COUNT = 20;
   private static final Duration RATE_LIMIT_BACKOFF = Duration.ofMillis(600);
   private static final String MENU_EVIDENCE_PREFIX = "menu";

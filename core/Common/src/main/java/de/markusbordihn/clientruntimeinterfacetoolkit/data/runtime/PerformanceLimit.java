@@ -22,14 +22,21 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 
 public record PerformanceLimit(
-    int frameRateLimit, int renderDistanceLimit, boolean reducedGraphics) {
+    int frameRateLimit, int renderDistanceLimit, int renderDistance, boolean reducedGraphics) {
 
   public static final PerformanceLimit NONE =
-      new PerformanceLimit(ToolkitConfig.LIMIT_UNCHANGED, ToolkitConfig.LIMIT_UNCHANGED, false);
+      new PerformanceLimit(
+          ToolkitConfig.LIMIT_UNCHANGED,
+          ToolkitConfig.LIMIT_UNCHANGED,
+          ToolkitConfig.LIMIT_UNCHANGED,
+          false);
 
   public static PerformanceLimit of(ToolkitConfig config) {
     return new PerformanceLimit(
-        config.frameRateLimit(), config.renderDistanceLimit(), config.reducedGraphics());
+        config.frameRateLimit(),
+        config.renderDistanceLimit(),
+        config.renderDistance(),
+        config.reducedGraphics());
   }
 
   public boolean limitsFrameRate() {
@@ -40,7 +47,14 @@ public record PerformanceLimit(
     return this.renderDistanceLimit != ToolkitConfig.LIMIT_UNCHANGED;
   }
 
+  public boolean setsRenderDistance() {
+    return this.renderDistance != ToolkitConfig.LIMIT_UNCHANGED;
+  }
+
   public boolean changesNothing() {
-    return !this.limitsFrameRate() && !this.limitsRenderDistance() && !this.reducedGraphics;
+    return !this.limitsFrameRate()
+        && !this.limitsRenderDistance()
+        && !this.setsRenderDistance()
+        && !this.reducedGraphics;
   }
 }

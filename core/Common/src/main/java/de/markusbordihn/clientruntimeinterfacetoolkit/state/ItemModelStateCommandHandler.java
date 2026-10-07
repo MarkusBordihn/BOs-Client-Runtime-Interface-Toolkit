@@ -66,6 +66,10 @@ public final class ItemModelStateCommandHandler implements CommandHandler {
           ApiError.capabilityUnavailable(COMMAND + ", no item model inspector is installed"));
     }
 
+    if (!this.runtimeStateService.latest().connectionMode().hasWorld()) {
+      return CommandResult.failed(ApiError.worldNotLoaded(COMMAND));
+    }
+
     CompletableFuture<CommandResult> result =
         this.clientTaskExecutor
             .submit(

@@ -6,6 +6,7 @@
   "text.client_runtime_interface_toolkit.control_overlay.browser_grant": "%s darf diesen Client auslesen",
   "text.client_runtime_interface_toolkit.control_overlay.take_control": "In das Fenster klicken, um die Steuerung zu übernehmen",
   "text.client_runtime_interface_toolkit.control_overlay.profile.test": "Test",
+  "text.client_runtime_interface_toolkit.control_overlay.profile.benchmark": "Benchmark",
   "text.client_runtime_interface_toolkit.control_overlay.profile.movie": "Film",
   "text.client_runtime_interface_toolkit.control_overlay.profile.observer": "Beobachter",
   "text.client_runtime_interface_toolkit.control_overlay.profile.custom": "Eigenes Profil",

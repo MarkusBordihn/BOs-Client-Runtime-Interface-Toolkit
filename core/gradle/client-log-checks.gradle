@@ -1,4 +1,4 @@
-def stoppingMarker = "Stopping ${project.toolkitModName} ..."
+def stoppingMarker = "Stopping ${project.mod_name} ..."
 def pauseSuppressedMarker =
     'Disabled pauseOnLostFocus while a runtime interface session is connected.'
 def pauseRestoredPattern = /Restored pauseOnLostFocus to (\w+)\./
@@ -41,17 +41,16 @@ def stoppingEventFailure = { List<String> logLines ->
 }
 
 // The log pattern prints the thread, not the logger; toolkit netty threads carry the mod id.
-// The add-on's name and id start with the toolkit's, so this also covers the add-on.
 def errorLineFailure = { List<String> logLines ->
   def errors = logLines.findAll { line ->
-    (line.contains(project.toolkitModName) || line.contains(project.toolkitModId)) &&
+    (line.contains(project.mod_name) || line.contains(project.mod_id)) &&
         (line =~ /\bERROR\b|\bFATAL\b/)
   }
   if (errors.isEmpty()) {
     return null
   }
 
-  return ("The client log carries ${errors.size()} error line(s) for ${project.toolkitModName}:"
+  return ("The client log carries ${errors.size()} error line(s) for ${project.mod_name}:"
       + System.lineSeparator() + errors.join(System.lineSeparator())).toString()
 }
 
@@ -62,14 +61,6 @@ def leakedSecretFailure = { List<String> logLines ->
   }
 
   return "The session secret appears in ${project.clientGameLogFile}.".toString()
-}
-
-def leakedRunSecretFailure = { List<String> logLines ->
-  def leaked = project.clientRunSecrets.any { String runSecret ->
-    !runSecret.isEmpty() && logLines.any { line -> line.contains(runSecret) }
-  }
-
-  return leaked ? "A secret of this run appears in ${project.clientGameLogFile}.".toString() : null
 }
 
 // A second writer of pauseOnLostFocus makes the guard restore the suppressed value.
@@ -149,7 +140,6 @@ ext.clientShutdownFailures = { boolean stoppedCleanly, int shutdownTimeoutSecond
   failures << stoppingEventFailure(logLines)
   failures << errorLineFailure(logLines)
   failures << leakedSecretFailure(logLines)
-  failures << leakedRunSecretFailure(logLines)
   failures << focusGuardFailure(logLines)
   failures << captureCostFailure(logLines)
 

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "client_runtime_interface_toolkit_addon_gametest",
+  "version": "${version}",
+  "name": "Client Runtime Interface Toolkit Add-on Game Tests",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.SmokeTest"
+    ]
+  },
+  "depends": {
+    "client_runtime_interface_toolkit_addon": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

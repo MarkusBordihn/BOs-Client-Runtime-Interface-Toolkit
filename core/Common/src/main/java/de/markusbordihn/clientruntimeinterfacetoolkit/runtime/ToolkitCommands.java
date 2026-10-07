@@ -33,10 +33,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSpawnCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureSaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
@@ -266,7 +273,10 @@ record ToolkitCommands(
     this.register(CommandContracts.CAPTURE_COMPARE, new CompareCommandHandler(screenshotService));
     this.register(
         CommandContracts.CAPTURE_ITEM,
-        new ItemCaptureCommandHandler(screenshotService, this.platform.itemFrameSource()));
+        new ItemCaptureCommandHandler(
+            screenshotService,
+            this.services.runtimeStateService(),
+            this.platform.itemFrameSource()));
     this.register(
         CommandContracts.EVENTS_SUBSCRIBE, new EventSubscribeCommandHandler(eventDispatcher));
     this.register(
@@ -296,8 +306,10 @@ record ToolkitCommands(
                 this.services.runtimeStateService(),
                 this.services.clientTaskExecutor(),
                 this.services.captureSchedule(),
-                this.platform.screenInspector(),
-                this.platform.blockInspector(),
+                new ClientInspectors(
+                    this.platform.screenInspector(),
+                    this.platform.blockInspector(),
+                    this.platform.entityInspector()),
                 this.services.runService()),
             this.accessPolicy));
   }
@@ -310,7 +322,11 @@ record ToolkitCommands(
     this.register(CommandContracts.RUN_END, new RunEndCommandHandler(runService));
     this.register(
         CommandContracts.RECORDING_START,
-        new RecordingStartCommandHandler(recordingRegistry, runService));
+        new RecordingStartCommandHandler(
+            recordingRegistry,
+            runService,
+            this.services.recordingDisplayService(),
+            this.config.recordingPreset()));
     this.register(
         CommandContracts.RECORDING_MARKER,
         new RecordingMarkerCommandHandler(recordingRegistry, runService));
@@ -414,7 +430,22 @@ record ToolkitCommands(
       this.register(
           CommandContracts.CONTROL_INVENTORY_GIVE, new CoopGiveCommandHandler(coopCommandService));
       this.register(
+          CommandContracts.CONTROL_INVENTORY_CLEAR,
+          new CoopInventoryClearCommandHandler(coopCommandService));
+      this.register(
           CommandContracts.CONTROL_WORLD_TIME, new CoopTimeCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_WORLD_FILL, new CoopFillCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_WORLD_STRUCTURE_PLACE,
+          new CoopStructureCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_WORLD_STRUCTURE_SAVE,
+          new CoopStructureSaveCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_ENTITY_SPAWN, new CoopSpawnCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_ENTITY_REMOVE, new CoopRemoveCommandHandler(coopCommandService));
     }
   }
 

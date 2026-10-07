@@ -1,4 +1,12 @@
-apply from: rootProject.file('../core/gradle/run-artifacts.gradle')
+plugins {
+  id 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
+}
+
+tasks.register('allUnitTests') {
+  group = 'verification'
+  description = 'Runs the unit tests of the add-on, which need neither a game test server nor a client.'
+  dependsOn ':Common:test'
+}
 
 tasks.register('allGameTests') {
   group = 'verification'
@@ -6,102 +14,40 @@ tasks.register('allGameTests') {
   dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer', ':NeoForge:runGameTestServer'
 }
 
-tasks.register('allClientSmokeTests') {
+tasks.register('fullCheck') {
   group = 'verification'
-  description =
-      'Runs the Fabric, Forge and NeoForge client smoke tests of the add-on one after the other.'
-  dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest', ':NeoForge:clientSmokeTest'
+  description = 'Runs the standard checks and every unit, game and client test of the add-on.'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', ':NeoForge:check'
+  dependsOn 'allUnitTests', 'allGameTests'
 }
 
-tasks.register('allClientCameraTests') {
-  group = 'verification'
-  description =
-      'Runs the Fabric, Forge and NeoForge camera client tests of the add-on one after the other.'
-  dependsOn ':Fabric:clientCameraTest', ':Forge:clientCameraTest', ':NeoForge:clientCameraTest'
-}
+clientRuntimeTest {
+  loaders = ['Fabric', 'Forge', 'NeoForge']
+  // The add-on's name and id start with the toolkit's, so these markers cover both mods.
+  errorLogMarkers = [core_mod_name, core_mod_id]
 
-tasks.register('allClientObsTests') {
-  group = 'verification'
-  description =
-      'Runs the Fabric, Forge and NeoForge OBS client tests of the add-on one after the other.'
-  dependsOn ':Fabric:clientObsTest', ':Forge:clientObsTest', ':NeoForge:clientObsTest'
-}
-
-def artifactCollectors = [
-    [run: 'fabric-gameTest', project: ':Fabric', task: 'runGameTest', runDirectory: 'run'],
-    [run: 'forge-gameTestServer', project: ':Forge', task: 'runGameTestServer',
-     runDirectory: 'run/gametestserver'],
-    [run: 'neoforge-gameTestServer', project: ':NeoForge', task: 'runGameTestServer',
-     runDirectory: 'run/gametestserver']
-]
-
-def clientTestEntryPoints = [
-    'allClientSmokeTests', 'allClientCameraTests', 'allClientObsTests',
-    'clientSmokeTest', 'clientCameraTest', 'clientObsTest']
-
-// The execution plan reads this before taskGraph.whenReady, so only task names can decide it.
-if (gradle.startParameter.taskNames.any { taskName ->
-  clientTestEntryPoints.contains(taskName.tokenize(':').last())
-}) {
-  gradle.startParameter.continueOnFailure = true
-}
-
-// Client runs share a run directory and the window focus, so they never overlap under --parallel.
-gradle.projectsEvaluated {
-  project(':Forge').tasks.named('clientSmokeTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientSmokeTest')
-  }
-  project(':NeoForge').tasks.named('clientSmokeTest') {
-    mustRunAfter project(':Forge').tasks.named('clientSmokeTest')
-  }
-  project(':Fabric').tasks.named('clientCameraTest') {
-    mustRunAfter project(':NeoForge').tasks.named('clientSmokeTest')
-  }
-  project(':Forge').tasks.named('clientCameraTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientCameraTest')
-  }
-  project(':NeoForge').tasks.named('clientCameraTest') {
-    mustRunAfter project(':Forge').tasks.named('clientCameraTest')
-  }
-  project(':Fabric').tasks.named('clientObsTest') {
-    mustRunAfter project(':NeoForge').tasks.named('clientCameraTest')
-  }
-  project(':Forge').tasks.named('clientObsTest') {
-    mustRunAfter project(':Fabric').tasks.named('clientObsTest')
-  }
-  project(':NeoForge').tasks.named('clientObsTest') {
-    mustRunAfter project(':Forge').tasks.named('clientObsTest')
-  }
-
-  artifactCollectors.each { collector ->
-    def collectedProject = project(collector.project)
-    def collectTask = tasks.register(
-        "collect${collector.run.split('-').collect { part -> part.capitalize() }.join()}Artifacts") {
-      group = 'verification'
-      description = "Collects the artifacts of ${collector.project}:${collector.task}."
-      outputs.upToDateWhen { false }
-      mustRunAfter "${collector.project}:${collector.task}"
-
-      doLast {
-        def task = collectedProject.tasks.getByName(collector.task)
-        def gameLog = new File(collectedProject.file(collector.runDirectory), 'logs/latest.log')
-        finishRunArtifacts(collector.run, [
-            status: task.state.failure == null ? 'passed' : 'failed',
-            texts: ['game.log': gameLog],
-            errorExtractFrom: 'game.log'])
-      }
+  runs {
+    clientSmokeTest {
+      description = 'Starts the client with the add-on, runs the add-on client tests against it' +
+          ' and stops it again.'
+      systemProperty 'clientruntime.obs', 'unreachable'
     }
-
-    // ForgeGradle registers runGameTestServer after this listener, so it has no name lookup yet.
-    collectedProject.tasks.matching { candidate -> candidate.name == collector.task }
-        .configureEach {
-          finalizedBy collectTask
-          doFirst {
-            beginRunArtifacts(collector.run,
-                [loader: collector.project.substring(1), task: collector.task])
-          }
-        }
+    clientCameraTest {
+      description = 'Starts the client with the add-on, lets it create a world that changes' +
+          ' nothing on its own, moves the view away from the player and back and stops it again.'
+      scenario = 'input'
+    }
+    clientObsTest {
+      description = 'Starts the client with the add-on, records through the OBS set up in' +
+          ' ~/.client_runtime_interface_toolkit/obs-client-test.properties and stops it again.'
+      systemProperty 'clientruntime.obs', 'reachable'
+      inAllClientTests = false
+    }
   }
+
+  gameTestArtifacts(':Fabric', 'runGameTest', 'run')
+  gameTestArtifacts(':Forge', 'runGameTestServer', 'run/gametestserver')
+  gameTestArtifacts(':NeoForge', 'runGameTestServer', 'run/gametestserver')
 }
 
 subprojects {

@@ -35,6 +35,7 @@ final class FakeRecordingProvider implements RecordingProvider {
   boolean answerNull;
   boolean recording;
   boolean closed;
+  boolean recordsGameWindow;
   CompletableFuture<RecordingStatus> answer;
   Consumer<RecordingStatus> statusListener = status -> {};
   private int markers;
@@ -46,6 +47,11 @@ final class FakeRecordingProvider implements RecordingProvider {
   @Override
   public String id() {
     return this.id;
+  }
+
+  @Override
+  public boolean recordsGameWindow() {
+    return this.recordsGameWindow;
   }
 
   @Override

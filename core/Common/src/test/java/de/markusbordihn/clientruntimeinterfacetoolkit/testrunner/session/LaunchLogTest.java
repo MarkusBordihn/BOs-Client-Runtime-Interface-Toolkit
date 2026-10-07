@@ -81,6 +81,29 @@ class LaunchLogTest {
   }
 
   @Test
+  @DisplayName("A missing dependency keeps its indented detail lines and drops stack frames")
+  void dependencyFailureKeepsItsDetails() throws IOException {
+    String dependencyFailure =
+        "[10:41:02] [main/ERROR] [ne.mi.fm.lo.ModSorter/LOADING]: "
+            + "Missing or unsupported mandatory dependencies:";
+    String dependencyDetail =
+        "Mod ID: 'forge', Requested by: 'sophisticatedcore', Expected range: '[47.3.0,)',"
+            + " Actual version: '47.2.0'";
+    LaunchLog launchLog =
+        new LaunchLog(
+            this.append(
+                dependencyFailure
+                    + "\n\t"
+                    + dependencyDetail
+                    + "\n\tat net.minecraftforge.fml.loading.ModSorter.sort(ModSorter.java:80)"
+                    + "\n[10:41:02] [main/INFO]: Loading 3 mods\n\tunrelated indented line\n"));
+
+    launchLog.scan();
+
+    Assertions.assertEquals(List.of(dependencyFailure, dependencyDetail), launchLog.fatalLines());
+  }
+
+  @Test
   @DisplayName("A line still being written is matched once it is complete, and only once")
   void unfinishedLineIsScannedOnceComplete() throws IOException {
     LaunchLog launchLog = new LaunchLog(this.append("#@!@# Game cra"));

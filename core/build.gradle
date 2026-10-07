@@ -23,19 +23,19 @@ tasks.register('allGameTests') {
 
 tasks.register('allClientSmokeTests') {
   group = 'verification'
-  description = 'Runs the Fabric, Forge and NeoForge client smoke tests one after the other.'
+  description = 'Runs the Fabric, Forge and NeoForge client smoke tests.'
   dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest', ':NeoForge:clientSmokeTest'
 }
 
 tasks.register('allClientScenarioTests') {
   group = 'verification'
-  description = 'Runs the Fabric, Forge and NeoForge client scenario tests one after the other.'
+  description = 'Runs the Fabric, Forge and NeoForge client scenario tests.'
   dependsOn ':Fabric:clientScenarioTest', ':Forge:clientScenarioTest', ':NeoForge:clientScenarioTest'
 }
 
 tasks.register('allClientInputTests') {
   group = 'verification'
-  description = 'Runs the Fabric, Forge and NeoForge client input tests one after the other.'
+  description = 'Runs the Fabric, Forge and NeoForge client input tests.'
   dependsOn ':Fabric:clientInputTest', ':Forge:clientInputTest', ':NeoForge:clientInputTest'
 }
 
@@ -244,12 +244,14 @@ tasks.register('clientBenchmarkReport') {
   }
 }
 
-// Client runs share a run directory and the window focus, so a client only starts once every
-// earlier client has been stopped, even under --parallel.
+// Runs of one loader share its run directory, so they follow each other; runs of different
+// loaders may overlap. A benchmark measures CPU time and therefore waits for every earlier run.
 gradle.projectsEvaluated {
   clientTestRuns.eachWithIndex { run, index ->
     project(":${run.loader}").tasks.named("start${run.task.capitalize()}") {
-      clientTestRuns.take(index).each { earlierRun ->
+      clientTestRuns.take(index).findAll { earlierRun ->
+        earlierRun.loader == run.loader || clientBenchmarkRuns.contains(run)
+      }.each { earlierRun ->
         mustRunAfter project(":${earlierRun.loader}").tasks
             .named("collect${earlierRun.task.capitalize()}Artifacts")
       }
@@ -320,7 +322,8 @@ gradle.projectsEvaluated {
 tasks.register('fullCheck') {
   group = 'verification'
   description = 'Runs the standard checks and every unit, game and client test.'
-  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', ':NeoForge:check'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', ':NeoForge:check',
+      ':GradlePlugin:check'
   dependsOn 'allUnitTests', 'allGameTests', 'allClientTests'
 }
 
