@@ -23,6 +23,10 @@ dependencies {
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+tasks.named('compileJava', JavaCompile) {
+  options.release = 17
+}
+
 processResources {
   def pluginProperties = [group: project.group, version: project.version, modId: mod_id]
   inputs.properties(pluginProperties)
