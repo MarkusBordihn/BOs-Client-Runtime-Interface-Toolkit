@@ -24,7 +24,24 @@ dependencies {
   implementation project(":Common")
 }
 
+// Separate test mod, so consumers of the published jar do not run the toolkit's own game tests.
+sourceSets {
+  gametest {
+    compileClasspath += main.compileClasspath + main.output
+    runtimeClasspath += main.runtimeClasspath + main.output
+  }
+}
+
 loom {
+  mods {
+    "${mod_id}" {
+      sourceSet sourceSets.main
+    }
+    "${mod_id}_gametest" {
+      sourceSet sourceSets.gametest
+    }
+  }
+
   // Run configurations
   runs {
     client {
@@ -53,6 +70,7 @@ loom {
     gameTest {
       server()
       name "Game Test (addon)"
+      source sourceSets.gametest
       vmArg "-Dfabric-api.gametest"
     }
   }
@@ -67,7 +85,15 @@ processResources {
   }
 }
 
-tasks.withType(JavaCompile).configureEach {
+processGametestResources {
+  inputs.property "version", project.version
+
+  filesMatching("fabric.mod.json") {
+    expand "version": project.version
+  }
+}
+
+tasks.named('compileJava') {
   source(project(":Common").sourceSets.main.allSource)
 }
 
@@ -79,10 +105,6 @@ tasks.named('build') {
   dependsOn 'remapJar'
 }
 
-ext.clientManualRunDirectory = file('run')
-ext.clientSmokeTestRunTask = 'runClientTest'
-ext.clientSmokeTestRunDirectory = file('run/clienttest')
-apply from: rootProject.file('../core/gradle/client-smoke-test.gradle')
 apply from: rootProject.file('gradle/client-test-runs.gradle')
 
 publishing {

@@ -1,0 +1,50 @@
+plugins {
+  id 'java-gradle-plugin'
+  id 'maven-publish'
+}
+
+base {
+  archivesName = "${mod_id}-gradle-plugin-${minecraft_version}"
+}
+
+gradlePlugin {
+  plugins {
+    clientTest {
+      id = 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
+      implementationClass = 'de.markusbordihn.clientruntimeinterfacetoolkit.gradle.ClientTestPlugin'
+      displayName = "${mod_name} client test"
+      description = 'Runs JUnit client tests against a development client the test runner starts.'
+    }
+  }
+}
+
+dependencies {
+  testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+  def pluginProperties = [group: project.group, version: project.version, modId: mod_id]
+  inputs.properties(pluginProperties)
+  filesMatching('**/client-test-plugin.properties') {
+    expand(pluginProperties)
+  }
+}
+
+test {
+  useJUnitPlatform()
+}
+
+publishing {
+  publications.withType(MavenPublication).matching { publication ->
+    publication.name == 'pluginMaven'
+  }.configureEach {
+    artifactId = base.archivesName.get()
+  }
+}
+
+// The marker coordinate is the plugin id without a Minecraft version, so every toolkit branch would
+// overwrite it. Consumers resolve the versioned artifact with useModule instead.
+tasks.withType(AbstractPublishToMaven).configureEach { publishTask ->
+  publishTask.onlyIf { !publishTask.publication.name.endsWith('PluginMarkerMaven') }
+}

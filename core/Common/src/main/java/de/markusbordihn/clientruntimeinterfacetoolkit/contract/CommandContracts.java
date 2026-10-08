@@ -42,8 +42,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHand
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ItemCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocol;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSpawnCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureSaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
@@ -69,6 +76,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContr
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
@@ -77,6 +88,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CameraPerspective;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.CloudMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.HudVisibility;
@@ -124,6 +137,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpoint
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public final class CommandContracts {
@@ -137,6 +151,9 @@ public final class CommandContracts {
               of("toolkitVersion", STRING),
               of("minecraftVersion", STRING),
               of("loader", STRING),
+              array("mods", STRING).noting("Ids of every mod the loader loaded, sorted."),
+              array("modLoadingWarnings", STRING)
+                  .noting("Warnings Forge reported while loading mods, none on Fabric."),
               of("runtimeProfile", STRING),
               of("controlAccess", STRING),
               of("connectionMode", STRING),
@@ -315,7 +332,8 @@ public final class CommandContracts {
   public static final CommandContract STATE_ITEM_MODEL =
       CommandContract.of(
               ItemModelStateCommandHandler.COMMAND,
-              "Reads the textures the GUI model of an item draws and the packs they come from.")
+              "Reads the textures the GUI model of an item draws and the packs they come from."
+                  + " Needs a loaded world.")
           .withParams(
               of(ItemModelStateCommandHandler.PARAM_ITEM, STRING)
                   .noting("A registered item id, for example minecraft:diamond."))
@@ -439,6 +457,11 @@ public final class CommandContracts {
               object("awaitStable", ShapeName.CAPTURE_STABLE)
                   .optional()
                   .noting("Captures until this many frames in a row are equal, then compares."),
+              object("awaitRatio", ShapeName.CAPTURE_RATIO)
+                  .optional()
+                  .noting(
+                      "Captures until the changed ratio reaches a bound, then answers;"
+                          + " exclusive with awaitStable."),
               of("retain", BOOLEAN)
                   .optional()
                   .noting("Keeps the new frame as well, as a later baseline or as evidence."))
@@ -452,7 +475,8 @@ public final class CommandContracts {
   public static final CommandContract CAPTURE_ITEM =
       CommandContract.of(
               ItemCaptureCommandHandler.COMMAND,
-              "Renders one item offscreen on a transparent background, as the GUI draws it.")
+              "Renders one item offscreen on a transparent background, as the GUI draws it."
+                  + " Needs a loaded world.")
           .withParams(
               of("item", STRING).noting("A registered item id, for example minecraft:diamond."),
               of("size", INTEGER)
@@ -663,15 +687,28 @@ public final class CommandContracts {
                   .optional()
                   .noting(
                       "Without it the provider of recording.select records, and without a selection"
-                          + " the built-in screenshot provider."))
+                          + " the built-in screenshot provider."),
+              of("preset", STRING)
+                  .optional()
+                  .allowing(RecordingPreset.class)
+                  .noting(
+                      "Size and frame rate of a provider recording the game window. Without it such"
+                          + " a provider uses recording_preset, any other provider unchanged. A"
+                          + " preset larger than the monitor is refused; window and frame rate limit"
+                          + " return when the recording ends."))
           .withResult(
               recordingResult(
                   of("runId", STRING)
                       .noting(
                           "The recording belongs to the session that started it and stops when that"
                               + " session closes."),
-                  array("providers", STRING)))
-          .withErrors(INVALID_PARAMS, POLICY_DENIED);
+                  array("providers", STRING),
+                  of("preset", STRING).allowing(RecordingPreset.class),
+                  of("displayMode", STRING)
+                      .orNull()
+                      .allowing(RecordingDisplayMode.class)
+                      .noting("How the game window is shown while recording; null for unchanged.")))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract RECORDING_MARKER =
       CommandContract.of(
@@ -1143,8 +1180,23 @@ public final class CommandContracts {
               "Asks the server to put an item stack into the inventory of the local player.")
           .withParams(
               of(CoopGiveCommandHandler.PARAM_ITEM, STRING)
-                  .noting("What does not fit drops at the player."),
-              of(CoopGiveCommandHandler.PARAM_COUNT, INTEGER).optional())
+                  .noting(
+                      "An item such as minecraft:fishing_rod, with components in brackets as in /give."
+                          + " What does not fit drops at the player."),
+              of(CoopGiveCommandHandler.PARAM_COUNT, INTEGER).optional(),
+              of(CoopGiveCommandHandler.PARAM_SLOT, INTEGER)
+                  .optional()
+                  .noting(
+                      "Replaces the stack in that inventory slot instead, numbered as in"
+                          + " state.inventory.get from 0 to "
+                          + CoopGiveRequest.LAST_INVENTORY_SLOT
+                          + "."))
+          .withResult(coopResult());
+
+  public static final CommandContract CONTROL_INVENTORY_CLEAR =
+      worldSetup(
+              CoopInventoryClearCommandHandler.COMMAND,
+              "Asks the server to empty the inventory of the local player, as /clear does.")
           .withResult(coopResult());
 
   public static final CommandContract CONTROL_WORLD_TIME =
@@ -1152,6 +1204,122 @@ public final class CommandContracts {
               CoopTimeCommandHandler.COMMAND,
               "Asks the server to set the day time of the dimension the local player is in.")
           .withParams(of(CoopTimeCommandHandler.PARAM_DAY_TIME, INTEGER))
+          .withResult(coopResult());
+
+  public static final CommandContract CONTROL_WORLD_FILL =
+      worldSetup(
+              CoopFillCommandHandler.COMMAND,
+              "Asks the server to fill a box in the dimension of the local player with one block.")
+          .withParams(
+              object(CoopFillCommandHandler.PARAM_FROM, ShapeName.BLOCK_POSITION),
+              object(CoopFillCommandHandler.PARAM_TO, ShapeName.BLOCK_POSITION)
+                  .noting(
+                      "Both corners belong to the box, which holds at most "
+                          + CoopProtocol.MAX_BLOCKS_PER_REQUEST
+                          + " blocks and must be loaded."),
+              of(CoopFillCommandHandler.PARAM_BLOCK, STRING)
+                  .noting(
+                      "A block state such as minecraft:oak_stairs[facing=east], without NBT."
+                          + " Containers in the box are emptied before they are replaced, and"
+                          + " entities left in it afterwards are removed, except players and"
+                          + " entities spawned by control.entity.spawn."))
+          .withResult(coopResult());
+
+  public static final CommandContract CONTROL_WORLD_STRUCTURE_PLACE =
+      worldSetup(
+              CoopStructureCommandHandler.COMMAND,
+              "Asks the server to place a structure template in the dimension of the local player.")
+          .withParams(
+              of(CoopStructureCommandHandler.PARAM_STRUCTURE, STRING)
+                  .noting(
+                      "A template id such as minecraft:igloo/top, read from the data packs, the mods"
+                          + " and the generated folder of the world. Entities in it are left out,"
+                          + " and entities left in the placed box are removed, except players and"
+                          + " entities spawned by control.entity.spawn."),
+              object(CoopStructureCommandHandler.PARAM_POSITION, ShapeName.BLOCK_POSITION)
+                  .noting("The template corner that rotation and mirror turn around."),
+              of(CoopStructureCommandHandler.PARAM_ROTATION, STRING)
+                  .optional()
+                  .allowing(StructureRotation.class),
+              of(CoopStructureCommandHandler.PARAM_MIRROR, STRING)
+                  .optional()
+                  .allowing(StructureMirror.class))
+          .withResult(structureResult());
+
+  public static final CommandContract CONTROL_WORLD_STRUCTURE_SAVE =
+      CommandContract.of(
+              CoopStructureSaveCommandHandler.COMMAND,
+              "Saves a box of the dimension of the local player as a structure template.")
+          .withAvailability(CommandAvailability.SINGLEPLAYER)
+          .withParams(
+              of(CoopStructureSaveCommandHandler.PARAM_STRUCTURE, STRING)
+                  .noting(
+                      "The template id, written to the generated folder of the world and placeable"
+                          + " with "
+                          + CoopStructureCommandHandler.COMMAND
+                          + " right away. An existing template of that id is replaced."),
+              object(CoopStructureSaveCommandHandler.PARAM_FROM, ShapeName.BLOCK_POSITION),
+              object(CoopStructureSaveCommandHandler.PARAM_TO, ShapeName.BLOCK_POSITION)
+                  .noting(
+                      "Both corners belong to the box, which holds at most "
+                          + CoopProtocol.MAX_BLOCKS_PER_REQUEST
+                          + " blocks and must be loaded. Air is saved, entities and structure void"
+                          + " are left out."))
+          .withResult(
+              of(CoopResponses.FIELD_APPLIED, BOOLEAN)
+                  .noting(
+                      "Only the host of a singleplayer world may save; anyone else is refused with"
+                          + " POLICY_DENIED."),
+              of(ResponseField.GAME_TICK, INTEGER),
+              object(CoopResponses.FIELD_FROM, ShapeName.BLOCK_POSITION),
+              object(CoopResponses.FIELD_TO, ShapeName.BLOCK_POSITION)
+                  .noting("The box that was saved, both corners included."))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, RATE_LIMITED, TIMEOUT);
+
+  public static final CommandContract CONTROL_ENTITY_SPAWN =
+      worldSetup(
+              CoopSpawnCommandHandler.COMMAND,
+              "Asks the server to spawn an entity in the dimension of the local player.")
+          .withParams(
+              of(CoopSpawnCommandHandler.PARAM_TYPE, STRING)
+                  .noting(
+                      "An entity type such as minecraft:zombie, spawned without random equipment,"
+                          + " variant or rider. Players and types that cannot be summoned are"
+                          + " refused."),
+              of(CoopSpawnCommandHandler.PARAM_X, NUMBER),
+              of(CoopSpawnCommandHandler.PARAM_Y, NUMBER),
+              of(CoopSpawnCommandHandler.PARAM_Z, NUMBER).noting("The position must be loaded."),
+              of(CoopSpawnCommandHandler.PARAM_YAW, NUMBER)
+                  .optional()
+                  .noting("Degrees as in /tp, 0 faces south. Turns body and head alike."),
+              of(CoopSpawnCommandHandler.PARAM_PITCH, NUMBER)
+                  .optional()
+                  .noting("Degrees from -90, looking up, to 90, looking down."),
+              of(CoopSpawnCommandHandler.PARAM_NBT, STRING)
+                  .optional()
+                  .noting(
+                      "SNBT merged into the entity as /summon does, such as"
+                          + " {Color:14b,Sheared:1b} for a shorn red sheep, at most "
+                          + CoopProtocol.MAX_NBT_BYTES
+                          + " bytes. Reserved for operators and the host of a singleplayer"
+                          + " world. Passengers and UUID are refused, and x, y, z, yaw and"
+                          + " pitch win over Pos and Rotation."),
+              of(CoopSpawnCommandHandler.PARAM_NO_AI, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "Applies to mobs only, NoAI in nbt is kept. A spawned mob never despawns"
+                          + " on its own."))
+          .withResult(spawnResult());
+
+  public static final CommandContract CONTROL_ENTITY_REMOVE =
+      worldSetup(
+              CoopRemoveCommandHandler.COMMAND,
+              "Asks the server to remove an entity spawned by "
+                  + CoopSpawnCommandHandler.COMMAND
+                  + ".")
+          .withParams(
+              of(CoopRemoveCommandHandler.PARAM_UUID, STRING)
+                  .noting("An entity that is already gone counts as removed."))
           .withResult(coopResult());
 
   private CommandContracts() {}
@@ -1171,6 +1339,34 @@ public final class CommandContracts {
                   + " the toolkit, grants this client cooperation and allows world setup."),
       of(ResponseField.GAME_TICK, INTEGER)
     };
+  }
+
+  private static FieldContract[] coopResultWith(FieldContract... fields) {
+    FieldContract[] coopResult = coopResult();
+    FieldContract[] result = Arrays.copyOf(coopResult, coopResult.length + fields.length);
+    System.arraycopy(fields, 0, result, coopResult.length, fields.length);
+    return result;
+  }
+
+  private static FieldContract[] spawnResult() {
+    return coopResultWith(
+        of(CoopResponses.FIELD_UUID, STRING)
+            .noting(
+                "The spawned entity, tagged "
+                    + CoopSpawnRequest.FIXTURE_TAG
+                    + ". A level holds at most "
+                    + CoopSpawnRequest.MAX_FIXTURES_PER_LEVEL
+                    + " of them."));
+  }
+
+  private static FieldContract[] structureResult() {
+    return coopResultWith(
+        object(CoopResponses.FIELD_FROM, ShapeName.BLOCK_POSITION),
+        object(CoopResponses.FIELD_TO, ShapeName.BLOCK_POSITION)
+            .noting(
+                "The box the template was placed into, both corners included. It holds at most "
+                    + CoopProtocol.MAX_BLOCKS_PER_REQUEST
+                    + " blocks and must be loaded."));
   }
 
   private static FieldContract[] resourcePackListing() {

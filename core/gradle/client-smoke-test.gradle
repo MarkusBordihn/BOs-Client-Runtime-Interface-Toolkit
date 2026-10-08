@@ -2,18 +2,13 @@ import groovy.json.JsonSlurper
 
 evaluationDependsOn(':Common')
 
-// An add-on build applies these scripts too, and its client still runs the toolkit's session.
-ext.toolkitModId = project.findProperty('core_mod_id') ?: project.mod_id
-ext.toolkitModName = project.findProperty('core_mod_name') ?: project.mod_name
-ext.clientToolkitConfigDirectory =
-    new File(clientSmokeTestRunDirectory, "config/${project.toolkitModId}")
+ext.clientToolkitConfigDirectory = new File(clientSmokeTestRunDirectory, "config/${project.mod_id}")
 ext.clientSessionFile = new File(clientToolkitConfigDirectory, 'session.json')
 ext.clientToolkitPropertiesFile = new File(clientToolkitConfigDirectory, 'toolkit.properties')
 ext.clientEvidenceDirectory = new File(clientToolkitConfigDirectory, 'evidence')
 ext.clientOptionsFile = new File(clientSmokeTestRunDirectory, 'options.txt')
 ext.clientGameLogFile = new File(clientSmokeTestRunDirectory, 'logs/latest.log')
-
-ext.clientRunSecrets = []
+ext.clientCrashReportDirectory = new File(clientSmokeTestRunDirectory, 'crash-reports')
 
 // Gradle 9 refuses to resolve a configuration of ':Common' from a task of this project, so the
 // client test classpath is resolved here through a project dependency instead.
@@ -77,6 +72,7 @@ def registerClientRun = {
 
       logger.lifecycle("Starting the ${project.name} client at ${window.width}x${window.height}"
           + " with GUI scale ${window.guiScale}, output goes to ${consoleLogFile}.")
+      def knownCrashReports = (clientCrashReportDirectory.list() ?: []) as Set
       def launcher = project.startDetachedClientBuild(scenario, consoleLogFile)
       project.ext.clientSmokeTestLauncher = launcher
 
@@ -87,6 +83,17 @@ def registerClientRun = {
               "The ${project.name} client exited before it wrote ${clientSessionFile},"
                   + " see ${consoleLogFile}." + System.lineSeparator()
                   + project.tailOfLogFile(consoleLogFile, 40))
+        }
+
+        // Forge keeps the client open behind its loading error screen after writing the report.
+        def crashReport = clientCrashReportDirectory.listFiles()?.find { report ->
+          !knownCrashReports.contains(report.name)
+        }
+        if (crashReport != null) {
+          project.destroyProcessTree(launcher.toHandle())
+          throw new GradleException(
+              "The ${project.name} client wrote ${crashReport} before it wrote"
+                  + " ${clientSessionFile}, see ${consoleLogFile}.")
         }
         Thread.sleep(1000)
       }
@@ -189,7 +196,7 @@ def registerClientRun = {
       }
 
       rootProject.finishRunArtifacts(runName, [
-          secrets: [project.findProperty('clientSmokeTestSecret')] + project.clientRunSecrets,
+          secrets: [project.findProperty('clientSmokeTestSecret')],
           status: status,
           facts: [
               port: project.findProperty('clientSmokeTestPort'),
@@ -254,12 +261,6 @@ def registerClientRun = {
   }
 }
 
-ext.registerClientRun = registerClientRun
-
-if (project.toolkitModId != project.mod_id) {
-  return
-}
-
 // Only the smoke test asserts a capture above the 1 MiB frame limit, which needs a large window.
 registerClientRun('clientSmokeTest', '', desktopWindow,
     "Starts the ${project.name} client, runs the client tests against it and stops it again.")
@@ -282,6 +283,7 @@ def benchmarkBaselineProfile = [
     master_volume_limit_percent: '10',
     mute_music: 'true',
     skip_first_launch_hints: 'true',
+    confirm_experimental_world_warning: 'true',
     frame_rate_limit: '0',
     render_distance_limit: '0',
     reduced_graphics: 'false']

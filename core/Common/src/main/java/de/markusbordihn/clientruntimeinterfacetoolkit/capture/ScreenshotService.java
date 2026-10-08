@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.AwaitedRatio;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
@@ -46,6 +47,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimite
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.OptionalLong;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -55,6 +57,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -70,6 +73,7 @@ public final class ScreenshotService {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final long WORKER_SHUTDOWN_TIMEOUT_MILLIS = 2000L;
+  private static final long MAX_QUEUE_WAIT_NANOS = TimeUnit.SECONDS.toNanos(1);
 
   private final ClientTaskExecutor clientTaskExecutor;
   private final RuntimeStateService runtimeStateService;
@@ -256,17 +260,32 @@ public final class ScreenshotService {
       String taskName,
       Callable<CapturedFrame> render,
       Function<CapturedFrame, CommandResult> encode) {
-    if (!this.rateLimiter.tryAcquire()) {
+    return this.throttled(
+        () ->
+            this.clientTaskExecutor
+                .submit(ThreadAffinity.RENDER_FRAME, taskName, render)
+                .thenApplyAsync(encode, this.imageWorker));
+  }
+
+  private CommandResult throttled(Supplier<CompletableFuture<CommandResult>> capture) {
+    OptionalLong waitNanos = this.rateLimiter.reserveWithin(MAX_QUEUE_WAIT_NANOS);
+    if (waitNanos.isEmpty()) {
       return CommandResult.failed(ApiError.rateLimited());
     }
 
-    CompletableFuture<CommandResult> result =
-        this.clientTaskExecutor
-            .submit(ThreadAffinity.RENDER_FRAME, taskName, render)
-            .thenApplyAsync(encode, this.imageWorker)
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+    CompletableFuture<CommandResult> result;
+    if (waitNanos.getAsLong() == 0L) {
+      result = capture.get();
+    } else {
+      result =
+          CompletableFuture.supplyAsync(
+                  capture,
+                  CompletableFuture.delayedExecutor(waitNanos.getAsLong(), TimeUnit.NANOSECONDS))
+              .thenCompose(Function.identity());
+    }
 
-    return CommandResult.deferred(result);
+    return CommandResult.deferred(
+        result.exceptionally(throwable -> CommandResult.failed(failureOf(throwable))));
   }
 
   public CommandResult compare(CompareRequest request) {
@@ -287,16 +306,7 @@ public final class ScreenshotService {
       return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
     }
 
-    if (!this.rateLimiter.tryAcquire()) {
-      return CommandResult.failed(ApiError.rateLimited());
-    }
-
-    CompletableFuture<CommandResult> result =
-        new Comparison(baseline, request, pixelRegion)
-            .capture(null, 0, 0)
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
-
-    return CommandResult.deferred(result);
+    return this.throttled(() -> new Comparison(baseline, request, pixelRegion).capture(null, 0, 0));
   }
 
   public boolean hasFrameSource() {
@@ -351,20 +361,14 @@ public final class ScreenshotService {
       return CommandResult.failed(ApiError.invalidParams(notRetained(request.frameId())));
     }
 
-    if (!this.rateLimiter.tryAcquire()) {
-      return CommandResult.failed(ApiError.rateLimited());
-    }
-
     ScreenshotRequest retainedRequest = request.withSpace(retained.request().space());
-    CompletableFuture<CommandResult> result =
-        CompletableFuture.supplyAsync(
+    return this.throttled(
+        () ->
+            CompletableFuture.supplyAsync(
                 () ->
                     this.encodeScaled(
                         context, retainedRequest, retained.frame(), retained.sourceWidth()),
-                this.imageWorker)
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
-
-    return CommandResult.deferred(result);
+                this.imageWorker));
   }
 
   private RetainedFrame retain(
@@ -495,8 +499,11 @@ public final class ScreenshotService {
       this.baseline = baseline;
       this.request = request;
       this.pixelRegion = pixelRegion;
-      this.deadlineNanos =
-          System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(request.stableTimeoutMillis());
+      int timeoutMillis =
+          request.awaitsRatio()
+              ? request.awaitedRatio().timeoutMillis()
+              : request.stableTimeoutMillis();
+      this.deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
     }
 
     private CompletableFuture<CommandResult> capture(
@@ -540,15 +547,26 @@ public final class ScreenshotService {
                         + ", the window changed since the baseline was retained.")));
       }
 
+      if (this.request.awaitsRatio()) {
+        FrameDifference difference = this.differenceTo(current);
+        boolean reached = this.reaches(difference.changedRatio());
+        if (reached || System.nanoTime() >= this.deadlineNanos) {
+          return CompletableFuture.completedFuture(
+              this.answer(frame, source, current, difference, capturedFrames, reached));
+        }
+
+        return this.capture(current, 0, capturedFrames);
+      }
+
       if (!this.request.awaitsStableFrames()) {
         return CompletableFuture.completedFuture(
-            this.answer(frame, source, current, capturedFrames));
+            this.answer(frame, source, current, this.differenceTo(current), null, null));
       }
 
       int matching = this.matchesPrevious(previous, current) ? matchingFrames + 1 : 1;
       if (matching >= this.request.stableFrames()) {
         return CompletableFuture.completedFuture(
-            this.answer(frame, source, current, capturedFrames));
+            this.answer(frame, source, current, this.differenceTo(current), capturedFrames, null));
       }
 
       if (System.nanoTime() >= this.deadlineNanos) {
@@ -573,11 +591,26 @@ public final class ScreenshotService {
               .unchanged();
     }
 
+    private FrameDifference differenceTo(CapturedFrame current) {
+      return FrameComparator.compare(
+          this.baseline.frame(), current, this.pixelRegion, this.request.tolerance());
+    }
+
+    private boolean reaches(double changedRatio) {
+      AwaitedRatio awaitedRatio = this.request.awaitedRatio();
+      return switch (awaitedRatio.bound()) {
+        case ABOVE -> changedRatio > awaitedRatio.ratio();
+        case AT_MOST -> changedRatio <= awaitedRatio.ratio();
+      };
+    }
+
     private CommandResult answer(
-        CapturedFrame frame, CapturedFrame source, CapturedFrame current, int capturedFrames) {
-      FrameDifference difference =
-          FrameComparator.compare(
-              this.baseline.frame(), current, this.pixelRegion, this.request.tolerance());
+        CapturedFrame frame,
+        CapturedFrame source,
+        CapturedFrame current,
+        FrameDifference difference,
+        Integer capturedFrames,
+        Boolean ratioReached) {
       FrameDifference inCaptureSpace =
           difference.withChangedBounds(
               FrameRegionMapper.toCaptureSpace(this.baseline, difference.changedBounds()));
@@ -599,7 +632,8 @@ public final class ScreenshotService {
               ScreenshotService.this.runtimeStateService.latest(),
               inCaptureSpace,
               frameId,
-              this.request.awaitsStableFrames() ? capturedFrames : null));
+              capturedFrames,
+              ratioReached));
     }
   }
 }

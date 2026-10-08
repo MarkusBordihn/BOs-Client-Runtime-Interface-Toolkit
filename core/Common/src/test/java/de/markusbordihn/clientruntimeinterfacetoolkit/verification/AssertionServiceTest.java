@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
@@ -33,9 +34,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
 import java.io.IOException;
@@ -56,6 +60,8 @@ class AssertionServiceTest {
 
   private static final String SESSION_ID = "s1";
   private static final BlockPositionSnapshot LEVER_POSITION = new BlockPositionSnapshot(-4, 64, 7);
+  private static final EntitySnapshot VILLAGER =
+      SnapshotFixtures.entity("00000000-0000-0000-0000-000000000001", "minecraft:villager", 3.5d);
 
   private final CommandContext context =
       CommandFixtures.context(SESSION_ID, ConnectionMode.SINGLEPLAYER);
@@ -86,13 +92,15 @@ class AssertionServiceTest {
             this.runtimeStateService,
             this.clientTaskExecutor,
             this.captureSchedule,
-            null,
-            position ->
-                new BlockStateSnapshot(
-                    position,
-                    BlockAvailability.LOADED,
-                    "minecraft:lever",
-                    Map.of("face", "wall", "powered", "false")),
+            new ClientInspectors(
+                null,
+                position ->
+                    new BlockStateSnapshot(
+                        position,
+                        BlockAvailability.LOADED,
+                        "minecraft:lever",
+                        Map.of("face", "wall", "powered", "false")),
+                query -> EntityInspector.nearest(List.of(VILLAGER), query)),
             this.runService);
   }
 
@@ -196,6 +204,32 @@ class AssertionServiceTest {
     CommandResult.Failed failed =
         Assertions.assertInstanceOf(CommandResult.Failed.class, differing.join());
     Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, failed.error().code());
+  }
+
+  @Test
+  @DisplayName("An entity condition is checked against the entities read on the client tick")
+  void entityConditionIsCheckedOnTheClientTick() {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+
+    CompletableFuture<CommandResult> villager = this.deferredEntity("minecraft:villager");
+    CompletableFuture<CommandResult> zombie = this.deferredEntity("minecraft:zombie");
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+
+    Assertions.assertInstanceOf(CommandResult.Ok.class, villager.join());
+    CommandResult.Failed failed =
+        Assertions.assertInstanceOf(CommandResult.Failed.class, zombie.join());
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, failed.error().code());
+  }
+
+  private CompletableFuture<CommandResult> deferredEntity(String type) {
+    CommandResult result =
+        this.assertionService.evaluate(
+            this.context,
+            this.all(
+                new StateCondition.EntityPresent(
+                    new EntityQuery(EntityQuery.DEFAULT_RADIUS, type, null, 1), true)));
+
+    return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
   }
 
   private CompletableFuture<CommandResult> deferred(Map<String, String> properties, String id) {

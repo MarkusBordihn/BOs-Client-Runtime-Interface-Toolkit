@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
@@ -48,6 +49,7 @@ public final class RecordingRegistry {
   private final Map<String, RecordingState> announcedStates = new ConcurrentHashMap<>();
   private final String builtInProviderId;
   private final Consumer<RecordingStatus> stateChanged;
+  private final Runnable recordingEnded;
 
   private volatile RecordingProvider activeProvider;
   private volatile String selectedProviderId;
@@ -59,8 +61,16 @@ public final class RecordingRegistry {
 
   public RecordingRegistry(
       RecordingProvider builtInProvider, Consumer<RecordingStatus> stateChanged) {
+    this(builtInProvider, stateChanged, () -> {});
+  }
+
+  public RecordingRegistry(
+      RecordingProvider builtInProvider,
+      Consumer<RecordingStatus> stateChanged,
+      Runnable recordingEnded) {
     this.builtInProviderId = builtInProvider.id();
     this.stateChanged = Objects.requireNonNull(stateChanged, "stateChanged");
+    this.recordingEnded = Objects.requireNonNull(recordingEnded, "recordingEnded");
     this.providers.put(this.builtInProviderId, builtInProvider);
     this.listenTo(builtInProvider);
   }
@@ -99,8 +109,7 @@ public final class RecordingRegistry {
     if (status.state() != RecordingState.ACTIVE && this.activeProvider == provider) {
       log.warn(
           "Recording provider {} stopped without a request: {}", provider.id(), status.detail());
-      this.activeProvider = null;
-      this.ownerSessionId = null;
+      this.endRecordingOf(provider);
     }
     this.announce(provider, status);
   }
@@ -165,8 +174,15 @@ public final class RecordingRegistry {
     return this.providers.values().stream().map(this::statusOf).toList();
   }
 
-  public CompletableFuture<RecordingStatus> start(String providerId, RunDescriptor descriptor) {
-    String requestedId = providerId == null ? this.preferredProviderId() : providerId;
+  public boolean recordsGameWindow(String providerId) {
+    RecordingProvider provider = this.providers.get(this.requestedProviderId(providerId));
+
+    return provider != null && provider.recordsGameWindow();
+  }
+
+  public CompletableFuture<RecordingStatus> start(
+      String providerId, RunDescriptor descriptor, RecordingPreset preset) {
+    String requestedId = this.requestedProviderId(providerId);
     RecordingProvider provider = this.providers.get(requestedId);
     if (provider == null) {
       return CompletableFuture.completedFuture(
@@ -183,7 +199,7 @@ public final class RecordingRegistry {
 
     return previousStopped.thenCompose(
         stoppedStatus ->
-            this.call(provider, startingProvider -> startingProvider.start(descriptor)));
+            this.call(provider, startingProvider -> startingProvider.start(descriptor, preset)));
   }
 
   public CompletableFuture<RecordingStatus> marker(String label) {
@@ -204,7 +220,8 @@ public final class RecordingRegistry {
     this.activeProvider = null;
     this.ownerSessionId = null;
 
-    return this.call(provider, RecordingProvider::stop);
+    return this.call(provider, RecordingProvider::stop)
+        .whenComplete((status, throwable) -> this.announceRecordingEnded());
   }
 
   public void sessionClosed(String sessionId) {
@@ -219,8 +236,10 @@ public final class RecordingRegistry {
   }
 
   public void close() {
-    this.activeProvider = null;
-    this.ownerSessionId = null;
+    RecordingProvider recordingProvider = this.activeProvider;
+    if (recordingProvider != null) {
+      this.endRecordingOf(recordingProvider);
+    }
     for (RecordingProvider provider : this.providers.values()) {
       try {
         provider.close();
@@ -228,6 +247,10 @@ public final class RecordingRegistry {
         log.warn("Recording provider {} failed while closing.", provider.id(), e);
       }
     }
+  }
+
+  private String requestedProviderId(String providerId) {
+    return providerId == null ? this.preferredProviderId() : providerId;
   }
 
   private String preferredProviderId() {
@@ -281,10 +304,7 @@ public final class RecordingRegistry {
       cause = cause.getCause();
     }
     log.warn("Recording provider {} did not complete its call.", provider.id(), cause);
-    if (this.activeProvider == provider) {
-      this.activeProvider = null;
-      this.ownerSessionId = null;
-    }
+    this.endRecordingOf(provider);
     if (cause instanceof TimeoutException) {
       return RecordingStatus.unavailable(
           provider.id(),
@@ -297,13 +317,29 @@ public final class RecordingRegistry {
   private RecordingStatus remove(RecordingProvider provider, RuntimeException e) {
     log.error("Recording provider {} failed and was removed.", provider.id(), e);
     this.providers.remove(provider.id(), provider);
-    if (this.activeProvider == provider) {
-      this.activeProvider = null;
-    }
+    this.endRecordingOf(provider);
     if (provider.id().equals(this.selectedProviderId)) {
       this.selectedProviderId = null;
     }
 
     return RecordingStatus.unavailable(provider.id(), e.getMessage());
+  }
+
+  private void endRecordingOf(RecordingProvider provider) {
+    if (this.activeProvider != provider) {
+      return;
+    }
+
+    this.activeProvider = null;
+    this.ownerSessionId = null;
+    this.announceRecordingEnded();
+  }
+
+  private void announceRecordingEnded() {
+    try {
+      this.recordingEnded.run();
+    } catch (RuntimeException e) {
+      log.warn("Could not announce the end of a recording.", e);
+    }
   }
 }

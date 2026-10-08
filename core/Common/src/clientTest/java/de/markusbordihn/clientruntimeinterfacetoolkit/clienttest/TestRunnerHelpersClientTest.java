@@ -27,22 +27,33 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient.Held
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.WidgetNotFoundException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CommandRunResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemStack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.io.TempDir;
 
 class TestRunnerHelpersClientTest {
 
@@ -69,8 +80,14 @@ class TestRunnerHelpersClientTest {
   private static final String CHEST_BLOCK = "minecraft:chest";
   private static final String GLASS_BLOCK = "minecraft:glass";
   private static final String AIR_BLOCK = "minecraft:air";
+  private static final String PLANKS_BLOCK = "minecraft:oak_planks";
+  private static final String STRUCTURE_RESOURCE = "/structures/glass_and_planks.nbt";
+  private static final String FIXTURE_ENTITY = "minecraft:pig";
+  private static final String SHEEP_ENTITY = "minecraft:sheep";
+  private static final String SHORN_RED_SHEEP_NBT = "{Color:14b,Sheared:1b}";
   private static final String GIVEN_ITEM = "minecraft:oak_planks";
   private static final String FIRST_HOTBAR_ITEM = "minecraft:stone";
+  private static final String DAMAGED_FISHING_ROD = "minecraft:fishing_rod[damage=3]";
   private static final String COMMAND_OUTSIDE_THE_ALLOWLIST = "weather clear";
   private static final String VANILLA_PACKAGE = "net.minecraft";
   private static final String WORLD_SETUP_CAPABILITY = "world.setup";
@@ -80,8 +97,16 @@ class TestRunnerHelpersClientTest {
 
   private static final int GIVEN_ITEM_COUNT = 3;
   private static final int HOTBAR_SIZE = 9;
+  private static final int LAST_MAIN_INVENTORY_SLOT = 35;
+  private static final long FISHING_ROD_DAMAGE = 3L;
+  private static final float TELEPORT_YAW_DEGREES = 90.0f;
+  private static final float TELEPORT_PITCH_DEGREES = 30.0f;
+  private static final double ROTATION_TOLERANCE_DEGREES = 0.5d;
   private static final int CHEST_DISTANCE_BLOCKS = 2;
   private static final int GLASS_DISTANCE_BLOCKS = 3;
+  private static final int STRUCTURE_DISTANCE_BLOCKS = 3;
+  private static final int FIXTURE_ENTITY_RADIUS_BLOCKS = 16;
+  private static final double FIXTURE_ENTITY_DISTANCE_BLOCKS = 3.0d;
   private static final double TELEPORT_DISTANCE_BLOCKS = 2.0d;
   private static final double POSITION_TOLERANCE_BLOCKS = 0.5d;
 
@@ -118,6 +143,40 @@ class TestRunnerHelpersClientTest {
       CLIENT.await(Until.ticksElapsed(2L));
       granted = grantedCapabilityIds();
     }
+  }
+
+  private static Position playerPositionWithWorldSetup() {
+    assumeInputScenario();
+    awaitWorldSetupGrant();
+
+    return player().position();
+  }
+
+  private static TestArea cubeAhead(int distanceBlocks) {
+    Position position = playerPositionWithWorldSetup();
+    int x = blockX(position) + distanceBlocks;
+    int y = blockY(position);
+    int z = blockZ(position);
+
+    return TestArea.between(x, y, z, x + 1, y + 1, z + 1);
+  }
+
+  private static void clearAsFixture(int x, int y, int z) {
+    CLIENT.setBlock(x, y, z, AIR_BLOCK);
+  }
+
+  private static void awaitCorners(TestArea area, String minCornerBlock, String maxCornerBlock) {
+    CLIENT.await(
+        OBSERVATION_TIMEOUT,
+        Until.blockState(area.minX(), area.minY(), area.minZ(), minCornerBlock),
+        Until.blockState(area.maxX(), area.maxY(), area.maxZ(), maxCornerBlock));
+  }
+
+  private static void awaitCornersThenCleanUp(
+      TestArea area, String minCornerBlock, String maxCornerBlock) {
+    awaitCorners(area, minCornerBlock, maxCornerBlock);
+    CLIENT.cleanUpFixtures();
+    awaitCorners(area, AIR_BLOCK, AIR_BLOCK);
   }
 
   private static List<String> grantedCapabilityIds() {
@@ -171,11 +230,6 @@ class TestRunnerHelpersClientTest {
     return (int) Math.floor(position.z());
   }
 
-  private static void setBlock(int x, int y, int z, String block) {
-    CLIENT.runCommand(
-        "setblock " + x + " " + y + " " + z + " " + block, Until.blockState(x, y, z, block));
-  }
-
   private static void openPauseScreen() {
     CLIENT.closeAllScreens();
     CLIENT.pressKey(KeyNames.KEY_ESCAPE);
@@ -198,23 +252,117 @@ class TestRunnerHelpersClientTest {
   @Test
   @DisplayName("runCommand waits for the effect the command has on the world")
   void runCommandWaitsForItsEffect() {
-    assumeInputScenario();
-    Position position = player().position();
+    Position position = playerPositionWithWorldSetup();
     int x = blockX(position) + GLASS_DISTANCE_BLOCKS;
     int y = blockY(position);
     int z = blockZ(position);
+    clearAsFixture(x, y, z);
 
-    try {
-      CommandRunResult result =
-          CLIENT.runCommand(
-              "setblock " + x + " " + y + " " + z + " " + GLASS_BLOCK,
-              Until.blockState(x, y, z, GLASS_BLOCK));
+    CommandRunResult result =
+        CLIENT.runCommand(
+            "setblock " + x + " " + y + " " + z + " " + GLASS_BLOCK,
+            Until.blockState(x, y, z, GLASS_BLOCK));
 
-      Assertions.assertTrue(result.sent(), result.toString());
-      CLIENT.assertState(Until.blockState(x, y, z, GLASS_BLOCK));
-    } finally {
-      setBlock(x, y, z, AIR_BLOCK);
+    Assertions.assertTrue(result.sent(), result.toString());
+    CLIENT.assertState(Until.blockState(x, y, z, GLASS_BLOCK));
+  }
+
+  @Test
+  @DisplayName("fill places the block and cleanUpFixtures turns the area back into air")
+  void fillIsClearedByCleanUpFixtures() {
+    TestArea cube = cubeAhead(GLASS_DISTANCE_BLOCKS);
+
+    CLIENT.fill(cube, GLASS_BLOCK);
+
+    awaitCornersThenCleanUp(cube, GLASS_BLOCK, GLASS_BLOCK);
+  }
+
+  @Test
+  @DisplayName("placeStructure places a structure file and cleanUpFixtures clears its box")
+  void placeStructureFromFileIsClearedByCleanUpFixtures(@TempDir Path temporaryDirectory)
+      throws IOException {
+    TestArea expected = cubeAhead(STRUCTURE_DISTANCE_BLOCKS);
+    Path structureFile = temporaryDirectory.resolve("glass_and_planks.nbt");
+    try (InputStream structure =
+        TestRunnerHelpersClientTest.class.getResourceAsStream(STRUCTURE_RESOURCE)) {
+      Files.copy(structure, structureFile);
     }
+
+    TestArea placed =
+        CLIENT.placeStructure(structureFile, expected.minX(), expected.minY(), expected.minZ());
+
+    Assertions.assertEquals(expected, placed);
+    awaitCornersThenCleanUp(placed, GLASS_BLOCK, PLANKS_BLOCK);
+  }
+
+  @Test
+  @DisplayName("saveStructure writes a file that placeStructure rebuilds after a clean up")
+  void savedStructureIsPlacedAgain(@TempDir Path temporaryDirectory) {
+    TestArea cube = cubeAhead(STRUCTURE_DISTANCE_BLOCKS);
+    CLIENT.fill(cube, GLASS_BLOCK);
+    CLIENT.setBlock(cube.maxX(), cube.maxY(), cube.maxZ(), PLANKS_BLOCK);
+    awaitCorners(cube, GLASS_BLOCK, PLANKS_BLOCK);
+    Path structureFile = temporaryDirectory.resolve("saved_cube.nbt");
+
+    TestArea saved = CLIENT.saveStructure(cube, structureFile);
+    CLIENT.cleanUpFixtures();
+    awaitCorners(cube, AIR_BLOCK, AIR_BLOCK);
+    TestArea placed = CLIENT.placeStructure(structureFile, cube.minX(), cube.minY(), cube.minZ());
+
+    Assertions.assertEquals(cube, saved);
+    Assertions.assertEquals(cube, placed);
+    awaitCornersThenCleanUp(placed, GLASS_BLOCK, PLANKS_BLOCK);
+  }
+
+  @Test
+  @DisplayName("spawnEntity spawns an entity and cleanUpFixtures removes it again")
+  void spawnEntityIsRemovedByCleanUpFixtures() {
+    Position position = playerPositionWithWorldSetup();
+
+    UUID entity =
+        CLIENT.spawnEntity(
+            FIXTURE_ENTITY,
+            position.x() + FIXTURE_ENTITY_DISTANCE_BLOCKS,
+            position.y(),
+            position.z(),
+            true);
+    Parameters spawned =
+        Parameters.of("uuid", entity.toString()).with("radius", FIXTURE_ENTITY_RADIUS_BLOCKS);
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.entityPresent(spawned));
+
+    CLIENT.cleanUpFixtures();
+
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.entityAbsent(spawned));
+  }
+
+  @Test
+  @DisplayName("spawnEntity applies rotation and NBT at a position counted from a test area")
+  void spawnEntityAppliesRotationAndNbt() {
+    Position player = playerPositionWithWorldSetup();
+    TestArea scene =
+        TestArea.block(
+            (int) Math.floor(player.x()),
+            (int) Math.floor(player.y()),
+            (int) Math.floor(player.z()));
+    Position sheepPosition = scene.positionAt(FIXTURE_ENTITY_DISTANCE_BLOCKS + 0.5d, 0.0d, 0.5d);
+
+    UUID entity =
+        CLIENT.spawnEntity(
+            EntitySpawn.of(SHEEP_ENTITY, sheepPosition)
+                .withRotation(TELEPORT_YAW_DEGREES, 0.0f)
+                .withNbt(SHORN_RED_SHEEP_NBT)
+                .withNoAi(true));
+    Entity sheep =
+        CLIENT.awaitEntity(
+            Parameters.of("uuid", entity.toString()).with("radius", FIXTURE_ENTITY_RADIUS_BLOCKS),
+            spawned ->
+                Math.abs(spawned.rotation().yaw() - TELEPORT_YAW_DEGREES)
+                    <= ROTATION_TOLERANCE_DEGREES,
+            OBSERVATION_TIMEOUT);
+
+    Assertions.assertEquals(SHEEP_ENTITY, sheep.type());
+    Assertions.assertEquals(sheepPosition.x(), sheep.position().x(), POSITION_TOLERANCE_BLOCKS);
+    CLIENT.cleanUpFixtures();
   }
 
   @Test
@@ -297,9 +445,7 @@ class TestRunnerHelpersClientTest {
   @Test
   @DisplayName("teleport moves the player and waits until the client arrived")
   void teleportMovesThePlayer() {
-    assumeInputScenario();
-    awaitWorldSetupGrant();
-    Position start = player().position();
+    Position start = playerPositionWithWorldSetup();
 
     try {
       CLIENT.teleport(start.x() + TELEPORT_DISTANCE_BLOCKS, start.y(), start.z());
@@ -335,15 +481,69 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @DisplayName("setItemInSlot replaces the stack in a slot with an item carrying components")
+  void setItemInSlotReplacesTheStackWithItsComponents() {
+    assumeInputScenario();
+    awaitWorldSetupGrant();
+
+    CLIENT.setItemInSlot(LAST_MAIN_INVENTORY_SLOT, DAMAGED_FISHING_ROD);
+    long damage =
+        CLIENT.inventory().slots().stream()
+            .filter(stack -> stack.slot() == LAST_MAIN_INVENTORY_SLOT)
+            .findFirst()
+            .orElseThrow()
+            .damage();
+    Assertions.assertEquals(FISHING_ROD_DAMAGE, damage);
+
+    CLIENT.setItemInSlot(LAST_MAIN_INVENTORY_SLOT, FIRST_HOTBAR_ITEM, GIVEN_ITEM_COUNT);
+    CLIENT.assertState(
+        Until.itemInSlot(LAST_MAIN_INVENTORY_SLOT, FIRST_HOTBAR_ITEM, GIVEN_ITEM_COUNT));
+  }
+
+  @Test
+  @DisplayName("clearInventory empties every slot, the seeded hotbar is put back afterwards")
+  void clearInventoryEmptiesEverySlot() {
+    assumeInputScenario();
+    awaitWorldSetupGrant();
+
+    List<ItemStack> seededStacks =
+        CLIENT.inventory().slots().stream().filter(stack -> stack.count() > 0).toList();
+    try {
+      CLIENT.setItemInSlot(LAST_MAIN_INVENTORY_SLOT, GIVEN_ITEM, GIVEN_ITEM_COUNT);
+      CLIENT.clearInventory();
+
+      Assertions.assertTrue(
+          CLIENT.inventory().slots().stream().allMatch(stack -> stack.count() == 0));
+    } finally {
+      for (ItemStack stack : seededStacks) {
+        CLIENT.setItemInSlot((int) stack.slot(), stack.item(), (int) stack.count());
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("teleport with yaw and pitch turns the player after moving")
+  void teleportWithRotationTurnsThePlayer() {
+    Position start = playerPositionWithWorldSetup();
+
+    CLIENT.teleport(start.x(), start.y(), start.z(), TELEPORT_YAW_DEGREES, TELEPORT_PITCH_DEGREES);
+
+    Assertions.assertEquals(
+        TELEPORT_YAW_DEGREES, player().rotation().yaw(), ROTATION_TOLERANCE_DEGREES);
+    Assertions.assertEquals(
+        TELEPORT_PITCH_DEGREES, player().rotation().pitch(), ROTATION_TOLERANCE_DEGREES);
+  }
+
+  @Test
   @DisplayName("openBlockScreen aims at a chest, uses it and waits for its container screen")
   void openBlockScreenOpensAChest() {
-    assumeInputScenario();
+    Position position = playerPositionWithWorldSetup();
     CLIENT.closeAllScreens();
-    Position position = player().position();
     int x = blockX(position) + CHEST_DISTANCE_BLOCKS;
     int y = blockY(position);
     int z = blockZ(position);
-    setBlock(x, y, z, CHEST_BLOCK);
+    CLIENT.setBlock(x, y, z, CHEST_BLOCK);
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.blockState(x, y, z, CHEST_BLOCK));
 
     try {
       CLIENT.openBlockScreen(x, y, z, Until.screenInstanceOf(CONTAINER_SCREEN_CLASS));
@@ -351,7 +551,6 @@ class TestRunnerHelpersClientTest {
       CLIENT.assertState(Until.targetBlockAt(x, y, z));
     } finally {
       CLIENT.closeAllScreens();
-      setBlock(x, y, z, AIR_BLOCK);
     }
   }
 

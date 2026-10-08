@@ -57,7 +57,7 @@ class CrossLoaderClientTest {
       Path.of(System.getProperty(RECORDED_FILE_PROPERTY, ".client_test/cross-loader-menu.json"));
   private static final String UNKNOWN_COMMAND = "nothing.here";
   private static final List<String> LOADER_BOUND_FIELDS =
-      List.of("loader", "toolkitVersion", "minecraftVersion", "capturedAt", "startedAt");
+      List.of("loader", "mods", "toolkitVersion", "minecraftVersion", "capturedAt", "startedAt");
 
   private final Gson gson = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
 
@@ -73,6 +73,10 @@ class CrossLoaderClientTest {
 
     if (element.isJsonArray()) {
       JsonArray normalized = new JsonArray();
+      if (LOADER_BOUND_FIELDS.contains(name)) {
+        return normalized;
+      }
+
       for (JsonElement item : element.getAsJsonArray()) {
         normalized.add(normalize(item, name));
       }

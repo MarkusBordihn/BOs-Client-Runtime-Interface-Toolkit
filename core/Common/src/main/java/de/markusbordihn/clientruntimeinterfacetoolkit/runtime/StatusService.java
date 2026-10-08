@@ -92,6 +92,12 @@ public final class StatusService {
     status.addProperty("toolkitVersion", Constants.MOD_VERSION);
     status.addProperty("minecraftVersion", Constants.MINECRAFT_VERSION);
     status.addProperty("loader", Constants.LOADER_NAME);
+    JsonArray loadedModIds = new JsonArray();
+    Constants.LOADED_MOD_IDS.forEach(loadedModIds::add);
+    status.add("mods", loadedModIds);
+    JsonArray modLoadingWarnings = new JsonArray();
+    Constants.MOD_LOADING_WARNINGS.forEach(modLoadingWarnings::add);
+    status.add("modLoadingWarnings", modLoadingWarnings);
     status.addProperty("runtimeProfile", this.config.runtimeProfile().wireName());
     status.addProperty("controlAccess", this.config.controlAccess().wireName());
     status.addProperty("connectionMode", connectionMode.name());

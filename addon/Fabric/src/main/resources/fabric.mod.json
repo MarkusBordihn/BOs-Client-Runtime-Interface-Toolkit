@@ -19,9 +19,6 @@
     ],
     "client": [
       "de.markusbordihn.clientruntimeinterfacetoolkit.addon.ClientRuntimeInterfaceToolkitAddonClient"
-    ],
-    "fabric-gametest": [
-      "de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.SmokeTest"
     ]
   },
   "mixins": [

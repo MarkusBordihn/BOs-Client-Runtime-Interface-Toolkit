@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.object;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.INTEGER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.NUMBER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
@@ -36,7 +37,11 @@ public enum CaptureCompareField implements ShapeField {
           .orNull()
           .noting("Encloses every changed pixel, read in the space of the baseline like crop.")),
   FRAME_ID(of(STRING).optional().noting("The retained new frame, present with retain.")),
-  CAPTURED_FRAMES(of(INTEGER).optional().noting("Present with awaitStable."));
+  CAPTURED_FRAMES(of(INTEGER).optional().noting("Present with awaitStable or awaitRatio.")),
+  RATIO_REACHED(
+      of(BOOLEAN)
+          .optional()
+          .noting("Present with awaitRatio, false when its timeout passed before the bound."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.CAPTURE_COMPARISON, values());
 

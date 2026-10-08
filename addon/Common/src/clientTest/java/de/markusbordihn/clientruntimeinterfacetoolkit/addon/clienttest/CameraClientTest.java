@@ -46,8 +46,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class CameraClientTest {
 
-  @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final double HEIGHT_ABOVE_PLAYER = 12.0d;

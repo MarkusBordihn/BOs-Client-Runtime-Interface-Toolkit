@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures.entity;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -28,12 +29,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityBoundsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import java.util.List;
@@ -59,23 +57,6 @@ class EntitiesStateCommandHandlerTest {
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private EntityQuery inspectedQuery;
-
-  private static EntitySnapshot entity(String uuid, String type, double distance) {
-    return new EntitySnapshot(
-        uuid,
-        type,
-        null,
-        false,
-        new PositionSnapshot(distance, 64.0d, 0.0d),
-        new RotationSnapshot(90.0f, 0.0f),
-        new EntityBoundsSnapshot(
-            new PositionSnapshot(distance - 0.3d, 64.0d, -0.3d),
-            new PositionSnapshot(distance + 0.3d, 65.95d, 0.3d)),
-        1.62d,
-        "standing",
-        false,
-        distance);
-  }
 
   private static List<String> uuidsOf(JsonObject result) {
     JsonArray entities = result.getAsJsonArray("entities");

@@ -21,12 +21,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.AwaitedRatio;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.AwaitedRatio.RatioBound;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureRatioField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureStableField;
 import java.util.Objects;
 
@@ -38,6 +42,7 @@ public final class CompareCommandHandler implements CommandHandler {
   private static final String PARAM_TOLERANCE = "tolerance";
   private static final String PARAM_REGION = "region";
   private static final String PARAM_AWAIT_STABLE = "awaitStable";
+  private static final String PARAM_AWAIT_RATIO = "awaitRatio";
   private static final String PARAM_RETAIN = "retain";
 
   private final ScreenshotService screenshotService;
@@ -55,6 +60,16 @@ public final class CompareCommandHandler implements CommandHandler {
             .withRegion(ScreenshotCommandHandler.region(params, PARAM_REGION))
             .withRetain(Parameters.optionalFlag(params, PARAM_RETAIN, false));
     JsonObject awaitStable = Parameters.optionalObject(params, PARAM_AWAIT_STABLE);
+    JsonObject awaitRatio = Parameters.optionalObject(params, PARAM_AWAIT_RATIO);
+    if (awaitStable != null && awaitRatio != null) {
+      throw new InvalidParameterException(
+          PARAM_AWAIT_STABLE + " and " + PARAM_AWAIT_RATIO + " exclude each other.");
+    }
+
+    if (awaitRatio != null) {
+      return request.withAwaitedRatio(awaitedRatioOf(awaitRatio));
+    }
+
     if (awaitStable == null) {
       return request;
     }
@@ -68,6 +83,32 @@ public final class CompareCommandHandler implements CommandHandler {
         Parameters.optionalBoundedInt(
             awaitStable,
             CaptureStableField.TIMEOUT_MILLIS.wireName(),
+            CompareRequest.DEFAULT_STABLE_TIMEOUT_MILLIS,
+            1,
+            CompareRequest.MAXIMUM_STABLE_TIMEOUT_MILLIS));
+  }
+
+  private static AwaitedRatio awaitedRatioOf(JsonObject awaitRatio) {
+    String above = CaptureRatioField.ABOVE.wireName();
+    String atMost = CaptureRatioField.AT_MOST.wireName();
+    Double aboveRatio = Parameters.boxedNumber(awaitRatio, above);
+    Double atMostRatio = Parameters.boxedNumber(awaitRatio, atMost);
+    if ((aboveRatio == null) == (atMostRatio == null)) {
+      throw new InvalidParameterException(
+          PARAM_AWAIT_RATIO + " needs exactly one of " + above + " and " + atMost + ".");
+    }
+
+    double ratio = aboveRatio != null ? aboveRatio : atMostRatio;
+    if (ratio < 0.0 || ratio > 1.0) {
+      throw new InvalidParameterException(PARAM_AWAIT_RATIO + " ratio must be within 0 to 1.");
+    }
+
+    return new AwaitedRatio(
+        aboveRatio != null ? RatioBound.ABOVE : RatioBound.AT_MOST,
+        ratio,
+        Parameters.optionalBoundedInt(
+            awaitRatio,
+            CaptureRatioField.TIMEOUT_MILLIS.wireName(),
             CompareRequest.DEFAULT_STABLE_TIMEOUT_MILLIS,
             1,
             CompareRequest.MAXIMUM_STABLE_TIMEOUT_MILLIS));

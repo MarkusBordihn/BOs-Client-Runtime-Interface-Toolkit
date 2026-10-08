@@ -213,6 +213,23 @@ public final class SnapshotFixtures {
         "minecraft:cow", new PositionSnapshot(10.5d, 64.0d, -3.5d), 2.1d);
   }
 
+  public static EntitySnapshot entity(String uuid, String type, double distance) {
+    return new EntitySnapshot(
+        uuid,
+        type,
+        null,
+        false,
+        new PositionSnapshot(distance, 64.0d, 0.0d),
+        new RotationSnapshot(90.0f, 0.0f),
+        new EntityBoundsSnapshot(
+            new PositionSnapshot(distance - 0.3d, 64.0d, -0.3d),
+            new PositionSnapshot(distance + 0.3d, 65.95d, 0.3d)),
+        1.62d,
+        "standing",
+        false,
+        distance);
+  }
+
   public static WorldSnapshot world() {
     return new WorldSnapshot(
         "minecraft:overworld",
@@ -222,7 +239,8 @@ public final class SnapshotFixtures {
         false,
         Difficulty.NORMAL,
         false,
-        new BlockPositionSnapshot(0, 64, 0));
+        new BlockPositionSnapshot(0, 64, 0),
+        "New World");
   }
 
   public static ProfileSource profileSource() {

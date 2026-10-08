@@ -35,42 +35,85 @@ public final class ModGameTests {
       DeferredRegister.create(Registries.TEST_FUNCTION, Constants.MOD_ID);
 
   private static final SmokeTest SMOKE_TESTS = new SmokeTest();
+  private static final LoaderRuntimeTest LOADER_RUNTIME_TESTS = new LoaderRuntimeTest();
+  private static final LocalStateTest LOCAL_STATE_TESTS = new LocalStateTest();
+  private static final CooperationTest COOPERATION_TESTS = new CooperationTest();
 
   static {
     register("mod_registered", SMOKE_TESTS::testModRegistered);
-    register("server_level_available", SMOKE_TESTS::testServerLevelAvailable);
-    register("loader_constants_resolved", SMOKE_TESTS::testLoaderConstantsResolved);
-    register("web_socket_codec_available", SMOKE_TESTS::testWebSocketCodecAvailable);
+    register("loader_constants_resolved", LOADER_RUNTIME_TESTS::testLoaderConstantsResolved);
+    register("web_socket_codec_available", LOADER_RUNTIME_TESTS::testWebSocketCodecAvailable);
     register(
         "contract_resource_is_readable_from_the_mod_jar",
-        SMOKE_TESTS::testContractResourceIsReadableFromTheModJar);
-    register("hotbar_reports_the_seeded_items", SMOKE_TESTS::testHotbarReportsTheSeededItems);
-    register(
-        "every_format_encodes_inside_the_game_runtime",
-        SMOKE_TESTS::testEveryFormatEncodesInsideTheGameRuntime);
+        LOADER_RUNTIME_TESTS::testContractResourceIsReadableFromTheModJar);
+    register("hotbar_reports_the_seeded_items", LOCAL_STATE_TESTS::testHotbarReportsTheSeededItems);
     register(
         "listed_player_is_granted_on_this_server",
-        SMOKE_TESTS::testListedPlayerIsGrantedOnThisServer);
+        COOPERATION_TESTS::testListedPlayerIsGrantedOnThisServer);
     register(
         "world_setup_off_omits_the_setup_capability",
-        SMOKE_TESTS::testWorldSetupOffOmitsTheSetupCapability);
-    register("unlisted_player_is_granted_nothing", SMOKE_TESTS::testUnlistedPlayerIsGrantedNothing);
+        COOPERATION_TESTS::testWorldSetupOffOmitsTheSetupCapability);
     register(
-        "revoked_grant_denies_the_next_request", SMOKE_TESTS::testRevokedGrantDeniesTheNextRequest);
+        "unlisted_player_is_granted_nothing",
+        COOPERATION_TESTS::testUnlistedPlayerIsGrantedNothing);
+    register(
+        "revoked_grant_denies_the_next_request",
+        COOPERATION_TESTS::testRevokedGrantDeniesTheNextRequest);
     register(
         "world_setup_off_refuses_a_setup_request",
-        SMOKE_TESTS::testWorldSetupOffRefusesASetupRequest);
+        COOPERATION_TESTS::testWorldSetupOffRefusesASetupRequest);
     register(
         "request_of_a_player_off_this_server_is_refused",
-        SMOKE_TESTS::testRequestOfAPlayerOffThisServerIsRefused);
+        COOPERATION_TESTS::testRequestOfAPlayerOffThisServerIsRefused);
     register(
         "teleport_beyond_the_world_border_is_refused",
-        SMOKE_TESTS::testTeleportBeyondTheWorldBorderIsRefused);
+        COOPERATION_TESTS::testTeleportBeyondTheWorldBorderIsRefused);
+    register(
+        "teleport_inside_the_world_border_moves_the_player",
+        COOPERATION_TESTS::testTeleportInsideTheWorldBorderMovesThePlayer);
+    register(
+        "player_state_reports_what_the_server_knows",
+        COOPERATION_TESTS::testPlayerStateReportsWhatTheServerKnows);
+    register("unknown_item_is_refused", COOPERATION_TESTS::testUnknownItemIsRefused);
     register(
         "time_request_from_the_nether_sets_the_overworld_time",
-        SMOKE_TESTS::testTimeRequestFromTheNetherSetsTheOverworldTime);
+        COOPERATION_TESTS::testTimeRequestFromTheNetherSetsTheOverworldTime);
     register(
-        "operator_items_are_refused_to_a_guest", SMOKE_TESTS::testOperatorItemsAreRefusedToAGuest);
+        "operator_items_are_refused_to_a_guest",
+        COOPERATION_TESTS::testOperatorItemsAreRefusedToAGuest);
+    register(
+        "item_components_are_refused_to_a_guest",
+        COOPERATION_TESTS::testItemComponentsAreRefusedToAGuest);
+    register(
+        "give_into_a_slot_replaces_its_stack",
+        COOPERATION_TESTS::testGiveIntoASlotReplacesItsStack);
+    register(
+        "inventory_clear_empties_every_slot",
+        COOPERATION_TESTS::testInventoryClearEmptiesEverySlot);
+    register(
+        "only_spawned_fixtures_can_be_removed",
+        COOPERATION_TESTS::testOnlySpawnedFixturesCanBeRemoved);
+    register(
+        "players_and_unknown_entity_types_are_not_spawned",
+        COOPERATION_TESTS::testPlayersAndUnknownEntityTypesAreNotSpawned);
+    register(
+        "entity_nbt_and_rotation_apply_for_an_operator",
+        COOPERATION_TESTS::testEntityNbtAndRotationApplyForAnOperator);
+    register("entity_nbt_is_refused_to_a_guest", COOPERATION_TESTS::testEntityNbtIsRefusedToAGuest);
+    register(
+        "riders_uuid_and_malformed_entity_nbt_are_refused",
+        COOPERATION_TESTS::testRidersUuidAndMalformedEntityNbtAreRefused);
+    register(
+        "structure_is_placed_by_id_and_unknown_ones_are_refused",
+        COOPERATION_TESTS::testStructureIsPlacedByIdAndUnknownOnesAreRefused);
+    register(
+        "fill_removes_the_crops_it_dropped", COOPERATION_TESTS::testFillRemovesTheCropsItDropped);
+    register(
+        "structure_removes_leftover_entities_but_keeps_fixtures",
+        COOPERATION_TESTS::testStructureRemovesLeftoverEntitiesButKeepsFixtures);
+    register(
+        "structure_save_is_refused_to_a_guest",
+        COOPERATION_TESTS::testStructureSaveIsRefusedToAGuest);
   }
 
   private ModGameTests() {}

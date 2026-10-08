@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingDisplayController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
@@ -48,7 +49,8 @@ public record PlatformBindings(
     WorldCreator worldCreator,
     WorldLeaver worldLeaver,
     RenderSettingsController renderSettingsController,
-    ResourcePackController resourcePackController) {
+    ResourcePackController resourcePackController,
+    RecordingDisplayController recordingDisplayController) {
 
   public static PlatformBindings framesOnly(FrameSource frameSource) {
     return new PlatformBindings(
@@ -59,6 +61,7 @@ public record PlatformBindings(
         null,
         null,
         toolkitConfig -> null,
+        null,
         null,
         null,
         null,
@@ -81,6 +84,7 @@ public record PlatformBindings(
         this.worldCreator,
         this.worldLeaver,
         this.renderSettingsController,
-        this.resourcePackController);
+        this.resourcePackController,
+        this.recordingDisplayController);
   }
 }

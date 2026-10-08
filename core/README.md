@@ -89,6 +89,7 @@ one is `runtime_profile`:
 
 - `attended` (default): someone sits in front of the client, a click takes control back.
 - `test`: unattended test runs with low volume, no music and reduced graphics.
+- `benchmark`: like `test`, with the player's graphics and a render distance of 12.
 - `movie`: like `test`, meant to be watched, at full volume.
 - `observer`: reading only, the client behaves like vanilla.
 - `custom`: every option is taken from the file.

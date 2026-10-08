@@ -19,10 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
@@ -55,7 +55,9 @@ class EventsClientTest {
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
   private static final Duration SILENCE_TIMEOUT = Duration.ofSeconds(2);
-  private static final Duration FLOOD_DURATION = Duration.ofSeconds(10);
+  private static final int FLOOD_TICKS = 60;
+  private static final Duration FLOOD_DURATION =
+      Duration.ofSeconds(FLOOD_TICKS).dividedBy(WorldSnapshot.TICKS_PER_SECOND);
 
   private static void assumeInputScenario() {
     Assumptions.assumeTrue(
@@ -232,8 +234,7 @@ class EventsClientTest {
       Assertions.assertTrue(
           CLIENT
               .control()
-              .playerMove(
-                  Parameters.of().with("forward", 1L).with("ticks", PlayerMoveAction.MAX_TICKS))
+              .playerMove(Parameters.of().with("forward", 1L).with("ticks", FLOOD_TICKS))
               .accepted());
       Thread.sleep(FLOOD_DURATION.toMillis());
 

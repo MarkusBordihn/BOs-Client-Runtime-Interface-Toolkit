@@ -32,14 +32,16 @@ import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.ModLoader;
+import net.minecraftforge.fml.ModLoadingWarning;
+import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 
 public final class ClientEventHandler {
 
   private ClientEventHandler() {}
 
   public static void registerClientEvents(BusGroup modBusGroup) {
-    FMLClientSetupEvent.getBus(modBusGroup).addListener(ClientEventHandler::onClientSetup);
+    FMLLoadCompleteEvent.getBus(modBusGroup).addListener(ClientEventHandler::onLoadComplete);
     AddGuiOverlayLayersEvent.BUS.addListener(ClientEventHandler::onAddGuiOverlayLayers);
     RegisterKeyMappingsEvent.BUS.addListener(ClientEventHandler::onRegisterKeyMappings);
     ScreenEvent.Init.Post.BUS.addListener(ClientEventHandler::onScreenInit);
@@ -54,11 +56,18 @@ public final class ClientEventHandler {
         event -> ClientEvents.handleClientStoppingEvent(Minecraft.getInstance()));
   }
 
-  private static void onClientSetup(FMLClientSetupEvent event) {
+  // FML skips this stage after any earlier loading error, and then never starts the Forge event
+  // bus that drives the toolkit, so announcing a session before it would leave a dead session.
+  private static void onLoadComplete(FMLLoadCompleteEvent event) {
     event.enqueueWork(
-        () ->
-            ClientEvents.handleClientStartedEvent(
-                Minecraft.getInstance(), new LoaderContainerScreenOrigin()));
+        () -> {
+          ClientEvents.handleModLoadingWarnings(
+              ModLoader.get().getWarnings().stream()
+                  .map(ModLoadingWarning::formatToString)
+                  .toList());
+          ClientEvents.handleClientStartedEvent(
+              Minecraft.getInstance(), new LoaderContainerScreenOrigin());
+        });
   }
 
   // Forge 61 has no key category registration of its own, and an unregistered category sorts
