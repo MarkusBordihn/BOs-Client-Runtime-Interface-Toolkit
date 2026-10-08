@@ -46,6 +46,7 @@ class WorldLifecycleClientTest {
   void createdWorldIsLeftBackToTheTitleScreen() {
     Assumptions.assumeFalse(
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
+    CLIENT.await(WORLD_TIMEOUT, Until.resourcesLoaded());
 
     WorldCreateResult created =
         CLIENT.world().create(Parameters.of("name", LEVEL_NAME).with("type", "void"));
@@ -56,5 +57,18 @@ class WorldLifecycleClientTest {
     CLIENT.await(WORLD_TIMEOUT, Until.worldLoaded(false), Until.screen(GameClient.TITLE_SCREEN_ID));
 
     Assertions.assertFalse(CLIENT.world().leave().left());
+  }
+
+  @Test
+  @DisplayName("A world created by the test runner without game rules loads")
+  void worldCreatedByTheTestRunnerWithoutGameRulesLoads() {
+    Assumptions.assumeFalse(
+        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
+
+    CLIENT.recreateWorld(Parameters.of("name", LEVEL_NAME).with("type", "void"));
+    Assertions.assertTrue(CLIENT.checkState(Until.playerAvailable(true)).passed());
+
+    CLIENT.leaveWorld();
+    CLIENT.await(WORLD_TIMEOUT, Until.screen(GameClient.TITLE_SCREEN_ID));
   }
 }

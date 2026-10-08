@@ -169,7 +169,7 @@ public class GameClient implements AutoCloseable {
   private static final String GENERATED_STRUCTURE_NAMESPACE = "client_test";
   private static final int GENERATED_STRUCTURE_HASH_LENGTH = 16;
   private static final String BLOCK_AIR = "minecraft:air";
-  private static final String GAME_RULE_SEND_COMMAND_FEEDBACK = "sendCommandFeedback";
+  private static final String GAME_RULE_SEND_COMMAND_FEEDBACK = "send_command_feedback";
   private static final String TERRAIN_LOADING_SCREEN_ID = "minecraft:receiving_level";
   private static final String ACTION_TAP = "tap";
   private static final String ACTION_PRESS = "press";

@@ -7,6 +7,7 @@ the [GitHub History][history] instead.
 
 - Fixed a frozen day time or weather being saved into the world when leaving it.
 - Fixed the test runner failing to create a world on Forge and NeoForge while mods still load.
+- Fixed the test runner failing to create a world without game rules ("Unknown game rule").
 - Fixed the test runner losing the first key press after a new world, sent to "Loading terrain".
 - Fixed failure reports of waits with `settled` hiding the actual condition values.
 - Fixed the screenshot overview showing "Screenshot unreadable" for a deleted screenshot.

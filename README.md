@@ -110,7 +110,7 @@ when there is none. `withWorld` makes sure a world is loaded after every session
 world stays for the whole run. `world.create` makes a creative, peaceful flat world by default
 (`type` `flat`, `void` or `normal`, plus `gameMode`, `difficulty`, `seed`, `cheats` and
 `gameRules`) and never replaces an existing save; `ensureWorld`, `leaveWorld` and `recreateWorld`
-do the same by hand. Without `gameRules`, the runner turns `sendCommandFeedback` off.
+do the same by hand. Without `gameRules`, the runner turns `send_command_feedback` off.
 `By.fromPackage` matches widgets by their class, so it only works with `click`, `hover` and
 `widget`, not inside a raw `target`.
 
@@ -218,7 +218,7 @@ void skinTabShowsThePreview() {
   use `widget(By)` for them.
 - `render.profile` with `hud: "hidden"` also hides HUD and chat behind an open screen. Command
   feedback in the chat is a game rule, already off in a world the runner creates; elsewhere run
-  `gamerule sendCommandFeedback false` in the setup.
+  `gamerule send_command_feedback false` in the setup.
 - `render.settings.set` changes only the settings it names, for example `{"hud": false}` hides the
   vanilla HUD but keeps the crosshair. `render.settings.reset` puts back the named `keys` or all
   of them, and the vanilla `render.profile` resets every setting as well.
