@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
@@ -39,14 +40,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,19 +70,23 @@ class WaitServiceTest {
   private static final int TIMEOUT_MILLIS = 1000;
 
   private static final BlockPositionSnapshot LEVER_POSITION = new BlockPositionSnapshot(-4, 64, 7);
+  private static final EntitySnapshot VILLAGER =
+      SnapshotFixtures.entity("00000000-0000-0000-0000-000000000001", "minecraft:villager", 3.5d);
 
   private final AtomicLong clock = new AtomicLong();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
   private final CountingScreenInspector screenInspector = new CountingScreenInspector();
   private final CommandContext context = CommandFixtures.context();
   private final Map<BlockPositionSnapshot, BlockStateSnapshot> blocks = new HashMap<>();
+  private final List<EntitySnapshot> entities = new ArrayList<>();
 
   private WaitService waitService;
 
   @BeforeEach
   void publishFirstSnapshot() {
     this.runtimeStateService.publish(SnapshotFixtures.inWorld());
-    this.waitService = this.waitService(this.screenInspector, this::inspectBlock);
+    this.waitService =
+        this.waitService(this.screenInspector, this::inspectBlock, this::inspectEntity);
   }
 
   @Test
@@ -102,7 +112,7 @@ class WaitServiceTest {
   @Test
   @DisplayName("A widget condition is refused while no screen inspector is installed")
   void widgetConditionIsRefusedWithoutScreenInspector() {
-    this.waitService = this.waitService(null, this::inspectBlock);
+    this.waitService = this.waitService(null, this::inspectBlock, this::inspectEntity);
 
     this.assertFailed(
         this.submit(this.presentWidget(), TIMEOUT_MILLIS), ApiErrorCode.CAPABILITY_UNAVAILABLE);
@@ -130,10 +140,51 @@ class WaitServiceTest {
   @Test
   @DisplayName("A block condition is refused while no block inspector is installed")
   void blockConditionIsRefusedWithoutBlockInspector() {
-    this.waitService = this.waitService(this.screenInspector, null);
+    this.waitService = this.waitService(this.screenInspector, null, this::inspectEntity);
 
     this.assertFailed(
         this.submit(this.poweredLever(), TIMEOUT_MILLIS), ApiErrorCode.CAPABILITY_UNAVAILABLE);
+  }
+
+  @Test
+  @DisplayName("An entity condition waits until a matching entity appears")
+  void entityConditionWaitsUntilTheEntityAppears() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(this.submit(this.villagerPresent(true), TIMEOUT_MILLIS));
+
+    this.evaluate(List.of());
+    Assertions.assertNull(future.getNow(null));
+
+    this.entities.add(VILLAGER);
+    this.evaluate(List.of());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("An absent entity condition waits until no matching entity is left")
+  void absentEntityConditionWaitsUntilTheEntityIsGone() {
+    this.entities.add(VILLAGER);
+    CompletableFuture<CommandResult> future =
+        this.deferred(this.submit(this.villagerPresent(false), TIMEOUT_MILLIS));
+
+    this.evaluate(List.of());
+    Assertions.assertNull(future.getNow(null));
+
+    this.entities.clear();
+    this.evaluate(List.of());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("An entity condition is refused while no entity inspector is installed")
+  void entityConditionIsRefusedWithoutEntityInspector() {
+    this.waitService = this.waitService(this.screenInspector, this::inspectBlock, null);
+
+    this.assertFailed(
+        this.submit(this.villagerPresent(true), TIMEOUT_MILLIS),
+        ApiErrorCode.CAPABILITY_UNAVAILABLE);
   }
 
   @Test
@@ -267,14 +318,16 @@ class WaitServiceTest {
     Assertions.assertEquals(0, this.screenInspector.inspections);
   }
 
-  private WaitService waitService(ScreenInspector screenInspector, BlockInspector blockInspector) {
+  private WaitService waitService(
+      ScreenInspector screenInspector,
+      BlockInspector blockInspector,
+      EntityInspector entityInspector) {
     return new WaitService(
         ToolkitConfig.DEFAULT,
         this.runtimeStateService,
         new LocalProfileService(),
         new CaptureSchedule(),
-        screenInspector,
-        blockInspector,
+        new ClientInspectors(screenInspector, blockInspector, entityInspector),
         new ClientTaskExecutor(),
         this.clock::get);
   }
@@ -291,6 +344,15 @@ class WaitServiceTest {
   private BlockStateSnapshot inspectBlock(BlockPositionSnapshot position) {
     return this.blocks.getOrDefault(
         position, BlockStateSnapshot.unavailable(position, BlockAvailability.UNLOADED));
+  }
+
+  private EntityListSnapshot inspectEntity(EntityQuery query) {
+    return EntityInspector.nearest(this.entities, query);
+  }
+
+  private StateCondition villagerPresent(boolean present) {
+    return new StateCondition.EntityPresent(
+        new EntityQuery(EntityQuery.DEFAULT_RADIUS, "minecraft:villager", null, 1), present);
   }
 
   private BlockStateSnapshot lever(String powered) {

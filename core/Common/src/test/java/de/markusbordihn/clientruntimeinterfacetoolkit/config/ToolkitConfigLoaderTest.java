@@ -225,16 +225,33 @@ class ToolkitConfigLoaderTest {
   }
 
   @Test
-  @DisplayName("Only the test profile skips the first launch hints")
-  void onlyTheTestProfileSkipsTheFirstLaunchHints() {
+  @DisplayName("Only the test and benchmark profiles skip the first launch hints")
+  void onlyTheTestAndBenchmarkProfilesSkipTheFirstLaunchHints() {
     for (RuntimeProfile profile : RuntimeProfile.values()) {
       if (profile == RuntimeProfile.CUSTOM) {
         continue;
       }
 
       Assertions.assertEquals(
-          Boolean.toString(profile == RuntimeProfile.TEST),
+          Boolean.toString(
+              profile == RuntimeProfile.TEST || profile == RuntimeProfile.BENCHMARK),
           profile.pinnedValues().get(ConfigKey.SKIP_FIRST_LAUNCH_HINTS),
+          profile.wireName());
+    }
+  }
+
+  @Test
+  @DisplayName("Only the test and benchmark profiles confirm the experimental world warning")
+  void onlyTheTestAndBenchmarkProfilesConfirmTheExperimentalWorldWarning() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      if (profile == RuntimeProfile.CUSTOM) {
+        continue;
+      }
+
+      Assertions.assertEquals(
+          Boolean.toString(
+              profile == RuntimeProfile.TEST || profile == RuntimeProfile.BENCHMARK),
+          profile.pinnedValues().get(ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING),
           profile.wireName());
     }
   }
@@ -255,6 +272,26 @@ class ToolkitConfigLoaderTest {
     Assertions.assertEquals(30, config.frameRateLimit());
     Assertions.assertEquals(4, config.renderDistanceLimit());
     Assertions.assertTrue(config.reducedGraphics());
+  }
+
+  @Test
+  @DisplayName("The benchmark profile sets render distance 12 and keeps frame rate and graphics")
+  void benchmarkProfileSetsTheRenderDistanceOnly() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=benchmark
+        frame_rate_limit=30
+        render_distance_limit=4
+        render_distance=0
+        reduced_graphics=true
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(ToolkitConfig.LIMIT_UNCHANGED, config.frameRateLimit());
+    Assertions.assertEquals(ToolkitConfig.LIMIT_UNCHANGED, config.renderDistanceLimit());
+    Assertions.assertEquals(12, config.renderDistance());
+    Assertions.assertFalse(config.reducedGraphics());
   }
 
   @Test
@@ -506,9 +543,12 @@ class ToolkitConfigLoaderTest {
             ConfigKey.MASTER_VOLUME_LIMIT_PERCENT,
             ConfigKey.MUTE_MUSIC,
             ConfigKey.SKIP_FIRST_LAUNCH_HINTS,
+            ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING,
             ConfigKey.FRAME_RATE_LIMIT,
             ConfigKey.RENDER_DISTANCE_LIMIT,
-            ConfigKey.REDUCED_GRAPHICS);
+            ConfigKey.RENDER_DISTANCE,
+            ConfigKey.REDUCED_GRAPHICS,
+            ConfigKey.RECORDING_PRESET);
 
     for (RuntimeProfile profile : RuntimeProfile.values()) {
       Assertions.assertTrue(

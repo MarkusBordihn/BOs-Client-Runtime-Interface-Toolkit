@@ -25,8 +25,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContex
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
@@ -47,7 +51,14 @@ class RecordingCommandHandlersTest {
   private final CommandContext context = CommandFixtures.context();
   private final FakeRecordingProvider builtIn = new FakeRecordingProvider("built-in");
   private final FakeRecordingProvider other = new FakeRecordingProvider("other");
-  private final RecordingRegistry registry = new RecordingRegistry(this.builtIn);
+  private final FakeRecordingDisplayController displayController =
+      new FakeRecordingDisplayController();
+  private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
+  private final RecordingDisplayService displayService =
+      new RecordingDisplayService(
+          this.clientTaskExecutor, this.displayController, RecordingDisplayMode.BORDERLESS);
+  private final RecordingRegistry registry =
+      new RecordingRegistry(this.builtIn, status -> {}, this.displayService::release);
   @TempDir private Path gameDirectory;
   private RunService runService;
   private RecordingStartCommandHandler startHandler;
@@ -72,7 +83,9 @@ class RecordingCommandHandlersTest {
             runtimeStateService,
             new EvidenceWriter(evidenceDirectory, this.gameDirectory, null, 20),
             () -> CompletableFuture.completedFuture(new byte[0]));
-    this.startHandler = new RecordingStartCommandHandler(this.registry, this.runService);
+    this.startHandler =
+        new RecordingStartCommandHandler(
+            this.registry, this.runService, this.displayService, RecordingPreset.FULL_HD);
     this.markerHandler = new RecordingMarkerCommandHandler(this.registry, this.runService);
     this.selectHandler = new RecordingSelectCommandHandler(this.registry);
   }
@@ -100,7 +113,62 @@ class RecordingCommandHandlersTest {
     Assertions.assertEquals("active", started.get("state").getAsString());
     Assertions.assertEquals(runId, started.get("runId").getAsString());
     Assertions.assertEquals(2, started.getAsJsonArray("providers").size());
+    Assertions.assertEquals("unchanged", started.get("preset").getAsString());
+    Assertions.assertTrue(started.get("displayMode").isJsonNull());
     Assertions.assertTrue(this.registry.isRecording());
+    Assertions.assertNull(this.displayController.takenPreset);
+  }
+
+  @Test
+  @DisplayName("A preset is refused for a provider that only records frames")
+  void presetIsRefusedForAFramesOnlyProvider() {
+    this.beginRun();
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        CommandFixtures.errorCodeOf(
+            CommandFixtures.handled(
+                this.startHandler, this.context, CommandFixtures.params("preset", "1080p"))));
+    Assertions.assertFalse(this.registry.isRecording());
+  }
+
+  @Test
+  @DisplayName("A game window recording takes the display over and gives it back on stop")
+  void gameWindowRecordingTakesTheDisplayOver() {
+    this.other.recordsGameWindow = true;
+    this.beginRun();
+
+    CommandResult result =
+        CommandFixtures.handled(
+            this.startHandler, this.context, CommandFixtures.params("provider", "other"));
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+    JsonObject started = completed(result);
+    this.registry.stop().join();
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+
+    Assertions.assertEquals("1080p", started.get("preset").getAsString());
+    Assertions.assertEquals("borderless", started.get("displayMode").getAsString());
+    Assertions.assertEquals(RecordingPreset.FULL_HD, this.displayController.takenPreset);
+    Assertions.assertTrue(this.displayController.released);
+  }
+
+  @Test
+  @DisplayName("A refused display starts no recording")
+  void refusedDisplayStartsNoRecording() {
+    this.other.recordsGameWindow = true;
+    this.displayController.refusal = "The monitor is too small.";
+    this.beginRun();
+
+    CommandResult result =
+        CommandFixtures.handled(
+            this.startHandler, this.context, CommandFixtures.params("provider", "other"));
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        CommandFixtures.errorCodeOf(
+            Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join()));
+    Assertions.assertFalse(this.registry.isRecording());
   }
 
   @Test

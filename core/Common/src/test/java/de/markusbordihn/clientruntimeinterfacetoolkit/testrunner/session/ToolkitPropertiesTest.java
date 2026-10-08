@@ -49,6 +49,9 @@ class ToolkitPropertiesTest {
         ConfigKey.RUNTIME_PROFILE.wireName(), ToolkitProperties.KEY_RUNTIME_PROFILE);
     Assertions.assertEquals(ConfigKey.BIND_ADDRESS.wireName(), ToolkitProperties.KEY_BIND_ADDRESS);
     Assertions.assertEquals(ConfigKey.PORT.wireName(), ToolkitProperties.KEY_PORT);
+    Assertions.assertEquals(
+        ConfigKey.SCREENSHOT_RATE_LIMIT_PER_SECOND.wireName(),
+        ToolkitProperties.KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND);
     Assertions.assertEquals(ConfigKey.WINDOW_WIDTH.wireName(), ToolkitProperties.KEY_WINDOW_WIDTH);
     Assertions.assertEquals(
         ConfigKey.WINDOW_HEIGHT.wireName(), ToolkitProperties.KEY_WINDOW_HEIGHT);

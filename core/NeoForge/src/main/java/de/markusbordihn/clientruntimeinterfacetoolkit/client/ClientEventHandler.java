@@ -25,7 +25,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.ModLoader;
+import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
+import net.neoforged.fml.i18n.FMLTranslations;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -58,15 +60,23 @@ public final class ClientEventHandler {
   private ClientEventHandler() {}
 
   public static void registerClientEvents(IEventBus modEventBus) {
-    modEventBus.addListener(ClientEventHandler::onClientSetup);
+    modEventBus.addListener(ClientEventHandler::onLoadComplete);
     modEventBus.addListener(ClientEventHandler::onRegisterKeyMappings);
     NeoForge.EVENT_BUS.register(ClientEventHandler.class);
   }
 
-  private static void onClientSetup(FMLClientSetupEvent event) {
+  // FML skips this stage after any earlier loading error, and then never starts the NeoForge event
+  // bus that drives the toolkit, so announcing a session before it would leave a dead session.
+  private static void onLoadComplete(FMLLoadCompleteEvent event) {
     Minecraft minecraft = Minecraft.getInstance();
     minecraft.execute(
-        () -> ClientEvents.handleClientStartedEvent(minecraft, new LoaderContainerScreenOrigin()));
+        () -> {
+          ClientEvents.handleModLoadingWarnings(
+              ModLoader.getLoadingWarnings().stream()
+                  .map(FMLTranslations::translateIssueEnglish)
+                  .toList());
+          ClientEvents.handleClientStartedEvent(minecraft, new LoaderContainerScreenOrigin());
+        });
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {

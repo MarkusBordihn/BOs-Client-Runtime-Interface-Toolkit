@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "client_runtime_interface_toolkit:fill_removes_the_crops_it_dropped",
+  "environment": "minecraft:default",
+  "structure": "client_runtime_interface_toolkit:gametest.3x3x3",
+  "max_ticks": 100
+}

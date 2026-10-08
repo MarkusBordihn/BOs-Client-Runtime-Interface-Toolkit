@@ -27,7 +27,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplay;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunService;
 import java.util.Objects;
 
@@ -38,13 +43,36 @@ public final class RecordingStartCommandHandler implements CommandHandler {
   static final int MAXIMUM_PROVIDER_LENGTH = 64;
 
   private static final String PARAM_PROVIDER = "provider";
+  private static final String PARAM_PRESET = "preset";
 
   private final RecordingRegistry recordingRegistry;
   private final RunService runService;
+  private final RecordingDisplayService recordingDisplayService;
+  private final RecordingPreset configuredPreset;
 
-  public RecordingStartCommandHandler(RecordingRegistry recordingRegistry, RunService runService) {
+  public RecordingStartCommandHandler(
+      RecordingRegistry recordingRegistry,
+      RunService runService,
+      RecordingDisplayService recordingDisplayService,
+      RecordingPreset configuredPreset) {
     this.recordingRegistry = Objects.requireNonNull(recordingRegistry, "recordingRegistry");
     this.runService = Objects.requireNonNull(runService, "runService");
+    this.recordingDisplayService =
+        Objects.requireNonNull(recordingDisplayService, "recordingDisplayService");
+    this.configuredPreset = Objects.requireNonNull(configuredPreset, "configuredPreset");
+  }
+
+  private static CommandResult displayRefused(Throwable throwable) {
+    Throwable cause = ClientTaskFailures.causeOf(throwable);
+    if (cause instanceof RecordingDisplayRefusedException) {
+      return CommandResult.failed(ApiError.invalidParams(cause.getMessage()));
+    }
+
+    return CommandResult.failed(
+        ClientTaskFailures.apiErrorOf(
+            cause,
+            "The game window was not prepared for the recording before the deadline.",
+            "Preparing the game window for the recording failed."));
   }
 
   @Override
@@ -55,10 +83,21 @@ public final class RecordingStartCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     String providerId = Parameters.optionalText(params, PARAM_PROVIDER, MAXIMUM_PROVIDER_LENGTH);
+    RecordingPreset requestedPreset =
+        Parameters.boxedEnum(params, PARAM_PRESET, RecordingPreset.class);
 
     if (providerId != null && !this.recordingRegistry.knows(providerId)) {
       return CommandResult.failed(
           ApiError.capabilityUnavailable("recording provider " + providerId));
+    }
+
+    boolean recordsGameWindow = this.recordingRegistry.recordsGameWindow(providerId);
+    if (requestedPreset != null && requestedPreset.changesDisplay() && !recordsGameWindow) {
+      return CommandResult.failed(
+          ApiError.invalidParams(
+              "Preset "
+                  + requestedPreset.wireName()
+                  + " needs a recording provider that records the game window."));
     }
 
     RunDescriptor descriptor = this.runService.activeRun(context.session().id());
@@ -66,13 +105,39 @@ public final class RecordingStartCommandHandler implements CommandHandler {
       return CommandResult.failed(RunService.noActiveRun());
     }
 
+    RecordingPreset preset = this.presetFor(requestedPreset, recordsGameWindow);
+
     return CommandResult.deferred(
-        this.recordingRegistry
-            .start(providerId, descriptor)
-            .thenApply(
-                status ->
-                    CommandResult.ok(
-                        RecordingResponses.started(
-                            status, descriptor.runId(), this.recordingRegistry.providerIds()))));
+        this.recordingDisplayService
+            .takeOver(preset)
+            .thenCompose(
+                display ->
+                    this.recordingRegistry
+                        .start(providerId, descriptor, preset)
+                        .thenApply(status -> this.started(status, display, descriptor)))
+            .exceptionally(RecordingStartCommandHandler::displayRefused));
+  }
+
+  private RecordingPreset presetFor(RecordingPreset requestedPreset, boolean recordsGameWindow) {
+    if (requestedPreset != null) {
+      return requestedPreset;
+    }
+
+    if (!recordsGameWindow) {
+      return RecordingPreset.UNCHANGED;
+    }
+
+    return this.configuredPreset;
+  }
+
+  private CommandResult started(
+      RecordingStatus status, RecordingDisplay display, RunDescriptor descriptor) {
+    if (status.state() != RecordingState.ACTIVE) {
+      this.recordingDisplayService.release();
+    }
+
+    return CommandResult.ok(
+        RecordingResponses.started(
+            status, display, descriptor.runId(), this.recordingRegistry.providerIds()));
   }
 }

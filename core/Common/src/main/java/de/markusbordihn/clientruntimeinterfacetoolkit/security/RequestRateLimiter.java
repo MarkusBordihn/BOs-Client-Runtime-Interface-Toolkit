@@ -19,10 +19,13 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
+import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 public final class RequestRateLimiter {
+
+  private static final long NANOS_PER_SECOND = TimeUnit.SECONDS.toNanos(1);
 
   private final double permitsPerSecond;
   private final double burst;
@@ -51,20 +54,30 @@ public final class RequestRateLimiter {
     this.lastRefillNanos = nanoTimeSource.getAsLong();
   }
 
-  public synchronized boolean tryAcquire() {
+  public boolean tryAcquire() {
+    return this.reserveWithin(0L).isPresent();
+  }
+
+  public synchronized OptionalLong reserveWithin(long maxWaitNanos) {
     long now = this.nanoTimeSource.getAsLong();
-    double elapsedSeconds = (now - this.lastRefillNanos) / (double) TimeUnit.SECONDS.toNanos(1);
+    double elapsedSeconds = (now - this.lastRefillNanos) / (double) NANOS_PER_SECOND;
     if (elapsedSeconds > 0) {
       this.availablePermits =
           Math.min(this.burst, this.availablePermits + elapsedSeconds * this.permitsPerSecond);
       this.lastRefillNanos = now;
     }
 
+    long waitNanos = 0L;
     if (this.availablePermits < 1.0d) {
-      return false;
+      double missingPermits = 1.0d - this.availablePermits;
+      waitNanos = (long) Math.ceil(missingPermits / this.permitsPerSecond * NANOS_PER_SECOND);
+    }
+
+    if (waitNanos > maxWaitNanos) {
+      return OptionalLong.empty();
     }
 
     this.availablePermits -= 1.0d;
-    return true;
+    return OptionalLong.of(waitNanos);
   }
 }

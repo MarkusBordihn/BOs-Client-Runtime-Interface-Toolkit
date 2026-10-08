@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatu
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.StateAssertionError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RecordingApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RunApi;
@@ -32,7 +33,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.AssertOutcome;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.AssertionFailure;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStartResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RunEndResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
@@ -72,13 +72,10 @@ class VerificationClientTest {
   private static final long SNAPSHOT_TICKS = 2L;
 
   private static AssertOutcome failedCondition(Until condition) {
-    CommandFailedException failure =
-        Assertions.assertThrows(CommandFailedException.class, () -> CLIENT.assertState(condition));
+    StateAssertionError assertionError =
+        Assertions.assertThrows(StateAssertionError.class, () -> CLIENT.assertState(condition));
 
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.ASSERTION_FAILED), failure.errorCode(), failure.getMessage());
-
-    return AssertionFailure.from(failure.data()).conditions().get(0);
+    return assertionError.failure().conditions().get(0);
   }
 
   private static RunEndResult end(RunStatus status, String reason) {

@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionEvaluator;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -30,18 +31,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunFailure;
-import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
-import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -57,8 +54,7 @@ public final class AssertionService {
   private final RuntimeStateService runtimeStateService;
   private final ClientTaskExecutor clientTaskExecutor;
   private final CaptureSchedule captureSchedule;
-  private final ScreenInspector screenInspector;
-  private final BlockInspector blockInspector;
+  private final ClientInspectors inspectors;
   private final RunService runService;
   private final GuiQuery screenQuery;
 
@@ -67,14 +63,12 @@ public final class AssertionService {
       RuntimeStateService runtimeStateService,
       ClientTaskExecutor clientTaskExecutor,
       CaptureSchedule captureSchedule,
-      ScreenInspector screenInspector,
-      BlockInspector blockInspector,
+      ClientInspectors inspectors,
       RunService runService) {
     this.runtimeStateService = runtimeStateService;
     this.clientTaskExecutor = clientTaskExecutor;
     this.captureSchedule = captureSchedule;
-    this.screenInspector = screenInspector;
-    this.blockInspector = blockInspector;
+    this.inspectors = inspectors;
     this.runService = runService;
     this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
   }
@@ -86,18 +80,16 @@ public final class AssertionService {
               "assert.state reads the current state only, eventReceived, ticksElapsed and settled"
                   + " need wait.until."));
     }
-    if (conditions.requiresScreenInspection() && this.screenInspector == null) {
+    Optional<String> missingInspector = this.inspectors.missingInspector(conditions);
+    if (missingInspector.isPresent()) {
       return CommandResult.failed(
-          ApiError.capabilityUnavailable("assert.state, no screen inspector is installed"));
-    }
-    if (conditions.requiresBlockInspection() && this.blockInspector == null) {
-      return CommandResult.failed(
-          ApiError.capabilityUnavailable("assert.state, no block inspector is installed"));
+          ApiError.capabilityUnavailable(
+              "assert.state, no " + missingInspector.get() + " inspector is installed"));
     }
 
     CompletableFuture<RuntimeSnapshot> snapshot = this.snapshot(conditions);
-    if (!conditions.requiresScreenInspection() && !conditions.requiresBlockInspection()) {
-      ClientReading nothingRead = new ClientReading(null, Map.of());
+    if (!conditions.requiresClientInspection()) {
+      ClientReading nothingRead = new ClientReading(null, this.conditionContext());
       if (snapshot.isDone()) {
         return this.describe(context, conditions, snapshot.join(), nothingRead);
       }
@@ -122,14 +114,16 @@ public final class AssertionService {
   private ClientReading read(ConditionSet conditions) {
     GuiSnapshot gui =
         conditions.requiresScreenInspection()
-            ? this.screenInspector.inspect(this.screenQuery)
+            ? this.inspectors.screen().inspect(this.screenQuery)
             : null;
-    Map<BlockPositionSnapshot, BlockStateSnapshot> blocks =
-        conditions.requiresBlockInspection()
-            ? this.blockInspector.inspectAll(conditions.blockPositions())
-            : Map.of();
 
-    return new ClientReading(gui, blocks);
+    return new ClientReading(gui, this.inspectors.read(conditions, this.conditionContext()));
+  }
+
+  private ConditionContext conditionContext() {
+    return new ConditionContext(
+        this.runtimeStateService.screenStableSince(),
+        this.clientTaskExecutor.queueDepth(ThreadAffinity.CLIENT_TICK));
   }
 
   private CompletableFuture<RuntimeSnapshot> snapshot(ConditionSet conditions) {
@@ -151,11 +145,7 @@ public final class AssertionService {
       ConditionSet conditions,
       RuntimeSnapshot snapshot,
       ClientReading reading) {
-    ConditionContext conditionContext =
-        new ConditionContext(
-            this.runtimeStateService.screenStableSince(),
-            this.clientTaskExecutor.queueDepth(ThreadAffinity.CLIENT_TICK),
-            reading.blocks());
+    ConditionContext conditionContext = reading.context();
     GuiSnapshot gui = reading.gui();
     List<ConditionOutcome> outcomes =
         ConditionEvaluator.inspect(conditions, snapshot, gui, Set.of(), conditionContext);
@@ -171,6 +161,5 @@ public final class AssertionService {
     return CommandResult.failed(error);
   }
 
-  private record ClientReading(
-      GuiSnapshot gui, Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {}
+  private record ClientReading(GuiSnapshot gui, ConditionContext context) {}
 }

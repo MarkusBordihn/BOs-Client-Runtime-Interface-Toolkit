@@ -20,10 +20,6 @@ sourceSets {
 configurations {
   clientTestImplementation.extendsFrom testImplementation
   clientTestRuntimeOnly.extendsFrom testRuntimeOnly
-  clientTestRuntimeElements {
-    canBeResolved = false
-    extendsFrom clientTestImplementation, clientTestRuntimeOnly
-  }
 }
 
 dependencies {
@@ -40,11 +36,6 @@ dependencies {
   testImplementation 'org.apache.logging.log4j:log4j-api:2.19.0'
   testRuntimeOnly 'org.apache.logging.log4j:log4j-core:2.19.0'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-  clientTestImplementation(
-      "${core_group}:${core_mod_id}-common-${minecraft_version}:${core_version}:testrunner") {
-    changing = true
-  }
 }
 
 test {
@@ -54,15 +45,6 @@ test {
 // The client tests never run under check, so only their compilation guards them there.
 tasks.named('check') {
   dependsOn tasks.named('compileClientTestJava')
-}
-
-tasks.register('clientTestJar', Jar) {
-  archiveClassifier = 'clienttest'
-  from sourceSets.clientTest.output
-}
-
-artifacts {
-  clientTestRuntimeElements jar, clientTestJar
 }
 
 tasks.register('prepareWorkspace') {

@@ -110,7 +110,7 @@ when there is none. `withWorld` makes sure a world is loaded after every session
 world stays for the whole run. `world.create` makes a creative, peaceful flat world by default
 (`type` `flat`, `void` or `normal`, plus `gameMode`, `difficulty`, `seed`, `cheats` and
 `gameRules`) and never replaces an existing save; `ensureWorld`, `leaveWorld` and `recreateWorld`
-do the same by hand. Without `gameRules`, the runner turns `sendCommandFeedback` off.
+do the same by hand. Without `gameRules`, the runner turns `send_command_feedback` off.
 `By.fromPackage` matches widgets by their class, so it only works with `click`, `hover` and
 `widget`, not inside a raw `target`.
 
@@ -218,7 +218,7 @@ void skinTabShowsThePreview() {
   use `widget(By)` for them.
 - `render.profile` with `hud: "hidden"` also hides HUD and chat behind an open screen. Command
   feedback in the chat is a game rule, already off in a world the runner creates; elsewhere run
-  `gamerule sendCommandFeedback false` in the setup.
+  `gamerule send_command_feedback false` in the setup.
 - `render.settings.set` changes only the settings it names, for example `{"hud": false}` hides the
   vanilla HUD but keeps the crosshair. `render.settings.reset` puts back the named `keys` or all
   of them, and the vanilla `render.profile` resets every setting as well.
@@ -240,8 +240,9 @@ can be deleted at any time.
 
 Every toolkit file lives in `config/client_runtime_interface_toolkit/`. `runtime_profile` decides
 how far the toolkit reaches into the client: `attended` (default, a click hands the mouse straight
-back), `test` and `movie` for unattended runs, `observer` for reading only. `control_access=none`
-builds the controlling half of the runtime not at all.
+back), `test` and `movie` for unattended runs, `benchmark` for unattended runs at render distance
+12, `observer` for reading only. `control_access=none` builds the controlling half of the runtime
+not at all.
 
 `control.player.teleport`, `control.inventory.give`, `control.world.time` and
 `state.server.player.get` need a server that runs them. The host of a singleplayer or opened world
@@ -255,4 +256,5 @@ whatever the server offers. Every command names in `contract.get` where it runs,
 - [core/README.md](core/README.md) - the toolkit mod itself.
 - [addon/README.md](addon/README.md) - the optional add-on, attached through the extension API.
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) - what is stable, what is not, and the test runner.
+- [docs/RECORDING.md](docs/RECORDING.md) - recording presets, OBS profiles and tuning tips.
 - `contract.get` - the authoritative description of every command, field and error code.

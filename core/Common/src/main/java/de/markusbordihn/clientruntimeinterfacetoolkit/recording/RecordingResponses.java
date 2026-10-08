@@ -22,6 +22,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplay;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import java.util.Collection;
 import java.util.List;
@@ -31,10 +33,16 @@ public final class RecordingResponses {
   private RecordingResponses() {}
 
   public static JsonObject started(
-      RecordingStatus status, String runId, Collection<String> providerIds) {
+      RecordingStatus status,
+      RecordingDisplay display,
+      String runId,
+      Collection<String> providerIds) {
     JsonObject result = status(status);
     result.addProperty("runId", runId);
     result.add("providers", providers(providerIds));
+    result.addProperty("preset", display.preset().wireName());
+    RecordingDisplayMode displayMode = display.mode();
+    result.addProperty("displayMode", displayMode == null ? null : displayMode.wireName());
 
     return result;
   }

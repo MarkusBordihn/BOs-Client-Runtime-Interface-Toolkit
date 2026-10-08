@@ -21,24 +21,34 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import java.util.Map;
 
 public record ConditionContext(
     long screenStableSince,
     int clientQueueDepth,
-    Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {
+    Map<BlockPositionSnapshot, BlockStateSnapshot> blocks,
+    Map<EntityQuery, EntityListSnapshot> entities) {
 
   public static final ConditionContext EMPTY = new ConditionContext(0L, 0);
 
   public ConditionContext {
     blocks = Map.copyOf(blocks);
+    entities = Map.copyOf(entities);
   }
 
   public ConditionContext(long screenStableSince, int clientQueueDepth) {
-    this(screenStableSince, clientQueueDepth, Map.of());
+    this(screenStableSince, clientQueueDepth, Map.of(), Map.of());
   }
 
   public ConditionContext withBlocks(Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {
-    return new ConditionContext(this.screenStableSince, this.clientQueueDepth, blocks);
+    return new ConditionContext(
+        this.screenStableSince, this.clientQueueDepth, blocks, this.entities);
+  }
+
+  public ConditionContext withEntities(Map<EntityQuery, EntityListSnapshot> entities) {
+    return new ConditionContext(
+        this.screenStableSince, this.clientQueueDepth, this.blocks, entities);
   }
 }

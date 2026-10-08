@@ -4,6 +4,8 @@
     "toolkitVersion": "",
     "minecraftVersion": "",
     "loader": "",
+    "mods": [],
+    "modLoadingWarnings": [],
     "runtimeProfile": "test",
     "controlAccess": "full",
     "connectionMode": "MENU",

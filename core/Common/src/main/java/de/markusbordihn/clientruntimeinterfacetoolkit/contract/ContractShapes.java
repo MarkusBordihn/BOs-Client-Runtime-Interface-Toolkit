@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureF
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureCompareField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureCropField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureImageField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureRatioField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureStableField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CaptureWindowField;
@@ -76,6 +77,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaFiel
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitEntityField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemCountField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitLayoutField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
@@ -128,6 +131,7 @@ public final class ContractShapes {
           CaptureScreenField.SHAPE,
           CaptureCompareField.SHAPE,
           CaptureStableField.SHAPE,
+          CaptureRatioField.SHAPE,
           EventField.SHAPE,
           CompanionStateField.SHAPE,
           WaitAreaField.SHAPE,
@@ -136,6 +140,8 @@ public final class ContractShapes {
           WaitBlockStateField.SHAPE,
           WaitDayTimeField.SHAPE,
           WaitItemSlotField.SHAPE,
+          WaitItemCountField.SHAPE,
+          WaitEntityField.SHAPE,
           WaitSettleField.SHAPE,
           WaitLayoutField.SHAPE,
           WaitConditionField.SHAPE,

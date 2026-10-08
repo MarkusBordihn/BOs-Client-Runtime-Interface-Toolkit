@@ -35,7 +35,11 @@ public enum WorldField implements ShapeField {
   THUNDERING(of(BOOLEAN)),
   DIFFICULTY(of(STRING)),
   HARDCORE(of(BOOLEAN)),
-  SPAWN_POSITION(object(ShapeName.BLOCK_POSITION).orNull());
+  SPAWN_POSITION(object(ShapeName.BLOCK_POSITION).orNull()),
+  LEVEL_ID(
+      of(STRING)
+          .orNull()
+          .noting("The save folder of a singleplayer world, null on a multiplayer server."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WORLD, values());
 

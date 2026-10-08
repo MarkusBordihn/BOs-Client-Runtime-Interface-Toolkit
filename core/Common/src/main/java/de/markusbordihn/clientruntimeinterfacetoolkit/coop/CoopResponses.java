@@ -23,19 +23,42 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 
 public final class CoopResponses {
 
   public static final String FIELD_APPLIED = "applied";
+  public static final String FIELD_UUID = "uuid";
+  public static final String FIELD_FROM = "from";
+  public static final String FIELD_TO = "to";
 
   private CoopResponses() {}
 
-  public static JsonObject applied(CoopAcknowledgement acknowledgement) {
+  private static JsonObject applied(long gameTick) {
     JsonObject result = new JsonObject();
     result.addProperty(FIELD_APPLIED, true);
-    result.addProperty(ResponseField.GAME_TICK.wireName(), acknowledgement.gameTick());
+    result.addProperty(ResponseField.GAME_TICK.wireName(), gameTick);
+    return result;
+  }
+
+  public static JsonObject applied(CoopAcknowledgement acknowledgement) {
+    return applied(acknowledgement.gameTick());
+  }
+
+  public static JsonObject spawned(CoopEntityAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_UUID, acknowledgement.entity().toString());
+    return result;
+  }
+
+  public static JsonObject structureBox(CoopStructureAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.add(FIELD_FROM, StateResponses.describeBlockPosition(acknowledgement.from()));
+    result.add(FIELD_TO, StateResponses.describeBlockPosition(acknowledgement.to()));
     return result;
   }
 

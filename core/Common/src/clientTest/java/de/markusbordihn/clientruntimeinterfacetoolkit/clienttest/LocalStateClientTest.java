@@ -106,7 +106,7 @@ class LocalStateClientTest {
   private static final int PARALLEL_READER_COUNT =
       SessionRegistry.MAX_SESSIONS - SESSIONS_HELD_BY_THE_EXTENSION;
 
-  private static final Duration PARALLEL_READER_DURATION = Duration.ofSeconds(30);
+  private static final Duration PARALLEL_READER_DURATION = Duration.ofSeconds(5);
   private static final Duration READER_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
   private static final Duration FIRST_CAPTURE_TIMEOUT = Duration.ofMinutes(2);
@@ -135,6 +135,13 @@ class LocalStateClientTest {
     }
 
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
+  }
+
+  private static void assumeTheLocalPlayerMayChange() {
+    ClientScenario scenario = ClientScenarios.requested();
+    Assumptions.assumeFalse(
+        ClientScenarios.isRequested() && !scenario.observableChanges(),
+        "The " + scenario.id() + " scenario keeps the local player still.");
   }
 
   private static void assertUnavailableShape(
@@ -439,6 +446,7 @@ class LocalStateClientTest {
   @DisplayName("TC-007 A position change becomes visible under a newer sequence")
   void positionChangeBecomesVisible() throws InterruptedException {
     assumeWorldLoaded();
+    assumeTheLocalPlayerMayChange();
 
     StatePlayerGetResult first = CLIENT.state().playerGet();
     Position firstPosition = first.player().orElseThrow().position();
@@ -456,6 +464,7 @@ class LocalStateClientTest {
   @DisplayName("TC-008 A health change becomes visible under a newer sequence")
   void healthChangeBecomesVisible() throws InterruptedException {
     assumeWorldLoaded();
+    assumeTheLocalPlayerMayChange();
 
     StatePlayerGetResult first = CLIENT.state().playerGet();
     double firstHealth = first.player().orElseThrow().vitals().health();

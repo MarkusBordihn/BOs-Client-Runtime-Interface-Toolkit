@@ -20,6 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions.AwaitedRatio;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions.RatioBound;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions.StableFrames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions.CropRegion;
 import java.time.Duration;
@@ -41,7 +43,8 @@ class CompareOptionsTest {
   @DisplayName("The default compares exactly, everywhere, once and keeps no frame")
   void defaultComparesExactlyOnce() {
     Assertions.assertEquals(
-        new CompareOptions(CompareOptions.EXACT, Optional.empty(), Optional.empty(), false),
+        new CompareOptions(
+            CompareOptions.EXACT, Optional.empty(), Optional.empty(), Optional.empty(), false),
         CompareOptions.DEFAULT);
   }
 
@@ -62,11 +65,35 @@ class CompareOptionsTest {
             24,
             Optional.of(new CropRegion(1, 2, 30, 40)),
             Optional.of(new StableFrames(3, Optional.of(timeout))),
+            Optional.empty(),
             true),
         options);
     Assertions.assertEquals(
         Optional.of(new StableFrames(4, Optional.empty())),
         options.withAwaitStable(4).awaitStable());
+  }
+
+  @Test
+  @DisplayName("Awaiting a changed ratio replaces awaiting stable frames and the reverse")
+  void awaitRatioAndAwaitStableReplaceEachOther() {
+    Duration timeout = Duration.ofSeconds(2);
+
+    CompareOptions awaitingRatio =
+        CompareOptions.DEFAULT.withAwaitStable(3).withAwaitChangedRatioAbove(0.01, timeout);
+
+    Assertions.assertEquals(Optional.empty(), awaitingRatio.awaitStable());
+    Assertions.assertEquals(
+        Optional.of(new AwaitedRatio(RatioBound.ABOVE, 0.01, Optional.of(timeout))),
+        awaitingRatio.awaitRatio());
+    Assertions.assertEquals(Optional.empty(), awaitingRatio.withAwaitStable(2).awaitRatio());
+  }
+
+  @Test
+  @DisplayName("A changed ratio outside 0 to 1 is refused")
+  void changedRatioOutsideTheUnitRangeIsRefused() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> CompareOptions.DEFAULT.withAwaitChangedRatioAtMost(1.5, Duration.ofSeconds(1)));
   }
 
   @Test

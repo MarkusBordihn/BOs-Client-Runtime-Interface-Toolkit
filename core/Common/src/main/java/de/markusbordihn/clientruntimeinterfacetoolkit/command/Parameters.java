@@ -29,8 +29,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSn
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public final class Parameters {
+
+  private static final int UUID_LENGTH = 36;
 
   private Parameters() {}
 
@@ -76,6 +79,28 @@ public final class Parameters {
     }
 
     return text;
+  }
+
+  public static UUID requiredUuid(JsonObject params, String name) {
+    return uuidOf(subjectOf(name), requiredText(params, name, UUID_LENGTH));
+  }
+
+  public static UUID optionalUuid(JsonObject params, String name) {
+    String uuid = optionalText(params, name, UUID_LENGTH);
+    if (uuid == null) {
+      return null;
+    }
+
+    return uuidOf(subjectOf(name), uuid);
+  }
+
+  public static UUID optionalUuidField(String subject, JsonObject object, String field) {
+    String uuid = optionalStringField(subject, object, field);
+    if (uuid == null) {
+      return null;
+    }
+
+    return uuidOf(subject + "." + field, uuid);
   }
 
   public static boolean optionalFlag(JsonObject params, String name, boolean fallback) {
@@ -280,6 +305,21 @@ public final class Parameters {
     return wholeNumberOf(subject + "." + field, requiredField(subject, object, field));
   }
 
+  public static int requiredBoundedIntField(
+      String subject, JsonObject object, String field, int minimum, int maximum) {
+    return boundedIntOf(
+        subject + "." + field, requiredField(subject, object, field), minimum, maximum);
+  }
+
+  public static int optionalBoundedIntField(
+      String subject, JsonObject object, String field, int fallback, int minimum, int maximum) {
+    if (isAbsent(object, field)) {
+      return fallback;
+    }
+
+    return requiredBoundedIntField(subject, object, field, minimum, maximum);
+  }
+
   public static String optionalStringField(String subject, JsonObject object, String field) {
     if (isAbsent(object, field)) {
       return null;
@@ -294,6 +334,10 @@ public final class Parameters {
         requiredNumberField(subject, position, PositionField.X.wireName()),
         requiredNumberField(subject, position, PositionField.Y.wireName()),
         requiredNumberField(subject, position, PositionField.Z.wireName()));
+  }
+
+  public static BlockPositionSnapshot requiredBlockPosition(JsonObject params, String name) {
+    return blockPositionOf(subjectOf(name), required(params, name));
   }
 
   public static BlockPositionSnapshot blockPositionOf(String subject, JsonElement value) {
@@ -326,12 +370,20 @@ public final class Parameters {
     return params.get(name);
   }
 
-  private static JsonElement requiredField(String subject, JsonObject object, String field) {
+  public static JsonElement requiredField(String subject, JsonObject object, String field) {
     if (isAbsent(object, field)) {
       throw new InvalidParameterException(subject + " needs the field " + field + ".");
     }
 
     return object.get(field);
+  }
+
+  private static UUID uuidOf(String subject, String uuid) {
+    try {
+      return UUID.fromString(uuid);
+    } catch (IllegalArgumentException e) {
+      throw new InvalidParameterException(subject + " must be a UUID.");
+    }
   }
 
   private static int boundedIntOf(String subject, JsonElement value, int minimum, int maximum) {

@@ -30,7 +30,8 @@ public record World(
     boolean thundering,
     String difficulty,
     boolean hardcore,
-    Optional<BlockPosition> spawnPosition) {
+    Optional<BlockPosition> spawnPosition,
+    Optional<String> levelId) {
 
   public static World from(JsonValue value) {
     return new World(
@@ -41,6 +42,7 @@ public record World(
         value.flag("thundering"),
         value.string("difficulty"),
         value.flag("hardcore"),
-        value.find("spawnPosition").map(BlockPosition::from));
+        value.find("spawnPosition").map(BlockPosition::from),
+        value.optionalString("levelId"));
   }
 }

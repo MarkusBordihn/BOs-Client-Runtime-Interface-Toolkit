@@ -21,6 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 
 public enum ConfigKey implements WireNamed {
@@ -48,8 +50,10 @@ public enum ConfigKey implements WireNamed {
   MASTER_VOLUME_LIMIT_PERCENT(Integer.toString(ToolkitConfig.MAXIMUM_VOLUME_PERCENT)),
   MUTE_MUSIC("false"),
   SKIP_FIRST_LAUNCH_HINTS("false"),
+  CONFIRM_EXPERIMENTAL_WORLD_WARNING("false"),
   FRAME_RATE_LIMIT(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
   RENDER_DISTANCE_LIMIT(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
+  RENDER_DISTANCE(Integer.toString(ToolkitConfig.LIMIT_UNCHANGED)),
   REDUCED_GRAPHICS("false"),
   WINDOW_WIDTH(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),
   WINDOW_HEIGHT(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),
@@ -68,6 +72,8 @@ public enum ConfigKey implements WireNamed {
   EVIDENCE_ENABLED("true"),
   EVIDENCE_KEEP_RUNS("20"),
   EVIDENCE_SNAPSHOT_RING_SIZE("200"),
+  RECORDING_PRESET(RecordingPreset.FULL_HD.wireName()),
+  RECORDING_DISPLAY_MODE(RecordingDisplayMode.BORDERLESS.wireName()),
   COMPANION_FEED_MAX_RATE_PER_SECOND("5");
 
   private final String defaultValue;

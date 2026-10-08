@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import java.util.Objects;
 
@@ -34,6 +35,7 @@ public final class CoopGiveCommandHandler implements CommandHandler {
   public static final String COMMAND = "control.inventory.give";
   public static final String PARAM_ITEM = "item";
   public static final String PARAM_COUNT = "count";
+  public static final String PARAM_SLOT = "slot";
 
   private final CoopCommandService coopCommandService;
 
@@ -50,9 +52,11 @@ public final class CoopGiveCommandHandler implements CommandHandler {
   public CommandResult handle(CommandContext context, JsonObject params) {
     CoopGiveRequest request =
         new CoopGiveRequest(
-            Parameters.requiredString(params, PARAM_ITEM),
-            (int) Parameters.optionalWholeNumber(params, PARAM_COUNT, 1));
+            Parameters.requiredText(params, PARAM_ITEM, CoopProtocol.MAX_STRING_BYTES),
+            (int) Parameters.optionalWholeNumber(params, PARAM_COUNT, 1),
+            (int) Parameters.optionalWholeNumber(params, PARAM_SLOT, CoopGiveRequest.ANY_SLOT));
 
-    return this.coopCommandService.applied(request);
+    return this.coopCommandService.dispatch(
+        request, CoopAcknowledgement.class, CoopResponses::applied);
   }
 }

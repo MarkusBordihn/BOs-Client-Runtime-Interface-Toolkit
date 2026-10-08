@@ -82,6 +82,18 @@ public enum WaitConditionField implements ShapeField {
           .noting(
               "Reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of"
                   + " the inventory.")),
+  ITEM_COUNT(
+      object(ShapeName.WAIT_ITEM_COUNT)
+          .optional()
+          .noting(
+              "Adds up the item over the hotbar, the inventory, the armor and the offhand; the"
+                  + " carried stack is not counted.")),
+  ENTITY_PRESENT(
+      object(ShapeName.WAIT_ENTITY)
+          .optional()
+          .noting(
+              "Reads the entities like state.entities.get and needs its capability; a type or"
+                  + " uuid narrows the match.")),
   TICKS_ELAPSED(
       of(INTEGER).optional().noting("Counts from the request. Rejected by assert.state.")),
   SETTLED(

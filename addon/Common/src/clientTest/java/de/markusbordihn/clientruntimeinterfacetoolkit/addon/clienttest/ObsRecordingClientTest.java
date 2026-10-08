@@ -21,18 +21,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs.ObsWebSocketProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingMarkerResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStartResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStopResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
-import java.util.Optional;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -43,22 +41,31 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class ObsRecordingClientTest {
 
-  @RegisterExtension
-  static final GameClientExtension CLIENT =
-      GameClientExtension.attachIfAvailable(GameClientBuilder::withoutRunEvidence);
+  @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
 
   private static final String OBS_REACHABLE = "reachable";
   private static final String PARAMETER_PROVIDER = "provider";
-  private static final String PARAMETER_NAME = "name";
-  private static final String PARAMETER_STATUS = "status";
   private static final String PARAMETER_LABEL = "label";
-  private static final String RUN_NAME = "obs recording";
   private static final String MARKER_LABEL = "obs marker";
   private static final long CONNECT_TIMEOUT_MILLIS = 20_000L;
+  private static final long FILE_FINALIZE_TIMEOUT_MILLIS = 5_000L;
   private static final long POLL_INTERVAL_MILLIS = 250L;
+  private static final long RECORDING_DURATION_MILLIS = 3_000L;
+  private static final long MINIMUM_RECORDING_BYTES = 32 * 1024L;
 
   private static boolean isObsReachable() {
     return OBS_REACHABLE.equals(System.getProperty(CaptureProvidersClientTest.OBS_PROPERTY));
+  }
+
+  private static long finalizedSizeOf(Path recording) throws IOException, InterruptedException {
+    long deadline = System.currentTimeMillis() + FILE_FINALIZE_TIMEOUT_MILLIS;
+    long size = Files.size(recording);
+    while (size < MINIMUM_RECORDING_BYTES && System.currentTimeMillis() < deadline) {
+      Thread.sleep(POLL_INTERVAL_MILLIS);
+      size = Files.size(recording);
+    }
+
+    return size;
   }
 
   @BeforeEach
@@ -77,28 +84,20 @@ class ObsRecordingClientTest {
   }
 
   @AfterEach
-  void stopTheRecordingAndEndTheRun() {
+  void stopTheRecording() {
     if (!isObsReachable()) {
       return;
     }
 
     CLIENT.recording().stop();
-    try {
-      CLIENT.api().run().end(Parameters.of(PARAMETER_STATUS, RunStatus.PASS.name()));
-    } catch (CommandFailedException e) {
-      Assertions.assertEquals(
-          Optional.of(ApiErrorCode.POLICY_DENIED), e.errorCode(), e.getMessage());
-    }
     CLIENT
         .recording()
         .select(Parameters.of(PARAMETER_PROVIDER, ScreenshotOnlyProvider.PROVIDER_ID));
   }
 
   @Test
-  @DisplayName("OBS confirms the start, takes a marker and reports its file on the stop")
-  void obsRecordsARun() {
-    CLIENT.api().run().begin(Parameters.of(PARAMETER_NAME, RUN_NAME));
-
+  @DisplayName("OBS confirms the start, takes a marker and writes a file with frames on the stop")
+  void obsRecordsARun() throws IOException, InterruptedException {
     RecordingStartResult started =
         CLIENT
             .recording()
@@ -109,11 +108,20 @@ class ObsRecordingClientTest {
         CLIENT.recording().marker(Parameters.of(PARAMETER_LABEL, MARKER_LABEL));
     Assertions.assertEquals(RecordingState.ACTIVE.wireName(), marked.state(), marked.toString());
     Assertions.assertTrue(marked.timecode().isPresent(), marked.toString());
+    Thread.sleep(RECORDING_DURATION_MILLIS);
 
     RecordingStopResult stopped = CLIENT.recording().stop();
     Assertions.assertEquals(RecordingState.IDLE.wireName(), stopped.state(), stopped.toString());
+    Path recording =
+        Path.of(
+            stopped
+                .outputPath()
+                .orElseThrow(
+                    () -> new AssertionError("OBS reported no file for the stopped recording.")));
+    long recordingSize = finalizedSizeOf(recording);
     Assertions.assertTrue(
-        stopped.outputPath().isPresent(), "OBS reported no file for the stopped recording.");
+        recordingSize >= MINIMUM_RECORDING_BYTES,
+        "OBS wrote only " + recordingSize + " bytes to " + recording + ".");
   }
 
   private RecordingStatus obsStatus() {

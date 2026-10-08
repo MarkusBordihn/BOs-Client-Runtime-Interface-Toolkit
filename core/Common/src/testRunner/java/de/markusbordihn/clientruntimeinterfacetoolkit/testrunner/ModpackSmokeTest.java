@@ -51,6 +51,16 @@ public abstract class ModpackSmokeTest {
   }
 
   @Test
+  @DisplayName("The pack loads without mod loading warnings")
+  protected void thePackLoadsWithoutModLoadingWarnings() {
+    List<String> warnings = this.client().api().status().get().modLoadingWarnings();
+
+    Assertions.assertTrue(
+        warnings.isEmpty(),
+        "The loader reported mod loading warnings:\n  " + String.join("\n  ", warnings));
+  }
+
+  @Test
   @DisplayName("Every capability carries a version and an environment")
   protected void everyCapabilityCarriesAVersionAndAnEnvironment() {
     List<Capability> capabilities = this.client().api().status().get().capabilities();

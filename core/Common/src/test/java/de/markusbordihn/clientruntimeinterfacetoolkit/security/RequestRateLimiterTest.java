@@ -67,6 +67,36 @@ class RequestRateLimiterTest {
   }
 
   @Test
+  @DisplayName("A reservation beyond the burst waits for the next permit")
+  void reservationBeyondBurstWaits() {
+    RequestRateLimiter limiter = new RequestRateLimiter(2, 2, this.clock::get);
+    long maxWaitNanos = TimeUnit.SECONDS.toNanos(1);
+
+    Assertions.assertEquals(0L, limiter.reserveWithin(maxWaitNanos).orElseThrow());
+    Assertions.assertEquals(0L, limiter.reserveWithin(maxWaitNanos).orElseThrow());
+    Assertions.assertEquals(
+        TimeUnit.MILLISECONDS.toNanos(500), limiter.reserveWithin(maxWaitNanos).orElseThrow());
+    Assertions.assertEquals(
+        TimeUnit.MILLISECONDS.toNanos(1000), limiter.reserveWithin(maxWaitNanos).orElseThrow());
+    Assertions.assertTrue(limiter.reserveWithin(maxWaitNanos).isEmpty());
+  }
+
+  @Test
+  @DisplayName("Queued reservations are paid back before new permits are granted")
+  void queuedReservationsArePaidBack() {
+    RequestRateLimiter limiter = new RequestRateLimiter(2, 2, this.clock::get);
+    long maxWaitNanos = TimeUnit.SECONDS.toNanos(1);
+    for (int i = 0; i < 4; i++) {
+      limiter.reserveWithin(maxWaitNanos);
+    }
+
+    this.advanceMillis(1000);
+    Assertions.assertFalse(limiter.tryAcquire());
+    this.advanceMillis(500);
+    Assertions.assertTrue(limiter.tryAcquire());
+  }
+
+  @Test
   @DisplayName("Non positive rate and burst are refused")
   void nonPositiveConfigurationIsRefused() {
     Assertions.assertThrows(
