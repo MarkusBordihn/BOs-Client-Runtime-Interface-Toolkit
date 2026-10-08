@@ -21,52 +21,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 @SuppressWarnings("unused")
-public class SmokeTest {
+public class CooperationTest {
 
   private static final String TEMPLATE = Constants.MOD_ID_PREFIX + "gametest.3x3x3";
-
-  @GameTest(structure = TEMPLATE, maxTicks = 100)
-  public void testModRegistered(GameTestHelper helper) {
-    GameTestHelpers.assertTrue(
-        helper,
-        "Mod " + Constants.MOD_ID + " is not available!",
-        FabricLoader.getInstance().isModLoaded(Constants.MOD_ID));
-    helper.succeed();
-  }
-
-  @GameTest(structure = TEMPLATE, maxTicks = 100)
-  public void testServerLevelAvailable(GameTestHelper helper) {
-    SmokeTestHelper.serverLevelAvailable(helper);
-  }
-
-  @GameTest(structure = TEMPLATE, maxTicks = 100)
-  public void testLoaderConstantsResolved(GameTestHelper helper) {
-    SmokeTestHelper.loaderConstantsResolved(helper);
-  }
-
-  @GameTest(structure = TEMPLATE, maxTicks = 100)
-  public void testWebSocketCodecAvailable(GameTestHelper helper) {
-    SmokeTestHelper.webSocketCodecAvailable(helper);
-  }
-
-  @GameTest(structure = TEMPLATE, maxTicks = 100)
-  public void testContractResourceIsReadableFromTheModJar(GameTestHelper helper) {
-    ContractTestHelper.contractResourceIsReadableFromTheModJar(helper);
-  }
-
-  @GameTest(structure = TEMPLATE, maxTicks = 100)
-  public void testHotbarReportsTheSeededItems(GameTestHelper helper) {
-    LocalStateTestHelper.hotbarReportsTheSeededItems(helper);
-  }
-
-  @GameTest(structure = TEMPLATE, maxTicks = 100)
-  public void testEveryFormatEncodesInsideTheGameRuntime(GameTestHelper helper) {
-    ScreenCaptureTestHelper.everyFormatEncodesInsideTheGameRuntime(helper);
-  }
 
   @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testListedPlayerIsGrantedOnThisServer(GameTestHelper helper) {
@@ -126,5 +86,65 @@ public class SmokeTest {
   @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testItemComponentsAreRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.itemComponentsAreRefusedToAGuest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testGiveIntoASlotReplacesItsStack(GameTestHelper helper) {
+    CooperationTestHelper.giveIntoASlotReplacesItsStack(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testInventoryClearEmptiesEverySlot(GameTestHelper helper) {
+    CooperationTestHelper.inventoryClearEmptiesEverySlot(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testOnlySpawnedFixturesCanBeRemoved(GameTestHelper helper) {
+    CooperationTestHelper.onlySpawnedFixturesCanBeRemoved(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testPlayersAndUnknownEntityTypesAreNotSpawned(GameTestHelper helper) {
+    CooperationTestHelper.playersAndUnknownEntityTypesAreNotSpawned(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testEntityNbtAndRotationApplyForAnOperator(GameTestHelper helper) {
+    CooperationTestHelper.entityNbtAndRotationApplyForAnOperator(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testEntityNbtIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.entityNbtIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testRidersUuidAndMalformedEntityNbtAreRefused(GameTestHelper helper) {
+    CooperationTestHelper.ridersUuidAndMalformedEntityNbtAreRefused(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testStructureIsPlacedByIdAndUnknownOnesAreRefused(GameTestHelper helper) {
+    CooperationTestHelper.structureIsPlacedByIdAndUnknownOnesAreRefused(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testFillRemovesTheCropsItDropped(GameTestHelper helper) {
+    CooperationTestHelper.fillRemovesTheCropsItDropped(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testStructureRemovesLeftoverEntitiesButKeepsFixtures(GameTestHelper helper) {
+    CooperationTestHelper.structureRemovesLeftoverEntitiesButKeepsFixtures(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testStructureSaveIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.structureSaveIsRefusedToAGuest(helper);
   }
 }

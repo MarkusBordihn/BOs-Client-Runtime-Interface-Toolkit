@@ -107,7 +107,13 @@ public final class PerformanceLimitGuard {
     if (performanceLimit.limitsFrameRate()) {
       frameRatePreference = lower(options.framerateLimit(), performanceLimit.frameRateLimit());
     }
-    if (performanceLimit.limitsRenderDistance()) {
+    if (performanceLimit.setsRenderDistance()) {
+      int renderDistance = performanceLimit.renderDistance();
+      renderDistancePreference = replace(options.renderDistance(), renderDistance);
+      simulationDistancePreference =
+          replace(
+              options.simulationDistance(), Math.max(MINIMUM_SIMULATION_DISTANCE, renderDistance));
+    } else if (performanceLimit.limitsRenderDistance()) {
       int renderDistanceLimit = performanceLimit.renderDistanceLimit();
       renderDistancePreference = lower(options.renderDistance(), renderDistanceLimit);
       simulationDistancePreference =
@@ -123,7 +129,7 @@ public final class PerformanceLimitGuard {
     }
     if (remembersAnyPreference()) {
       log.info(
-          "Lowered frame rate to {}, render distance to {}, simulation distance to {} and graphics"
+          "Set frame rate to {}, render distance to {}, simulation distance to {} and graphics"
               + " to {}, while the toolkit drives this client.",
           options.framerateLimit().get(),
           options.renderDistance().get(),

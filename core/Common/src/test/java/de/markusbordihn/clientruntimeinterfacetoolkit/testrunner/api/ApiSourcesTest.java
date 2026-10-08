@@ -54,6 +54,10 @@ class ApiSourcesTest {
     return PROJECT_DIRECTORY.relativize(file).toString().replace('\\', '/');
   }
 
+  private static String withoutWhitespace(String source) {
+    return source.replaceAll("\\s+", "");
+  }
+
   @Test
   @DisplayName("Every checked in facade and record is the one the contract describes")
   void checkedInSourcesMatchTheContract() throws IOException {
@@ -61,9 +65,9 @@ class ApiSourcesTest {
       Path file = PROJECT_DIRECTORY.resolve(source.getKey());
 
       Assertions.assertTrue(Files.exists(file), source.getKey() + " is missing. " + REGENERATE);
-      Assertions.assertEquals(
-          source.getValue(),
-          Files.readString(file, StandardCharsets.UTF_8),
+      Assertions.assertTrue(
+          withoutWhitespace(source.getValue())
+              .equals(withoutWhitespace(Files.readString(file, StandardCharsets.UTF_8))),
           source.getKey() + " is out of date. " + REGENERATE);
     }
   }

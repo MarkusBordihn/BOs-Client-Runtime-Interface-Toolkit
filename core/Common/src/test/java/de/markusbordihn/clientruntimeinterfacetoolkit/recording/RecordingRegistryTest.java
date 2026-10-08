@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
@@ -26,6 +27,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,9 +38,11 @@ class RecordingRegistryTest {
       new RunDescriptor("101112-abcd", "hotbar", List.of(), "s1", Instant.EPOCH);
 
   private final List<RecordingStatus> announced = new ArrayList<>();
+  private final AtomicInteger endedRecordings = new AtomicInteger();
   private final RecordingProvider builtIn = new FakeRecordingProvider("built-in");
   private final RecordingRegistry registry =
-      new RecordingRegistry(this.builtIn, this.announced::add);
+      new RecordingRegistry(
+          this.builtIn, this.announced::add, this.endedRecordings::incrementAndGet);
 
   @Test
   @DisplayName("The built-in provider is registered and records without a name")
@@ -47,7 +51,8 @@ class RecordingRegistryTest {
     Assertions.assertTrue(this.registry.knows("built-in"));
     Assertions.assertFalse(this.registry.isRecording());
 
-    RecordingStatus started = this.registry.start(null, DESCRIPTOR).join();
+    RecordingStatus started =
+        this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     Assertions.assertEquals("built-in", started.provider());
     Assertions.assertEquals(RecordingState.ACTIVE, started.state());
@@ -57,7 +62,8 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("An unknown provider answers unavailable and starts nothing")
   void unknownProviderAnswersUnavailable() {
-    RecordingStatus status = this.registry.start("missing", DESCRIPTOR).join();
+    RecordingStatus status =
+        this.registry.start("missing", DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     Assertions.assertEquals("missing", status.provider());
     Assertions.assertEquals(RecordingState.UNAVAILABLE, status.state());
@@ -69,8 +75,8 @@ class RecordingRegistryTest {
   void startingAnotherProviderStopsTheRunningOne() {
     FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
-    this.registry.start(null, DESCRIPTOR).join();
-    this.registry.start("other", DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
+    this.registry.start("other", DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     Assertions.assertEquals(RecordingState.IDLE, this.builtIn.status().state());
     Assertions.assertEquals(RecordingState.ACTIVE, other.status().state());
@@ -89,7 +95,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A marker of a running provider raises the counter")
   void markerOfARunningProviderRaisesTheCounter() {
-    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
     this.registry.marker("first").join();
 
     Assertions.assertEquals(2, this.registry.marker("second").join().markers());
@@ -98,7 +104,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("Stopping twice answers idle instead of failing")
   void stoppingTwiceAnswersIdle() {
-    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     Assertions.assertEquals(RecordingState.IDLE, this.registry.stop().join().state());
     Assertions.assertEquals(RecordingState.IDLE, this.registry.stop().join().state());
@@ -108,7 +114,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A closed owning session stops the recording it started")
   void closedOwningSessionStopsTheRecording() {
-    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
     this.registry.sessionClosed(DESCRIPTOR.sessionId());
 
     Assertions.assertFalse(this.registry.isRecording());
@@ -118,7 +124,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A closed session of another driver keeps the recording running")
   void closedSessionOfAnotherDriverKeepsTheRecordingRunning() {
-    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
     this.registry.sessionClosed("s2");
 
     Assertions.assertTrue(this.registry.isRecording());
@@ -131,7 +137,7 @@ class RecordingRegistryTest {
     FakeRecordingProvider failing = new FakeRecordingProvider("failing");
     failing.failOnMarker = true;
     this.registry.register(failing);
-    this.registry.start("failing", DESCRIPTOR).join();
+    this.registry.start("failing", DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     RecordingStatus status = this.registry.marker("boom").join();
 
@@ -156,7 +162,8 @@ class RecordingRegistryTest {
     this.registry.register(silent);
 
     Assertions.assertEquals(
-        RecordingState.IDLE, this.registry.start("silent", DESCRIPTOR).join().state());
+        RecordingState.IDLE,
+        this.registry.start("silent", DESCRIPTOR, RecordingPreset.UNCHANGED).join().state());
   }
 
   @Test
@@ -177,7 +184,9 @@ class RecordingRegistryTest {
 
     Assertions.assertEquals(RecordingState.IDLE, this.registry.select("other").state());
     Assertions.assertEquals("other", this.registry.selectedProviderId());
-    Assertions.assertEquals("other", this.registry.start(null, DESCRIPTOR).join().provider());
+    Assertions.assertEquals(
+        "other",
+        this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join().provider());
   }
 
   @Test
@@ -196,7 +205,7 @@ class RecordingRegistryTest {
     failing.failOnMarker = true;
     this.registry.register(failing);
     this.registry.select("failing");
-    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
     this.registry.marker("boom").join();
 
     Assertions.assertNull(this.registry.selectedProviderId());
@@ -208,7 +217,7 @@ class RecordingRegistryTest {
   void closingTheRegistryClosesEveryProvider() {
     FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
-    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
     this.registry.close();
 
     Assertions.assertTrue(((FakeRecordingProvider) this.builtIn).closed);
@@ -235,7 +244,7 @@ class RecordingRegistryTest {
     FakeRecordingProvider first = new FakeRecordingProvider("other");
     this.registry.register(first);
     this.registry.register(new FakeRecordingProvider("other"));
-    this.registry.start("other", DESCRIPTOR).join();
+    this.registry.start("other", DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     Assertions.assertEquals(RecordingState.ACTIVE, first.status().state());
   }
@@ -247,7 +256,8 @@ class RecordingRegistryTest {
     failing.failAnswerLater = true;
     this.registry.register(failing);
 
-    RecordingStatus status = this.registry.start("failing", DESCRIPTOR).join();
+    RecordingStatus status =
+        this.registry.start("failing", DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     Assertions.assertEquals(RecordingState.UNAVAILABLE, status.state());
     Assertions.assertEquals("The recorder refused.", status.detail());
@@ -262,7 +272,8 @@ class RecordingRegistryTest {
     pending.answer = new CompletableFuture<>();
     this.registry.register(pending);
 
-    CompletableFuture<RecordingStatus> started = this.registry.start("pending", DESCRIPTOR);
+    CompletableFuture<RecordingStatus> started =
+        this.registry.start("pending", DESCRIPTOR, RecordingPreset.UNCHANGED);
 
     Assertions.assertFalse(started.isDone());
     pending.answer.complete(RecordingStatus.idle("pending"));
@@ -272,7 +283,7 @@ class RecordingRegistryTest {
   @Test
   @DisplayName("A change of the recording state is announced once")
   void stateChangeIsAnnouncedOnce() {
-    this.registry.start(null, DESCRIPTOR).join();
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
     this.registry.marker("first").join();
     this.registry.stop().join();
     this.registry.stop().join();
@@ -287,12 +298,39 @@ class RecordingRegistryTest {
   void unrequestedStopFreesTheRecording() {
     FakeRecordingProvider other = new FakeRecordingProvider("other");
     this.registry.register(other);
-    this.registry.start("other", DESCRIPTOR).join();
+    this.registry.start("other", DESCRIPTOR, RecordingPreset.UNCHANGED).join();
 
     other.recording = false;
     other.statusListener.accept(RecordingStatus.unavailable("other", "The recorder closed."));
 
     Assertions.assertFalse(this.registry.isRecording());
     Assertions.assertEquals(RecordingState.UNAVAILABLE, this.announced.get(1).state());
+  }
+
+  @Test
+  @DisplayName("Every way a recording ends is announced once")
+  void everyEndOfARecordingIsAnnouncedOnce() {
+    FakeRecordingProvider other = new FakeRecordingProvider("other");
+    this.registry.register(other);
+
+    this.registry.start(null, DESCRIPTOR, RecordingPreset.UNCHANGED).join();
+    this.registry.stop().join();
+    this.registry.stop().join();
+    this.registry.start("other", DESCRIPTOR, RecordingPreset.UNCHANGED).join();
+    other.statusListener.accept(RecordingStatus.unavailable("other", "The recorder closed."));
+
+    Assertions.assertEquals(2, this.endedRecordings.get());
+  }
+
+  @Test
+  @DisplayName("A provider recording the game window is told apart from a frames-only one")
+  void providerRecordingTheGameWindowIsToldApart() {
+    FakeRecordingProvider other = new FakeRecordingProvider("other");
+    other.recordsGameWindow = true;
+    this.registry.register(other);
+
+    Assertions.assertFalse(this.registry.recordsGameWindow(null));
+    Assertions.assertTrue(this.registry.recordsGameWindow("other"));
+    Assertions.assertFalse(this.registry.recordsGameWindow("missing"));
   }
 }

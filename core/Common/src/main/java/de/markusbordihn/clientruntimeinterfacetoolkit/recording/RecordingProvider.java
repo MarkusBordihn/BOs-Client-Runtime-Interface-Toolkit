@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import java.util.concurrent.CompletableFuture;
@@ -31,6 +32,15 @@ public interface RecordingProvider {
   RecordingStatus status();
 
   CompletableFuture<RecordingStatus> start(RunDescriptor descriptor);
+
+  default CompletableFuture<RecordingStatus> start(
+      RunDescriptor descriptor, RecordingPreset preset) {
+    return this.start(descriptor);
+  }
+
+  default boolean recordsGameWindow() {
+    return false;
+  }
 
   CompletableFuture<RecordingStatus> marker(String label);
 

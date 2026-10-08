@@ -215,35 +215,38 @@ def writeSummary = { File runDirectory, Map facts, Map results ->
 }
 
 def writeIndex = {
-  if (!artifactsRoot.isDirectory()) {
-    return
+  synchronized (artifactsRoot) {
+    if (!artifactsRoot.isDirectory()) {
+      return
+    }
+
+    def rows = (artifactsRoot.listFiles({ File candidate -> candidate.isDirectory() } as FileFilter)
+        ?: []).collect { File runDirectory ->
+          [directory: runDirectory, facts: readRun(runDirectory)]
+        }.findAll { row -> row.facts != null }
+        .sort { row -> row.directory.name }
+
+    def lines = [
+        '# Run artifacts',
+        '',
+        'One directory per task, holding the artifacts of its last run. Everything here is' +
+            ' generated and ignored by git; delete the directory at any time.',
+        '',
+        '| Run | Status | Finished | Tests |',
+        '| --- | --- | --- | --- |']
+    rows.each { row ->
+      def facts = row.facts
+      def counts = facts.tests == null || facts.tests == 0
+          ? '-'
+          : "${facts.tests} run, ${facts.failed ?: 0} failed"
+      lines << ("| [${row.directory.name}](${row.directory.name}/summary.md) | ${facts.status}" +
+          " | ${facts.finishedAt ?: '-'} | ${counts} |")
+    }
+
+    artifactsRoot.mkdirs()
+    new File(artifactsRoot, 'index.md').text =
+        lines.join(System.lineSeparator()) + System.lineSeparator()
   }
-
-  def rows = (artifactsRoot.listFiles({ File candidate -> candidate.isDirectory() } as FileFilter)
-      ?: []).collect { File runDirectory -> [directory: runDirectory, facts: readRun(runDirectory)] }
-      .findAll { row -> row.facts != null }
-      .sort { row -> row.directory.name }
-
-  def lines = [
-      '# Run artifacts',
-      '',
-      'One directory per task, holding the artifacts of its last run. Everything here is generated',
-      'and ignored by git; delete the directory at any time.',
-      '',
-      '| Run | Status | Finished | Tests |',
-      '| --- | --- | --- | --- |']
-  rows.each { row ->
-    def facts = row.facts
-    def counts = facts.tests == null || facts.tests == 0
-        ? '-'
-        : "${facts.tests} run, ${facts.failed ?: 0} failed"
-    lines << ("| [${row.directory.name}](${row.directory.name}/summary.md) | ${facts.status}" +
-        " | ${facts.finishedAt ?: '-'} | ${counts} |")
-  }
-
-  artifactsRoot.mkdirs()
-  new File(artifactsRoot, 'index.md').text =
-      lines.join(System.lineSeparator()) + System.lineSeparator()
 }
 
 // A previous result must never pass for the run still in flight.
@@ -357,8 +360,7 @@ tasks.register('collectRunArtifacts') {
     def loaderProject = project(":${loader}")
     def runDirectory = loaderProject.clientManualRunDirectory
     def runName = "${loader.toString().toLowerCase(Locale.ROOT)}-manual"
-    def toolkitConfigDirectory = new File(
-        runDirectory, "config/${project.findProperty('core_mod_id') ?: project.mod_id}")
+    def toolkitConfigDirectory = new File(runDirectory, "config/${project.mod_id}")
 
     beginRunArtifacts(runName, [loader: loader, task: 'runClient'])
     finishRunArtifacts(runName, [

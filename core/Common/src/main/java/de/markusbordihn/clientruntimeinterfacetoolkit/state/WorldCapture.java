@@ -30,7 +30,7 @@ public final class WorldCapture {
 
   private WorldCapture() {}
 
-  public static WorldSnapshot capture(Level level) {
+  public static WorldSnapshot capture(Level level, String levelId) {
     LevelData levelData = level.getLevelData();
     BlockPos spawnPosition = levelData.getRespawnData().pos();
     return new WorldSnapshot(
@@ -41,8 +41,8 @@ public final class WorldCapture {
         level.isThundering(),
         difficulty(levelData.getDifficulty()),
         levelData.isHardcore(),
-        new BlockPositionSnapshot(
-            spawnPosition.getX(), spawnPosition.getY(), spawnPosition.getZ()));
+        new BlockPositionSnapshot(spawnPosition.getX(), spawnPosition.getY(), spawnPosition.getZ()),
+        levelId);
   }
 
   private static Difficulty difficulty(net.minecraft.world.Difficulty difficulty) {

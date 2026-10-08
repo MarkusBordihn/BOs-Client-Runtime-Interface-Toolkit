@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 
 public final class Constants {
 
@@ -42,6 +43,8 @@ public final class Constants {
   public static String LOADER_NAME = UNKNOWN_VALUE;
   public static String MOD_VERSION = UNKNOWN_VALUE;
   public static String MINECRAFT_VERSION = UNKNOWN_VALUE;
+  public static List<String> LOADED_MOD_IDS = List.of();
+  public static List<String> MOD_LOADING_WARNINGS = List.of();
 
   private Constants() {}
 }

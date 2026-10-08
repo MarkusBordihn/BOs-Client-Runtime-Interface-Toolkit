@@ -21,20 +21,32 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntityRemoveResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntitySpawnResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlHotbarSelectResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlInventoryClearResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlInventoryGiveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerMoveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerTeleportResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlReleaseAllResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldFillResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructurePlaceResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructureSaveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldTimeResult;
 
 public final class ControlApi {
 
+  public static final String COMMAND_ENTITY_REMOVE = "control.entity.remove";
+  public static final String COMMAND_ENTITY_SPAWN = "control.entity.spawn";
   public static final String COMMAND_HOTBAR_SELECT = "control.hotbar.select";
+  public static final String COMMAND_INVENTORY_CLEAR = "control.inventory.clear";
   public static final String COMMAND_INVENTORY_GIVE = "control.inventory.give";
   public static final String COMMAND_PLAYER_MOVE = "control.player.move";
   public static final String COMMAND_PLAYER_TELEPORT = "control.player.teleport";
   public static final String COMMAND_RELEASE_ALL = "control.releaseAll";
+  public static final String COMMAND_WORLD_FILL = "control.world.fill";
+  public static final String COMMAND_WORLD_STRUCTURE_PLACE = "control.world.structure.place";
+  public static final String COMMAND_WORLD_STRUCTURE_SAVE = "control.world.structure.save";
   public static final String COMMAND_WORLD_TIME = "control.world.time";
 
   private final GameClient client;
@@ -43,8 +55,24 @@ public final class ControlApi {
     this.client = client;
   }
 
+  public ControlEntityRemoveResult entityRemove(Parameters parameters) {
+    return ControlEntityRemoveResult.from(this.client.run(COMMAND_ENTITY_REMOVE, parameters));
+  }
+
+  public ControlEntitySpawnResult entitySpawn(Parameters parameters) {
+    return ControlEntitySpawnResult.from(this.client.run(COMMAND_ENTITY_SPAWN, parameters));
+  }
+
   public ControlHotbarSelectResult hotbarSelect(Parameters parameters) {
     return ControlHotbarSelectResult.from(this.client.run(COMMAND_HOTBAR_SELECT, parameters));
+  }
+
+  public ControlInventoryClearResult inventoryClear(Parameters parameters) {
+    return ControlInventoryClearResult.from(this.client.run(COMMAND_INVENTORY_CLEAR, parameters));
+  }
+
+  public ControlInventoryClearResult inventoryClear() {
+    return this.inventoryClear(Parameters.of());
   }
 
   public ControlInventoryGiveResult inventoryGive(Parameters parameters) {
@@ -69,6 +97,18 @@ public final class ControlApi {
 
   public ControlReleaseAllResult releaseAll() {
     return this.releaseAll(Parameters.of());
+  }
+
+  public ControlWorldFillResult worldFill(Parameters parameters) {
+    return ControlWorldFillResult.from(this.client.run(COMMAND_WORLD_FILL, parameters));
+  }
+
+  public ControlWorldStructurePlaceResult worldStructurePlace(Parameters parameters) {
+    return ControlWorldStructurePlaceResult.from(this.client.run(COMMAND_WORLD_STRUCTURE_PLACE, parameters));
+  }
+
+  public ControlWorldStructureSaveResult worldStructureSave(Parameters parameters) {
+    return ControlWorldStructureSaveResult.from(this.client.run(COMMAND_WORLD_STRUCTURE_SAVE, parameters));
   }
 
   public ControlWorldTimeResult worldTime(Parameters parameters) {

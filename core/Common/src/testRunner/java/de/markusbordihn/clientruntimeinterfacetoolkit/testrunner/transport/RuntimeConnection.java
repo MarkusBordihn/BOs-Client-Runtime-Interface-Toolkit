@@ -144,6 +144,11 @@ public final class RuntimeConnection implements AutoCloseable {
     }
   }
 
+  public void fail(String reason) {
+    this.router.closed(new ConnectionClosedException(reason));
+    this.webSocket.abort();
+  }
+
   @Override
   public void close() {
     FrameListener.closeNormally(this.webSocket);

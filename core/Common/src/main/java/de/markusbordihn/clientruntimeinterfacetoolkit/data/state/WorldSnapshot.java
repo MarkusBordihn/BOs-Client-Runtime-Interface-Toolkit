@@ -29,7 +29,8 @@ public record WorldSnapshot(
     boolean thundering,
     Difficulty difficulty,
     boolean hardcore,
-    BlockPositionSnapshot spawnPosition) {
+    BlockPositionSnapshot spawnPosition,
+    String levelId) {
 
   public static final long TICKS_PER_DAY = 24000L;
   public static final long TICKS_PER_SECOND = 20L;
@@ -45,6 +46,7 @@ public record WorldSnapshot(
         && this.thundering == other.thundering
         && this.difficulty == other.difficulty
         && this.hardcore == other.hardcore
-        && Objects.equals(this.spawnPosition, other.spawnPosition);
+        && Objects.equals(this.spawnPosition, other.spawnPosition)
+        && Objects.equals(this.levelId, other.levelId);
   }
 }

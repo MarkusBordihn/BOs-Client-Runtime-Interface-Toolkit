@@ -106,6 +106,7 @@ class ClientRuntimeToolkitManagerTest {
                   throw new AssertionError("A disabled runtime interface left a world.");
                 },
                 null,
+                null,
                 null));
 
     Assertions.assertFalse(started);
@@ -159,6 +160,7 @@ class ClientRuntimeToolkitManagerTest {
                   () -> {
                     throw new AssertionError("An unbound runtime interface left a world.");
                   },
+                  null,
                   null,
                   null));
 

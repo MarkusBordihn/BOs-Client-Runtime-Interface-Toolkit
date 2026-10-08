@@ -22,6 +22,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -159,6 +161,10 @@ public final class ToolkitConfig {
     return this.booleanValue(ConfigKey.SKIP_FIRST_LAUNCH_HINTS);
   }
 
+  public boolean confirmExperimentalWorldWarning() {
+    return this.booleanValue(ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING);
+  }
+
   public int frameRateLimit() {
     return this.intValue(ConfigKey.FRAME_RATE_LIMIT);
   }
@@ -167,8 +173,20 @@ public final class ToolkitConfig {
     return this.intValue(ConfigKey.RENDER_DISTANCE_LIMIT);
   }
 
+  public int renderDistance() {
+    return this.intValue(ConfigKey.RENDER_DISTANCE);
+  }
+
   public boolean reducedGraphics() {
     return this.booleanValue(ConfigKey.REDUCED_GRAPHICS);
+  }
+
+  public RecordingPreset recordingPreset() {
+    return this.enumValue(ConfigKey.RECORDING_PRESET, RecordingPreset.class);
+  }
+
+  public RecordingDisplayMode recordingDisplayMode() {
+    return this.enumValue(ConfigKey.RECORDING_DISPLAY_MODE, RecordingDisplayMode.class);
   }
 
   public int windowWidth() {
