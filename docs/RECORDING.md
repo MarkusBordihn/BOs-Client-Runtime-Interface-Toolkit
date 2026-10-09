@@ -59,12 +59,35 @@ For every preset the add-on keeps its own OBS profile, so you configure nothing:
 - After the recording OBS switches back to the profile that was active before. OBS refuses a profile
   switch while it is still recording, so the switch waits until OBS reports the recording stopped.
 
-Set up the scene once with a **Game Capture** (or Window Capture) source of the Minecraft window.
-OBS keeps the position and size of a source in canvas pixels, so a source set up at 1080p covers
-only the top-left quarter of a 2160p canvas. Before every preset recording and again after
-switching back to your own profile, the add-on therefore fits every Game Capture and Window Capture
-of the current program scene into the canvas. Other sources such as images or text keep their
-position and size and do not follow the canvas.
+## OBS scene collection
+
+Preset recordings take place in the add-on's own scene collection `Minecraft Toolkit`, so your own
+scenes are never touched:
+
+- On its first use the add-on creates the collection with the scene `Minecraft Toolkit`, a Game
+  Capture `Minecraft Toolkit Game Capture` of the game window and a text source
+  `Minecraft Toolkit Marker` that shows the markers. A missing part is added again, nothing is ever
+  deleted, and whatever else you add to this collection is kept.
+- Before every recording the Game Capture is pointed at the window of the running game again, since
+  its executable differs between launchers. OBS needs a few seconds to hook a newly opened
+  collection into the game, so the first seconds of a recording can stay black.
+- OBS keeps the position and size of a source in canvas pixels, so a source set up at 1080p covers
+  only the top-left quarter of a 2160p canvas. Before every preset recording the add-on therefore
+  fits every Game Capture and Window Capture of the toolkit scene into the canvas. Other sources keep
+  their position and size.
+- OBS saves the open scene collection before it loads another one, so unsaved changes in your own
+  collection are kept. After the recording OBS switches back to the profile and the collection that
+  were open before.
+- While OBS streams, records or runs the virtual camera, a preset recording is refused, because
+  switching profile or collection would interrupt that output. Stop it first or record with
+  `recording_preset=unchanged`.
+- If the game is killed during a recording, OBS stays on the toolkit profile and collection. Nothing
+  is lost; switch back with the **Profile** and **Scene Collection** menus of OBS.
+
+To record one of your own scenes instead, set `obs_scene` and, for visible markers,
+`obs_marker_text_source`. The add-on then switches the profile and the program scene inside your
+open collection, fits nothing, and switches both back after the recording. Without a preset
+(`unchanged`) only the program scene is switched and restored.
 
 ## Tuning tips
 

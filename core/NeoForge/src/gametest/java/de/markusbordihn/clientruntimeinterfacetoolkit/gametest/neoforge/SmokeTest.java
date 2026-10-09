@@ -17,22 +17,21 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
+package de.markusbordihn.clientruntimeinterfacetoolkit.gametest.neoforge;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.GameTestHelpers;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.neoforged.fml.ModList;
 
 @SuppressWarnings("unused")
-public class LoaderRuntimeTest {
+public class SmokeTest {
 
-  public void testLoaderConstantsResolved(GameTestHelper helper) {
-    LoaderRuntimeTestHelper.loaderConstantsResolved(helper);
-  }
-
-  public void testWebSocketCodecAvailable(GameTestHelper helper) {
-    LoaderRuntimeTestHelper.webSocketCodecAvailable(helper);
-  }
-
-  public void testContractResourceIsReadableFromTheModJar(GameTestHelper helper) {
-    ContractTestHelper.contractResourceIsReadableFromTheModJar(helper);
+  public void testModRegistered(GameTestHelper helper) {
+    GameTestHelpers.assertTrue(
+        helper,
+        "Mod " + Constants.MOD_ID + " is not available!",
+        ModList.get().isLoaded(Constants.MOD_ID));
+    helper.succeed();
   }
 }

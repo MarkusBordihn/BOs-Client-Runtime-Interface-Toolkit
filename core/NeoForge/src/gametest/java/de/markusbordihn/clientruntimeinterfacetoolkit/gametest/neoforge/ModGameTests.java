@@ -17,7 +17,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
+package de.markusbordihn.clientruntimeinterfacetoolkit.gametest.neoforge;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import java.util.ArrayList;
@@ -33,13 +33,15 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 // NeoForge has no annotation based game test discovery, so every function is registered here and
-// turned into a test instance.
+// turned into a test instance. A separate test mod, so consumers of the published jar do not run
+// the toolkit's own game tests; its own package, as JPMS refuses a package split between two mods.
+@Mod(Constants.MOD_ID + "_gametest")
 @EventBusSubscriber
 public final class ModGameTests {
 
@@ -133,13 +135,7 @@ public final class ModGameTests {
         COOPERATION_TESTS::testStructureSaveIsRefusedToAGuest);
   }
 
-  private ModGameTests() {}
-
-  public static void register(IEventBus modEventBus) {
-    if (FMLEnvironment.isProduction()) {
-      return;
-    }
-
+  public ModGameTests(IEventBus modEventBus) {
     TEST_FUNCTIONS.register(modEventBus);
   }
 

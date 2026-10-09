@@ -83,6 +83,10 @@ class ClientTestPluginTest {
               println "clientObsTest needs ${namesOf(obsTest, obsTest.taskDependencies)}"
               def obsPrepare = project(':Fabric').tasks.findByName('prepareClientObsTest')
               println "prepareClientObsTest after ${namesOf(obsPrepare, obsPrepare.mustRunAfter)}"
+              def forgeObsTest = project(':Forge').tasks.findByName('clientObsTest')
+              // Resolving a task path of another project while a task runs deadlocks Gradle 9.
+              def forgeObsOrder = forgeObsTest.mustRunAfter.mutableValues.collect { value -> "${value}" }
+              println "Forge clientObsTest after ${forgeObsOrder.sort()}"
             }
             def structureRun = project(':Forge').tasks.findByName('saveTestStructures')
             if (structureRun != null) {
@@ -183,6 +187,32 @@ class ClientTestPluginTest {
                 line ->
                     line.startsWith("clientObsTest needs")
                         && line.contains(":Fabric:prepareClientObsTest")),
+        output);
+    Assertions.assertTrue(
+        output.contains(
+            "Forge clientObsTest after [clientSmokeTest, clientSmokeTestLog]"),
+        output);
+  }
+
+  @Test
+  @DisplayName("Runs the loaders of a run one after another when it asks for it")
+  void ordersLoadersInSequence() throws IOException {
+    this.writeBuild(
+        """
+          runs {
+            clientObsTest {
+              loadersInSequence = true
+            }
+          }
+        """);
+    this.installToolkitJars();
+
+    String output = this.runner("printClientTestWiring").build().getOutput();
+
+    Assertions.assertTrue(output.contains("clientObsTest after []"), output);
+    Assertions.assertTrue(
+        output.contains(
+            "Forge clientObsTest after [:Fabric:clientObsTest, :Fabric:clientObsTestLog]"),
         output);
   }
 

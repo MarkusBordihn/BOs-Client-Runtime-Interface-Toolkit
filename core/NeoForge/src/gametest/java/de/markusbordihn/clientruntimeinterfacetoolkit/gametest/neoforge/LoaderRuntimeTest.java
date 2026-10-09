@@ -17,14 +17,24 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
+package de.markusbordihn.clientruntimeinterfacetoolkit.gametest.neoforge;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.ContractTestHelper;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.LoaderRuntimeTestHelper;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 @SuppressWarnings("unused")
-public class LocalStateTest {
+public class LoaderRuntimeTest {
 
-  public void testHotbarReportsTheSeededItems(GameTestHelper helper) {
-    LocalStateTestHelper.hotbarReportsTheSeededItems(helper);
+  public void testLoaderConstantsResolved(GameTestHelper helper) {
+    LoaderRuntimeTestHelper.loaderConstantsResolved(helper);
+  }
+
+  public void testWebSocketCodecAvailable(GameTestHelper helper) {
+    LoaderRuntimeTestHelper.webSocketCodecAvailable(helper);
+  }
+
+  public void testContractResourceIsReadableFromTheModJar(GameTestHelper helper) {
+    ContractTestHelper.contractResourceIsReadableFromTheModJar(helper);
   }
 }
