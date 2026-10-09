@@ -39,8 +39,8 @@ def readObsTestSettings = {
   if (!obsTestSettingsFile.isFile()) {
     throw new GradleException(
         "clientObsTest reads the OBS connection from ${obsTestSettingsFile}, which does not exist."
-            + ' It needs obs_websocket_url and may set obs_websocket_password, obs_scene and'
-            + ' obs_marker_text_source; -Pclientruntime.obsTestSettings=<file> points elsewhere.')
+            + ' It needs obs_websocket_url and may set obs_websocket_password;'
+            + ' -Pclientruntime.obsTestSettings=<file> points elsewhere.')
   }
 
   def settings = new Properties()
@@ -50,16 +50,8 @@ def readObsTestSettings = {
     throw new GradleException("${obsTestSettingsFile} sets no obs_websocket_url.")
   }
 
-  def runSettings = [obs_websocket_url: url]
-  ['obs_scene', 'obs_marker_text_source'].each { key ->
-    def value = settings.getProperty(key, '').trim()
-    if (!value.isEmpty()) {
-      runSettings[key] = value
-    }
-  }
-
   return [
-      runSettings: runSettings,
+      runSettings: [obs_websocket_url: url],
       password: settings.getProperty('obs_websocket_password', '').trim()]
 }
 

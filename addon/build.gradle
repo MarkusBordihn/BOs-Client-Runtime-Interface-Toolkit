@@ -42,6 +42,8 @@ clientRuntimeTest {
           ' ~/.client_runtime_interface_toolkit/obs-client-test.properties and stops it again.'
       systemProperty 'clientruntime.obs', 'reachable'
       inAllClientTests = false
+      // All loaders share one OBS, which refuses to switch profiles while another one records.
+      loadersInSequence = true
     }
   }
 

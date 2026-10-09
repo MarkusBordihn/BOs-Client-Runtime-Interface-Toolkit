@@ -21,7 +21,9 @@ the [GitHub History][history] instead.
 - Changed `assertState` and `assertLayoutClean` to throw an `AssertionError` on a failed condition.
 - Changed client test runs to fail when Forge reports a mod loading warning.
 - Changed OBS recordings to 1080p at 120 FPS; `recording_preset=unchanged` keeps the old setup.
-- Changed preset recordings to fit Game and Window Capture sources in the OBS scene to the canvas.
+- Changed preset recordings to use their own OBS scene collection "Minecraft Toolkit".
+- Changed preset recordings to be refused while OBS streams, records or runs the virtual camera.
+- Changed `obs_scene` recordings to switch back to the previous OBS scene afterwards.
 - Changed preset recordings to scale the GUI, so the HUD keeps its 1080p share of the picture.
 - Added the `benchmark` runtime profile, keeping the graphics and setting render distance 12.
 - Added item renders, resource pack control and `render.settings` hiding HUD, hand and chat.

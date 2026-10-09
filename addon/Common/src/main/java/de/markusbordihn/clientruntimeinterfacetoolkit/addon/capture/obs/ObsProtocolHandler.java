@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
@@ -35,6 +36,7 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketClientProtocolHandler;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import io.netty.handler.timeout.IdleStateEvent;
+import java.util.List;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -149,6 +151,32 @@ public final class ObsProtocolHandler extends SimpleChannelInboundHandler<WebSoc
     String value = stringOrEmpty(objectOrNull(response, KEY_RESPONSE_DATA), key);
 
     return value.isEmpty() ? null : value;
+  }
+
+  static List<String> responseStrings(JsonObject response, String arrayKey) {
+    return responseArray(response, arrayKey).stream()
+        .filter(JsonElement::isJsonPrimitive)
+        .map(JsonElement::getAsString)
+        .toList();
+  }
+
+  static List<String> responseObjectStrings(JsonObject response, String arrayKey, String key) {
+    return responseArray(response, arrayKey).stream()
+        .filter(JsonElement::isJsonObject)
+        .map(element -> stringOrEmpty(element.getAsJsonObject(), key))
+        .filter(value -> !value.isEmpty())
+        .toList();
+  }
+
+  private static List<JsonElement> responseArray(JsonObject response, String arrayKey) {
+    JsonObject responseData = objectOrNull(response, KEY_RESPONSE_DATA);
+    if (responseData == null
+        || !responseData.has(arrayKey)
+        || !responseData.get(arrayKey).isJsonArray()) {
+      return List.of();
+    }
+
+    return responseData.getAsJsonArray(arrayKey).asList();
   }
 
   static JsonObject objectOrNull(JsonObject object, String key) {
