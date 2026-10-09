@@ -61,19 +61,26 @@ class ObsGameCaptureFitterTest {
   }
 
   @Test
-  @DisplayName("Without a program scene nothing is fitted")
-  void withoutProgramSceneNothingIsFitted() {
-    new ObsGameCaptureFitter(this.sender).fitToCanvas(1920, 1080).join();
+  @DisplayName("A scene without game or window capture is left untouched")
+  void sceneWithoutGameCaptureIsLeftUntouched() {
+    this.sender.respond("GetSceneItemList", FakeObsRequestSender.sceneItemList("image_source"));
 
-    Assertions.assertEquals(List.of("GetCurrentProgramScene"), this.sender.requestTypes());
+    new ObsGameCaptureFitter(this.sender).fitToCanvas("Minecraft Toolkit", 1920, 1080).join();
+
+    Assertions.assertEquals(List.of("GetSceneItemList"), this.sender.requestTypes());
+    Assertions.assertEquals(
+        "Minecraft Toolkit", this.sender.request(0).get("sceneName").getAsString());
   }
 
   @Test
-  @DisplayName("A refused scene request completes without failing")
-  void refusedSceneRequestCompletesWithoutFailing() {
-    this.sender.fail("GetCurrentProgramScene", "OBS refused the request: not ready");
+  @DisplayName("A refused scene item request completes without failing")
+  void refusedSceneItemRequestCompletesWithoutFailing() {
+    this.sender.fail("GetSceneItemList", "OBS refused the request: not ready");
 
     Assertions.assertDoesNotThrow(
-        () -> new ObsGameCaptureFitter(this.sender).fitToCanvas(1920, 1080).join());
+        () ->
+            new ObsGameCaptureFitter(this.sender)
+                .fitToCanvas("Minecraft Toolkit", 1920, 1080)
+                .join());
   }
 }

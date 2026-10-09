@@ -43,7 +43,6 @@ minecraft {
     configureEach {
       systemProperty 'forge.logging.markers', 'REGISTRIES'
       systemProperty 'forge.logging.console.level', 'debug'
-      systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
       systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
     }
 
@@ -86,6 +85,7 @@ minecraft {
     gameTestServer {
       workingDir = project.file('run/gametestserver')
       systemProperty 'forge.enableGameTest', 'true'
+      args '--tests', "${project.mod_id}:*"
     }
 
     data {

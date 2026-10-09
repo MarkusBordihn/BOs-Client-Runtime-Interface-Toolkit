@@ -10,6 +10,14 @@ base {
   archivesName = "${mod_id}-neoforge-${minecraft_version}"
 }
 
+// Separate test mod, so consumers of the published jar do not run the add-on's own game tests.
+sourceSets {
+  gametest {
+    compileClasspath += main.compileClasspath + main.output
+    runtimeClasspath += main.runtimeClasspath + main.output
+  }
+}
+
 neoForge {
   version = project.neoforge_version
 
@@ -40,7 +48,7 @@ neoForge {
     gameTestServer {
       type = 'gameTestServer'
       gameDirectory = project.file('run/gametestserver')
-      systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+      sourceSet = sourceSets.gametest
     }
   }
 
@@ -48,7 +56,14 @@ neoForge {
     "${project.mod_id}" {
       sourceSet sourceSets.main
     }
+    "${project.mod_id}_gametest" {
+      sourceSet sourceSets.gametest
+    }
   }
+}
+
+neoForge.runs.matching { run -> run.name != 'gameTestServer' }.configureEach {
+  loadedMods = [neoForge.mods."${project.mod_id}"]
 }
 
 dependencies {
@@ -65,7 +80,9 @@ tasks.withType(Test).configureEach {
 }
 
 // ModDevGradle compiles the game itself, and the Common sources must not join that compilation.
-Spec<Task> notNeoTask = { Task task -> !task.name.startsWith("neo") && !task.name.contains("Test") } as Spec<Task>
+Spec<Task> notNeoTask = { Task task ->
+  !task.name.startsWith("neo") && !task.name.contains("Test") && !task.name.contains("Gametest")
+} as Spec<Task>
 
 tasks.withType(JavaCompile).matching(notNeoTask).configureEach {
   source(project(":Common").sourceSets.main.allSource)

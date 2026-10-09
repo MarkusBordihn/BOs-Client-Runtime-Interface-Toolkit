@@ -68,7 +68,7 @@ minecraft {
     gameTestServer {
       workingDir = project.file('run/gametestserver')
       systemProperty 'forge.enableGameTest', 'true'
-      systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+      args '--tests', "${project.mod_id}:*"
     }
   }
 }

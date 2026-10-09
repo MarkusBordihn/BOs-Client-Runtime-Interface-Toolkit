@@ -34,6 +34,7 @@ public abstract class ClientTestRun implements Named {
     this.name = name;
     this.getScenario().convention("");
     this.getInAllClientTests().convention(true);
+    this.getLoadersInSequence().convention(false);
   }
 
   @Override
@@ -48,6 +49,8 @@ public abstract class ClientTestRun implements Named {
   public abstract MapProperty<String, String> getSystemProperties();
 
   public abstract Property<Boolean> getInAllClientTests();
+
+  public abstract Property<Boolean> getLoadersInSequence();
 
   public abstract ListProperty<String> getIncludedTests();
 

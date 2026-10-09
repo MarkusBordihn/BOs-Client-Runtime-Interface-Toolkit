@@ -17,8 +17,9 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
+package de.markusbordihn.clientruntimeinterfacetoolkit.gametest.neoforge;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.CooperationTestHelper;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 @SuppressWarnings("unused")

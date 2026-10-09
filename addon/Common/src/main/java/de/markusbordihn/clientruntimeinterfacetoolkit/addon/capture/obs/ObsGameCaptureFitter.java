@@ -31,10 +31,8 @@ import org.apache.logging.log4j.Logger;
 
 final class ObsGameCaptureFitter {
 
-  static final String REQUEST_GET_CURRENT_PROGRAM_SCENE = "GetCurrentProgramScene";
   static final String REQUEST_GET_SCENE_ITEM_LIST = "GetSceneItemList";
   static final String REQUEST_SET_SCENE_ITEM_TRANSFORM = "SetSceneItemTransform";
-  static final String FIELD_CURRENT_PROGRAM_SCENE_NAME = "currentProgramSceneName";
   static final String FIELD_SCENE_NAME = "sceneName";
   static final String FIELD_SCENE_ITEMS = "sceneItems";
   static final String FIELD_SCENE_ITEM_ID = "sceneItemId";
@@ -92,23 +90,14 @@ final class ObsGameCaptureFitter {
     return transform;
   }
 
-  private static String programSceneName(JsonObject currentProgramScene) {
-    String sceneName =
-        ObsProtocolHandler.responseString(currentProgramScene, FIELD_CURRENT_PROGRAM_SCENE_NAME);
-
-    return sceneName == null ? "" : sceneName;
-  }
-
-  CompletableFuture<Void> fitToCanvas(int canvasWidth, int canvasHeight) {
-    return this.sender
-        .request(REQUEST_GET_CURRENT_PROGRAM_SCENE, new JsonObject())
-        .thenApply(ObsGameCaptureFitter::programSceneName)
-        .thenCompose(sceneName -> this.fitSceneToCanvas(sceneName, canvasWidth, canvasHeight))
+  CompletableFuture<Void> fitToCanvas(String sceneName, int canvasWidth, int canvasHeight) {
+    return this.fitSceneToCanvas(sceneName, canvasWidth, canvasHeight)
         .handle(
             (fitted, throwable) -> {
               if (throwable != null) {
                 log.warn(
-                    "OBS did not fit the game capture to the {}x{} canvas.",
+                    "OBS did not fit the game capture of scene {} to the {}x{} canvas.",
+                    sceneName,
                     canvasWidth,
                     canvasHeight,
                     throwable);
@@ -120,10 +109,6 @@ final class ObsGameCaptureFitter {
 
   private CompletableFuture<Void> fitSceneToCanvas(
       String sceneName, int canvasWidth, int canvasHeight) {
-    if (sceneName.isEmpty()) {
-      return CompletableFuture.completedFuture(null);
-    }
-
     JsonObject sceneItemListRequest = new JsonObject();
     sceneItemListRequest.addProperty(FIELD_SCENE_NAME, sceneName);
 

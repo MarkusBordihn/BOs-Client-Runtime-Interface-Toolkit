@@ -42,7 +42,6 @@ final class ObsProfileSwitcher {
   static final String REQUEST_GET_PROFILE_PARAMETER = "GetProfileParameter";
   static final String REQUEST_SET_PROFILE_PARAMETER = "SetProfileParameter";
   static final String REQUEST_SET_VIDEO_SETTINGS = "SetVideoSettings";
-  static final String REQUEST_GET_VIDEO_SETTINGS = "GetVideoSettings";
   static final String REQUEST_GET_VERSION = "GetVersion";
   static final String FIELD_PROFILE_NAME = "profileName";
   static final String FIELD_PROFILES = "profiles";
@@ -69,12 +68,10 @@ final class ObsProfileSwitcher {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final ObsRequestSender sender;
-  private final ObsGameCaptureFitter gameCaptureFitter;
   private final AtomicReference<String> profileToRestore = new AtomicReference<>();
 
-  ObsProfileSwitcher(ObsRequestSender sender, ObsGameCaptureFitter gameCaptureFitter) {
+  ObsProfileSwitcher(ObsRequestSender sender) {
     this.sender = Objects.requireNonNull(sender, "sender");
-    this.gameCaptureFitter = Objects.requireNonNull(gameCaptureFitter, "gameCaptureFitter");
   }
 
   static String profileName(RecordingPreset preset) {
@@ -150,46 +147,11 @@ final class ObsProfileSwitcher {
             (response, throwable) -> {
               if (throwable != null) {
                 log.warn("OBS did not switch back to profile {}.", previousProfileName, throwable);
-                return false;
-              }
-
-              log.info("OBS switched back to profile {}.", previousProfileName);
-              return true;
-            })
-        .thenCompose(
-            switchedBack -> {
-              if (!switchedBack) {
-                return CompletableFuture.completedFuture(null);
-              }
-
-              return this.fitGameCaptureToCurrentCanvas();
-            });
-  }
-
-  private CompletableFuture<Void> fitGameCaptureToCurrentCanvas() {
-    return this.sender
-        .request(REQUEST_GET_VIDEO_SETTINGS, new JsonObject())
-        .handle(
-            (videoSettings, throwable) -> {
-              if (throwable != null) {
-                log.warn("OBS did not report the canvas size of the restored profile.", throwable);
                 return null;
               }
 
-              return ObsProtocolHandler.objectOrNull(
-                  videoSettings, ObsProtocolHandler.KEY_RESPONSE_DATA);
-            })
-        .thenCompose(
-            videoSettings -> {
-              int canvasWidth =
-                  ObsProtocolHandler.numberOrZero(videoSettings, FIELD_BASE_WIDTH).intValue();
-              int canvasHeight =
-                  ObsProtocolHandler.numberOrZero(videoSettings, FIELD_BASE_HEIGHT).intValue();
-              if (canvasWidth <= 0 || canvasHeight <= 0) {
-                return CompletableFuture.completedFuture(null);
-              }
-
-              return this.gameCaptureFitter.fitToCanvas(canvasWidth, canvasHeight);
+              log.info("OBS switched back to profile {}.", previousProfileName);
+              return null;
             });
   }
 

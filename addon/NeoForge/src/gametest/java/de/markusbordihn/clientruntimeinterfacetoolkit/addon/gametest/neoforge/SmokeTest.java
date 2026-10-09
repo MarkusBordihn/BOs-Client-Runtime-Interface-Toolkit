@@ -17,9 +17,12 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
+package de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.neoforge;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.ExtensionTestHelper;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest.ObsConnectionTestHelper;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.GameTestHelpers;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.fml.ModList;
 
@@ -32,5 +35,25 @@ public class SmokeTest {
         "Mod " + Constants.MOD_ID + " is not available!",
         ModList.get().isLoaded(Constants.MOD_ID));
     helper.succeed();
+  }
+
+  public void testExtensionInstallsEveryCommandAndCapability(GameTestHelper helper) {
+    ExtensionTestHelper.extensionInstallsEveryCommandAndCapability(helper);
+  }
+
+  public void testObsRequestBeforeIdentifyIsAnsweredOnceReady(GameTestHelper helper) {
+    ObsConnectionTestHelper.requestBeforeIdentifyIsAnsweredOnceReady(helper);
+  }
+
+  public void testObsPasswordAnswersTheChallenge(GameTestHelper helper) {
+    ObsConnectionTestHelper.passwordAnswersTheChallenge(helper);
+  }
+
+  public void testObsWrongPasswordIsRefused(GameTestHelper helper) {
+    ObsConnectionTestHelper.wrongPasswordIsRefused(helper);
+  }
+
+  public void testObsMissingPasswordIsRefused(GameTestHelper helper) {
+    ObsConnectionTestHelper.missingPasswordIsRefused(helper);
   }
 }
