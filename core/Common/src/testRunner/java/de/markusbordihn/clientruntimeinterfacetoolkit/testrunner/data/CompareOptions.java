@@ -28,24 +28,30 @@ public record CompareOptions(
     int tolerance,
     Optional<CropRegion> region,
     Optional<StableFrames> awaitStable,
+    Optional<AwaitedRatio> awaitRatio,
     boolean retainsFrame) {
 
   public static final int EXACT = 0;
   public static final int MAXIMUM_TOLERANCE = 255;
   public static final CompareOptions DEFAULT =
-      new CompareOptions(EXACT, Optional.empty(), Optional.empty(), false);
+      new CompareOptions(EXACT, Optional.empty(), Optional.empty(), Optional.empty(), false);
 
   public CompareOptions {
     Objects.requireNonNull(region, "region");
     Objects.requireNonNull(awaitStable, "awaitStable");
+    Objects.requireNonNull(awaitRatio, "awaitRatio");
     if (tolerance < EXACT || tolerance > MAXIMUM_TOLERANCE) {
       throw new IllegalArgumentException(
           "A tolerance is a difference per color channel, from 0 to 255, not " + tolerance + ".");
     }
+    if (awaitStable.isPresent() && awaitRatio.isPresent()) {
+      throw new IllegalArgumentException("awaitStable and awaitRatio exclude each other.");
+    }
   }
 
   public CompareOptions withTolerance(int tolerance) {
-    return new CompareOptions(tolerance, this.region, this.awaitStable, this.retainsFrame);
+    return new CompareOptions(
+        tolerance, this.region, this.awaitStable, this.awaitRatio, this.retainsFrame);
   }
 
   public CompareOptions withRegion(int x, int y, int width, int height) {
@@ -53,6 +59,7 @@ public record CompareOptions(
         this.tolerance,
         Optional.of(new CropRegion(x, y, width, height)),
         this.awaitStable,
+        this.awaitRatio,
         this.retainsFrame);
   }
 
@@ -66,11 +73,45 @@ public record CompareOptions(
 
   private CompareOptions withAwaitStable(StableFrames awaitStable) {
     return new CompareOptions(
-        this.tolerance, this.region, Optional.of(awaitStable), this.retainsFrame);
+        this.tolerance, this.region, Optional.of(awaitStable), Optional.empty(), this.retainsFrame);
+  }
+
+  public CompareOptions withAwaitChangedRatioAbove(double ratio, Duration timeout) {
+    return this.withAwaitRatio(new AwaitedRatio(RatioBound.ABOVE, ratio, Optional.of(timeout)));
+  }
+
+  public CompareOptions withAwaitChangedRatioAtMost(double ratio, Duration timeout) {
+    return this.withAwaitRatio(new AwaitedRatio(RatioBound.AT_MOST, ratio, Optional.of(timeout)));
+  }
+
+  private CompareOptions withAwaitRatio(AwaitedRatio awaitRatio) {
+    return new CompareOptions(
+        this.tolerance, this.region, Optional.empty(), Optional.of(awaitRatio), this.retainsFrame);
   }
 
   public CompareOptions withRetainedFrame(boolean retainsFrame) {
-    return new CompareOptions(this.tolerance, this.region, this.awaitStable, retainsFrame);
+    return new CompareOptions(
+        this.tolerance, this.region, this.awaitStable, this.awaitRatio, retainsFrame);
+  }
+
+  public enum RatioBound {
+    ABOVE,
+    AT_MOST
+  }
+
+  public record AwaitedRatio(RatioBound bound, double ratio, Optional<Duration> timeout) {
+
+    public AwaitedRatio {
+      Objects.requireNonNull(bound, "bound");
+      Objects.requireNonNull(timeout, "timeout");
+      if (ratio < 0.0 || ratio > 1.0) {
+        throw new IllegalArgumentException(
+            "A changed ratio lies within 0 and 1, not " + ratio + ".");
+      }
+      if (timeout.isPresent() && (timeout.get().isNegative() || timeout.get().isZero())) {
+        throw new IllegalArgumentException("A changed ratio timeout must be positive.");
+      }
+    }
   }
 
   public record StableFrames(int frames, Optional<Duration> timeout) {

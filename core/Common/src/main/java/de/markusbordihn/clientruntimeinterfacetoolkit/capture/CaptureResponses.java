@@ -84,7 +84,8 @@ public final class CaptureResponses {
       RuntimeSnapshot snapshot,
       FrameDifference difference,
       String frameId,
-      Integer capturedFrames) {
+      Integer capturedFrames,
+      Boolean ratioReached) {
     JsonObject comparison = new JsonObject();
     comparison.addProperty(
         CaptureCompareField.CHANGED_PIXELS.wireName(), difference.changedPixels());
@@ -100,6 +101,9 @@ public final class CaptureResponses {
     }
     if (capturedFrames != null) {
       comparison.addProperty(CaptureCompareField.CAPTURED_FRAMES.wireName(), capturedFrames);
+    }
+    if (ratioReached != null) {
+      comparison.addProperty(CaptureCompareField.RATIO_REACHED.wireName(), ratioReached);
     }
 
     JsonObject result = stamped(snapshot);

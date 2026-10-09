@@ -23,7 +23,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WorldApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
 import java.time.Duration;
@@ -42,25 +41,35 @@ class WorldLifecycleClientTest {
   private static final String LEVEL_NAME = "Client Test World";
   private static final Duration WORLD_TIMEOUT = Duration.ofMinutes(3);
 
-  private static WorldApi world() {
-    return CLIENT.api().world();
-  }
-
   @Test
   @DisplayName("A created world is left back to the title screen, and leaving again finds none")
   void createdWorldIsLeftBackToTheTitleScreen() {
     Assumptions.assumeFalse(
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
+    CLIENT.await(WORLD_TIMEOUT, Until.resourcesLoaded());
 
     CLIENT.await(WORLD_TIMEOUT, Until.resourcesLoaded());
     WorldCreateResult created =
-        world().create(Parameters.of("name", LEVEL_NAME).with("type", "void"));
+        CLIENT.world().create(Parameters.of("name", LEVEL_NAME).with("type", "void"));
     Assertions.assertTrue(created.creating(), created.toString());
     CLIENT.await(WORLD_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
 
-    Assertions.assertTrue(world().leave().left());
+    Assertions.assertTrue(CLIENT.world().leave().left());
     CLIENT.await(WORLD_TIMEOUT, Until.worldLoaded(false), Until.screen(GameClient.TITLE_SCREEN_ID));
 
-    Assertions.assertFalse(world().leave().left());
+    Assertions.assertFalse(CLIENT.world().leave().left());
+  }
+
+  @Test
+  @DisplayName("A world created by the test runner without game rules loads")
+  void worldCreatedByTheTestRunnerWithoutGameRulesLoads() {
+    Assumptions.assumeFalse(
+        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
+
+    CLIENT.recreateWorld(Parameters.of("name", LEVEL_NAME).with("type", "void"));
+    Assertions.assertTrue(CLIENT.checkState(Until.playerAvailable(true)).passed());
+
+    CLIENT.leaveWorld();
+    CLIENT.await(WORLD_TIMEOUT, Until.screen(GameClient.TITLE_SCREEN_ID));
   }
 }

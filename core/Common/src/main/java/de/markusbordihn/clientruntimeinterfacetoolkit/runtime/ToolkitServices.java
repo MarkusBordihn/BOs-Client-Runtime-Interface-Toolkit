@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FrameSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.config.ConfigLoader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCatalog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientSession;
@@ -50,6 +51,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionHost;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiInspectionService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.HttpEndpointHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingDisplayService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
@@ -93,6 +95,7 @@ public record ToolkitServices(
     OriginGrantService originGrantService,
     RunService runService,
     RecordingRegistry recordingRegistry,
+    RecordingDisplayService recordingDisplayService,
     CoopClientSession coopClientSession,
     ExtensionHost extensionHost) {
 
@@ -170,8 +173,8 @@ public record ToolkitServices(
             runtimeStateService,
             localProfileService,
             captureSchedule,
-            platform.screenInspector(),
-            platform.blockInspector(),
+            new ClientInspectors(
+                platform.screenInspector(), platform.blockInspector(), platform.entityInspector()),
             clientTaskExecutor);
 
     EvidenceScreenshotSource screenshotSource =
@@ -179,6 +182,11 @@ public record ToolkitServices(
     RunService runService =
         new RunService(
             config, runtimeStateService, evidenceWriter, screenshotSource, extensionHost);
+    RecordingDisplayService recordingDisplayService =
+        new RecordingDisplayService(
+            clientTaskExecutor,
+            platform.recordingDisplayController(),
+            config.recordingDisplayMode());
     RecordingRegistry recordingRegistry =
         new RecordingRegistry(
             new ScreenshotOnlyProvider(screenshotSource, evidenceWriter),
@@ -187,7 +195,8 @@ public record ToolkitServices(
                     eventDispatcher,
                     runtimeStateService,
                     EventName.RECORDING_STATE_CHANGED,
-                    RecordingResponses.stateChanged(status)));
+                    RecordingResponses.stateChanged(status)),
+            recordingDisplayService::release);
     extensionHost.installRecordingProviders(recordingRegistry);
 
     AccessPolicy accessPolicy = new AccessPolicy(capabilityRegistry);
@@ -228,6 +237,7 @@ public record ToolkitServices(
             originGrantService,
             runService,
             recordingRegistry,
+            recordingDisplayService,
             coopClientSession,
             extensionHost);
     new ToolkitCommands(services, config, platform, accessPolicy).register();

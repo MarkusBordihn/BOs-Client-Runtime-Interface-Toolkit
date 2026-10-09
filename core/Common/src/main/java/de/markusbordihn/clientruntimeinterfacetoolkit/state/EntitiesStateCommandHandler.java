@@ -21,7 +21,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -33,7 +32,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public final class EntitiesStateCommandHandler implements CommandHandler {
@@ -45,7 +43,6 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
   public static final String PARAM_MAX_RESULTS = "maxResults";
 
   private static final int MAXIMUM_TYPE_LENGTH = 128;
-  private static final int UUID_LENGTH = 36;
 
   private final RuntimeStateService runtimeStateService;
   private final ClientTaskExecutor clientTaskExecutor;
@@ -65,26 +62,13 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
         Parameters.optionalBoundedInt(
             params, PARAM_RADIUS, EntityQuery.DEFAULT_RADIUS, 1, EntityQuery.MAXIMUM_RADIUS),
         Parameters.optionalText(params, PARAM_TYPE, MAXIMUM_TYPE_LENGTH),
-        uuidOf(params),
+        Objects.toString(Parameters.optionalUuid(params, PARAM_UUID), null),
         Parameters.optionalBoundedInt(
             params,
             PARAM_MAX_RESULTS,
             EntityQuery.DEFAULT_RESULTS,
             1,
             EntityQuery.MAXIMUM_RESULTS));
-  }
-
-  private static String uuidOf(JsonObject params) {
-    String uuid = Parameters.optionalText(params, PARAM_UUID, UUID_LENGTH);
-    if (uuid == null) {
-      return null;
-    }
-
-    try {
-      return UUID.fromString(uuid).toString();
-    } catch (IllegalArgumentException e) {
-      throw new InvalidParameterException("Parameter " + PARAM_UUID + " must be a UUID.");
-    }
   }
 
   @Override

@@ -23,8 +23,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import java.util.Collections;
@@ -50,6 +53,10 @@ public sealed interface StateCondition {
   }
 
   default boolean requiresBlockInspection() {
+    return false;
+  }
+
+  default boolean requiresEntityInspection() {
     return false;
   }
 
@@ -221,6 +228,45 @@ public sealed interface StateCondition {
     public boolean requiresInventory() {
       return this.slot < InventorySnapshot.FIRST_HOTBAR_SLOT
           || this.slot >= HotbarSnapshot.SLOT_COUNT;
+    }
+  }
+
+  record ItemCount(String item, int atLeast) implements StateCondition {
+
+    public ItemCount {
+      Objects.requireNonNull(item, "item");
+    }
+
+    @Override
+    public boolean requiresInventory() {
+      return true;
+    }
+
+    public int countIn(InventorySnapshot inventory) {
+      return inventory.slots().stream()
+          .filter(stack -> this.item.equals(stack.item()))
+          .mapToInt(ItemStackSnapshot::count)
+          .sum();
+    }
+  }
+
+  record EntityPresent(EntityQuery query, boolean present) implements StateCondition {
+
+    public EntityPresent {
+      Objects.requireNonNull(query, "query");
+    }
+
+    @Override
+    public boolean requiresEntityInspection() {
+      return true;
+    }
+
+    public boolean matches(EntityListSnapshot entities) {
+      if (entities == null || !entities.worldLoaded()) {
+        return false;
+      }
+
+      return entities.entities().isEmpty() != this.present;
     }
   }
 

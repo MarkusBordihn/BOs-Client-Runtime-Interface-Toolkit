@@ -259,7 +259,8 @@ class SnapshotDifferTest {
                     false,
                     world.difficulty(),
                     world.hardcore(),
-                    world.spawnPosition()));
+                    world.spawnPosition(),
+                    world.levelId()));
 
     ToolkitEvent event = this.single(SnapshotDiffer.diff(SnapshotFixtures.inWorld(), raining));
 
@@ -285,7 +286,8 @@ class SnapshotDifferTest {
                 world.thundering(),
                 world.difficulty(),
                 world.hardcore(),
-                world.spawnPosition()));
+                world.spawnPosition(),
+                world.levelId()));
   }
 
   private ToolkitEvent single(List<ToolkitEvent> events) {

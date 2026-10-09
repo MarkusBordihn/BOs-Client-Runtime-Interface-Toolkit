@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -118,8 +119,55 @@ class ConditionParserTest {
     this.assertRefused("{\"all\":[{\"dayTimeWithin\":{\"from\":0}}]}");
     this.assertRefused("{\"all\":[{\"itemInSlot\":{\"slot\":41,\"item\":\"minecraft:stone\"}}]}");
     this.assertRefused("{\"all\":[{\"itemInSlot\":{\"slot\":0}}]}");
+    this.assertRefused("{\"all\":[{\"itemInSlot\":{\"slot\":0,\"item\":\" \"}}]}");
     this.assertRefused("{\"all\":[{\"ticksElapsed\":0}]}");
     this.assertRefused("{\"all\":[{\"settled\":{\"ticks\":-1}}]}");
+  }
+
+  @Test
+  @DisplayName("An item count is parsed, asks for the inventory and refuses a negative count")
+  void itemCountIsParsedAndAsksForTheInventory() {
+    ConditionSet conditions =
+        this.parse("{\"all\":[{\"itemCount\":{\"item\":\"minecraft:stone\",\"atLeast\":3}}]}");
+
+    Assertions.assertEquals(
+        new StateCondition.ItemCount("minecraft:stone", 3), conditions.conditions().get(0));
+    Assertions.assertTrue(conditions.requiresInventory());
+    this.assertRefused("{\"all\":[{\"itemCount\":{\"item\":\"minecraft:stone\",\"atLeast\":-1}}]}");
+    this.assertRefused("{\"all\":[{\"itemCount\":{\"item\":\"minecraft:stone\"}}]}");
+    this.assertRefused("{\"all\":[{\"itemCount\":{\"atLeast\":1}}]}");
+    this.assertRefused("{\"all\":[{\"itemCount\":{\"item\":\" \",\"atLeast\":1}}]}");
+  }
+
+  @Test
+  @DisplayName("An entity condition is parsed with defaults and asks for entity inspection")
+  void entityPresentIsParsedWithDefaults() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":["
+                + "{\"entityPresent\":{\"type\":\"minecraft:villager\"}},"
+                + "{\"entityPresent\":{\"uuid\":\"0A1B2C3D-0000-0000-0000-00000000E0C1\","
+                + "\"radius\":4,\"present\":false}}]}");
+
+    Assertions.assertEquals(
+        new StateCondition.EntityPresent(
+            new EntityQuery(EntityQuery.DEFAULT_RADIUS, "minecraft:villager", null, 1), true),
+        conditions.conditions().get(0));
+    Assertions.assertEquals(
+        new StateCondition.EntityPresent(
+            new EntityQuery(4, null, "0a1b2c3d-0000-0000-0000-00000000e0c1", 1), false),
+        conditions.conditions().get(1));
+    Assertions.assertTrue(conditions.requiresEntityInspection());
+    Assertions.assertEquals(2, conditions.entityQueries().size());
+  }
+
+  @Test
+  @DisplayName("An entity condition refuses a radius outside 1 to 32, a blank type and a bad uuid")
+  void entityPresentRefusesInvalidValues() {
+    this.assertRefused("{\"all\":[{\"entityPresent\":{\"radius\":0}}]}");
+    this.assertRefused("{\"all\":[{\"entityPresent\":{\"radius\":33}}]}");
+    this.assertRefused("{\"all\":[{\"entityPresent\":{\"type\":\" \"}}]}");
+    this.assertRefused("{\"all\":[{\"entityPresent\":{\"uuid\":\"not-a-uuid\"}}]}");
   }
 
   @Test

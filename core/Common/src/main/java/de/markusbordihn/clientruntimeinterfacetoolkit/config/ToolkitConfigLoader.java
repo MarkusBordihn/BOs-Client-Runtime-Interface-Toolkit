@@ -27,6 +27,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ServerCooperat
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,16 +50,18 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       # runtime_profile                  How far the toolkit reaches into a running client. attended
       #                                  hands the mouse back as soon as somebody clicks into the
       #                                  window, test and movie keep the desktop cursor free for the
-      #                                  whole run, observer leaves the client to the player, custom
-      #                                  leaves every option below to this file. Every profile
-      #                                  except custom sets mouse_grab_policy,
-      #                                  disable_pause_on_lost_focus, control_overlay,
-      #                                  master_volume_limit_percent, mute_music,
-      #                                  skip_first_launch_hints, frame_rate_limit,
-      #                                  render_distance_limit and reduced_graphics itself and
-      #                                  writes its values back here. No profile ever changes a
-      #                                  port, an origin, a rate limit, a queue size,
-      #                                  control_access or allow_multiplayer_control.
+      #                                  whole run, benchmark does the same with the player's
+      #                                  graphics at a render distance of 12, observer leaves the
+      #                                  client to the player, custom leaves every option below to
+      #                                  this file. Every profile except custom sets
+      #                                  mouse_grab_policy, disable_pause_on_lost_focus,
+      #                                  control_overlay, master_volume_limit_percent, mute_music,
+      #                                  skip_first_launch_hints,
+      #                                  confirm_experimental_world_warning, frame_rate_limit,
+      #                                  render_distance_limit, render_distance, reduced_graphics
+      #                                  and recording_preset itself and writes its values back here.
+      #                                  No profile ever changes a port, an origin, a rate limit, a
+      #                                  queue size, control_access or allow_multiplayer_control.
       # enabled                          Starts the local runtime interface on client start.
       # bind_address                     Listen address. Only loopback addresses are accepted.
       # port                             Listen port of the WebSocket and HTTP status endpoint. A
@@ -116,6 +120,11 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  tutorial and turns off the first join, multiplayer,
       #                                  bundle and Realms hints once while the client starts,
       #                                  and saves them into the client's own options.
+      # confirm_experimental_world_warning
+      #                                  Answers the warning about experimental settings that
+      #                                  blocks loading a modded world with "Proceed" or "Load"
+      #                                  while a session is attached or a client test runs. No
+      #                                  backup is made.
       # frame_rate_limit                 Ceiling for the frame rate while a session is attached or a
       #                                  client test runs, 10 to 260. 0 leaves the player's limit
       #                                  alone. A lower limit of the player stays as it is; the
@@ -124,6 +133,11 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  attached or a client test runs, 2 to 32. The simulation
       #                                  distance follows it down to its own minimum of 5. 0 leaves
       #                                  both alone.
+      # render_distance                  Render distance in chunks, 2 to 32, set once when a session
+      #                                  attaches or a client test starts, so the game may change it
+      #                                  afterwards. The simulation distance follows it, at least 5.
+      #                                  Takes precedence over render_distance_limit. 0 leaves both
+      #                                  alone.
       # reduced_graphics                 Switches to fast graphics without clouds and entity shadows
       #                                  while a session is attached or a client test runs, and
       #                                  restores the player's choice when the session ends.
@@ -182,6 +196,20 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  deleted once a new run passes this number.
       # evidence_snapshot_ring_size      Runtime snapshots buffered per run, 10 to 5000. The oldest
       #                                  snapshot is dropped once the ring is full.
+      # recording_preset                 Size and frame rate of a recording by a provider that
+      #                                  records the game window, such as OBS. test records
+      #                                  1280x720 at 30 frames per second, 1080p, 1440p and 2160p
+      #                                  record that size at 60. unchanged leaves the window alone.
+      #                                  A preset larger than the monitor is refused, a smaller one
+      #                                  runs in a window of exactly that size. The game frame rate
+      #                                  is capped at 120 while the recording runs, 30 for test.
+      #                                  Window, frame rate limit and recorder settings return when
+      #                                  it stops. recording.start may name another preset.
+      # recording_display_mode           How a preset as large as the monitor is shown. borderless
+      #                                  covers the monitor with an undecorated window, fullscreen
+      #                                  switches to exclusive fullscreen, windowed refuses such a
+      #                                  preset because the window frame no longer fits. No profile
+      #                                  pins this key, for the same reason as window_width.
       # companion_feed_max_rate_per_second
       #                                  Upper bound a companion feed may ask for, 1 to 20 frames
       #                                  per second. A frame identical to the one before is
@@ -409,8 +437,10 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
         properties, ConfigKey.MASTER_VOLUME_LIMIT_PERCENT, 0, ToolkitConfig.MAXIMUM_VOLUME_PERCENT);
     normalizeBoolean(properties, ConfigKey.MUTE_MUSIC);
     normalizeBoolean(properties, ConfigKey.SKIP_FIRST_LAUNCH_HINTS);
+    normalizeBoolean(properties, ConfigKey.CONFIRM_EXPERIMENTAL_WORLD_WARNING);
     normalizeOptionalLimit(properties, ConfigKey.FRAME_RATE_LIMIT, 10, 260);
     normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE_LIMIT, 2, 32);
+    normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE, 2, 32);
     normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS);
     normalizeInt(
         properties,
@@ -437,6 +467,8 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     normalizeBoolean(properties, ConfigKey.EVIDENCE_ENABLED);
     normalizeInt(properties, ConfigKey.EVIDENCE_KEEP_RUNS, 1, 500);
     normalizeInt(properties, ConfigKey.EVIDENCE_SNAPSHOT_RING_SIZE, 10, 5000);
+    normalizeEnum(properties, ConfigKey.RECORDING_PRESET, RecordingPreset.class);
+    normalizeEnum(properties, ConfigKey.RECORDING_DISPLAY_MODE, RecordingDisplayMode.class);
     normalizeInt(properties, ConfigKey.COMPANION_FEED_MAX_RATE_PER_SECOND, 1, 20);
     return new ToolkitConfig(properties);
   }

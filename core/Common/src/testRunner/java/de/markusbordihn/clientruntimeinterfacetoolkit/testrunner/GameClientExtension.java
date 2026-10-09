@@ -20,24 +20,36 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestOutcome;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotOverview;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import java.lang.System.Logger.Level;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.AnnotatedElement;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.ConditionEvaluationResult;
+import org.junit.jupiter.api.extension.ExecutionCondition;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolver;
+import org.junit.platform.commons.support.AnnotationSupport;
 import org.opentest4j.TestAbortedException;
 
 public final class GameClientExtension extends GameClient
@@ -46,6 +58,7 @@ public final class GameClientExtension extends GameClient
         BeforeEachCallback,
         AfterTestExecutionCallback,
         AfterEachCallback,
+        ExecutionCondition,
         ParameterResolver {
 
   public static final String RESOURCE_KEY = "clientRuntimeInterfaceToolkitClient";
@@ -114,6 +127,16 @@ public final class GameClientExtension extends GameClient
         .client();
   }
 
+  private static <A extends Annotation> List<String> requiredValues(
+      ExtensionContext context, Class<A> annotationType, Function<A, String[]> values) {
+    return Stream.<AnnotatedElement>of(
+            context.getRequiredTestClass(), context.getRequiredTestMethod())
+        .flatMap(element -> AnnotationSupport.findAnnotation(element, annotationType).stream())
+        .flatMap(annotation -> Arrays.stream(values.apply(annotation)))
+        .distinct()
+        .toList();
+  }
+
   private static boolean isTestProgressEnabled() {
     return !"false".equalsIgnoreCase(System.getProperty(TEST_PROGRESS_PROPERTY, "").trim());
   }
@@ -131,7 +154,19 @@ public final class GameClientExtension extends GameClient
     progressLog.log(Level.DEBUG, "RUN  " + testName(context));
   }
 
-  private static void logTestFinished(ExtensionContext context, Optional<Throwable> failure) {
+  private static TestOutcome outcomeOf(Optional<Throwable> failure) {
+    if (failure.isEmpty()) {
+      return TestOutcome.PASS;
+    }
+
+    if (failure.get() instanceof TestAbortedException) {
+      return TestOutcome.SKIP;
+    }
+
+    return TestOutcome.FAIL;
+  }
+
+  private static void logTestFinished(ExtensionContext context, TestOutcome outcome) {
     Long startNanos = context.getStore(NAMESPACE).remove(TEST_START_NANOS_KEY, Long.class);
     if (startNanos == null) {
       return;
@@ -143,8 +178,8 @@ public final class GameClientExtension extends GameClient
             .getRoot()
             .getStore(NAMESPACE)
             .getOrComputeIfAbsent(TEST_PROGRESS_KEY, key -> new TestProgress(), TestProgress.class);
-    TestOutcome outcome = progress.record(failure);
-    Level level = outcome.level;
+    progress.record(outcome);
+    Level level = outcome == TestOutcome.FAIL ? Level.ERROR : Level.INFO;
     String slowNotice = "";
     Duration slowTestThreshold =
         Duration.ofSeconds(Long.getLong(SLOW_TEST_SECONDS_PROPERTY, DEFAULT_SLOW_TEST_SECONDS));
@@ -167,6 +202,12 @@ public final class GameClientExtension extends GameClient
 
   @Override
   public void beforeAll(ExtensionContext context) {
+    ScreenshotOverview overview = this.screenshotOverview();
+    context
+        .getRoot()
+        .getStore(NAMESPACE)
+        .getOrComputeIfAbsent(
+            overview, key -> (ExtensionContext.Store.CloseableResource) overview::writeRunOverview);
     this.enterTestClass(context.getRequiredTestClass().getSimpleName());
     if (this.shareLaunchedClient) {
       Optional<GameClientBuilder> launch = GameClient.launchFromSystemProperties();
@@ -194,7 +235,35 @@ public final class GameClientExtension extends GameClient
   }
 
   @Override
+  public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+    if (context.getTestMethod().isEmpty()) {
+      return ConditionEvaluationResult.enabled("The client connects only after this check.");
+    }
+
+    List<String> missingMods =
+        requiredValues(context, EnabledIfModLoaded.class, EnabledIfModLoaded::value).stream()
+            .filter(Predicate.not(this::isModLoaded))
+            .toList();
+    if (!missingMods.isEmpty()) {
+      return ConditionEvaluationResult.disabled(
+          "The client has not loaded " + String.join(", ", missingMods) + ".");
+    }
+
+    List<String> missingCommands =
+        requiredValues(context, EnabledIfCommand.class, EnabledIfCommand::value).stream()
+            .filter(Predicate.not(this::offersCommand))
+            .toList();
+    if (!missingCommands.isEmpty()) {
+      return ConditionEvaluationResult.disabled(
+          "The client does not offer " + String.join(", ", missingCommands) + ".");
+    }
+
+    return ConditionEvaluationResult.enabled("The client meets every requirement.");
+  }
+
+  @Override
   public void afterAll(ExtensionContext context) {
+    this.screenshotOverview().writeClassOverview(context.getRequiredTestClass().getSimpleName());
     this.close();
   }
 
@@ -212,7 +281,9 @@ public final class GameClientExtension extends GameClient
   @Override
   public void afterTestExecution(ExtensionContext context) {
     Optional<Throwable> failure = context.getExecutionException();
-    logTestFinished(context, failure);
+    TestOutcome outcome = outcomeOf(failure);
+    logTestFinished(context, outcome);
+    this.screenshotOverview().recordOutcome(this.currentTest(), outcome);
     Optional<String> evidenceNotice = this.runEvidence().end(failure);
     if (failure.isPresent() && evidenceNotice.isPresent()) {
       failure.get().addSuppressed(new TestEvidenceNotice(evidenceNotice.get()));
@@ -240,37 +311,18 @@ public final class GameClientExtension extends GameClient
     return this;
   }
 
-  private enum TestOutcome {
-    PASS(Level.INFO),
-    SKIP(Level.INFO),
-    FAIL(Level.ERROR);
-
-    private final Level level;
-
-    TestOutcome(Level level) {
-      this.level = level;
-    }
-  }
-
   private static final class TestProgress {
 
     private final AtomicInteger passed = new AtomicInteger();
     private final AtomicInteger failed = new AtomicInteger();
     private final AtomicInteger skipped = new AtomicInteger();
 
-    private TestOutcome record(Optional<Throwable> failure) {
-      if (failure.isEmpty()) {
-        this.passed.incrementAndGet();
-        return TestOutcome.PASS;
+    private void record(TestOutcome outcome) {
+      switch (outcome) {
+        case PASS -> this.passed.incrementAndGet();
+        case SKIP -> this.skipped.incrementAndGet();
+        case FAIL -> this.failed.incrementAndGet();
       }
-
-      if (failure.get() instanceof TestAbortedException) {
-        this.skipped.incrementAndGet();
-        return TestOutcome.SKIP;
-      }
-
-      this.failed.incrementAndGet();
-      return TestOutcome.FAIL;
     }
 
     @Override

@@ -23,6 +23,8 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.AwaitedRatio;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.AwaitedRatio.RatioBound;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
@@ -130,6 +132,48 @@ class CompareCommandHandlerTest {
     List<JsonObject> refused =
         List.of(new JsonObject(), highTolerance, singleFrame, manyFrames, longTimeout, emptyRegion);
     for (JsonObject params : refused) {
+      Assertions.assertThrows(
+          InvalidParameterException.class,
+          () -> CompareCommandHandler.parse(params),
+          params.toString());
+    }
+  }
+
+  @Test
+  @DisplayName("awaitRatio reads exactly one bound and its timeout")
+  void awaitRatioReadsOneBound() {
+    JsonObject atMost = new JsonObject();
+    atMost.addProperty("atMost", 0.25);
+    atMost.addProperty("timeoutMillis", 800);
+    JsonObject params = baseline();
+    params.add("awaitRatio", atMost);
+
+    Assertions.assertEquals(
+        CompareRequest.of("7").withAwaitedRatio(new AwaitedRatio(RatioBound.AT_MOST, 0.25, 800)),
+        CompareCommandHandler.parse(params));
+  }
+
+  @Test
+  @DisplayName("awaitRatio without a bound, with both bounds or next to awaitStable is refused")
+  void awaitRatioMisuseIsRefused() {
+    JsonObject noBound = baseline();
+    noBound.add("awaitRatio", new JsonObject());
+    JsonObject bothBounds = baseline();
+    JsonObject both = new JsonObject();
+    both.addProperty("above", 0.1);
+    both.addProperty("atMost", 0.2);
+    bothBounds.add("awaitRatio", both);
+    JsonObject outOfRange = baseline();
+    JsonObject tooHigh = new JsonObject();
+    tooHigh.addProperty("above", 1.5);
+    outOfRange.add("awaitRatio", tooHigh);
+    JsonObject withStable = baseline();
+    JsonObject above = new JsonObject();
+    above.addProperty("above", 0.1);
+    withStable.add("awaitRatio", above);
+    withStable.add("awaitStable", awaitStable(2));
+
+    for (JsonObject params : List.of(noBound, bothBounds, outOfRange, withStable)) {
       Assertions.assertThrows(
           InvalidParameterException.class,
           () -> CompareCommandHandler.parse(params),

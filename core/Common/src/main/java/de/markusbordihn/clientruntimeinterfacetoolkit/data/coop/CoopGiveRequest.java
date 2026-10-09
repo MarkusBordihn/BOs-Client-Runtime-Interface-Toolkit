@@ -21,12 +21,18 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
 import java.util.Objects;
 
-public record CoopGiveRequest(String itemId, int count) implements CoopRequest {
+public record CoopGiveRequest(String itemId, int count, int slot) implements CoopRequest {
 
   public static final int MAX_COUNT = 64;
+  public static final int ANY_SLOT = -1;
+  public static final int LAST_INVENTORY_SLOT = 40;
 
   public CoopGiveRequest {
     Objects.requireNonNull(itemId, "itemId");
+  }
+
+  public CoopGiveRequest(String itemId, int count) {
+    this(itemId, count, ANY_SLOT);
   }
 
   @Override

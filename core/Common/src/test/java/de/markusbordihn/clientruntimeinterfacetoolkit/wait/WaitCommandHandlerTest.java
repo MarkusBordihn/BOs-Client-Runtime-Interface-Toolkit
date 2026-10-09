@@ -23,6 +23,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.Comman
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
@@ -54,8 +55,7 @@ class WaitCommandHandlerTest {
           this.runtimeStateService,
           new LocalProfileService(),
           new CaptureSchedule(),
-          null,
-          null,
+          ClientInspectors.NONE,
           new ClientTaskExecutor(),
           this.clock::get);
   private final WaitCommandHandler handler =

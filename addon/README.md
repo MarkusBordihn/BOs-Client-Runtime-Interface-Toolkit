@@ -29,6 +29,9 @@ The add-on is in development. The features below describe what it is built for; 
 - **Confirmed recordings** 🎥: controls OBS and ReplayMod, and only reports a recording as started
   or stopped once the recorder has confirmed it. A recording that stops unexpectedly, for example
   on a full disk, marks the run as failed.
+- **Recording presets** 🖥️: sizes the game window to 1080p, 1440p or 2160p and switches OBS to a
+  matching profile and its own scene collection, restoring all of it afterwards. See
+  [docs/RECORDING.md](../docs/RECORDING.md).
 - **Recording markers** 🔖: every checkpoint of a test run is marked with the recorder's own
   timecode next to the game tick, so you can jump straight to the moment in question.
 - **Recorder health** 📊: dropped frames and encoder lag are written into the run's evidence

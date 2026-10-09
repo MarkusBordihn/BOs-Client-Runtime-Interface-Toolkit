@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPayloadCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocol;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocolException;
@@ -28,30 +29,59 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.CooperationConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopInventoryClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.clock.WorldClocks;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.players.ServerOpList;
+import net.minecraft.server.players.ServerOpListEntry;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class CooperationTestHelper {
@@ -70,6 +100,23 @@ public final class CooperationTestHelper {
   private static final String STONE_ITEM_ID = "minecraft:stone";
   private static final String UNKNOWN_ITEM_ID = "minecraft:no_such_item";
   private static final String MALFORMED_ITEM_ID = "Not An Item";
+  private static final String DAMAGED_FISHING_ROD_ITEM_ID = "minecraft:fishing_rod[damage=3]";
+  private static final String TRAILING_TEXT_ITEM_ID = "minecraft:stone and more";
+  private static final String PIG_ENTITY_ID = "minecraft:pig";
+  private static final String SHEEP_ENTITY_ID = "minecraft:sheep";
+  private static final String SHORN_RED_SHEEP_NBT =
+      "{Color:14b,Sheared:1b,NoAI:1b,Pos:[0d,300d,0d],Rotation:[45f,0f]}";
+  private static final float SPAWN_YAW = 90.0f;
+  private static final float SPAWN_PITCH = 20.0f;
+  private static final String AIR_BLOCK_ID = "minecraft:air";
+  private static final String PLAYER_ENTITY_ID = "minecraft:player";
+  private static final String UNKNOWN_ENTITY_ID = "minecraft:no_such_entity";
+  private static final String GAMETEST_STRUCTURE_ID = Constants.MOD_ID_PREFIX + "gametest.3x3x3";
+  private static final String UNKNOWN_STRUCTURE_ID = Constants.MOD_ID_PREFIX + "no_such_template";
+  private static final String SAVED_STRUCTURE_ID = Constants.MOD_ID_PREFIX + "guest_save";
+  private static final BlockPos FIXTURE_POSITION = new BlockPos(1, 2, 1);
+  private static final BlockPos FARMLAND_POSITION = new BlockPos(1, 1, 1);
+  private static final BlockPos LEFTOVER_POSITION = new BlockPos(2, 1, 2);
   private static final long NETHER_TIME_OFFSET = 6000L;
   private static final Vec3 TELEPORT_OFFSET = new Vec3(2.5d, 0.0d, -1.5d);
 
@@ -162,100 +209,85 @@ public final class CooperationTestHelper {
   }
 
   public static void teleportBeyondTheWorldBorderIsRefused(GameTestHelper helper) {
-    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
-    try {
-      Vec3 start = guest.position();
-      double beyondBorder = helper.getLevel().getWorldBorder().getMaxX() + 1.0d;
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          Vec3 start = guest.position();
+          double beyondBorder = helper.getLevel().getWorldBorder().getMaxX() + 1.0d;
 
-      CoopResponse response =
-          new MinecraftCoopServerBridge(helper.getLevel().getServer())
-              .apply(guest.getUUID(), new CoopTeleportRequest(beyondBorder, start.y, start.z));
-
-      assertRefusal(helper, response, ApiErrorCode.INVALID_PARAMS);
-      GameTestHelpers.assertEquals(
-          helper, "A refused teleport still moved the player!", start, guest.position());
-    } finally {
-      helper.getLevel().getServer().getPlayerList().remove(guest);
-    }
+          assertRefusal(
+              helper,
+              bridge.apply(
+                  guest.getUUID(), new CoopTeleportRequest(beyondBorder, start.y, start.z)),
+              ApiErrorCode.INVALID_PARAMS);
+          GameTestHelpers.assertEquals(
+              helper, "A refused teleport still moved the player!", start, guest.position());
+        });
 
     helper.succeed();
   }
 
   public static void teleportInsideTheWorldBorderMovesThePlayer(GameTestHelper helper) {
-    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
-    try {
-      Vec3 target = guest.position().add(TELEPORT_OFFSET);
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          Vec3 target = guest.position().add(TELEPORT_OFFSET);
 
-      CoopResponse response =
-          new MinecraftCoopServerBridge(helper.getLevel().getServer())
-              .apply(guest.getUUID(), new CoopTeleportRequest(target.x, target.y, target.z));
-
-      GameTestHelpers.assertTrue(
-          helper,
-          "The server refused the teleport with " + response + "!",
-          response instanceof CoopAcknowledgement);
-      GameTestHelpers.assertEquals(
-          helper, "The teleport left the player elsewhere!", target, guest.position());
-    } finally {
-      helper.getLevel().getServer().getPlayerList().remove(guest);
-    }
+          assertResponse(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopTeleportRequest(target.x, target.y, target.z)),
+              CoopAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper, "The teleport left the player elsewhere!", target, guest.position());
+        });
 
     helper.succeed();
   }
 
   public static void playerStateReportsWhatTheServerKnows(GameTestHelper helper) {
-    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
-    try {
-      CoopResponse response =
-          new MinecraftCoopServerBridge(helper.getLevel().getServer())
-              .apply(guest.getUUID(), CoopPlayerStateRequest.INSTANCE);
-
-      GameTestHelpers.assertTrue(
-          helper,
-          "The server answered the player state with " + response + "!",
-          response instanceof ServerPlayerSnapshot);
-      ServerPlayerSnapshot snapshot = (ServerPlayerSnapshot) response;
-      GameTestHelpers.assertEquals(
-          helper,
-          "The player state names the wrong dimension!",
-          helper.getLevel().dimension().identifier().toString(),
-          snapshot.dimension());
-      GameTestHelpers.assertEquals(
-          helper,
-          "The player state reports the wrong position!",
-          guest.position(),
-          new Vec3(snapshot.x(), snapshot.y(), snapshot.z()));
-      GameTestHelpers.assertEquals(
-          helper,
-          "The player state reports the wrong game tick!",
-          helper.getLevel().getGameTime(),
-          snapshot.gameTick());
-    } finally {
-      helper.getLevel().getServer().getPlayerList().remove(guest);
-    }
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          ServerPlayerSnapshot snapshot =
+              assertResponse(
+                  helper,
+                  bridge.apply(guest.getUUID(), CoopPlayerStateRequest.INSTANCE),
+                  ServerPlayerSnapshot.class);
+          GameTestHelpers.assertEquals(
+              helper,
+              "The player state names the wrong dimension!",
+              helper.getLevel().dimension().identifier().toString(),
+              snapshot.dimension());
+          GameTestHelpers.assertEquals(
+              helper,
+              "The player state reports the wrong position!",
+              guest.position(),
+              new Vec3(snapshot.x(), snapshot.y(), snapshot.z()));
+          GameTestHelpers.assertEquals(
+              helper,
+              "The player state reports the wrong game tick!",
+              helper.getLevel().getGameTime(),
+              snapshot.gameTick());
+        });
 
     helper.succeed();
   }
 
   public static void unknownItemIsRefused(GameTestHelper helper) {
-    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
-    try {
-      MinecraftCoopServerBridge bridge =
-          new MinecraftCoopServerBridge(helper.getLevel().getServer());
-
-      assertRefusal(
-          helper,
-          bridge.apply(guest.getUUID(), new CoopGiveRequest(UNKNOWN_ITEM_ID, 1)),
-          ApiErrorCode.INVALID_PARAMS);
-      assertRefusal(
-          helper,
-          bridge.apply(guest.getUUID(), new CoopGiveRequest(MALFORMED_ITEM_ID, 1)),
-          ApiErrorCode.INVALID_PARAMS);
-      GameTestHelpers.assertTrue(
-          helper, "A refused item still filled the inventory!", guest.getInventory().isEmpty());
-    } finally {
-      helper.getLevel().getServer().getPlayerList().remove(guest);
-    }
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGiveRequest(UNKNOWN_ITEM_ID, 1)),
+              ApiErrorCode.INVALID_PARAMS);
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGiveRequest(MALFORMED_ITEM_ID, 1)),
+              ApiErrorCode.INVALID_PARAMS);
+          GameTestHelpers.assertTrue(
+              helper, "A refused item still filled the inventory!", guest.getInventory().isEmpty());
+        });
 
     helper.succeed();
   }
@@ -264,71 +296,471 @@ public final class CooperationTestHelper {
     MinecraftServer server = helper.getLevel().getServer();
     ServerLevel overworld = server.overworld();
     long dayTime = overworld.getOverworldClockTime();
-    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
     try {
-      guest.teleportTo(
-          server.getLevel(Level.NETHER), guest.getX(), 64.0d, guest.getZ(), Set.of(), 0, 0, false);
-
-      CoopResponse response =
-          new MinecraftCoopServerBridge(server)
-              .apply(guest.getUUID(), new CoopTimeRequest(dayTime + NETHER_TIME_OFFSET));
-
-      GameTestHelpers.assertTrue(
+      withGuest(
           helper,
-          "The server refused the time request with " + response + "!",
-          response instanceof CoopAcknowledgement);
-      GameTestHelpers.assertEquals(
-          helper,
-          "A time request from the Nether left the overworld time unchanged!",
-          dayTime + NETHER_TIME_OFFSET,
-          overworld.getOverworldClockTime());
+          (bridge, guest) -> {
+            guest.teleportTo(
+                server.getLevel(Level.NETHER),
+                guest.getX(),
+                64.0d,
+                guest.getZ(),
+                Set.of(),
+                0,
+                0,
+                false);
+
+            assertResponse(
+                helper,
+                bridge.apply(guest.getUUID(), new CoopTimeRequest(dayTime + NETHER_TIME_OFFSET)),
+                CoopAcknowledgement.class);
+            GameTestHelpers.assertEquals(
+                helper,
+                "A time request from the Nether left the overworld time unchanged!",
+                dayTime + NETHER_TIME_OFFSET,
+                overworld.getOverworldClockTime());
+          });
     } finally {
       overworld
           .clockManager()
           .setTotalTicks(overworld.registryAccess().getOrThrow(WorldClocks.OVERWORLD), dayTime);
-      server.getPlayerList().remove(guest);
     }
 
     helper.succeed();
   }
 
   public static void operatorItemsAreRefusedToAGuest(GameTestHelper helper) {
-    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
-    try {
-      MinecraftCoopServerBridge bridge =
-          new MinecraftCoopServerBridge(helper.getLevel().getServer());
-
-      assertRefusal(
-          helper,
-          bridge.apply(guest.getUUID(), new CoopGiveRequest(BEDROCK_ITEM_ID, 1)),
-          ApiErrorCode.POLICY_DENIED);
-      assertRefusal(
-          helper,
-          bridge.apply(guest.getUUID(), new CoopGiveRequest(COMMAND_BLOCK_ITEM_ID, 1)),
-          ApiErrorCode.POLICY_DENIED);
-      CoopResponse ordinaryItem =
-          bridge.apply(guest.getUUID(), new CoopGiveRequest(STONE_ITEM_ID, 1));
-
-      GameTestHelpers.assertTrue(
-          helper,
-          "The server refused an ordinary item with " + ordinaryItem + "!",
-          ordinaryItem instanceof CoopAcknowledgement);
-      GameTestHelpers.assertEquals(
-          helper,
-          "A guest received an operator item!",
-          0,
-          guest.getInventory().countItem(Items.BEDROCK)
-              + guest.getInventory().countItem(Items.COMMAND_BLOCK));
-      GameTestHelpers.assertEquals(
-          helper,
-          "A guest did not receive the ordinary item!",
-          1,
-          guest.getInventory().countItem(Items.STONE));
-    } finally {
-      helper.getLevel().getServer().getPlayerList().remove(guest);
-    }
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGiveRequest(BEDROCK_ITEM_ID, 1)),
+              ApiErrorCode.POLICY_DENIED);
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGiveRequest(COMMAND_BLOCK_ITEM_ID, 1)),
+              ApiErrorCode.POLICY_DENIED);
+          assertResponse(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGiveRequest(STONE_ITEM_ID, 1)),
+              CoopAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper,
+              "A guest received an operator item!",
+              0,
+              guest.getInventory().countItem(Items.BEDROCK)
+                  + guest.getInventory().countItem(Items.COMMAND_BLOCK));
+          GameTestHelpers.assertEquals(
+              helper,
+              "A guest did not receive the ordinary item!",
+              1,
+              guest.getInventory().countItem(Items.STONE));
+        });
 
     helper.succeed();
+  }
+
+  public static void itemComponentsAreRefusedToAGuest(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGiveRequest(DAMAGED_FISHING_ROD_ITEM_ID, 1)),
+              ApiErrorCode.POLICY_DENIED);
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGiveRequest(TRAILING_TEXT_ITEM_ID, 1)),
+              ApiErrorCode.INVALID_PARAMS);
+          GameTestHelpers.assertTrue(
+              helper, "A refused item still filled the inventory!", guest.getInventory().isEmpty());
+        });
+
+    helper.succeed();
+  }
+
+  public static void giveIntoASlotReplacesItsStack(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          guest.getInventory().setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.DIRT));
+
+          assertResponse(
+              helper,
+              bridge.apply(
+                  guest.getUUID(), new CoopGiveRequest(STONE_ITEM_ID, 2, Inventory.SLOT_OFFHAND)),
+              CoopAcknowledgement.class);
+          ItemStack replaced = guest.getInventory().getItem(Inventory.SLOT_OFFHAND);
+          GameTestHelpers.assertTrue(
+              helper,
+              "The slot still holds the stack it had before!",
+              replaced.is(Items.STONE) && replaced.getCount() == 2);
+          GameTestHelpers.assertEquals(
+              helper,
+              "The replaced stack landed elsewhere in the inventory!",
+              0,
+              guest.getInventory().countItem(Items.DIRT));
+        });
+
+    helper.succeed();
+  }
+
+  public static void inventoryClearEmptiesEverySlot(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          guest.getInventory().add(new ItemStack(Items.STONE, 5));
+          guest.getInventory().setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.DIRT));
+          guest.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+
+          assertResponse(
+              helper,
+              bridge.apply(guest.getUUID(), CoopInventoryClearRequest.INSTANCE),
+              CoopAcknowledgement.class);
+          GameTestHelpers.assertTrue(
+              helper, "A cleared inventory still holds items!", guest.getInventory().isEmpty());
+        });
+
+    helper.succeed();
+  }
+
+  public static void onlySpawnedFixturesCanBeRemoved(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          Entity bystander = helper.spawn(EntityTypes.PIG, FIXTURE_POSITION);
+          Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+          CoopSpawnRequest spawnPig =
+              new CoopSpawnRequest(PIG_ENTITY_ID, position.x, position.y, position.z, true);
+
+          CoopEntityAcknowledgement spawned =
+              assertResponse(
+                  helper, bridge.apply(guest.getUUID(), spawnPig), CoopEntityAcknowledgement.class);
+          Entity fixture = helper.getLevel().getEntity(spawned.entity());
+          GameTestHelpers.assertTrue(
+              helper,
+              "The spawned entity carries no fixture tag!",
+              fixture != null && fixture.entityTags().contains(CoopSpawnRequest.FIXTURE_TAG));
+
+          guest.addTag(CoopSpawnRequest.FIXTURE_TAG);
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopRemoveRequest(bystander.getUUID())),
+              ApiErrorCode.POLICY_DENIED);
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopRemoveRequest(guest.getUUID())),
+              ApiErrorCode.POLICY_DENIED);
+          GameTestHelpers.assertFalse(
+              helper, "A refused removal still removed the entity!", bystander.isRemoved());
+
+          for (int attempt = 0; attempt < 2; attempt++) {
+            assertResponse(
+                helper,
+                bridge.apply(guest.getUUID(), new CoopRemoveRequest(fixture.getUUID())),
+                CoopAcknowledgement.class);
+          }
+          GameTestHelpers.assertTrue(
+              helper, "The fixture is still in the world!", fixture.isRemoved());
+        });
+
+    helper.succeed();
+  }
+
+  public static void playersAndUnknownEntityTypesAreNotSpawned(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+
+          for (String entityType :
+              List.of(PLAYER_ENTITY_ID, UNKNOWN_ENTITY_ID, MALFORMED_ITEM_ID)) {
+            assertRefusal(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopSpawnRequest(entityType, position.x, position.y, position.z, false)),
+                ApiErrorCode.INVALID_PARAMS);
+          }
+        });
+
+    helper.succeed();
+  }
+
+  public static void entityNbtAndRotationApplyForAnOperator(GameTestHelper helper) {
+    withOperator(
+        helper,
+        (bridge, operator) -> {
+          Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+          CoopSpawnRequest spawnSheep =
+              new CoopSpawnRequest(
+                  SHEEP_ENTITY_ID,
+                  position.x,
+                  position.y,
+                  position.z,
+                  SPAWN_YAW,
+                  SPAWN_PITCH,
+                  SHORN_RED_SHEEP_NBT,
+                  false);
+
+          CoopEntityAcknowledgement spawned =
+              assertResponse(
+                  helper,
+                  bridge.apply(operator.getUUID(), spawnSheep),
+                  CoopEntityAcknowledgement.class);
+          Entity entity = helper.getLevel().getEntity(spawned.entity());
+          GameTestHelpers.assertTrue(
+              helper, "The spawned entity is no sheep!", entity instanceof Sheep);
+          Sheep sheep = (Sheep) entity;
+          GameTestHelpers.assertEquals(
+              helper, "The NBT color was not applied!", DyeColor.RED, sheep.getColor());
+          GameTestHelpers.assertTrue(helper, "The sheep is not shorn!", sheep.isSheared());
+          GameTestHelpers.assertTrue(helper, "NoAI from the NBT was dropped!", sheep.isNoAi());
+          GameTestHelpers.assertEquals(
+              helper, "The NBT moved the sheep!", position, sheep.position());
+          GameTestHelpers.assertEquals(
+              helper, "The body faces the wrong way!", SPAWN_YAW, sheep.getYRot());
+          GameTestHelpers.assertEquals(
+              helper, "The head faces the wrong way!", SPAWN_YAW, sheep.getYHeadRot());
+          GameTestHelpers.assertEquals(
+              helper, "The sheep looks at the wrong pitch!", SPAWN_PITCH, sheep.getXRot());
+          GameTestHelpers.assertTrue(
+              helper,
+              "The NBT dropped the fixture tag!",
+              sheep.entityTags().contains(CoopSpawnRequest.FIXTURE_TAG));
+          sheep.discard();
+        });
+
+    helper.succeed();
+  }
+
+  public static void entityNbtIsRefusedToAGuest(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), sheepWithNbt(helper, SHORN_RED_SHEEP_NBT)),
+              ApiErrorCode.POLICY_DENIED);
+          assertNoSheepSpawned(helper);
+        });
+
+    helper.succeed();
+  }
+
+  public static void ridersUuidAndMalformedEntityNbtAreRefused(GameTestHelper helper) {
+    withOperator(
+        helper,
+        (bridge, operator) -> {
+          for (String nbt :
+              List.of(
+                  "{Passengers:[{id:\"minecraft:pig\"}]}", "{UUID:[I;1,2,3,4]}", "{Color:")) {
+            assertRefusal(
+                helper,
+                bridge.apply(operator.getUUID(), sheepWithNbt(helper, nbt)),
+                ApiErrorCode.INVALID_PARAMS);
+          }
+          assertNoSheepSpawned(helper);
+        });
+
+    helper.succeed();
+  }
+
+  public static void structureIsPlacedByIdAndUnknownOnesAreRefused(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+          BlockPositionSnapshot position =
+              new BlockPositionSnapshot(origin.getX(), origin.getY(), origin.getZ());
+
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), structure(UNKNOWN_STRUCTURE_ID, position)),
+              ApiErrorCode.INVALID_PARAMS);
+          CoopStructureAcknowledgement acknowledgement =
+              assertResponse(
+                  helper,
+                  bridge.apply(guest.getUUID(), structure(GAMETEST_STRUCTURE_ID, position)),
+                  CoopStructureAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper, "The placed box starts elsewhere!", position, acknowledgement.from());
+          GameTestHelpers.assertEquals(
+              helper,
+              "The placed box has the wrong size!",
+              new BlockPositionSnapshot(origin.getX() + 2, origin.getY() + 2, origin.getZ() + 2),
+              acknowledgement.to());
+        });
+
+    helper.succeed();
+  }
+
+  public static void fillRemovesTheCropsItDropped(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          helper.setBlock(FARMLAND_POSITION, Blocks.FARMLAND);
+          helper.setBlock(
+              FARMLAND_POSITION.above(),
+              Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE));
+          BlockPos from = helper.absolutePos(new BlockPos(0, 1, 0));
+          BlockPos to = helper.absolutePos(new BlockPos(2, 2, 2));
+
+          assertResponse(
+              helper,
+              bridge.apply(
+                  guest.getUUID(),
+                  new CoopFillRequest(snapshotOf(from), snapshotOf(to), AIR_BLOCK_ID)),
+              CoopAcknowledgement.class);
+          assertNoDroppedItems(helper, BoundingBox.fromCorners(from, to));
+        });
+
+    helper.succeed();
+  }
+
+  public static void structureRemovesLeftoverEntitiesButKeepsFixtures(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          helper.spawnItem(
+              Items.WHEAT, LEFTOVER_POSITION.getX() + 0.5f, 1.0f, LEFTOVER_POSITION.getZ() + 0.5f);
+          Entity bystander = helper.spawn(EntityTypes.PIG, LEFTOVER_POSITION);
+          Vec3 fixturePosition = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+          guest.snapTo(fixturePosition);
+          CoopEntityAcknowledgement spawned =
+              assertResponse(
+                  helper,
+                  bridge.apply(
+                      guest.getUUID(),
+                      new CoopSpawnRequest(
+                          PIG_ENTITY_ID,
+                          fixturePosition.x,
+                          fixturePosition.y,
+                          fixturePosition.z,
+                          true)),
+                  CoopEntityAcknowledgement.class);
+          Entity fixture = helper.getLevel().getEntity(spawned.entity());
+          BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+
+          try {
+            CoopStructureAcknowledgement placed =
+                assertResponse(
+                    helper,
+                    bridge.apply(
+                        guest.getUUID(), structure(GAMETEST_STRUCTURE_ID, snapshotOf(origin))),
+                    CoopStructureAcknowledgement.class);
+            assertNoDroppedItems(
+                helper,
+                BoundingBox.fromCorners(blockPosOf(placed.from()), blockPosOf(placed.to())));
+            GameTestHelpers.assertTrue(
+                helper, "The placed structure kept a stray pig!", bystander.isRemoved());
+            GameTestHelpers.assertFalse(
+                helper,
+                "The placed structure removed a spawned fixture!",
+                fixture == null || fixture.isRemoved());
+            GameTestHelpers.assertFalse(
+                helper, "The placed structure removed a player!", guest.isRemoved());
+          } finally {
+            if (fixture != null) {
+              fixture.discard();
+            }
+          }
+        });
+
+    helper.succeed();
+  }
+
+  public static void structureSaveIsRefusedToAGuest(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+          BlockPositionSnapshot from =
+              new BlockPositionSnapshot(origin.getX(), origin.getY(), origin.getZ());
+          BlockPositionSnapshot to =
+              new BlockPositionSnapshot(origin.getX() + 2, origin.getY() + 2, origin.getZ() + 2);
+
+          assertRefusal(
+              helper,
+              bridge.apply(
+                  guest.getUUID(), new CoopStructureSaveRequest(SAVED_STRUCTURE_ID, from, to)),
+              ApiErrorCode.POLICY_DENIED);
+          GameTestHelpers.assertTrue(
+              helper,
+              "A refused save still created a structure template!",
+              helper
+                  .getLevel()
+                  .getStructureTemplateManager()
+                  .get(Identifier.parse(SAVED_STRUCTURE_ID))
+                  .isEmpty());
+        });
+
+    helper.succeed();
+  }
+
+  private static void withGuest(
+      GameTestHelper helper, BiConsumer<MinecraftCoopServerBridge, ServerPlayer> test) {
+    MinecraftServer server = helper.getLevel().getServer();
+    ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+    try {
+      test.accept(new MinecraftCoopServerBridge(server), guest);
+    } finally {
+      server.getPlayerList().remove(guest);
+    }
+  }
+
+  private static void withOperator(
+      GameTestHelper helper, BiConsumer<MinecraftCoopServerBridge, ServerPlayer> test) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          ServerOpList operators = helper.getLevel().getServer().getPlayerList().getOps();
+          operators.add(
+              new ServerOpListEntry(guest.nameAndId(), LevelBasedPermissionSet.GAMEMASTER, false));
+          try {
+            test.accept(bridge, guest);
+          } finally {
+            operators.remove(guest.nameAndId());
+          }
+        });
+  }
+
+  private static CoopSpawnRequest sheepWithNbt(GameTestHelper helper, String nbt) {
+    Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+    return new CoopSpawnRequest(
+        SHEEP_ENTITY_ID, position.x, position.y, position.z, 0.0f, 0.0f, nbt, false);
+  }
+
+  private static void assertNoSheepSpawned(GameTestHelper helper) {
+    GameTestHelpers.assertEquals(
+        helper,
+        "A refused spawn still added a sheep!",
+        List.of(),
+        helper
+            .getLevel()
+            .getEntitiesOfClass(Sheep.class, new AABB(helper.absolutePos(FIXTURE_POSITION))));
+  }
+
+  private static BlockPositionSnapshot snapshotOf(BlockPos position) {
+    return new BlockPositionSnapshot(position.getX(), position.getY(), position.getZ());
+  }
+
+  private static BlockPos blockPosOf(BlockPositionSnapshot position) {
+    return new BlockPos(position.x(), position.y(), position.z());
+  }
+
+  private static void assertNoDroppedItems(GameTestHelper helper, BoundingBox box) {
+    GameTestHelpers.assertEquals(
+        helper,
+        "Dropped items are left in the replaced box!",
+        List.of(),
+        helper.getLevel().getEntitiesOfClass(ItemEntity.class, AABB.of(box)));
+  }
+
+  private static CoopStructureRequest structure(String structure, BlockPositionSnapshot position) {
+    return new CoopStructureRequest(
+        structure, position, StructureRotation.NONE, StructureMirror.NONE);
   }
 
   private static CooperationConfig config(boolean worldSetup) {
@@ -392,6 +824,15 @@ public final class CooperationTestHelper {
         "The server refused with the wrong error code!",
         expected.name(),
         ((CoopRefusal) response).errorCode());
+  }
+
+  private static <T> T assertResponse(GameTestHelper helper, CoopResponse response, Class<T> type) {
+    GameTestHelpers.assertTrue(
+        helper,
+        "The server answered with " + response + " instead of a " + type.getSimpleName() + "!",
+        type.isInstance(response));
+
+    return type.cast(response);
   }
 
   private static CoopMessage lastMessage(GameTestHelper helper, List<CoopMessage> sent) {

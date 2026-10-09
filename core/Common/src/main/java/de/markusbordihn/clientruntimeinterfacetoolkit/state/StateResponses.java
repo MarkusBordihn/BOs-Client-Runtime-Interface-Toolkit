@@ -355,6 +355,7 @@ public final class StateResponses {
     described.addProperty(WorldField.HARDCORE.wireName(), world.hardcore());
     described.add(
         WorldField.SPAWN_POSITION.wireName(), describeBlockPosition(world.spawnPosition()));
+    described.addProperty(WorldField.LEVEL_ID.wireName(), world.levelId());
     return described;
   }
 

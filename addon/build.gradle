@@ -1,4 +1,12 @@
-apply from: rootProject.file('../core/gradle/run-artifacts.gradle')
+plugins {
+  id 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
+}
+
+tasks.register('allUnitTests') {
+  group = 'verification'
+  description = 'Runs the unit tests of the add-on, which need neither a game test server nor a client.'
+  dependsOn ':Common:test'
+}
 
 tasks.register('allGameTests') {
   group = 'verification'
@@ -6,100 +14,42 @@ tasks.register('allGameTests') {
   dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer', ':NeoForge:runGameTestServer'
 }
 
-tasks.register('allClientSmokeTests') {
+tasks.register('fullCheck') {
   group = 'verification'
-  description =
-      'Runs the Fabric, Forge and NeoForge client smoke tests of the add-on one after the other.'
-  dependsOn ':Fabric:clientSmokeTest', ':Forge:clientSmokeTest', ':NeoForge:clientSmokeTest'
+  description = 'Runs the standard checks and every unit, game and client test of the add-on.'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', ':NeoForge:check'
+  dependsOn 'allUnitTests', 'allGameTests'
 }
 
-tasks.register('allClientCameraTests') {
-  group = 'verification'
-  description =
-      'Runs the Fabric, Forge and NeoForge camera client tests of the add-on one after the other.'
-  dependsOn ':Fabric:clientCameraTest', ':Forge:clientCameraTest', ':NeoForge:clientCameraTest'
-}
+clientRuntimeTest {
+  loaders = ['Fabric', 'Forge', 'NeoForge']
+  // The add-on's name and id start with the toolkit's, so these markers cover both mods.
+  errorLogMarkers = [core_mod_name, core_mod_id]
 
-tasks.register('allClientObsTests') {
-  group = 'verification'
-  description =
-      'Runs the Fabric, Forge and NeoForge OBS client tests of the add-on one after the other.'
-  dependsOn ':Fabric:clientObsTest', ':Forge:clientObsTest', ':NeoForge:clientObsTest'
-}
-
-def artifactCollectors = [
-    [run: 'fabric-gameTest', project: ':Fabric', task: 'runGameTest', runDirectory: 'run'],
-    [run: 'forge-gameTestServer', project: ':Forge', task: 'runGameTestServer',
-     runDirectory: 'run/gametestserver'],
-    [run: 'neoforge-gameTestServer', project: ':NeoForge', task: 'runGameTestServer',
-     runDirectory: 'run/gametestserver']
-]
-
-def clientTestEntryPoints = [
-    'allClientSmokeTests', 'allClientCameraTests', 'allClientObsTests',
-    'clientSmokeTest', 'clientCameraTest', 'clientObsTest']
-
-// The execution plan reads this before taskGraph.whenReady, so only task names can decide it.
-if (gradle.startParameter.taskNames.any { taskName ->
-  clientTestEntryPoints.contains(taskName.tokenize(':').last())
-}) {
-  gradle.startParameter.continueOnFailure = true
-}
-
-def clientTestRuns = [
-    [loader: 'Fabric', task: 'clientSmokeTest'],
-    [loader: 'Forge', task: 'clientSmokeTest'],
-    [loader: 'NeoForge', task: 'clientSmokeTest'],
-    [loader: 'Fabric', task: 'clientCameraTest'],
-    [loader: 'Forge', task: 'clientCameraTest'],
-    [loader: 'NeoForge', task: 'clientCameraTest'],
-    [loader: 'Fabric', task: 'clientObsTest'],
-    [loader: 'Forge', task: 'clientObsTest'],
-    [loader: 'NeoForge', task: 'clientObsTest']
-]
-
-// Client runs share a run directory and the window focus, so a client only starts once every
-// earlier client has been stopped, even under --parallel. Ordering the test tasks alone lets
-// their start tasks run side by side.
-gradle.projectsEvaluated {
-  clientTestRuns.eachWithIndex { run, index ->
-    project(":${run.loader}").tasks.named("start${run.task.capitalize()}") {
-      clientTestRuns.take(index).each { earlierRun ->
-        mustRunAfter project(":${earlierRun.loader}").tasks
-            .named("collect${earlierRun.task.capitalize()}Artifacts")
-      }
+  runs {
+    clientSmokeTest {
+      description = 'Starts the client with the add-on, runs the add-on client tests against it' +
+          ' and stops it again.'
+      systemProperty 'clientruntime.obs', 'unreachable'
+    }
+    clientCameraTest {
+      description = 'Starts the client with the add-on, lets it create a world that changes' +
+          ' nothing on its own, moves the view away from the player and back and stops it again.'
+      scenario = 'input'
+    }
+    clientObsTest {
+      description = 'Starts the client with the add-on, records through the OBS set up in' +
+          ' ~/.client_runtime_interface_toolkit/obs-client-test.properties and stops it again.'
+      systemProperty 'clientruntime.obs', 'reachable'
+      inAllClientTests = false
+      // All loaders share one OBS, which refuses to switch profiles while another one records.
+      loadersInSequence = true
     }
   }
 
-  artifactCollectors.each { collector ->
-    def collectedProject = project(collector.project)
-    def collectTask = tasks.register(
-        "collect${collector.run.split('-').collect { part -> part.capitalize() }.join()}Artifacts") {
-      group = 'verification'
-      description = "Collects the artifacts of ${collector.project}:${collector.task}."
-      outputs.upToDateWhen { false }
-      mustRunAfter "${collector.project}:${collector.task}"
-
-      doLast {
-        def task = collectedProject.tasks.getByName(collector.task)
-        def gameLog = new File(collectedProject.file(collector.runDirectory), 'logs/latest.log')
-        finishRunArtifacts(collector.run, [
-            status: task.state.failure == null ? 'passed' : 'failed',
-            texts: ['game.log': gameLog],
-            errorExtractFrom: 'game.log'])
-      }
-    }
-
-    // ForgeGradle registers runGameTestServer after this listener, so it has no name lookup yet.
-    collectedProject.tasks.matching { candidate -> candidate.name == collector.task }
-        .configureEach {
-          finalizedBy collectTask
-          doFirst {
-            beginRunArtifacts(collector.run,
-                [loader: collector.project.substring(1), task: collector.task])
-          }
-        }
-  }
+  gameTestArtifacts(':Fabric', 'runGameTest', 'run')
+  gameTestArtifacts(':Forge', 'runGameTestServer', 'run/gametestserver')
+  gameTestArtifacts(':NeoForge', 'runGameTestServer', 'run/gametestserver')
 }
 
 subprojects {

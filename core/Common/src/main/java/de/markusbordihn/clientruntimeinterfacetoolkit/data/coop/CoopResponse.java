@@ -20,7 +20,11 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
 public sealed interface CoopResponse
-    permits CoopRefusal, CoopAcknowledgement, ServerPlayerSnapshot {
+    permits CoopRefusal,
+        CoopAcknowledgement,
+        ServerPlayerSnapshot,
+        CoopEntityAcknowledgement,
+        CoopStructureAcknowledgement {
 
   CoopResponseType type();
 }

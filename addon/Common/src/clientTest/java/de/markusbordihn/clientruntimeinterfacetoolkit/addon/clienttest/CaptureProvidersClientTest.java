@@ -38,8 +38,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class CaptureProvidersClientTest {
 
-  @RegisterExtension
-  static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
+  @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
 
   static final String OBS_PROPERTY = "clientruntime.obs";
   static final String OBS_UNREACHABLE = "unreachable";

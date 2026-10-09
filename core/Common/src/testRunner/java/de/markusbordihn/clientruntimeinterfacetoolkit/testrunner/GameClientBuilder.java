@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.SessionSet
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotFiles;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ClientProcess;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.CrashReportWatch;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.FmlConfiguration;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ResourcePackFolder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
@@ -43,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 public final class GameClientBuilder {
 
@@ -53,6 +55,7 @@ public final class GameClientBuilder {
   public static final String SUITE_NAME_PROPERTY = "clientruntime.suiteName";
   public static final String LAUNCH_LOG_FILE_NAME = "launch.log";
   public static final int EPHEMERAL_PORT = 0;
+  public static final int MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND = 10;
   public static final Duration DEFAULT_STARTUP_TIMEOUT = Duration.ofMinutes(3);
   public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
   public static final Duration DEFAULT_WAIT_TIMEOUT = Duration.ofSeconds(60);
@@ -87,6 +90,9 @@ public final class GameClientBuilder {
     if (launching) {
       this.configuration.put(ToolkitProperties.KEY_PORT, Integer.toString(EPHEMERAL_PORT));
       this.configuration.put(ToolkitProperties.KEY_RUNTIME_PROFILE, RuntimeProfile.TEST.wireName());
+      this.configuration.put(
+          ToolkitProperties.KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND,
+          Integer.toString(MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND));
     }
   }
 
@@ -455,7 +461,8 @@ public final class GameClientBuilder {
   void startInto(GameClient client) {
     SessionDiscovery discovery = this.discovery();
     if (!this.launching) {
-      this.attach(client, discovery, null);
+      this.attach(
+          client, discovery, null, new CrashReportWatch(discovery.gameDirectory())::failure);
 
       return;
     }
@@ -470,36 +477,37 @@ public final class GameClientBuilder {
     this.pinEarlyWindowSize(discovery);
     this.copyResourcePacks(discovery);
     discovery.clear();
+    CrashReportWatch crashReports = new CrashReportWatch(discovery.gameDirectory());
     ClientProcess process =
         ClientProcess.start(
             this.launchCommand, this.resolveWorkingDirectory(), this.environment, this.logFile);
 
     try {
-      this.attach(client, discovery, process);
+      this.attach(
+          client, discovery, process, () -> process.startupFailure().or(crashReports::failure));
     } catch (RuntimeException e) {
       process.stop(this.shutdownTimeout);
       throw e;
     }
   }
 
-  private void attach(GameClient client, SessionDiscovery discovery, ClientProcess process) {
-    if (process == null) {
-      this.connect(client, discovery, discovery.await(this.startupTimeout), null);
-
-      return;
+  private void attach(
+      GameClient client,
+      SessionDiscovery discovery,
+      ClientProcess process,
+      Supplier<Optional<String>> clientFailure) {
+    SessionFile session = discovery.await(this.startupTimeout, clientFailure);
+    if (process != null) {
+      process.trackGame(session.processId());
     }
-
-    SessionFile session = discovery.await(this.startupTimeout, process::startupFailure);
-    process.trackGame(session.processId());
-    this.connect(client, discovery, session, process);
-  }
-
-  private void connect(
-      GameClient client, SessionDiscovery discovery, SessionFile session, ClientProcess process) {
     this.verifyLoader(session);
 
     client.connect(
-        session, discovery, RuntimeConnection.open(session, this.startupTimeout), process);
+        session,
+        discovery,
+        RuntimeConnection.open(session, this.startupTimeout),
+        process,
+        clientFailure);
   }
 
   private void pinEarlyWindowSize(SessionDiscovery discovery) {

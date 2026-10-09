@@ -24,10 +24,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gametest.ModGameTests;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.WorldPinEventHandler;
 import net.minecraft.SharedConstants;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.forgespi.language.IModInfo;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -47,6 +49,8 @@ public class ClientRuntimeInterfaceToolkitMain {
     Constants.LOADER_NAME = "forge";
     Constants.MOD_VERSION = context.getContainer().getModInfo().getVersion().toString();
     Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().name();
+    Constants.LOADED_MOD_IDS =
+        ModList.getMods().stream().map(IModInfo::getModId).sorted().toList();
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents();
