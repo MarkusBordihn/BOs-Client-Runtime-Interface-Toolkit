@@ -183,15 +183,21 @@ public class ClientTestPlugin implements Plugin<Project> {
     String previousRunName = null;
     for (ClientTestRun run : extension.runsInDeclarationOrder()) {
       List<TaskProvider<Test>> testTasks = new ArrayList<>();
+      String previousLoaderPath = null;
       for (String loader : loaders) {
+        Project loaderProject = project.project(":" + loader);
         testTasks.add(
             this.registerRun(
-                project.project(":" + loader),
+                loaderProject,
                 commonProject,
                 extension,
                 run,
                 runArtifacts,
-                previousRunName));
+                previousRunName,
+                previousLoaderPath));
+        if (run.getLoadersInSequence().get()) {
+          previousLoaderPath = loaderProject.getPath();
+        }
       }
       if (run.getInAllClientTests().get()) {
         allClientTests.addAll(testTasks);
@@ -315,7 +321,8 @@ public class ClientTestPlugin implements Plugin<Project> {
       ClientTestExtension extension,
       ClientTestRun run,
       RunArtifacts runArtifacts,
-      String previousRunName) {
+      String previousRunName,
+      String previousLoaderPath) {
     String loader = loaderProject.getName();
     String artifactRunName = artifactRunNameOf(loader, run.getName());
     File gameDirectory = loaderProject.file(extension.getGameDirectory().get());
@@ -409,6 +416,11 @@ public class ClientTestPlugin implements Plugin<Project> {
                       });
                   if (previousRunName != null) {
                     task.mustRunAfter(previousRunName, logTaskNameOf(previousRunName));
+                  }
+                  if (previousLoaderPath != null) {
+                    task.mustRunAfter(
+                        previousLoaderPath + ":" + run.getName(),
+                        previousLoaderPath + ":" + logTaskNameOf(run.getName()));
                   }
                   task.finalizedBy(logTaskNameOf(run.getName()));
                 });

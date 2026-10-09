@@ -51,11 +51,9 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
   static final String REQUEST_START_RECORD = "StartRecord";
   static final String REQUEST_STOP_RECORD = "StopRecord";
-  static final String REQUEST_SET_SCENE = "SetCurrentProgramScene";
   static final String REQUEST_SET_INPUT_SETTINGS = "SetInputSettings";
   static final String REQUEST_GET_RECORD_STATUS = "GetRecordStatus";
   static final String REQUEST_GET_STATS = "GetStats";
-  static final String FIELD_SCENE_NAME = "sceneName";
   static final String FIELD_INPUT_NAME = "inputName";
   static final String FIELD_INPUT_SETTINGS = "inputSettings";
   static final String FIELD_OVERLAY = "overlay";
@@ -72,12 +70,16 @@ public final class ObsWebSocketProvider implements RecordingProvider {
   private final String markerTextSource;
   private final int requestTimeoutMillis;
   private final RunNotes runNotes;
-  private final ObsGameCaptureFitter gameCaptureFitter;
+  private final ObsOutputGuard outputGuard;
+  private final ObsSceneCollectionSwitcher sceneCollectionSwitcher;
   private final ObsProfileSwitcher profileSwitcher;
+  private final ObsProgramSceneSwitcher programSceneSwitcher;
+  private final ObsToolkitScene toolkitScene;
   private final AtomicInteger markerCounter = new AtomicInteger();
 
   private volatile Consumer<RecordingStatus> statusListener = status -> {};
   private volatile RunDescriptor descriptor;
+  private volatile String markerInputName = "";
   private volatile CompletableFuture<Void> startConfirmation;
   private volatile CompletableFuture<Void> stopConfirmation;
   private volatile boolean stopRequested;
@@ -104,8 +106,11 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     this.markerTextSource = markerTextSource == null ? "" : markerTextSource;
     this.requestTimeoutMillis = requestTimeoutMillis;
     this.runNotes = Objects.requireNonNull(runNotes, "runNotes");
-    this.gameCaptureFitter = new ObsGameCaptureFitter(sender);
-    this.profileSwitcher = new ObsProfileSwitcher(sender, this.gameCaptureFitter);
+    this.outputGuard = new ObsOutputGuard(sender);
+    this.sceneCollectionSwitcher = new ObsSceneCollectionSwitcher(sender);
+    this.profileSwitcher = new ObsProfileSwitcher(sender);
+    this.programSceneSwitcher = new ObsProgramSceneSwitcher(sender);
+    this.toolkitScene = new ObsToolkitScene(sender, ObsToolkitScene.currentGameExecutable());
     this.sender.onRecordStateChanged(this::recordStateChanged);
   }
 
@@ -195,11 +200,14 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
   @Override
   public CompletableFuture<RecordingStatus> start(RunDescriptor runDescriptor) {
-    return this.startRecording(runDescriptor, this::switchScene);
+    return this.startRecording(runDescriptor, this.markerTextSource, this::switchToConfiguredScene)
+        .whenComplete(this::restoreObsAfterFailure);
   }
 
   private CompletableFuture<RecordingStatus> startRecording(
-      RunDescriptor runDescriptor, Supplier<CompletableFuture<?>> sceneSetup) {
+      RunDescriptor runDescriptor,
+      String markerInputName,
+      Supplier<CompletableFuture<?>> sceneSetup) {
     RecordingStatus status = this.status();
     if (status.state() == RecordingState.UNAVAILABLE) {
       return CompletableFuture.completedFuture(status);
@@ -223,6 +231,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
               }
 
               this.markerCounter.set(0);
+              this.markerInputName = markerInputName;
               this.recordingStartStats = startStats.join();
               this.recordingStopStats = null;
               this.descriptor = runDescriptor;
@@ -238,33 +247,49 @@ public final class ObsWebSocketProvider implements RecordingProvider {
       return this.start(runDescriptor);
     }
 
-    return this.profileSwitcher
-        .switchTo(preset)
+    return this.prepareObs(preset)
         .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
         .handle(
-            (switched, throwable) -> {
+            (prepared, throwable) -> {
               if (throwable != null) {
-                throw this.failure(throwable, "the profile switch");
+                throw this.failure(throwable, "the setup");
               }
 
-              return switched;
+              return prepared;
             })
         .thenCompose(
-            switched ->
+            prepared ->
                 this.startRecording(
-                    runDescriptor,
-                    () ->
-                        this.switchScene()
-                            .thenCompose(
-                                sceneResponse ->
-                                    this.gameCaptureFitter.fitToCanvas(
-                                        preset.width(), preset.height()))))
-        .whenComplete(
-            (status, throwable) -> {
-              if (throwable != null) {
-                this.profileSwitcher.restore();
-              }
-            });
+                    runDescriptor, this.presetMarkerInputName(), () -> this.showScene(preset)))
+        .whenComplete(this::restoreObsAfterFailure);
+  }
+
+  private CompletableFuture<Void> prepareObs(RecordingPreset preset) {
+    CompletableFuture<Void> noActiveOutput = this.outputGuard.requireNoActiveOutput();
+    if (!this.sceneName.isEmpty()) {
+      return noActiveOutput.thenCompose(idle -> this.profileSwitcher.switchTo(preset));
+    }
+
+    return noActiveOutput
+        .thenCompose(idle -> this.sceneCollectionSwitcher.switchTo(ObsToolkitScene.NAME))
+        .thenCompose(collectionSwitched -> this.profileSwitcher.switchTo(preset))
+        .thenCompose(profileSwitched -> this.toolkitScene.prepare());
+  }
+
+  private String presetMarkerInputName() {
+    if (this.sceneName.isEmpty()) {
+      return ObsToolkitScene.MARKER_INPUT_NAME;
+    }
+
+    return this.markerTextSource;
+  }
+
+  private CompletableFuture<?> showScene(RecordingPreset preset) {
+    if (this.sceneName.isEmpty()) {
+      return this.toolkitScene.show(preset.width(), preset.height());
+    }
+
+    return this.programSceneSwitcher.switchTo(this.sceneName);
   }
 
   @Override
@@ -300,14 +325,15 @@ public final class ObsWebSocketProvider implements RecordingProvider {
   }
 
   private CompletableFuture<Void> showMarker(String label) {
-    if (this.markerTextSource.isEmpty()) {
+    String inputName = this.markerInputName;
+    if (inputName.isEmpty()) {
       return CompletableFuture.completedFuture(null);
     }
 
     JsonObject text = new JsonObject();
     text.addProperty(FIELD_TEXT, label == null ? "" : label);
     JsonObject request = new JsonObject();
-    request.addProperty(FIELD_INPUT_NAME, this.markerTextSource);
+    request.addProperty(FIELD_INPUT_NAME, inputName);
     request.add(FIELD_INPUT_SETTINGS, text);
     request.addProperty(FIELD_OVERLAY, true);
 
@@ -366,7 +392,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
                         }))
         .thenCompose(
             outputPath ->
-                this.restoreProfileAfter(outputStopped)
+                this.restoreObsAfter(outputStopped)
                     .thenApply(restored -> this.status().withOutputPath(outputPath)));
   }
 
@@ -376,8 +402,8 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     this.sender.close();
   }
 
-  private CompletableFuture<Void> restoreProfileAfter(CompletableFuture<Void> outputStopped) {
-    if (!this.profileSwitcher.hasProfileToRestore()) {
+  private CompletableFuture<Void> restoreObsAfter(CompletableFuture<Void> outputStopped) {
+    if (!this.hasObsStateToRestore()) {
       this.stopConfirmation = null;
       return CompletableFuture.completedFuture(null);
     }
@@ -388,12 +414,31 @@ public final class ObsWebSocketProvider implements RecordingProvider {
             (stopped, throwable) -> {
               this.stopConfirmation = null;
               if (throwable != null) {
-                log.warn("OBS did not report the end of the recording, the profile switches back.");
+                log.warn("OBS did not report the end of the recording, OBS switches back anyway.");
               }
 
               return null;
             })
-        .thenCompose(stopped -> this.profileSwitcher.restore());
+        .thenCompose(stopped -> this.restoreObs());
+  }
+
+  private boolean hasObsStateToRestore() {
+    return this.profileSwitcher.hasProfileToRestore()
+        || this.programSceneSwitcher.hasSceneToRestore()
+        || this.sceneCollectionSwitcher.hasSceneCollectionToRestore();
+  }
+
+  private void restoreObsAfterFailure(RecordingStatus status, Throwable throwable) {
+    if (throwable != null) {
+      this.restoreObs();
+    }
+  }
+
+  private CompletableFuture<Void> restoreObs() {
+    return this.profileSwitcher
+        .restore()
+        .thenCompose(profileRestored -> this.programSceneSwitcher.restore())
+        .thenCompose(sceneRestored -> this.sceneCollectionSwitcher.restore());
   }
 
   private CompletableFuture<ObsStats> statsOrNull(String action) {
@@ -409,15 +454,12 @@ public final class ObsWebSocketProvider implements RecordingProvider {
             });
   }
 
-  private CompletableFuture<JsonObject> switchScene() {
+  private CompletableFuture<Void> switchToConfiguredScene() {
     if (this.sceneName.isEmpty()) {
-      return CompletableFuture.completedFuture(new JsonObject());
+      return CompletableFuture.completedFuture(null);
     }
 
-    JsonObject scene = new JsonObject();
-    scene.addProperty(FIELD_SCENE_NAME, this.sceneName);
-
-    return this.sender.request(REQUEST_SET_SCENE, scene);
+    return this.programSceneSwitcher.switchTo(this.sceneName);
   }
 
   private void recordStateChanged(ObsRecordStateChange change) {
@@ -452,7 +494,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     }
 
     this.descriptor = null;
-    this.profileSwitcher.restore();
+    this.restoreObs();
     this.interruption = "OBS stopped the recording of run " + active.runId() + " on its own.";
     log.warn("OBS stopped the recording of run {} without being asked to.", active.runId());
     JsonObject note = new JsonObject();

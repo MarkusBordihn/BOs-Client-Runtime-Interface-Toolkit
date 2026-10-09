@@ -42,6 +42,8 @@ class ObsWebSocketProviderTest {
       new RunDescriptor("101112-abcd", "hotbar", List.of(), "s1", Instant.EPOCH);
   private static final int REQUEST_TIMEOUT_MILLIS = 5000;
   private static final String FULL_HD_PROFILE = "Minecraft Toolkit 1080p (1920x1080)";
+  private static final String USER_SCENE_COLLECTION = "Ghost Capture";
+  private static final String TOOLKIT = "Minecraft Toolkit";
 
   private final FakeObsRequestSender sender = new FakeObsRequestSender();
   private final List<Note> notes = new ArrayList<>();
@@ -67,14 +69,59 @@ class ObsWebSocketProviderTest {
     return response;
   }
 
-  private static JsonObject videoSettings(int baseWidth, int baseHeight) {
+  private static JsonObject sceneCollectionList(
+      String currentSceneCollectionName, String... otherSceneCollectionNames) {
+    JsonArray sceneCollections = new JsonArray();
+    sceneCollections.add(currentSceneCollectionName);
+    for (String sceneCollectionName : otherSceneCollectionNames) {
+      sceneCollections.add(sceneCollectionName);
+    }
     JsonObject responseData = new JsonObject();
-    responseData.addProperty("baseWidth", baseWidth);
-    responseData.addProperty("baseHeight", baseHeight);
+    responseData.addProperty("currentSceneCollectionName", currentSceneCollectionName);
+    responseData.add("sceneCollections", sceneCollections);
     JsonObject response = new JsonObject();
     response.add("responseData", responseData);
 
     return response;
+  }
+
+  private static JsonObject arrayResponse(String key, JsonArray values) {
+    JsonObject responseData = new JsonObject();
+    responseData.add(key, values);
+    JsonObject response = new JsonObject();
+    response.add("responseData", responseData);
+
+    return response;
+  }
+
+  private static JsonObject inputKindList(String... inputKinds) {
+    JsonArray values = new JsonArray();
+    for (String inputKind : inputKinds) {
+      values.add(inputKind);
+    }
+
+    return arrayResponse("inputKinds", values);
+  }
+
+  private static JsonObject namedObjects(String arrayKey, String nameKey, String... names) {
+    JsonArray objects = new JsonArray();
+    for (String name : names) {
+      JsonObject object = new JsonObject();
+      object.addProperty(nameKey, name);
+      objects.add(object);
+    }
+
+    return arrayResponse(arrayKey, objects);
+  }
+
+  private static JsonObject activeOutputList(String outputName) {
+    JsonObject output = new JsonObject();
+    output.addProperty("outputName", outputName);
+    output.addProperty("outputActive", true);
+    JsonArray outputs = new JsonArray();
+    outputs.add(output);
+
+    return arrayResponse("outputs", outputs);
   }
 
   private List<JsonObject> requestsOf(String requestType) {
@@ -88,15 +135,28 @@ class ObsWebSocketProviderTest {
     return requests;
   }
 
-  private String lastProfileSwitch() {
-    List<JsonObject> switches = this.requestsOf("SetCurrentProfile");
+  private String lastSwitch(String requestType, String field) {
+    List<JsonObject> switches = this.requestsOf(requestType);
 
-    return switches.get(switches.size() - 1).get("profileName").getAsString();
+    return switches.get(switches.size() - 1).get(field).getAsString();
+  }
+
+  private String lastProfileSwitch() {
+    return this.lastSwitch("SetCurrentProfile", "profileName");
+  }
+
+  private String lastSceneSwitch() {
+    return this.lastSwitch("SetCurrentProgramScene", "sceneName");
+  }
+
+  private String lastSceneCollectionSwitch() {
+    return this.lastSwitch("SetCurrentSceneCollection", "sceneCollectionName");
   }
 
   private ObsWebSocketProvider startedWithFullHdProfile() {
     this.sender.ready().confirmingStart();
     this.sender.respond("GetProfileList", profileList("Untitled", "Untitled", FULL_HD_PROFILE));
+    this.sender.respond("GetSceneCollectionList", sceneCollectionList(USER_SCENE_COLLECTION));
     ObsWebSocketProvider provider = this.provider("");
     provider.start(DESCRIPTOR, RecordingPreset.FULL_HD).join();
 
@@ -133,7 +193,7 @@ class ObsWebSocketProviderTest {
   }
 
   @Test
-  @DisplayName("Starting switches the scene first and answers only after OBS reports started")
+  @DisplayName("Starting switches to the configured scene and answers only after OBS started")
   void startingAnswersAfterTheStartedEvent() {
     this.sender.ready();
     ObsWebSocketProvider provider = this.provider("Scene");
@@ -142,13 +202,31 @@ class ObsWebSocketProviderTest {
 
     Assertions.assertFalse(started.isDone());
     Assertions.assertEquals(
-        List.of("GetStats", "SetCurrentProgramScene", "StartRecord"), this.sender.requestTypes());
-    Assertions.assertEquals("Scene", this.sender.request(1).get("sceneName").getAsString());
+        List.of("GetStats", "GetCurrentProgramScene", "SetCurrentProgramScene", "StartRecord"),
+        this.sender.requestTypes());
+    Assertions.assertEquals("Scene", this.sender.request(2).get("sceneName").getAsString());
 
     this.sender.emit(ObsOutputState.STARTED);
 
     Assertions.assertEquals(RecordingState.ACTIVE, started.join().state());
     Assertions.assertEquals(DESCRIPTOR.runId(), started.join().detail());
+  }
+
+  @Test
+  @DisplayName("Stopping switches back from the configured scene to the previous program scene")
+  void stoppingRestoresTheProgramScene() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond(
+        "GetCurrentProgramScene",
+        FakeObsRequestSender.response("currentProgramSceneName", "Just Chatting"));
+    ObsWebSocketProvider provider = this.provider("Scene");
+    provider.start(DESCRIPTOR).join();
+
+    CompletableFuture<RecordingStatus> stopped = provider.stop();
+    this.sender.emit(ObsOutputState.STOPPED);
+    stopped.join();
+
+    Assertions.assertEquals("Just Chatting", this.lastSceneSwitch());
   }
 
   @Test
@@ -405,26 +483,147 @@ class ObsWebSocketProviderTest {
 
     Assertions.assertTrue(this.sender.closed());
   }
-
   @Test
-  @DisplayName("A preset switches to its existing profile and sets its video before recording")
-  void presetSwitchesToItsExistingProfile() {
+  @DisplayName("A preset records in the toolkit scene collection with its profile and video")
+  void presetRecordsInTheToolkitSceneCollection() {
     this.startedWithFullHdProfile();
 
     Assertions.assertEquals(
         List.of(
+            "GetOutputList",
+            "GetSceneCollectionList",
+            "CreateSceneCollection",
             "GetProfileList",
             "SetCurrentProfile",
             "SetVideoSettings",
+            "GetSceneList",
+            "CreateScene",
+            "GetInputList",
+            "GetInputKindList",
             "GetStats",
-            "GetCurrentProgramScene",
+            "SetCurrentProgramScene",
+            "GetSceneItemList",
             "StartRecord"),
         this.sender.requestTypes());
+    Assertions.assertEquals(
+        TOOLKIT,
+        this.requestsOf("CreateSceneCollection").get(0).get("sceneCollectionName").getAsString());
+    Assertions.assertEquals(TOOLKIT, this.lastSceneSwitch());
     Assertions.assertEquals(FULL_HD_PROFILE, this.lastProfileSwitch());
     JsonObject videoSettings = this.requestsOf("SetVideoSettings").get(0);
     Assertions.assertEquals(1920, videoSettings.get("baseWidth").getAsInt());
     Assertions.assertEquals(1080, videoSettings.get("outputHeight").getAsInt());
     Assertions.assertEquals(60, videoSettings.get("fpsNumerator").getAsInt());
+  }
+
+  @Test
+  @DisplayName("An existing toolkit scene collection is opened, not created again")
+  void existingToolkitSceneCollectionIsOpened() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond(
+        "GetSceneCollectionList", sceneCollectionList(USER_SCENE_COLLECTION, TOOLKIT));
+
+    this.provider("").start(DESCRIPTOR, RecordingPreset.FULL_HD).join();
+
+    Assertions.assertFalse(this.sender.requestTypes().contains("CreateSceneCollection"));
+    Assertions.assertEquals(TOOLKIT, this.lastSceneCollectionSwitch());
+  }
+
+  @Test
+  @DisplayName("An active OBS output refuses the preset before anything in OBS is switched")
+  void activeOutputRefusesThePreset() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond("GetOutputList", activeOutputList("simple_stream"));
+    ObsWebSocketProvider provider = this.provider("");
+
+    String message = failureMessage(provider.start(DESCRIPTOR, RecordingPreset.FULL_HD));
+
+    Assertions.assertTrue(message.startsWith("OBS output simple_stream is active."), message);
+    Assertions.assertEquals(List.of("GetOutputList"), this.sender.requestTypes());
+    Assertions.assertEquals(RecordingState.IDLE, provider.status().state());
+  }
+
+  @Test
+  @DisplayName("Stopping switches back to the previous scene collection after the profile")
+  void stoppingRestoresTheSceneCollectionAfterTheProfile() {
+    ObsWebSocketProvider provider = this.startedWithFullHdProfile();
+
+    CompletableFuture<RecordingStatus> stopped = provider.stop();
+    this.sender.emit(ObsOutputState.STOPPED);
+    stopped.join();
+
+    List<String> requestTypes = this.sender.requestTypes();
+    Assertions.assertEquals(USER_SCENE_COLLECTION, this.lastSceneCollectionSwitch());
+    Assertions.assertTrue(
+        requestTypes.lastIndexOf("SetCurrentProfile")
+            < requestTypes.lastIndexOf("SetCurrentSceneCollection"),
+        requestTypes.toString());
+  }
+
+  @Test
+  @DisplayName("The toolkit scene gets a game capture and a marker text source")
+  void toolkitSceneGetsItsInputs() {
+    this.sender.respond(
+        "GetInputKindList",
+        inputKindList("image_source", "game_capture", "text_gdiplus_v2", "text_gdiplus_v3"));
+
+    ObsWebSocketProvider provider = this.startedWithFullHdProfile();
+    provider.marker("first").join();
+
+    List<JsonObject> createdInputs = this.requestsOf("CreateInput");
+    Assertions.assertEquals(2, createdInputs.size());
+    Assertions.assertEquals(TOOLKIT, createdInputs.get(0).get("sceneName").getAsString());
+    Assertions.assertEquals(
+        "Minecraft Toolkit Game Capture", createdInputs.get(0).get("inputName").getAsString());
+    Assertions.assertEquals("game_capture", createdInputs.get(0).get("inputKind").getAsString());
+    Assertions.assertEquals("text_gdiplus_v3", createdInputs.get(1).get("inputKind").getAsString());
+    Assertions.assertEquals(
+        "Minecraft Toolkit Marker", this.lastSwitch("SetInputSettings", "inputName"));
+  }
+
+  @Test
+  @DisplayName("Existing toolkit inputs are kept, only the game capture target is updated")
+  void existingToolkitInputsAreKept() {
+    this.sender.respond("GetSceneList", namedObjects("scenes", "sceneName", TOOLKIT));
+    this.sender.respond(
+        "GetInputList",
+        namedObjects(
+            "inputs", "inputName", "Minecraft Toolkit Game Capture", "Minecraft Toolkit Marker"));
+    this.sender.respond("GetInputKindList", inputKindList("game_capture", "text_gdiplus_v3"));
+
+    this.startedWithFullHdProfile();
+
+    Assertions.assertFalse(this.sender.requestTypes().contains("CreateScene"));
+    Assertions.assertFalse(this.sender.requestTypes().contains("CreateInput"));
+    JsonObject update = this.requestsOf("SetInputSettings").get(0);
+    Assertions.assertEquals(
+        "Minecraft Toolkit Game Capture", update.get("inputName").getAsString());
+    Assertions.assertTrue(update.get("overlay").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A preset with a configured scene switches only profile and program scene")
+  void presetWithAConfiguredSceneLeavesTheSceneCollectionAlone() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond("GetProfileList", profileList("Untitled", "Untitled", FULL_HD_PROFILE));
+    this.sender.respond(
+        "GetCurrentProgramScene",
+        FakeObsRequestSender.response("currentProgramSceneName", "Just Chatting"));
+    ObsWebSocketProvider provider = this.provider("Scene");
+    provider.start(DESCRIPTOR, RecordingPreset.FULL_HD).join();
+    provider.marker("first").join();
+
+    CompletableFuture<RecordingStatus> stopped = provider.stop();
+    this.sender.emit(ObsOutputState.STOPPED);
+    stopped.join();
+
+    List<String> requestTypes = this.sender.requestTypes();
+    Assertions.assertFalse(
+        requestTypes.contains("GetSceneCollectionList"), requestTypes.toString());
+    Assertions.assertFalse(requestTypes.contains("GetSceneItemList"), requestTypes.toString());
+    Assertions.assertEquals("Marker", this.lastSwitch("SetInputSettings", "inputName"));
+    Assertions.assertEquals("Just Chatting", this.lastSceneSwitch());
+    Assertions.assertEquals("Untitled", this.lastProfileSwitch());
   }
 
   @Test
@@ -452,8 +651,8 @@ class ObsWebSocketProviderTest {
   }
 
   @Test
-  @DisplayName("The unchanged preset leaves the OBS profile alone")
-  void unchangedPresetLeavesTheProfileAlone() {
+  @DisplayName("The unchanged preset leaves OBS alone")
+  void unchangedPresetLeavesObsAlone() {
     this.sender.ready().confirmingStart();
 
     this.provider("").start(DESCRIPTOR, RecordingPreset.UNCHANGED).join();
@@ -493,13 +692,14 @@ class ObsWebSocketProviderTest {
   }
 
   @Test
-  @DisplayName("A recording OBS stopped on its own switches back to the previous profile")
-  void selfStoppedRecordingRestoresTheProfile() {
+  @DisplayName("A recording OBS stopped on its own switches back to profile and scene collection")
+  void selfStoppedRecordingRestoresObs() {
     this.startedWithFullHdProfile();
 
     this.sender.emit(ObsOutputState.STOPPED);
 
     Assertions.assertEquals("Untitled", this.lastProfileSwitch());
+    Assertions.assertEquals(USER_SCENE_COLLECTION, this.lastSceneCollectionSwitch());
   }
 
   @Test
@@ -507,6 +707,7 @@ class ObsWebSocketProviderTest {
   void failedProfileSwitchFailsTheStart() {
     this.sender.ready().confirmingStart();
     this.sender.respond("GetProfileList", profileList("Untitled", "Untitled", FULL_HD_PROFILE));
+    this.sender.respond("GetSceneCollectionList", sceneCollectionList(USER_SCENE_COLLECTION));
     this.sender.fail("SetVideoSettings", "OBS refused the request: output running");
     ObsWebSocketProvider provider = this.provider("");
 
@@ -514,15 +715,13 @@ class ObsWebSocketProviderTest {
         "OBS refused the request: output running",
         failureMessage(provider.start(DESCRIPTOR, RecordingPreset.FULL_HD)));
     Assertions.assertEquals("Untitled", this.lastProfileSwitch());
+    Assertions.assertEquals(USER_SCENE_COLLECTION, this.lastSceneCollectionSwitch());
     Assertions.assertFalse(this.sender.requestTypes().contains("StartRecord"));
   }
 
   @Test
-  @DisplayName("A preset fits the game and window captures of the program scene to its canvas")
+  @DisplayName("A preset fits the game and window captures of the toolkit scene to its canvas")
   void presetFitsTheGameCaptureToItsCanvas() {
-    this.sender.respond(
-        "GetCurrentProgramScene",
-        FakeObsRequestSender.response("currentProgramSceneName", "Minecraft"));
     this.sender.respond(
         "GetSceneItemList",
         FakeObsRequestSender.sceneItemList("game_capture", "image_source", "window_capture"));
@@ -538,7 +737,7 @@ class ObsWebSocketProviderTest {
         List.of(1, 3),
         transforms.stream().map(request -> request.get("sceneItemId").getAsInt()).toList());
     JsonObject transform = transforms.get(0).getAsJsonObject("sceneItemTransform");
-    Assertions.assertEquals("Minecraft", transforms.get(0).get("sceneName").getAsString());
+    Assertions.assertEquals(TOOLKIT, transforms.get(0).get("sceneName").getAsString());
     Assertions.assertEquals("OBS_BOUNDS_SCALE_INNER", transform.get("boundsType").getAsString());
     Assertions.assertEquals(3840, transform.get("boundsWidth").getAsInt());
     Assertions.assertEquals(2160, transform.get("boundsHeight").getAsInt());
@@ -550,37 +749,12 @@ class ObsWebSocketProviderTest {
   @Test
   @DisplayName("A failed game capture fit still starts the recording")
   void failedFitStillStartsTheRecording() {
-    this.sender.respond(
-        "GetCurrentProgramScene",
-        FakeObsRequestSender.response("currentProgramSceneName", "Minecraft"));
     this.sender.fail("GetSceneItemList", "OBS refused the request: no such scene");
 
     ObsWebSocketProvider provider = this.startedWithFullHdProfile();
 
     Assertions.assertEquals(RecordingState.ACTIVE, provider.status().state());
     Assertions.assertFalse(this.sender.requestTypes().contains("SetSceneItemTransform"));
-  }
-
-  @Test
-  @DisplayName("Switching back fits the game capture to the canvas of the previous profile")
-  void switchingBackFitsTheGameCaptureToThePreviousCanvas() {
-    this.sender.respond(
-        "GetCurrentProgramScene",
-        FakeObsRequestSender.response("currentProgramSceneName", "Minecraft"));
-    this.sender.respond("GetSceneItemList", FakeObsRequestSender.sceneItemList("game_capture"));
-    this.sender.respond("GetVideoSettings", videoSettings(2560, 1440));
-    ObsWebSocketProvider provider = this.startedWithFullHdProfile();
-
-    CompletableFuture<RecordingStatus> stopped = provider.stop();
-    this.sender.emit(ObsOutputState.STOPPED);
-    stopped.join();
-
-    List<JsonObject> transforms = this.requestsOf("SetSceneItemTransform");
-    JsonObject restoredTransform =
-        transforms.get(transforms.size() - 1).getAsJsonObject("sceneItemTransform");
-    Assertions.assertEquals(2, transforms.size());
-    Assertions.assertEquals(2560, restoredTransform.get("boundsWidth").getAsInt());
-    Assertions.assertEquals(1440, restoredTransform.get("boundsHeight").getAsInt());
   }
 
   private record Note(RunDescriptor run, String name, JsonObject data) {}

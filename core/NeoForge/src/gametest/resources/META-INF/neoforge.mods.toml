@@ -1,0 +1,14 @@
+modLoader = "javafml"
+loaderVersion = "[5,)"
+license = "MIT"
+
+[[mods]]
+modId = "client_runtime_interface_toolkit_gametest"
+version = "${file.jarVersion}"
+displayName = "Client Runtime Interface Toolkit Game Tests"
+
+[[dependencies.client_runtime_interface_toolkit_gametest]]
+modId = "client_runtime_interface_toolkit"
+type = "required"
+ordering = "AFTER"
+side = "BOTH"
