@@ -20,6 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopInventoryClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopPlayerStateRequest;
@@ -33,6 +35,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Assertions;
@@ -93,7 +97,10 @@ class CoopRequestValidatorTest {
         new CoopGiveRequest("minecraft:stone", 1, CoopGiveRequest.LAST_INVENTORY_SLOT),
         new CoopGiveRequest("minecraft:fishing_rod[damage=3]", 1, CoopGiveRequest.ANY_SLOT),
         new CoopTimeRequest(0L),
-        new CoopTimeRequest(CoopTimeRequest.MAX_DAY_TIME),
+        new CoopTimeRequest(23_999L),
+        new CoopTimeRequest(10L * 24_000L + 6_000L),
+        new CoopGameRulesRequest(Map.of("doMobSpawning", "false", "randomTickSpeed", "0")),
+        new CoopGameModeRequest(GameMode.SPECTATOR),
         fill(0, 64, 0, 0, 64, 0),
         fill(31, 95, 31, 0, 64, 0),
         fill(
@@ -137,7 +144,10 @@ class CoopRequestValidatorTest {
         new CoopGiveRequest("minecraft:stone", 1, CoopGiveRequest.ANY_SLOT - 1),
         new CoopGiveRequest("minecraft:stone", 1, CoopGiveRequest.LAST_INVENTORY_SLOT + 1),
         new CoopTimeRequest(-1L),
-        new CoopTimeRequest(CoopTimeRequest.MAX_DAY_TIME + 1L),
+        new CoopTimeRequest(Long.MIN_VALUE),
+        new CoopGameRulesRequest(Map.of()),
+        new CoopGameRulesRequest(Map.of(" ", "true")),
+        new CoopGameRulesRequest(Map.of("doMobSpawning", " ")),
         fill(0, 64, 0, 32, 95, 31),
         fill(Integer.MIN_VALUE, 64, 0, Integer.MIN_VALUE, 64, 0),
         fill(MAX_HORIZONTAL + 1, 64, 0, MAX_HORIZONTAL + 1, 64, 0),

@@ -30,17 +30,24 @@ public final class CameraPathPlayback implements CameraShot {
 
   private final long pathId;
   private final CameraPath path;
+  private final boolean showsPlayer;
   private long elapsedTicks;
   private CameraPathState state = CameraPathState.RUNNING;
   private String detail;
 
-  public CameraPathPlayback(long pathId, CameraPath path) {
+  public CameraPathPlayback(long pathId, CameraPath path, boolean showsPlayer) {
     this.pathId = pathId;
     this.path = Objects.requireNonNull(path, "path");
+    this.showsPlayer = showsPlayer;
   }
 
   public long pathId() {
     return this.pathId;
+  }
+
+  @Override
+  public boolean showsPlayer() {
+    return this.showsPlayer;
   }
 
   @Override

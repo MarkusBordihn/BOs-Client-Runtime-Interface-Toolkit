@@ -23,7 +23,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
 import java.util.Objects;
 
-public record FixedCameraShot(CameraPlacement placement) implements CameraShot {
+public record FixedCameraShot(CameraPlacement placement, boolean showsPlayer)
+    implements CameraShot {
 
   public FixedCameraShot {
     Objects.requireNonNull(placement, "placement");

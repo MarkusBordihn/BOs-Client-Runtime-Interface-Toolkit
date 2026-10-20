@@ -16,7 +16,7 @@ and camera control for observing test sessions.'''
 [[dependencies.client_runtime_interface_toolkit_addon]]
 modId = "forge"
 mandatory = true
-versionRange = "[52,)"
+versionRange = "[52.1.8,)"
 ordering = "NONE"
 side = "BOTH"
 
@@ -30,6 +30,6 @@ side = "BOTH"
 [[dependencies.client_runtime_interface_toolkit_addon]]
 modId = "client_runtime_interface_toolkit"
 mandatory = true
-versionRange = "[1.1.0,)"
+versionRange = "[2.0.0,)"
 ordering = "AFTER"
 side = "BOTH"

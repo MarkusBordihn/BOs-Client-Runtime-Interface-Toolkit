@@ -22,6 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
@@ -38,13 +41,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -136,6 +143,17 @@ class CoopPayloadCodecTest {
                 "client_test:stage",
                 new BlockPositionSnapshot(4, 70, -2),
                 new BlockPositionSnapshot(-3, -64, 5))),
+        new CoopRequestEnvelope(
+            "secret",
+            16,
+            new CoopGameRulesRequest(Map.of("doMobSpawning", "false", "randomTickSpeed", "0"))),
+        new CoopRequestEnvelope("secret", 17, new CoopGameModeRequest(GameMode.SPECTATOR)),
+        new CoopRequestEnvelope("secret", 18, new CoopTimeRequest(10L * 24_000L + 6_000L)),
+        new CoopResponseEnvelope(
+            16,
+            new CoopGameRulesAcknowledgement(
+                4242L, Map.of("doMobSpawning", "true", "randomTickSpeed", "3"))),
+        new CoopResponseEnvelope(18, new CoopTimeAcknowledgement(4242L, 3L * 24_000L + 18_000L)),
         new CoopResponseEnvelope(7, new CoopAcknowledgement(4242L)),
         new CoopResponseEnvelope(12, new CoopEntityAcknowledgement(4242L, ENTITY)),
         new CoopResponseEnvelope(
@@ -214,6 +232,40 @@ class CoopPayloadCodecTest {
                     12,
                     new CoopSpawnRequest(
                         "minecraft:sheep", 0.5d, 64.0d, 0.5d, 0.0f, 0.0f, tooLong, false))));
+  }
+
+  @Test
+  @DisplayName("Game rules at every limit still fit into one payload")
+  void gameRulesAtEveryLimitFitIntoOnePayload() throws CoopProtocolException {
+    CoopRequestEnvelope envelope =
+        new CoopRequestEnvelope(
+            "secret", 16, new CoopGameRulesRequest(gameRules(CoopGameRulesRequest.MAX_GAME_RULES)));
+
+    Assertions.assertEquals(
+        envelope, CoopPayloadCodec.decode(CoopPayloadCodec.encode(envelope)));
+  }
+
+  @Test
+  @DisplayName("More game rules than the limit are refused before they are written")
+  void oversizedGameRuleMapIsRefused() {
+    Map<String, String> tooMany = gameRules(CoopGameRulesRequest.MAX_GAME_RULES + 1);
+
+    Assertions.assertThrows(
+        IllegalStateException.class,
+        () ->
+            CoopPayloadCodec.encode(
+                new CoopRequestEnvelope("secret", 16, new CoopGameRulesRequest(tooMany))));
+  }
+
+  private static Map<String, String> gameRules(int count) {
+    Map<String, String> gameRules = new HashMap<>();
+    for (int i = 0; i < count; i++) {
+      String index = String.valueOf(i);
+      gameRules.put(
+          index + "r".repeat(CoopGameRulesRequest.MAX_NAME_BYTES - index.length()),
+          "1".repeat(CoopGameRulesRequest.MAX_VALUE_BYTES));
+    }
+    return gameRules;
   }
 
   @Test

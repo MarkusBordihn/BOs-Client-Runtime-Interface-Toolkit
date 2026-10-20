@@ -31,7 +31,9 @@ public sealed interface CoopRequest
         CoopRemoveRequest,
         CoopStructureRequest,
         CoopStructureSaveRequest,
-        CoopInventoryClearRequest {
+        CoopInventoryClearRequest,
+        CoopGameRulesRequest,
+        CoopGameModeRequest {
 
   CoopRequestType type();
 

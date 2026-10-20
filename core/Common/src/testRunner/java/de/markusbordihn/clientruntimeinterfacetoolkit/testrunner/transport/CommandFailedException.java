@@ -60,6 +60,10 @@ public class CommandFailedException extends RuntimeException {
     return ApiErrorCode.from(this.code);
   }
 
+  public boolean hasErrorCode(ApiErrorCode expected) {
+    return this.errorCode().filter(expected::equals).isPresent();
+  }
+
   public JsonValue data() {
     return this.data;
   }

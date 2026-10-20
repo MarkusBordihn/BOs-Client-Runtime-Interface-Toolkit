@@ -30,6 +30,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopInventoryClearRequest;
@@ -46,13 +49,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
@@ -157,6 +163,86 @@ class CoopCommandHandlersTest {
     return CommandFixtures.handled(new CoopRemoveCommandHandler(this.coopCommandService), params);
   }
 
+  private CommandResult gameRules(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopGameRulesCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult gameMode(JsonObject params) {
+    return CommandFixtures.handled(new CoopGameModeCommandHandler(this.coopCommandService), params);
+  }
+
+  @Test
+  @DisplayName("A game rules request carries every rule and answers the values they held before")
+  void gameRulesRequestAnswersThePreviousValues() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.gameRules(
+            CommandFixtures.params(
+                "{\"gameRules\": {\"doMobSpawning\": false, \"randomTickSpeed\": 0}}"));
+    Assertions.assertEquals(
+        new CoopGameRulesRequest(Map.of("doMobSpawning", "false", "randomTickSpeed", "0")),
+        this.sentRequest());
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(
+                pending,
+                new CoopGameRulesAcknowledgement(
+                    GAME_TICK, Map.of("doMobSpawning", "true", "randomTickSpeed", "3"))));
+    JsonObject previousGameRules =
+        result.getAsJsonObject(CoopResponses.FIELD_PREVIOUS_GAME_RULES);
+    Assertions.assertTrue(result.get(CoopResponses.FIELD_APPLIED).getAsBoolean());
+    Assertions.assertTrue(previousGameRules.get("doMobSpawning").getAsBoolean());
+    Assertions.assertEquals(3, previousGameRules.get("randomTickSpeed").getAsInt());
+  }
+
+  @Test
+  @DisplayName("A game mode request carries the mode by its wire name")
+  void gameModeRequestCarriesTheMode() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.gameMode(
+            CommandFixtures.params(CoopGameModeCommandHandler.PARAM_GAME_MODE, "spectator"));
+
+    Assertions.assertEquals(new CoopGameModeRequest(GameMode.SPECTATOR), this.sentRequest());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(this.answered(pending, ACKNOWLEDGEMENT))
+            .get(CoopResponses.FIELD_APPLIED)
+            .getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Empty, oversized or malformed game rules never reach the server")
+  void malformedGameRulesNeverReachTheServer() {
+    this.connectAndGrant();
+
+    for (String params :
+        List.of(
+            "{}",
+            "{\"gameRules\": {}}",
+            "{\"gameRules\": {\"doMobSpawning\": \"no\"}}",
+            "{\"gameRules\": {\"randomTickSpeed\": 1.5}}",
+            "{\"gameRules\": {\"" + "r".repeat(CoopGameRulesRequest.MAX_NAME_BYTES + 1) + "\": 1}}",
+            "{\"gameRules\": {\""
+                + "ü".repeat(CoopGameRulesRequest.MAX_NAME_BYTES / 2 + 1)
+                + "\": 1}}",
+            "{\"gameRules\": {\"\": true}}")) {
+      Assertions.assertEquals(
+          ApiErrorCode.INVALID_PARAMS,
+          errorCodeOf(this.gameRules(CommandFixtures.params(params))),
+          params);
+    }
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.gameMode(
+                CommandFixtures.params(CoopGameModeCommandHandler.PARAM_GAME_MODE, "hardcore"))));
+    Assertions.assertTrue(this.sent.isEmpty(), this.sent.toString());
+  }
+
   @Test
   @DisplayName("Every cooperation control command needs the world setup capability")
   void controlCommandsNeedTheWorldSetupCapability() {
@@ -187,10 +273,16 @@ class CoopCommandHandlersTest {
     Assertions.assertEquals(
         ToolkitCapability.WORLD_SETUP.capability(),
         new CoopStructureSaveCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopGameRulesCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopGameModeCommandHandler(this.coopCommandService).capability());
   }
 
   @Test
-  @DisplayName("A time request reaches the server and reports the tick it was applied on")
+  @DisplayName("A time request reports the tick it was applied on and the previous day time")
   void timeRequestIsAppliedOnTheServer() throws Exception {
     this.connectAndGrant();
 
@@ -198,9 +290,14 @@ class CoopCommandHandlersTest {
     Assertions.assertEquals(new CoopTimeRequest(6000L), this.sentRequest());
     Assertions.assertEquals(GRANT_ID, this.sentEnvelope().grantId());
 
-    JsonObject result = CommandFixtures.resultOf(this.answered(pending, ACKNOWLEDGEMENT));
+    long previousDayTime = 3L * 24_000L + 18_000L;
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(pending, new CoopTimeAcknowledgement(GAME_TICK, previousDayTime)));
     Assertions.assertTrue(result.get(CoopResponses.FIELD_APPLIED).getAsBoolean());
     Assertions.assertEquals(GAME_TICK, result.get("gameTick").getAsLong());
+    Assertions.assertEquals(
+        previousDayTime, result.get(CoopResponses.FIELD_PREVIOUS_DAY_TIME).getAsLong());
   }
 
   @Test

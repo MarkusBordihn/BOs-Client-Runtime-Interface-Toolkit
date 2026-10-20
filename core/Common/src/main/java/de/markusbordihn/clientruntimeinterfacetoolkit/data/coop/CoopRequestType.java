@@ -29,7 +29,9 @@ public enum CoopRequestType {
   REMOVE(6),
   STRUCTURE(7),
   STRUCTURE_SAVE(8),
-  INVENTORY_CLEAR(9);
+  INVENTORY_CLEAR(9),
+  GAME_RULES(10),
+  GAME_MODE(11);
 
   private final int id;
 

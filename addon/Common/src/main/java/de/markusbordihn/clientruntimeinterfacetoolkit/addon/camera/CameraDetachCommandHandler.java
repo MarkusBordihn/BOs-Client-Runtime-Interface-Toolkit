@@ -72,7 +72,8 @@ public final class CameraDetachCommandHandler implements CommandHandler {
                   .noting("Degrees, 0 faces south and 90 west; defaults to 0."),
               of(CameraResponses.FIELD_PITCH, NUMBER)
                   .optional()
-                  .noting("Degrees from -90 straight up to 90 straight down; defaults to 0."))
+                  .noting("Degrees from -90 straight up to 90 straight down; defaults to 0."),
+              CameraResponses.SHOW_PLAYER_PARAM)
           .withResult(CameraResponses.STATE_FIELDS)
           .withErrors(INVALID_PARAMS, CAPABILITY_UNAVAILABLE, QUEUE_FULL, TIMEOUT);
 
@@ -135,6 +136,8 @@ public final class CameraDetachCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     CameraPlacement placement = placementOf(params);
+    boolean showsPlayer =
+        Parameters.optionalFlag(params, CameraResponses.FIELD_SHOW_PLAYER, false);
     String sessionId = context.session().id();
 
     return CommandResult.deferred(
@@ -142,14 +145,15 @@ public final class CameraDetachCommandHandler implements CommandHandler {
             .submit(
                 ThreadAffinity.CLIENT_TICK,
                 COMMAND,
-                () -> this.detachOnClientThread(sessionId, placement))
+                () -> this.detachOnClientThread(sessionId, placement, showsPlayer))
             .exceptionally(
                 throwable -> CommandResult.failed(CameraResponses.failureOf(throwable))));
   }
 
-  private CommandResult detachOnClientThread(String sessionId, CameraPlacement placement) {
+  private CommandResult detachOnClientThread(
+      String sessionId, CameraPlacement placement, boolean showsPlayer) {
     try {
-      this.cameraService.detachOnClientThread(sessionId, placement);
+      this.cameraService.detachOnClientThread(sessionId, placement, showsPlayer);
     } catch (IllegalArgumentException | IllegalStateException e) {
       return CommandResult.failed(CameraResponses.failureOf(e));
     }

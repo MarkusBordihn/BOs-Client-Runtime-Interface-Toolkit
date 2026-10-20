@@ -27,9 +27,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraStateCo
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureComparison;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
@@ -50,6 +54,7 @@ class CameraClientTest {
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final double HEIGHT_ABOVE_PLAYER = 12.0d;
+  private static final double CLOSE_HEIGHT_ABOVE_PLAYER = 5.0d;
   private static final double STRAIGHT_DOWN_DEGREES = 90.0d;
   private static final double UNLOADED_COORDINATE = 1_000_000.5d;
   private static final double PATH_HALF_WIDTH = 6.0d;
@@ -57,6 +62,10 @@ class CameraClientTest {
   private static final long LONG_PATH_DURATION_TICKS = 6_000;
   private static final Duration PATH_TIMEOUT = Duration.ofSeconds(30);
   private static final Duration PATH_POLL_INTERVAL = Duration.ofMillis(100);
+  private static final int PIXEL_CHANGE_THRESHOLD = 24;
+  private static final double DETACHED_VIEW_CHANGED_RATIO_MINIMUM = 0.25d;
+  private static final double PLAYER_SHOWN_CHANGED_RATIO_MINIMUM = 0.5d;
+  private static final int CENTER_REGION_DIVISOR = 12;
 
   private static void assumeInputScenario() {
     Assumptions.assumeTrue(
@@ -66,7 +75,12 @@ class CameraClientTest {
             + "="
             + ClientScenarios.INPUT.id());
 
-    CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
+    CLIENT.await(
+        SCENARIO_TIMEOUT,
+        Until.worldLoaded(true),
+        Until.playerAvailable(true),
+        Until.resourcesLoaded(),
+        Until.noScreen());
   }
 
   private static Player player() {
@@ -95,6 +109,18 @@ class CameraClientTest {
                     .with("position", positionOf(standing.x() + PATH_HALF_WIDTH, y, standing.z()))))
         .with("lookAt", positionOf(standing.x(), standing.y(), standing.z()))
         .with("durationTicks", durationTicks);
+  }
+
+  private static CompareOptions centerOf(CaptureImage image) {
+    int width = Math.toIntExact(image.width() / CENTER_REGION_DIVISOR);
+    int height = Math.toIntExact(image.height() / CENTER_REGION_DIVISOR);
+    return CompareOptions.DEFAULT
+        .withRegion(
+            Math.toIntExact((image.width() - width) / 2),
+            Math.toIntExact((image.height() - height) / 2),
+            width,
+            height)
+        .withTolerance(PIXEL_CHANGE_THRESHOLD);
   }
 
   private static double yawDifference(double fromDegrees, double toDegrees) {
@@ -129,13 +155,16 @@ class CameraClientTest {
     assumeInputScenario();
     Player before = player();
     Position standing = before.position();
-    byte[] playerView = CLIENT.screenshot().imageBytes();
+    String playerView = CLIENT.retainFrame();
 
     JsonValue detached =
         CLIENT.run(
             CameraDetachCommandHandler.COMMAND,
             placementAt(standing.x(), standing.y() + HEIGHT_ABOVE_PLAYER, standing.z()));
-    byte[] detachedView = CLIENT.screenshot().imageBytes();
+    CaptureComparison detachedView =
+        CLIENT
+            .compare(playerView, CompareOptions.DEFAULT.withTolerance(PIXEL_CHANGE_THRESHOLD))
+            .comparison();
     JsonValue state = CLIENT.run(CameraStateCommandHandler.COMMAND);
     Player during = player();
 
@@ -146,10 +175,36 @@ class CameraClientTest {
         state.get("position").number("y"),
         1.0e-6,
         state.toString());
-    Assertions.assertFalse(
-        Arrays.equals(playerView, detachedView), "The detached view shows the player's picture.");
+    Assertions.assertTrue(
+        detachedView.changedRatio() >= DETACHED_VIEW_CHANGED_RATIO_MINIMUM,
+        "The detached view still shows the player's picture: " + detachedView);
     Assertions.assertEquals(before.position(), during.position());
     Assertions.assertEquals(before.rotation(), during.rotation());
+  }
+
+  @Test
+  @DisplayName("showPlayer draws the player into a detached view")
+  void showPlayerDrawsThePlayer() {
+    assumeInputScenario();
+    Position standing = player().position();
+    Parameters abovePlayer =
+        placementAt(standing.x(), standing.y() + CLOSE_HEIGHT_ABOVE_PLAYER, standing.z());
+
+    JsonValue hidden = CLIENT.run(CameraDetachCommandHandler.COMMAND, abovePlayer);
+    Screenshot hiddenScreenshot = CLIENT.screenshot();
+    CLIENT.saveScreenshot("player-hidden", hiddenScreenshot);
+    String hiddenView = CLIENT.retainFrame();
+    JsonValue shown =
+        CLIENT.run(CameraDetachCommandHandler.COMMAND, abovePlayer.with("showPlayer", true));
+    CLIENT.saveScreenshot("player-shown", CLIENT.screenshot());
+    CaptureComparison belowTheView =
+        CLIENT.compare(hiddenView, centerOf(hiddenScreenshot.image())).comparison();
+
+    Assertions.assertFalse(hidden.flag("showPlayer"), hidden.toString());
+    Assertions.assertTrue(shown.flag("showPlayer"), shown.toString());
+    Assertions.assertTrue(
+        belowTheView.changedRatio() >= PLAYER_SHOWN_CHANGED_RATIO_MINIMUM,
+        "The player is not drawn below the view: " + belowTheView);
   }
 
   @Test

@@ -101,6 +101,14 @@ public abstract class ClientTestLog extends DefaultTask {
         .toList();
   }
 
+  private void discardResultsSoTheTestTaskRunsAgain() {
+    try {
+      RunArtifacts.deleteDirectory(this.getResultsDirectory().get().getAsFile());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
   @TaskAction
   public void checkLog() {
     File gameDirectory = this.getGameDirectory().get().getAsFile();
@@ -179,6 +187,7 @@ public abstract class ClientTestLog extends DefaultTask {
                 status));
 
     if (!failures.isEmpty()) {
+      this.discardResultsSoTheTestTaskRunsAgain();
       throw new GradleException(
           "The client run "
               + this.getArtifactRunName().get()

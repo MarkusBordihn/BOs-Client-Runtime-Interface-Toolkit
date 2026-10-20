@@ -58,8 +58,9 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  control_overlay, master_volume_limit_percent, mute_music,
       #                                  skip_first_launch_hints,
       #                                  confirm_experimental_world_warning, frame_rate_limit,
-      #                                  render_distance_limit, render_distance, reduced_graphics
-      #                                  and recording_preset itself and writes its values back here.
+      #                                  render_distance_limit, render_distance, reduced_graphics,
+      #                                  move_window_to_other_desktop and recording_preset itself
+      #                                  and writes its values back here.
       #                                  No profile ever changes a port, an origin, a rate limit, a
       #                                  queue size, control_access or allow_multiplayer_control.
       # enabled                          Starts the local runtime interface on client start.
@@ -141,6 +142,12 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       # reduced_graphics                 Switches to fast graphics without clouds and entity shadows
       #                                  while a session is attached or a client test runs, and
       #                                  restores the player's choice when the session ends.
+      # move_window_to_other_desktop     Moves the game window to another existing virtual desktop
+      #                                  on Windows while the client starts and hands the focus back
+      #                                  to the window that had it, so a client test neither covers
+      #                                  nor interrupts the desktop you work on. Without a second
+      #                                  desktop the window stays where it is; no desktop is ever
+      #                                  created. Other systems ignore this key.
       # window_width                     Width the game window is resized to while the client
       # window_height                    starts, so an unattended run sets up its own window
       #                                  instead of inheriting the one the last player session
@@ -442,6 +449,7 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE_LIMIT, 2, 32);
     normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE, 2, 32);
     normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS);
+    normalizeBoolean(properties, ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP);
     normalizeInt(
         properties,
         ConfigKey.WINDOW_WIDTH,

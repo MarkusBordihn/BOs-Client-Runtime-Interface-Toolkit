@@ -31,6 +31,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.CooperationCon
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
@@ -48,13 +51,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
@@ -73,6 +79,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -115,6 +123,11 @@ public final class CooperationTestHelper {
   private static final BlockPos FARMLAND_POSITION = new BlockPos(1, 1, 1);
   private static final BlockPos LEFTOVER_POSITION = new BlockPos(2, 1, 2);
   private static final long NETHER_TIME_OFFSET = 6000L;
+  private static final long THIRD_DAY_TIME = 3L * 24000L;
+  private static final long MIDNIGHT_DAY_TIME = 18000L;
+  private static final String INSOMNIA_RULE = GameRules.RULE_DOINSOMNIA.getId();
+  private static final String SPAWN_RADIUS_RULE = GameRules.RULE_SPAWN_RADIUS.getId();
+  private static final String UNKNOWN_RULE = "noSuchGameRule";
   private static final Vec3 TELEPORT_OFFSET = new Vec3(2.5d, 0.0d, -1.5d);
 
   private CooperationTestHelper() {}
@@ -303,7 +316,7 @@ public final class CooperationTestHelper {
             assertResponse(
                 helper,
                 bridge.apply(guest.getUUID(), new CoopTimeRequest(dayTime + NETHER_TIME_OFFSET)),
-                CoopAcknowledgement.class);
+                CoopTimeAcknowledgement.class);
             GameTestHelpers.assertEquals(
                 helper,
                 "A time request from the Nether left the overworld time unchanged!",
@@ -313,6 +326,143 @@ public final class CooperationTestHelper {
     } finally {
       overworld.setDayTime(dayTime);
     }
+
+    helper.succeed();
+  }
+
+  public static void timeRequestBeyondADayKeepsTheDayCount(GameTestHelper helper) {
+    ServerLevel overworld = helper.getLevel().getServer().overworld();
+    long dayTime = overworld.getDayTime();
+    long fourthMidnight = THIRD_DAY_TIME + MIDNIGHT_DAY_TIME;
+    try {
+      withGuest(
+          helper,
+          (bridge, guest) -> {
+            CoopTimeAcknowledgement acknowledgement =
+                assertResponse(
+                    helper,
+                    bridge.apply(guest.getUUID(), new CoopTimeRequest(fourthMidnight)),
+                    CoopTimeAcknowledgement.class);
+            GameTestHelpers.assertEquals(
+                helper,
+                "A day time beyond one day lost its day count!",
+                fourthMidnight,
+                overworld.getDayTime());
+            GameTestHelpers.assertEquals(
+                helper,
+                "The time request reported the wrong previous day time!",
+                dayTime,
+                acknowledgement.previousDayTime());
+
+            bridge.apply(
+                guest.getUUID(), new CoopTimeRequest(acknowledgement.previousDayTime()));
+            GameTestHelpers.assertEquals(
+                helper,
+                "Sending the previous day time back did not restore it!",
+                dayTime,
+                overworld.getDayTime());
+          });
+    } finally {
+      overworld.setDayTime(dayTime);
+    }
+
+    helper.succeed();
+  }
+
+  public static void gameRulesApplyAndReportThePreviousValues(GameTestHelper helper) {
+    GameRules gameRules = helper.getLevel().getServer().getGameRules();
+    boolean insomnia = gameRules.getBoolean(GameRules.RULE_DOINSOMNIA);
+    int spawnRadius = gameRules.getInt(GameRules.RULE_SPAWN_RADIUS);
+    try {
+      withGuest(
+          helper,
+          (bridge, guest) -> {
+            CoopGameRulesAcknowledgement acknowledgement =
+                assertResponse(
+                    helper,
+                    bridge.apply(
+                        guest.getUUID(),
+                        new CoopGameRulesRequest(
+                            Map.of(
+                                INSOMNIA_RULE,
+                                Boolean.toString(!insomnia),
+                                SPAWN_RADIUS_RULE,
+                                Integer.toString(spawnRadius + 1)))),
+                    CoopGameRulesAcknowledgement.class);
+            GameTestHelpers.assertEquals(
+                helper,
+                "The server reported the wrong previous game rules!",
+                Map.of(
+                    INSOMNIA_RULE,
+                    Boolean.toString(insomnia),
+                    SPAWN_RADIUS_RULE,
+                    Integer.toString(spawnRadius)),
+                acknowledgement.previousGameRules());
+            GameTestHelpers.assertEquals(
+                helper,
+                "The boolean game rule kept its value!",
+                !insomnia,
+                gameRules.getBoolean(GameRules.RULE_DOINSOMNIA));
+            GameTestHelpers.assertEquals(
+                helper,
+                "The integer game rule kept its value!",
+                spawnRadius + 1,
+                gameRules.getInt(GameRules.RULE_SPAWN_RADIUS));
+          });
+    } finally {
+      MinecraftServer server = helper.getLevel().getServer();
+      gameRules.getRule(GameRules.RULE_DOINSOMNIA).set(insomnia, server);
+      gameRules.getRule(GameRules.RULE_SPAWN_RADIUS).set(spawnRadius, server);
+    }
+
+    helper.succeed();
+  }
+
+  public static void invalidGameRuleRefusesTheWholeRequest(GameTestHelper helper) {
+    GameRules gameRules = helper.getLevel().getServer().getGameRules();
+    boolean insomnia = gameRules.getBoolean(GameRules.RULE_DOINSOMNIA);
+    String flippedInsomnia = Boolean.toString(!insomnia);
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          assertRefusal(
+              helper,
+              bridge.apply(
+                  guest.getUUID(),
+                  new CoopGameRulesRequest(
+                      Map.of(INSOMNIA_RULE, flippedInsomnia, UNKNOWN_RULE, "true"))),
+              ApiErrorCode.INVALID_PARAMS);
+          assertRefusal(
+              helper,
+              bridge.apply(
+                  guest.getUUID(),
+                  new CoopGameRulesRequest(
+                      Map.of(INSOMNIA_RULE, flippedInsomnia, SPAWN_RADIUS_RULE, "1.5"))),
+              ApiErrorCode.INVALID_PARAMS);
+          GameTestHelpers.assertEquals(
+              helper,
+              "A refused game rule request still changed a valid rule!",
+              insomnia,
+              gameRules.getBoolean(GameRules.RULE_DOINSOMNIA));
+        });
+
+    helper.succeed();
+  }
+
+  public static void gameModeRequestSwitchesThePlayer(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          assertResponse(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopGameModeRequest(GameMode.ADVENTURE)),
+              CoopAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper,
+              "The player kept its game mode!",
+              GameType.ADVENTURE,
+              guest.gameMode.getGameModeForPlayer());
+        });
 
     helper.succeed();
   }
@@ -560,8 +710,7 @@ public final class CooperationTestHelper {
         helper,
         (bridge, guest) -> {
           BlockPos origin = helper.absolutePos(BlockPos.ZERO);
-          BlockPositionSnapshot position =
-              new BlockPositionSnapshot(origin.getX(), origin.getY(), origin.getZ());
+          BlockPositionSnapshot position = snapshotOf(origin);
 
           assertRefusal(
               helper,
@@ -577,7 +726,7 @@ public final class CooperationTestHelper {
           GameTestHelpers.assertEquals(
               helper,
               "The placed box has the wrong size!",
-              new BlockPositionSnapshot(origin.getX() + 2, origin.getY() + 2, origin.getZ() + 2),
+              snapshotOf(origin.offset(2, 2, 2)),
               acknowledgement.to());
         });
 
@@ -664,10 +813,8 @@ public final class CooperationTestHelper {
         helper,
         (bridge, guest) -> {
           BlockPos origin = helper.absolutePos(BlockPos.ZERO);
-          BlockPositionSnapshot from =
-              new BlockPositionSnapshot(origin.getX(), origin.getY(), origin.getZ());
-          BlockPositionSnapshot to =
-              new BlockPositionSnapshot(origin.getX() + 2, origin.getY() + 2, origin.getZ() + 2);
+          BlockPositionSnapshot from = snapshotOf(origin);
+          BlockPositionSnapshot to = snapshotOf(origin.offset(2, 2, 2));
 
           assertRefusal(
               helper,

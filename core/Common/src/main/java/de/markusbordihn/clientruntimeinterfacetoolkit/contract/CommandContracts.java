@@ -44,6 +44,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandH
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocol;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
@@ -76,6 +78,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContr
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
@@ -804,7 +807,7 @@ public final class CommandContracts {
                   .noting(
                       "Maps a game rule id such as doDaylightCycle to a boolean or a whole number,"
                           + " at most "
-                          + WorldCreateCommandHandler.MAXIMUM_GAME_RULES
+                          + CoopGameRulesRequest.MAX_GAME_RULES
                           + " rules. An unknown rule is rejected."))
           .withResult(
               of(WorldCreateCommandHandler.FIELD_CREATING, BOOLEAN)
@@ -1202,8 +1205,42 @@ public final class CommandContracts {
   public static final CommandContract CONTROL_WORLD_TIME =
       worldSetup(
               CoopTimeCommandHandler.COMMAND,
-              "Asks the server to set the day time of the dimension the local player is in.")
-          .withParams(of(CoopTimeCommandHandler.PARAM_DAY_TIME, INTEGER))
+              "Asks the server to set the day time of the overworld, which every dimension follows.")
+          .withParams(
+              of(CoopTimeCommandHandler.PARAM_DAY_TIME, INTEGER)
+                  .noting(
+                      "Absolute ticks as in /time set, so 24000 and more also set the day count."))
+          .withResult(
+              coopResultWith(
+                  of(CoopResponses.FIELD_PREVIOUS_DAY_TIME, INTEGER)
+                      .noting(
+                          "The absolute day time before, day count included, ready to send back"
+                              + " as dayTime to restore it.")));
+
+  public static final CommandContract CONTROL_WORLD_GAME_RULES =
+      worldSetup(
+              CoopGameRulesCommandHandler.COMMAND,
+              "Asks the server to change game rules, all of them or none.")
+          .withParams(
+              of(CoopGameRulesCommandHandler.PARAM_GAME_RULES, OBJECT)
+                  .noting(
+                      "Maps a game rule id such as doMobSpawning to a boolean or a whole number,"
+                          + " 1 to "
+                          + CoopGameRulesRequest.MAX_GAME_RULES
+                          + " rules. An unknown rule or a wrong value type refuses the request."))
+          .withResult(
+              coopResultWith(
+                  of(CoopResponses.FIELD_PREVIOUS_GAME_RULES, OBJECT)
+                      .noting(
+                          "The values the changed rules held before, ready to send back as"
+                              + " gameRules to restore them.")));
+
+  public static final CommandContract CONTROL_PLAYER_GAME_MODE =
+      worldSetup(
+              CoopGameModeCommandHandler.COMMAND,
+              "Asks the server to switch the game mode of the local player, as /gamemode does.")
+          .withParams(
+              of(CoopGameModeCommandHandler.PARAM_GAME_MODE, STRING).allowing(GameMode.class))
           .withResult(coopResult());
 
   public static final CommandContract CONTROL_WORLD_FILL =
