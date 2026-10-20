@@ -42,16 +42,17 @@ public final class StartupWindowGuard {
 
     Minecraft minecraft = Minecraft.getInstance();
     Options options = minecraft.options;
-    if (startupWindow.changesGuiScale()) {
-      options.guiScale().set(startupWindow.guiScale());
-      log.info("Starting with gui scale {}.", startupWindow.guiScale());
-    }
-
     if (startupWindow.persistent()) {
       options.pauseOnLostFocus = startupWindow.pauseOnLostFocus();
     }
 
     boolean resized = startupWindow.resizesWindow() && resize(minecraft, startupWindow);
+    // Vanilla clamps the gui scale to what the current window fits, so the window grows first.
+    if (startupWindow.changesGuiScale()) {
+      options.guiScale().set(startupWindow.guiScale());
+      log.info("Starting with gui scale {}.", options.guiScale().get());
+    }
+
     if (resized || startupWindow.changesGuiScale()) {
       minecraft.resizeGui();
     }
@@ -74,6 +75,8 @@ public final class StartupWindowGuard {
     }
 
     GLFW.glfwSetWindowSize(window.handle(), startupWindow.width(), startupWindow.height());
+    // Fabric CLIENT_STARTED runs before Window.resetIsResized, which drops this resize on Windows.
+    minecraft.gameRenderer.resize(window.getWidth(), window.getHeight());
     log.info("Resized the game window to {}x{}.", startupWindow.width(), startupWindow.height());
     return true;
   }

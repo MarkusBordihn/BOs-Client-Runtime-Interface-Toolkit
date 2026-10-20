@@ -21,11 +21,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 
@@ -35,6 +38,8 @@ public final class CoopResponses {
   public static final String FIELD_UUID = "uuid";
   public static final String FIELD_FROM = "from";
   public static final String FIELD_TO = "to";
+  public static final String FIELD_PREVIOUS_GAME_RULES = "previousGameRules";
+  public static final String FIELD_PREVIOUS_DAY_TIME = "previousDayTime";
 
   private CoopResponses() {}
 
@@ -60,6 +65,35 @@ public final class CoopResponses {
     result.add(FIELD_FROM, StateResponses.describeBlockPosition(acknowledgement.from()));
     result.add(FIELD_TO, StateResponses.describeBlockPosition(acknowledgement.to()));
     return result;
+  }
+
+  public static JsonObject gameRules(CoopGameRulesAcknowledgement acknowledgement) {
+    JsonObject previousGameRules = new JsonObject();
+    acknowledgement
+        .previousGameRules()
+        .forEach((name, value) -> previousGameRules.add(name, gameRuleValueOf(value)));
+
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.add(FIELD_PREVIOUS_GAME_RULES, previousGameRules);
+    return result;
+  }
+
+  public static JsonObject time(CoopTimeAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_PREVIOUS_DAY_TIME, acknowledgement.previousDayTime());
+    return result;
+  }
+
+  private static JsonPrimitive gameRuleValueOf(String value) {
+    if (value.equals("true") || value.equals("false")) {
+      return new JsonPrimitive(Boolean.parseBoolean(value));
+    }
+
+    try {
+      return new JsonPrimitive(Long.parseLong(value));
+    } catch (NumberFormatException e) {
+      return new JsonPrimitive(value);
+    }
   }
 
   public static JsonObject grantState(CoopGrantState state) {

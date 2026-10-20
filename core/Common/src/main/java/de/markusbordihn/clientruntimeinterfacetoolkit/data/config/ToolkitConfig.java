@@ -181,6 +181,10 @@ public final class ToolkitConfig {
     return this.booleanValue(ConfigKey.REDUCED_GRAPHICS);
   }
 
+  public boolean moveWindowToOtherDesktop() {
+    return this.booleanValue(ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP);
+  }
+
   public RecordingPreset recordingPreset() {
     return this.enumValue(ConfigKey.RECORDING_PRESET, RecordingPreset.class);
   }

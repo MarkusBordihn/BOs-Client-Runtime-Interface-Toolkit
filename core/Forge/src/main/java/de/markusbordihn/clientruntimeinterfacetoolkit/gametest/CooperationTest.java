@@ -68,6 +68,22 @@ public class CooperationTest {
     CooperationTestHelper.timeRequestFromTheNetherSetsTheOverworldTime(helper);
   }
 
+  public void testTimeRequestBeyondADayKeepsTheDayCount(GameTestHelper helper) {
+    CooperationTestHelper.timeRequestBeyondADayKeepsTheDayCount(helper);
+  }
+
+  public void testGameRulesApplyAndReportThePreviousValues(GameTestHelper helper) {
+    CooperationTestHelper.gameRulesApplyAndReportThePreviousValues(helper);
+  }
+
+  public void testInvalidGameRuleRefusesTheWholeRequest(GameTestHelper helper) {
+    CooperationTestHelper.invalidGameRuleRefusesTheWholeRequest(helper);
+  }
+
+  public void testGameModeRequestSwitchesThePlayer(GameTestHelper helper) {
+    CooperationTestHelper.gameModeRequestSwitchesThePlayer(helper);
+  }
+
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }

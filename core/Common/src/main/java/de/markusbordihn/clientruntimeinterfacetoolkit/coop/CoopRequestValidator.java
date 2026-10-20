@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
@@ -29,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequ
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 public final class CoopRequestValidator {
 
@@ -46,7 +48,8 @@ public final class CoopRequestValidator {
       }
       case GIVE -> giveRefusal((CoopGiveRequest) request);
       case TIME -> timeRefusal((CoopTimeRequest) request);
-      case PLAYER_STATE, REMOVE, INVENTORY_CLEAR -> null;
+      case PLAYER_STATE, REMOVE, INVENTORY_CLEAR, GAME_MODE -> null;
+      case GAME_RULES -> gameRulesRefusal((CoopGameRulesRequest) request);
       case FILL -> fillRefusal((CoopFillRequest) request);
       case SPAWN -> spawnRefusal((CoopSpawnRequest) request);
       case STRUCTURE -> structureRefusal((CoopStructureRequest) request);
@@ -97,8 +100,22 @@ public final class CoopRequestValidator {
   }
 
   private static String timeRefusal(CoopTimeRequest time) {
-    if (time.dayTime() < 0 || time.dayTime() > CoopTimeRequest.MAX_DAY_TIME) {
-      return "dayTime must be between 0 and " + CoopTimeRequest.MAX_DAY_TIME + ".";
+    if (time.dayTime() < 0) {
+      return "dayTime must not be negative.";
+    }
+
+    return null;
+  }
+
+  private static String gameRulesRefusal(CoopGameRulesRequest request) {
+    if (request.gameRules().isEmpty()) {
+      return "gameRules must name at least one rule.";
+    }
+
+    for (Map.Entry<String, String> gameRule : request.gameRules().entrySet()) {
+      if (gameRule.getKey().isBlank() || gameRule.getValue().isBlank()) {
+        return "gameRules must not hold a blank name or value.";
+      }
     }
 
     return null;

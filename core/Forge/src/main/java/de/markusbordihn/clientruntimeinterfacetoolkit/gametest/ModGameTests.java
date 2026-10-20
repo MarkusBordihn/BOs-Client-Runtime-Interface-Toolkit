@@ -79,6 +79,18 @@ public final class ModGameTests {
         "time_request_from_the_nether_sets_the_overworld_time",
         COOPERATION_TESTS::testTimeRequestFromTheNetherSetsTheOverworldTime);
     register(
+        "time_request_beyond_a_day_keeps_the_day_count",
+        COOPERATION_TESTS::testTimeRequestBeyondADayKeepsTheDayCount);
+    register(
+        "game_rules_apply_and_report_the_previous_values",
+        COOPERATION_TESTS::testGameRulesApplyAndReportThePreviousValues);
+    register(
+        "invalid_game_rule_refuses_the_whole_request",
+        COOPERATION_TESTS::testInvalidGameRuleRefusesTheWholeRequest);
+    register(
+        "game_mode_request_switches_the_player",
+        COOPERATION_TESTS::testGameModeRequestSwitchesThePlayer);
+    register(
         "operator_items_are_refused_to_a_guest",
         COOPERATION_TESTS::testOperatorItemsAreRefusedToAGuest);
     register(

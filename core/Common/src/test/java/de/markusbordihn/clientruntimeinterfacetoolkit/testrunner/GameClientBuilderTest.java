@@ -21,10 +21,15 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreenshotResult;
@@ -35,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.Resourc
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ToolkitProperties;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -42,6 +48,7 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -463,5 +470,84 @@ class GameClientBuilderTest {
     Assertions.assertThrows(IllegalArgumentException.class, () -> builder.withGuiScale(-1));
     Assertions.assertThrows(IllegalArgumentException.class, () -> builder.withPort(-1));
     Assertions.assertThrows(IllegalArgumentException.class, () -> builder.withPort(65536));
+  }
+
+  @Test
+  @DisplayName("A session hides chat and toasts until other render settings replace them")
+  void sessionHidesChatAndToastsByDefault() {
+    Parameters shownChat = Parameters.of().with("chat", true);
+
+    Assertions.assertEquals(
+        Parameters.of().with("chat", false).with("toasts", false),
+        GameClient.attach().sessionSetup().renderSettings());
+    Assertions.assertEquals(
+        shownChat,
+        GameClient.attach().withRenderSettings(shownChat).sessionSetup().renderSettings());
+  }
+
+  @Test
+  @DisplayName("A command timing out on a stalled client tick is retried until it succeeds")
+  void retryWhileClientTickStallsRetriesTimeouts() {
+    AtomicInteger attempts = new AtomicInteger();
+
+    String result =
+        GameClient.retryWhileClientTickStalls(
+            () -> {
+              if (attempts.incrementAndGet() < 3) {
+                throw commandFailure(ApiErrorCode.TIMEOUT);
+              }
+              return "applied";
+            },
+            Duration.ofSeconds(30));
+
+    Assertions.assertEquals("applied", result);
+    Assertions.assertEquals(3, attempts.get());
+  }
+
+  @Test
+  @DisplayName("Any other command failure and a timeout past the deadline are thrown at once")
+  void retryWhileClientTickStallsThrowsOtherFailures() {
+    AtomicInteger attempts = new AtomicInteger();
+
+    CommandFailedException policyDenied =
+        Assertions.assertThrows(
+            CommandFailedException.class,
+            () ->
+                GameClient.retryWhileClientTickStalls(
+                    () -> {
+                      attempts.incrementAndGet();
+                      throw commandFailure(ApiErrorCode.POLICY_DENIED);
+                    },
+                    Duration.ofSeconds(30)));
+    CommandFailedException timeout =
+        Assertions.assertThrows(
+            CommandFailedException.class,
+            () ->
+                GameClient.retryWhileClientTickStalls(
+                    () -> {
+                      attempts.incrementAndGet();
+                      throw commandFailure(ApiErrorCode.TIMEOUT);
+                    },
+                    Duration.ZERO));
+
+    Assertions.assertEquals(Optional.of(ApiErrorCode.POLICY_DENIED), policyDenied.errorCode());
+    Assertions.assertEquals(Optional.of(ApiErrorCode.TIMEOUT), timeout.errorCode());
+    Assertions.assertEquals(2, attempts.get());
+  }
+
+  private static CommandFailedException commandFailure(ApiErrorCode code) {
+    return new CommandFailedException("render.settings.set", code.name(), "", JsonValue.EMPTY);
+  }
+
+  @Test
+  @DisplayName("A session creates no world unless one is asked for, then the creative default")
+  void worldIsOnlyCreatedOnRequest() {
+    WorldSetup survival = WorldSetup.survival().withType(WorldType.VOID);
+
+    Assertions.assertEquals(Optional.empty(), GameClient.attach().sessionSetup().world());
+    Assertions.assertEquals(
+        Optional.of(WorldSetup.DEFAULT), GameClient.attach().withWorld().sessionSetup().world());
+    Assertions.assertEquals(
+        Optional.of(survival), GameClient.attach().withWorld(survival).sessionSetup().world());
   }
 }

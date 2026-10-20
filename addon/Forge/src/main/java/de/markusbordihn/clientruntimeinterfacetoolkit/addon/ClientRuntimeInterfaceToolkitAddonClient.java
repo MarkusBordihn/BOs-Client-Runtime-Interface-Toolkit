@@ -25,7 +25,7 @@ import net.minecraftforge.client.event.RenderHandEvent;
 
 public class ClientRuntimeInterfaceToolkitAddonClient {
 
-  private final MinecraftCameraView cameraView = new MinecraftCameraView();
+  private final MinecraftCameraView cameraView = new MinecraftCameraView(false);
 
   public ClientRuntimeInterfaceToolkitAddonClient() {
     ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(this.cameraView));

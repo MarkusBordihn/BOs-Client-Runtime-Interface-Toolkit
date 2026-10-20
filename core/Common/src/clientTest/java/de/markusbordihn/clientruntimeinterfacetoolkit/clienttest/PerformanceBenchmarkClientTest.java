@@ -33,9 +33,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class PerformanceBenchmarkClientTest {
@@ -136,6 +138,7 @@ class PerformanceBenchmarkClientTest {
   }
 
   @Test
+  @Timeout(value = 10, unit = TimeUnit.MINUTES)
   @DisplayName("The client reports its CPU time and memory while idling in the benchmark world")
   void reportsCpuTimeAndMemoryInTheBenchmarkWorld() throws IOException {
     Assumptions.assumeTrue(

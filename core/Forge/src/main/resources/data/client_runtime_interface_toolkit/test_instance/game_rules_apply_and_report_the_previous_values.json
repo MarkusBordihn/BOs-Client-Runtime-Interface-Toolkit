@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "client_runtime_interface_toolkit:game_rules_apply_and_report_the_previous_values",
+  "environment": "minecraft:default",
+  "structure": "client_runtime_interface_toolkit:gametest.3x3x3",
+  "max_ticks": 100
+}

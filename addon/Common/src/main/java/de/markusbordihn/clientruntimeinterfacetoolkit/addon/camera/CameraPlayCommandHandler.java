@@ -101,7 +101,8 @@ public final class CameraPlayCommandHandler implements CommandHandler {
               of(PARAM_EASING, STRING)
                   .optional()
                   .allowing(CameraEasing.class)
-                  .noting("Defaults to linear."))
+                  .noting("Defaults to linear."),
+              CameraResponses.SHOW_PLAYER_PARAM)
           .withResult(CameraResponses.STATE_FIELDS)
           .withErrors(INVALID_PARAMS, CAPABILITY_UNAVAILABLE, QUEUE_FULL, TIMEOUT);
   static final String PARAM_FIELD_OF_VIEW = "fov";
@@ -192,20 +193,24 @@ public final class CameraPlayCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     CameraPath path = pathOf(params);
+    boolean showsPlayer =
+        Parameters.optionalFlag(params, CameraResponses.FIELD_SHOW_PLAYER, false);
     String sessionId = context.session().id();
 
     return CommandResult.deferred(
         this.clientTaskExecutor
             .submit(
-                ThreadAffinity.CLIENT_TICK, COMMAND, () -> this.playOnClientThread(sessionId, path))
+                ThreadAffinity.CLIENT_TICK,
+                COMMAND,
+                () -> this.playOnClientThread(sessionId, path, showsPlayer))
             .exceptionally(
                 throwable -> CommandResult.failed(CameraResponses.failureOf(throwable))));
   }
 
-  private CommandResult playOnClientThread(String sessionId, CameraPath path) {
+  private CommandResult playOnClientThread(String sessionId, CameraPath path, boolean showsPlayer) {
     CameraPathStatus status;
     try {
-      status = this.cameraService.playOnClientThread(sessionId, path);
+      status = this.cameraService.playOnClientThread(sessionId, path, showsPlayer);
     } catch (IllegalArgumentException | IllegalStateException e) {
       return CommandResult.failed(CameraResponses.failureOf(e));
     }

@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.CameraRenderEventHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.MinecraftCameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
 import net.neoforged.api.distmarker.Dist;
@@ -29,11 +30,12 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = Constants.MOD_ID, dist = Dist.CLIENT)
 public class ClientRuntimeInterfaceToolkitAddonClient {
 
-  private final MinecraftCameraView cameraView = new MinecraftCameraView();
+  private final MinecraftCameraView cameraView = new MinecraftCameraView(true);
 
   public ClientRuntimeInterfaceToolkitAddonClient() {
     ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(this.cameraView));
     NeoForge.EVENT_BUS.addListener(RenderHandEvent.class, this::onRenderHand);
+    CameraRenderEventHandler.register(this.cameraView);
   }
 
   private void onRenderHand(RenderHandEvent event) {

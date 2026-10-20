@@ -15,6 +15,10 @@ ext.vanillaPerformanceOptions = [
     renderClouds: '"true"',
     entityShadows: 'true']
 
+// Consumers size the window through toolkit.properties, which StartupWindowGuard applies after the
+// window opened. -Pclientruntime.startupWindow=true runs that path instead of the options.txt override.
+ext.sizesWindowAtStartup = { -> project.findProperty('clientruntime.startupWindow') == 'true' }
+
 ext.requestedWindow = { Map window ->
   return [
       width: (project.findProperty('clientruntime.windowWidth') ?: window.width) as int,
@@ -37,8 +41,8 @@ def writeClientOptions = { Map window, Map optionOverrides ->
       soundCategory_master: '0.1',
       soundCategory_music: '0.0',
       pauseOnLostFocus: project.vanillaPauseOnLostFocus,
-      overrideWidth: Integer.toString(window.width),
-      overrideHeight: Integer.toString(window.height),
+      overrideWidth: project.sizesWindowAtStartup() ? '0' : Integer.toString(window.width),
+      overrideHeight: project.sizesWindowAtStartup() ? '0' : Integer.toString(window.height),
       guiScale: Integer.toString(window.guiScale),
       mipmapLevels: '0')
   options.putAll(project.vanillaPerformanceOptions)
@@ -48,7 +52,7 @@ def writeClientOptions = { Map window, Map optionOverrides ->
 }
 
 // Only the commands the tests use for their setup are released.
-def pinRuntimeProfile = { Map profileOverrides ->
+def pinRuntimeProfile = { Map window, Map profileOverrides ->
   def toolkitPropertiesFile = project.clientToolkitPropertiesFile
   def properties = new Properties()
   if (toolkitPropertiesFile.isFile()) {
@@ -59,6 +63,9 @@ def pinRuntimeProfile = { Map profileOverrides ->
   properties.setProperty('command_allowlist', 'time,summon,kill,setblock,tp')
   properties.setProperty('port', '0')
   properties.setProperty('screenshot_rate_limit_per_second', '10')
+  properties.setProperty('window_width', project.sizesWindowAtStartup() ? "${window.width}" : '0')
+  properties.setProperty('window_height', project.sizesWindowAtStartup() ? "${window.height}" : '0')
+  properties.setProperty('gui_scale', project.sizesWindowAtStartup() ? "${window.guiScale}" : '-1')
   profileOverrides.each { key, value -> properties.setProperty(key, value) }
   toolkitPropertiesFile.parentFile.mkdirs()
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
@@ -87,7 +94,7 @@ ext.prepareClientRunDirectory = {
   // All test families share this directory, so older evidence would count for this run.
   project.clientEvidenceDirectory.deleteDir()
   writeClientOptions(window, optionOverrides)
-  pinRuntimeProfile(profileOverrides)
+  pinRuntimeProfile(window, profileOverrides)
 
   if (project.name.equalsIgnoreCase('Forge') || project.name.equalsIgnoreCase('NeoForge')) {
     pinEarlyWindowSize(window)

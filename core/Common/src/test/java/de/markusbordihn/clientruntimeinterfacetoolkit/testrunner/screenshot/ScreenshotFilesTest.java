@@ -77,26 +77,52 @@ class ScreenshotFilesTest {
 
   @Test
   @DisplayName(
-      "Long names are cut and keep a hash of the full name, so each test keeps its own file")
+      "Long names are cut in the middle around a hash of the full name, so each keeps its file")
   void longNamesAreCutWithAHash() {
     ScreenshotFiles files = new ScreenshotFiles(this.directory);
     TestIdentity test = new TestIdentity("C".repeat(60), "t".repeat(60) + "A", "");
     TestIdentity sibling = new TestIdentity("C".repeat(60), "t".repeat(60) + "B", "");
-    String label = "l".repeat(40);
+    String label = "l".repeat(60);
 
     Path file = files.next(test, label);
     Path siblingFile = files.next(sibling, label);
 
     Assertions.assertTrue(
-        file.getParent().getFileName().toString().matches("C{35}-[0-9a-f]{4}"), file.toString());
+        file.getParent().getFileName().toString().matches("C{17}-[0-9a-f]{4}-C{17}"),
+        file.toString());
     Assertions.assertTrue(
-        file.getFileName().toString().matches("t{35}-[0-9a-f]{4}-l{19}-[0-9a-f]{4}-01\\.png"),
+        file.getFileName()
+            .toString()
+            .matches("t{17}-[0-9a-f]{4}-t{16}A-l{13}-[0-9a-f]{4}-l{13}-01\\.png"),
         file.toString());
     Assertions.assertTrue(siblingFile.getFileName().toString().endsWith("-01.png"));
     Assertions.assertNotEquals(file, siblingFile);
     Assertions.assertEquals(
         file.getFileName(),
         new ScreenshotFiles(this.directory.resolve("rerun")).next(test, label).getFileName());
+  }
+
+  @Test
+  @DisplayName("A label naming an item and its color is kept whole")
+  void itemAndColorLabelIsKeptWhole() {
+    Assertions.assertEquals(
+        this.directory
+            .resolve("ConfigScreenTest")
+            .resolve("opensDialog-plasma-blade-die-light-blue-01.png"),
+        new ScreenshotFiles(this.directory).next(TEST, "plasma-blade-die-light-blue"));
+  }
+
+  @Test
+  @DisplayName("A cut label keeps its start and its end, where variants of a name differ")
+  void cutLabelKeepsStartAndEnd() {
+    String fileName =
+        new ScreenshotFiles(this.directory)
+            .next(TEST, "plasma-blade-die-with-glowing-runes-light-blue")
+            .getFileName()
+            .toString();
+
+    Assertions.assertTrue(
+        fileName.matches("opensDialog-plasma-blade--[0-9a-f]{4}-es-light-blue-01\\.png"), fileName);
   }
 
   @Test

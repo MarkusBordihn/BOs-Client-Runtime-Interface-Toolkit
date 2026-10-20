@@ -84,6 +84,26 @@ public class CooperationTest {
   }
 
   @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testTimeRequestBeyondADayKeepsTheDayCount(GameTestHelper helper) {
+    CooperationTestHelper.timeRequestBeyondADayKeepsTheDayCount(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testGameRulesApplyAndReportThePreviousValues(GameTestHelper helper) {
+    CooperationTestHelper.gameRulesApplyAndReportThePreviousValues(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testInvalidGameRuleRefusesTheWholeRequest(GameTestHelper helper) {
+    CooperationTestHelper.invalidGameRuleRefusesTheWholeRequest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testGameModeRequestSwitchesThePlayer(GameTestHelper helper) {
+    CooperationTestHelper.gameModeRequestSwitchesThePlayer(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }

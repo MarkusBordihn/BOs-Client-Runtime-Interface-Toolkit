@@ -20,6 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.config.ToolkitConfigLoader;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
@@ -53,6 +55,13 @@ public final class ClientEvents {
 
   static boolean isToolkitAttached() {
     return ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive();
+  }
+
+  public static void handleClientInitEvent() {
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+    if (config.enabled() && config.moveWindowToOtherDesktop()) {
+      VirtualDesktopWindowMover.moveToOtherDesktop();
+    }
   }
 
   public static void handleModLoadingWarnings(List<String> warnings) {

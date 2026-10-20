@@ -38,6 +38,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
@@ -428,12 +430,18 @@ record ToolkitCommands(
           CommandContracts.CONTROL_PLAYER_TELEPORT,
           new CoopTeleportCommandHandler(coopCommandService));
       this.register(
+          CommandContracts.CONTROL_PLAYER_GAME_MODE,
+          new CoopGameModeCommandHandler(coopCommandService));
+      this.register(
           CommandContracts.CONTROL_INVENTORY_GIVE, new CoopGiveCommandHandler(coopCommandService));
       this.register(
           CommandContracts.CONTROL_INVENTORY_CLEAR,
           new CoopInventoryClearCommandHandler(coopCommandService));
       this.register(
           CommandContracts.CONTROL_WORLD_TIME, new CoopTimeCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_WORLD_GAME_RULES,
+          new CoopGameRulesCommandHandler(coopCommandService));
       this.register(
           CommandContracts.CONTROL_WORLD_FILL, new CoopFillCommandHandler(coopCommandService));
       this.register(

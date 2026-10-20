@@ -28,7 +28,7 @@ toolkit and writes ordinary JUnit 5 tests - no external runner, no scenario form
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-26.1.2', version: '1.1.0'
+    name: 'client_runtime_interface_toolkit-fabric-26.1.2', version: '2.0.0'
 ```
 
 ```java
@@ -62,19 +62,19 @@ class. It reads the run task from system properties, so the test task names it o
 // Fabric Loom
 dependencies {
   modImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-      name: 'client_runtime_interface_toolkit-fabric-26.1.2', version: '1.1.0'
+      name: 'client_runtime_interface_toolkit-fabric-26.1.2', version: '2.0.0'
 }
 
 // ForgeGradle 7
 dependencies {
   implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-forge-26.1.2:1.1.0'
+      + 'client_runtime_interface_toolkit-forge-26.1.2:2.0.0'
 }
 
 // ModDevGradle
 dependencies {
   implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-neoforge-26.1.2:1.1.0'
+      + 'client_runtime_interface_toolkit-neoforge-26.1.2:2.0.0'
 }
 
 test {
@@ -92,7 +92,12 @@ class MyModScreenTest {
 
   @RegisterExtension
   static final GameClientExtension CLIENT =
-      GameClientExtension.shared(builder -> builder.withWorld(Parameters.of("type", "void")));
+      GameClientExtension.shared(
+          builder ->
+              builder.withWorld(
+                  WorldSetup.creative()
+                      .withType(WorldType.VOID)
+                      .withGameRule("spawn_mobs", false)));
 
   @Test
   void settingsScreenOpensWithItsKey() {
@@ -107,18 +112,23 @@ The runner starts `gradlew --console=plain <runTask>` itself. A client still run
 game directory is stopped first, and closing stops the whole process tree, Gradle included. Without
 `clientruntime.runTask` the extension attaches to a client you started by hand, and skips the tests
 when there is none. `withWorld` makes sure a world is loaded after every session opens, so the
-world stays for the whole run. `world.create` makes a creative, peaceful flat world by default
-(`type` `flat`, `void` or `normal`, plus `gameMode`, `difficulty`, `seed`, `cheats` and
-`gameRules`) and never replaces an existing save; `ensureWorld`, `leaveWorld` and `recreateWorld`
-do the same by hand. Without `gameRules`, the runner turns `send_command_feedback` off.
+world stays for the whole run. `WorldSetup.creative()`, `survival()`, `adventure()` and
+`spectator()` start a peaceful flat world, changed with `withType`, `withDifficulty`, `withSeed`
+and `withGameRule`; `world.create` never replaces an existing save. `ensureWorld`, `leaveWorld` and
+`recreateWorld` do the same by hand. A world that is already loaded keeps its type, difficulty and
+seed, but gets the game mode and the named game rules of the setup. Both wait until the player
+stands, swims or flies. Without its own value, the runner turns `send_command_feedback` off.
 `By.fromPackage` matches widgets by their class, so it only works with `click`, `hover` and
 `widget`, not inside a raw `target`.
 
 The extension logs every finished test with its duration and the running counts through
 `System.Logger` (`GameClientExtension.progress`): passed and skipped as info, failed as error, and a
-test over `clientruntime.slowTestSeconds` (default 60) as warning. The start of a test is logged as
+test over `clientruntime.slowTestSeconds` (default 10) as warning. The start of a test is logged as
 debug. Gradle only shows this with `showStandardStreams`; `clientruntime.testProgress=false` turns
-it off.
+it off. A wait gives up after 30 seconds unless it names its own timeout. The client test Gradle
+plugin ends every test method after `testTimeoutSeconds` (default 60); a longer test raises it with
+`@Timeout`. A request the client leaves unanswered drops the connection, so the remaining tests fail
+at once instead of each waiting for its own timeout.
 
 ### What the extension does around every test
 
@@ -130,6 +140,9 @@ it off.
   one client, so only the first of them gets a run.
 - `withRenderProfile(Parameters)` applies `render.profile` again after every session opens,
   because the profile ends with the session.
+- Chat and toasts are hidden for the whole session, so they never reach a screenshot.
+  `withRenderSettings(Parameters)` replaces that default, `Parameters.of()` shows both again.
+  After every test the settings it changed through `renderSettings` return to this default.
 - `withAllowedCommands("tp", "give")` sets `command_allowlist` of a launched client.
 
 ### Helpers for common steps
@@ -144,6 +157,13 @@ it off.
 - `clickAndAwait(By, Until...)` clicks and waits for the given effect, also on the same screen.
 - `giveItem` and `equip` use `control.inventory.give` and `control.hotbar.select`, without a
   command. Neither takes NBT, use `runCommand("item replace …")` for that.
+- `setGameMode`, `setGameRule`, `setGameRules` and `setDayTime` return a `TemporaryChange` that
+  restores the previous value on close, without a command; `setDayTime` keeps the day count.
+- `playerPosition`, `playerHealth`, `gameMode` and `isScreenInstanceOf` read the client state,
+  `lookAtPoint` turns the camera towards any point.
+- `retainFrame` keeps a baseline, `changedAreas` names the parts of a 3×3 grid (`ScreenArea`,
+  e.g. `TOP_RIGHT`) the change since then touches, and `assertChangedIn` fails on a change
+  outside the given areas or no change at all.
 - `isEnabled`, `isVisible` and `awaitWidget(By, Predicate)` read a widget,
   `By.tooltip`, `By.tooltipTranslationKey` and `withIndex(n)` on any locator find it.
 - `assertNever(Duration, Until...)` fails when one of the conditions holds on any tick within
@@ -185,9 +205,10 @@ void skinTabShowsThePreview() {
   versions, window size and capture time go into PNG text chunks (`clientruntime.*`, `Title`,
   `Software`, `Creation Time`), so the pixels stay comparable. The control overlay never reaches a
   capture.
-  Class, test and label are cut to 40, 40 and 24 characters in the path, so it stays below the
-  260 characters Windows Explorer opens. A cut name ends in a short hash of the full name, so it
-  stays the same in every run and apart from other cut names; the PNG text keeps the full names.
+  Class, test and label are cut to 40, 40 and 32 characters in the path, so it stays below the
+  260 characters Windows Explorer opens. A cut name keeps its start and end around a short hash of
+  the full name, so it stays the same in every run and apart from other cut names; the PNG text
+  keeps the full names.
   The first screenshot of a name in a run deletes the numbered files an earlier run left behind.
 - `saveScreenshot(label, screenshot)` writes a PNG already taken with `screenshot(...)` the same
   way, without capturing it again, and refuses any other format.
@@ -244,8 +265,9 @@ back), `test` and `movie` for unattended runs, `benchmark` for unattended runs a
 12, `observer` for reading only. `control_access=none` builds the controlling half of the runtime
 not at all.
 
-`control.player.teleport`, `control.inventory.give`, `control.world.time` and
-`state.server.player.get` need a server that runs them. The host of a singleplayer or opened world
+`control.player.teleport`, `control.player.gameMode`, `control.inventory.give`,
+`control.world.time`, `control.world.gameRules` and `state.server.player.get` need a server that
+runs them. The host of a singleplayer or opened world
 is served right away; every other player needs a server that names it in its own
 `cooperation.properties`. `server_cooperation=reject` refuses every such grant on the client side,
 whatever the server offers. Every command names in `contract.get` where it runs, as `availability`

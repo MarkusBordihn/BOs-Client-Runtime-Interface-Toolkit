@@ -201,6 +201,49 @@ class CameraCommandHandlersTest {
   }
 
   @Test
+  @DisplayName("The player stays hidden unless showPlayer is set")
+  void thePlayerStaysHiddenByDefault() {
+    JsonObject state = resultOf(this.detach(DETACH_PARAMS));
+
+    Assertions.assertFalse(state.get("showPlayer").getAsBoolean());
+    Assertions.assertFalse(this.view.shot().showsPlayer());
+  }
+
+  @Test
+  @DisplayName("Detach with showPlayer reports and keeps the player shown")
+  void detachWithShowPlayerShowsThePlayer() {
+    JsonObject state =
+        resultOf(this.detach("{\"position\":{\"x\":0,\"y\":64,\"z\":0},\"showPlayer\":true}"));
+
+    Assertions.assertTrue(state.get("showPlayer").getAsBoolean());
+    Assertions.assertTrue(this.view.shot().showsPlayer());
+  }
+
+  @Test
+  @DisplayName("Play with showPlayer reports and keeps the player shown")
+  void playWithShowPlayerShowsThePlayer() {
+    JsonObject state =
+        resultOf(
+            this.play("{\"keyframes\":" + KEYFRAMES + ",\"durationTicks\":20,\"showPlayer\":true}"));
+
+    Assertions.assertTrue(state.get("showPlayer").getAsBoolean());
+    Assertions.assertTrue(this.view.shot().showsPlayer());
+  }
+
+  @Test
+  @DisplayName("A showPlayer that is not a boolean is rejected")
+  void aNonBooleanShowPlayerIsRejected() {
+    CameraDetachCommandHandler handler =
+        new CameraDetachCommandHandler(this.service, this.executor);
+
+    JsonObject params = paramsOf("{\"position\":{\"x\":0,\"y\":64,\"z\":0},\"showPlayer\":1}");
+
+    Assertions.assertThrows(
+        InvalidParameterException.class, () -> handler.handle(contextOf("s1"), params));
+    Assertions.assertNull(this.view.shot());
+  }
+
+  @Test
   @DisplayName("Play starts a path and reports it running")
   void playStartsAPath() {
     JsonObject state =
