@@ -257,6 +257,21 @@ class ToolkitConfigLoaderTest {
   }
 
   @Test
+  @DisplayName("Only the test profile moves the window to another virtual desktop")
+  void onlyTheTestProfileMovesTheWindowToAnotherDesktop() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      if (profile == RuntimeProfile.CUSTOM) {
+        continue;
+      }
+
+      Assertions.assertEquals(
+          Boolean.toString(profile == RuntimeProfile.TEST),
+          profile.pinnedValues().get(ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP),
+          profile.wireName());
+    }
+  }
+
+  @Test
   @DisplayName("The test profile lowers frame rate, render distance and graphics")
   void testProfileLowersThePerformanceOptions() throws IOException {
     this.writeConfiguration(
@@ -548,6 +563,7 @@ class ToolkitConfigLoaderTest {
             ConfigKey.RENDER_DISTANCE_LIMIT,
             ConfigKey.RENDER_DISTANCE,
             ConfigKey.REDUCED_GRAPHICS,
+            ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP,
             ConfigKey.RECORDING_PRESET);
 
     for (RuntimeProfile profile : RuntimeProfile.values()) {

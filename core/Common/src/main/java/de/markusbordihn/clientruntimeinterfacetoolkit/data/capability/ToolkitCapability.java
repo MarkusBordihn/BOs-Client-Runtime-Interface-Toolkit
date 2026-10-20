@@ -74,7 +74,7 @@ public enum ToolkitCapability {
   RECORDING(CONTROL),
   CLIENT_LIFECYCLE(CONTROL),
   COOP_CONTROL(CONTROL, WORLD, STABLE, CapabilitySource.SERVER),
-  WORLD_SETUP(CONTROL, WORLD, STABLE, CapabilitySource.SERVER);
+  WORLD_SETUP(CONTROL, WORLD, STABLE, CapabilitySource.SERVER, "1.1");
 
   public static final List<Capability> OBSERVING = offeredFor(OBSERVE);
   public static final List<Capability> ALL =
@@ -84,7 +84,7 @@ public enum ToolkitCapability {
           .filter(capability -> capability.source() == CapabilitySource.SERVER)
           .map(Capability::id)
           .toList();
-  private static final String VERSION = "1.0";
+  private static final String INITIAL_VERSION = "1.0";
   private final Access access;
   private final Capability capability;
 
@@ -105,11 +105,20 @@ public enum ToolkitCapability {
       RequiredEnvironment environment,
       CapabilityStability stability,
       CapabilitySource source) {
+    this(access, environment, stability, source, INITIAL_VERSION);
+  }
+
+  ToolkitCapability(
+      Access access,
+      RequiredEnvironment environment,
+      CapabilityStability stability,
+      CapabilitySource source,
+      String version) {
     this.access = access;
     this.capability =
         new Capability(
             this.name().toLowerCase(Locale.ROOT).replace('_', '.'),
-            VERSION,
+            version,
             stability,
             environment,
             SubjectScope.SELF,

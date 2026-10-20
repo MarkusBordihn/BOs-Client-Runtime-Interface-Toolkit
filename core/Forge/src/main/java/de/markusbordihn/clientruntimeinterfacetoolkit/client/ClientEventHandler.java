@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -38,6 +39,19 @@ import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 
 public final class ClientEventHandler {
 
+  // Forge 64 nests the hotbar as its own stack, and addConditionTo only reaches plain layers.
+  private static final List<Identifier> HOTBAR_LAYERS =
+      List.of(
+          ForgeLayeredDraw.SPECTATOR_HOTBAR,
+          ForgeLayeredDraw.ITEM_HOTBAR,
+          ForgeLayeredDraw.HEALTH_BAR,
+          ForgeLayeredDraw.VEHICLE_HEALTH,
+          ForgeLayeredDraw.BACKGROUND,
+          ForgeLayeredDraw.EXPERIENCE_LEVEL,
+          ForgeLayeredDraw.CONTEXTUAL_INFO,
+          ForgeLayeredDraw.SELECTED_ITEM_NAME,
+          ForgeLayeredDraw.SPECTATOR_ACTION);
+
   private ClientEventHandler() {}
 
   public static void registerClientEvents(BusGroup modBusGroup) {
@@ -48,7 +62,6 @@ public final class ClientEventHandler {
     RenderHandEvent.BUS.addListener(ClientEventHandler::onRenderHand);
     ScreenEvent.Render.Post.BUS.addListener(ClientEventHandler::onScreenRender);
     TickEvent.ClientTickEvent.Post.BUS.addListener(event -> ClientEvents.handleClientTickEvent());
-    TickEvent.RenderTickEvent.Pre.BUS.addListener(ClientEventHandler::onRenderFrameStart);
     TickEvent.RenderTickEvent.Post.BUS.addListener(
         event -> ClientEvents.handleRenderFrameEndEvent());
     ViewportEvent.RenderFog.BUS.addListener(ClientEventHandler::onRenderFog);
@@ -82,25 +95,21 @@ public final class ClientEventHandler {
     ClientEvents.pauseScreenDisconnectButton(event.getScreen()).ifPresent(event::addListener);
   }
 
-  private static void onRenderFrameStart(TickEvent.RenderTickEvent.Pre event) {
-    ClientEvents.handleRenderFrameStartEvent(event.timer().getGameTimeDeltaPartialTick(true));
-  }
-
   // Forge 52 dropped RenderGuiEvent and RenderGuiOverlayEvent; conditions on the ForgeLayeredDraw
   // layers and a layer appended last replace them. Both vanilla stacks already follow hideGui, only
   // the sleep overlay is drawn regardless.
   private static void onAddGuiOverlayLayers(AddGuiOverlayLayersEvent event) {
-    event
-        .getLayeredDraw()
+    ForgeLayeredDraw layeredDraw = event.getLayeredDraw();
+    for (Identifier hotbarLayer : HOTBAR_LAYERS) {
+      layeredDraw.addConditionTo(
+          ForgeLayeredDraw.HOTBAR_AND_DECOS, hotbarLayer, () -> !ClientEvents.shouldSkipHudRender());
+    }
+    layeredDraw
         .addConditionTo(ForgeLayeredDraw.SLEEP_OVERLAY, () -> !ClientEvents.shouldSkipGuiRender())
         .addConditionTo(
             ForgeLayeredDraw.PRE_SLEEP_STACK,
             ForgeLayeredDraw.CROSSHAIR,
             () -> !ClientEvents.shouldSkipCrosshairRender())
-        .addConditionTo(
-            ForgeLayeredDraw.PRE_SLEEP_STACK,
-            ForgeLayeredDraw.HOTBAR_AND_DECOS,
-            () -> !ClientEvents.shouldSkipHudRender())
         .addConditionTo(
             ForgeLayeredDraw.PRE_SLEEP_STACK,
             ForgeLayeredDraw.POTION_EFFECTS,

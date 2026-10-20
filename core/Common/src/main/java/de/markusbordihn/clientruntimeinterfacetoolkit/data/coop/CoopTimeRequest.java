@@ -21,8 +21,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
 public record CoopTimeRequest(long dayTime) implements CoopRequest {
 
-  public static final long MAX_DAY_TIME = 24000L;
-
   @Override
   public CoopRequestType type() {
     return CoopRequestType.TIME;

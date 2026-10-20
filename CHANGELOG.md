@@ -3,6 +3,32 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 2.0.0 (beta)
+
+- Fixed `gui_scale` ending a step lower on Fabric when the window grows at startup.
+- Fixed skipped client tests recording their evidence run as failed instead of aborted.
+- Fixed a hidden HUD from `render.settings` still showing the hotbar, health and food on Forge.
+- Fixed the add-on camera on Forge and NeoForge still showing the player's own view.
+- Fixed the add-on camera still drawing the player on NeoForge; only its shadow stays visible there.
+- Changed the cooperation protocol to version 3, so client and server must run the same version.
+- Changed `withWorld`, `ensureWorld` and `recreateWorld` to take a `WorldSetup`, not `Parameters`.
+- Changed `ensureWorld` to apply game mode and game rules to an already loaded world as well.
+- Changed client tests to time out after 60 s and waits after 30 s; `@Timeout` raises the limit.
+- Changed a timed out wait inside a test to fail as an assertion instead of an error.
+- Changed an unanswered request to drop a frozen client, so the remaining tests fail at once.
+- Changed the test runner to close screens and release input before `@AfterEach` runs.
+- Changed client test sessions to hide chat and toasts; `withRenderSettings` shows them again.
+- Changed passed client test runs to be reused for 60 minutes while the mod is unchanged.
+  Pass `--rerun` or set `reusePassedRunMinutes = 0` to run them anyway.
+- Changed `control.world.time` to accept 24000 and more, which also sets day count and moon phase.
+- Changed client tests on Windows to move the game window to another virtual desktop if one exists.
+  `move_window_to_other_desktop=false` with `runtime_profile=custom` keeps it on your desktop.
+- Added `showPlayer` to `addon.camera.detach` and `addon.camera.play`, drawing the player in view.
+- Added `control.world.gameRules`, `control.player.gameMode` and `WorldSetup` for test worlds.
+- Added test runner helpers for waits, inventory, game files, logs, player state and screen areas.
+- Added the toolkit runtime and a `clientTest` run (not on Forge) to client test plugin defaults.
+- Improved screenshot file names to keep parts up to 32 characters, shortening longer ones mid-name.
+
 ### 1.1.0 (beta)
 
 - Fixed a frozen day time or weather being saved into the world when leaving it.
@@ -12,6 +38,7 @@ the [GitHub History][history] instead.
 - Fixed failure reports of waits with `settled` hiding the actual condition values.
 - Fixed the screenshot overview showing "Screenshot unreadable" for a deleted screenshot.
 - Fixed the toolkit's own game tests running along with the game tests of every Fabric mod using it.
+- Fixed the toolkit's own game tests running along with those of every NeoForge mod using it.
 - Fixed client test Gradle plugins of different Minecraft versions overwriting each other locally.
 - Fixed the OBS `capture.stats` note reporting no output frames for a recording with a preset.
 - Fixed OBS recordings at 1440p and 2160p showing only the top-left part of the game window.
@@ -22,7 +49,9 @@ the [GitHub History][history] instead.
 - Changed `assertState` and `assertLayoutClean` to throw an `AssertionError` on a failed condition.
 - Changed client test runs to fail when Forge or NeoForge report a mod loading warning.
 - Changed OBS recordings to 1080p at 120 FPS; `recording_preset=unchanged` keeps the old setup.
-- Changed preset recordings to fit Game and Window Capture sources in the OBS scene to the canvas.
+- Changed preset recordings to use their own OBS scene collection "Minecraft Toolkit".
+- Changed preset recordings to be refused while OBS streams, records or runs the virtual camera.
+- Changed `obs_scene` recordings to switch back to the previous OBS scene afterwards.
 - Changed preset recordings to scale the GUI, so the HUD keeps its 1080p share of the picture.
 - Added the `benchmark` runtime profile, keeping the graphics and setting render distance 12.
 - Added item renders, resource pack control and `render.settings` hiding HUD, hand and chat.

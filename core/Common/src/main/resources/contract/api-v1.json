@@ -404,6 +404,25 @@
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
     {
+      "command": "control.player.gameMode",
+      "summary": "Asks the server to switch the game mode of the local player, as /gamemode does.",
+      "capability": "world.setup",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {
+          "name": "gameMode", "type": "string",
+          "allowedValues": ["survival", "creative", "adventure", "spectator"]
+        }
+      ],
+      "result": [
+        {
+          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+        },
+        {"name": "gameTick", "type": "integer"}
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
+    },
+    {
       "command": "control.player.move",
       "summary": "Holds movement input for a number of ticks.",
       "capability": "control.player",
@@ -477,6 +496,27 @@
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
     {
+      "command": "control.world.gameRules",
+      "summary": "Asks the server to change game rules, all of them or none.",
+      "capability": "world.setup",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {
+          "name": "gameRules", "type": "object", "notes": "Maps a game rule id such as spawn_mobs to a boolean or a whole number, 1 to 64 rules. An unknown rule or a wrong value type refuses the request."
+        }
+      ],
+      "result": [
+        {
+          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+        },
+        {"name": "gameTick", "type": "integer"},
+        {
+          "name": "previousGameRules", "type": "object", "notes": "The values the changed rules held before, ready to send back as gameRules to restore them."
+        }
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
+    },
+    {
       "command": "control.world.structure.place",
       "summary": "Asks the server to place a structure template in the dimension of the local player.",
       "capability": "world.setup",
@@ -539,17 +579,23 @@
     },
     {
       "command": "control.world.time",
-      "summary": "Asks the server to set the day time of the dimension the local player is in.",
+      "summary": "Asks the server to set the day time of the overworld, which every dimension follows.",
       "capability": "world.setup",
       "availability": ["singleplayer", "server-granted"],
       "params": [
-        {"name": "dayTime", "type": "integer"}
+        {
+          "name": "dayTime", "type": "integer",
+          "notes": "Absolute ticks as in /time set, so 24000 and more also set the day count."
+        }
       ],
       "result": [
         {
           "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
-        {"name": "gameTick", "type": "integer"}
+        {"name": "gameTick", "type": "integer"},
+        {
+          "name": "previousDayTime", "type": "integer", "notes": "The absolute day time before, day count included, ready to send back as dayTime to restore it."
+        }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
@@ -1566,8 +1612,7 @@
           "notes": "Defaults to true, so the session can run game commands."
         },
         {
-          "name": "gameRules", "type": "object", "optional": true,
-          "notes": "Maps a game rule id such as advance_time to a boolean or a whole number, at most 64 rules. An unknown rule is rejected."
+          "name": "gameRules", "type": "object", "optional": true, "notes": "Maps a game rule id such as advance_time to a boolean or a whole number, at most 64 rules. An unknown rule is rejected."
         }
       ],
       "result": [
@@ -1855,7 +1900,7 @@
       "source": "client"
     },
     {
-      "id": "world.setup", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "id": "world.setup", "version": "1.1", "stability": "stable", "environment": "WORLD",
       "scope": "SELF", "source": "server"
     }
   ],

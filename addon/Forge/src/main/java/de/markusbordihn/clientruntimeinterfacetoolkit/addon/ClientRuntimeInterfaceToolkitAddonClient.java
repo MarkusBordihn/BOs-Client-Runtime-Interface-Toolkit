@@ -22,14 +22,17 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.MinecraftCameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 
 public class ClientRuntimeInterfaceToolkitAddonClient {
 
-  private final MinecraftCameraView cameraView = new MinecraftCameraView();
+  private final MinecraftCameraView cameraView = new MinecraftCameraView(false);
 
   public ClientRuntimeInterfaceToolkitAddonClient() {
     ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(this.cameraView));
     RenderHandEvent.BUS.addListener(this::onRenderHand);
+    // Forge 65 has no event after the level extraction; this one fires between it and the render.
+    ViewportEvent.ComputeCameraAngles.BUS.addListener(event -> this.cameraView.levelExtracted());
   }
 
   private boolean onRenderHand(RenderHandEvent event) {
