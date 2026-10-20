@@ -75,6 +75,7 @@ public final class WorldPins {
       }
       gameRules.set(GameRules.ADVANCE_WEATHER, settings.weatherCycle(), server);
     }
+    server.forceTimeSynchronization();
     log.info("Pinned the day time and the weather settings {}.", settings.keys());
   }
 
@@ -108,6 +109,7 @@ public final class WorldPins {
         && weatherCyclePreference == null) {
       pinnedServer = null;
     }
+    server.forceTimeSynchronization();
     log.info("Restored the day time and the weather settings {}.", keys);
   }
 

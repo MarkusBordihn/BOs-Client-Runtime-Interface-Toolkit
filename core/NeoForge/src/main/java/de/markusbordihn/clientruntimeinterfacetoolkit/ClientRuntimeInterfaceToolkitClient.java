@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEventHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.CoopClientEventHandler;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -34,6 +35,7 @@ public class ClientRuntimeInterfaceToolkitClient {
 
   public ClientRuntimeInterfaceToolkitClient(IEventBus modEventBus) {
     log.info("Initializing {} (NeoForge-Client) ...", Constants.MOD_NAME);
+    ClientEvents.handleClientInitEvent();
 
     log.debug("{} Client Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     ClientEventHandler.registerClientEvents(modEventBus);

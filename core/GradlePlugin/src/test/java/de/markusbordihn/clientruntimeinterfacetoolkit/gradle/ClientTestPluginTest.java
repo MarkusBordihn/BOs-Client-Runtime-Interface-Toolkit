@@ -23,6 +23,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Assertions;
@@ -44,14 +47,62 @@ class ClientTestPluginTest {
     Files.writeString(file, text, StandardCharsets.UTF_8);
   }
 
-  private void writeBuild(String clientRuntimeTest) throws IOException {
+  private static final String LOADER_PLUGIN_STANDINS =
+      """
+      class StandInRun {
+        final String name
+        final List<String> calls = []
+        StandInRun(String name) { this.name = name }
+        void client() { calls << 'client' }
+        void setConfigName(String configName) { calls << "configName ${configName}" }
+        void runDir(String directory) { calls << "runDir ${directory}" }
+        void property(String key, Object value) { calls << "property ${key}=${value}" }
+      }
+      class StandInLoom {
+        def runConfigs
+      }
+      class StandInMinecraft {
+        def runs
+      }
+      def standInRuns = { loaderProject ->
+        loaderProject.container(StandInRun) { runName -> new StandInRun(runName) }
+      }
+      project(':Fabric') {
+        configurations { modLocalRuntime }
+        extensions.add('loom', new StandInLoom(runConfigs: standInRuns(it)))
+      }
+      project(':Forge') {
+        def minecraft = new StandInMinecraft(runs: standInRuns(it))
+        minecraft.runs.create('client')
+        extensions.add('minecraft', minecraft)
+      }
+      gradle.projectsEvaluated {
+        def modulesOf = { configuration ->
+          configuration.dependencies.collect { dependency -> "${dependency.name}" }
+        }
+        project(':Fabric').loom.runConfigs.each { run -> println "Fabric run ${run.name} ${run.calls}" }
+        project(':Forge').minecraft.runs.each { run -> println "Forge run ${run.name} ${run.calls}" }
+        println "Fabric modLocalRuntime ${modulesOf(project(':Fabric').configurations.modLocalRuntime)}"
+        println "Forge runtimeOnly ${modulesOf(project(':Forge').configurations.runtimeOnly)}"
+      }
+      """;
+
+  private void writeSettings(String... subprojects) throws IOException {
     write(
         this.projectDirectory.resolve("settings.gradle"),
-        "rootProject.name = 'fixture'\ninclude('Common', 'Fabric', 'Forge')\n");
+        "rootProject.name = 'fixture'\ninclude('" + String.join("', '", subprojects) + "')\n");
     // Gradle 9 refuses to configure an included project whose directory does not exist.
-    for (String subproject : new String[] {"Common", "Fabric", "Forge"}) {
+    for (String subproject : subprojects) {
       Files.createDirectories(this.projectDirectory.resolve(subproject));
     }
+  }
+
+  private void writeBuild(String clientRuntimeTest) throws IOException {
+    this.writeBuild(clientRuntimeTest, "");
+  }
+
+  private void writeBuild(String clientRuntimeTest, String additionalScript) throws IOException {
+    this.writeSettings("Common", "Fabric", "Forge");
     write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.20.1\n");
     write(
         this.projectDirectory.resolve("build.gradle"),
@@ -63,7 +114,6 @@ class ClientTestPluginTest {
           apply plugin: 'java'
         }
         clientRuntimeTest {
-          loaders = ['Fabric', 'Forge']
         %s
         }
         tasks.register('printClientTestWiring') {
@@ -88,6 +138,11 @@ class ClientTestPluginTest {
               def forgeObsOrder = forgeObsTest.mustRunAfter.mutableValues.collect { value -> "${value}" }
               println "Forge clientObsTest after ${forgeObsOrder.sort()}"
             }
+            def clientTest = project(':Fabric').tasks.findByName('clientTest')
+            if (clientTest != null) {
+              def timeout = clientTest.systemProperties['%s']
+              println "clientTest timeout ${timeout}"
+            }
             def structureRun = project(':Forge').tasks.findByName('saveTestStructures')
             if (structureRun != null) {
               println "saveTestStructures includes ${structureRun.filter.includePatterns.sort()}"
@@ -95,11 +150,12 @@ class ClientTestPluginTest {
           }
         }
         """
-            .formatted(clientRuntimeTest));
+                .formatted(clientRuntimeTest, ClientTestPlugin.TEST_METHOD_TIMEOUT_PROPERTY)
+            + additionalScript);
   }
 
   private void installToolkitJars() throws IOException {
-    for (String artifact : new String[] {"fabric", "forge", "common"}) {
+    for (String artifact : new String[] {"fabric", "forge", "neoforge", "common"}) {
       String artifactId = "client_runtime_interface_toolkit-" + artifact + "-" + MINECRAFT_VERSION;
       String classifier = artifact.equals("common") ? "-testrunner" : "";
       Path versionDirectory =
@@ -148,6 +204,164 @@ class ClientTestPluginTest {
     Assertions.assertTrue(result.getOutput().contains("Fabric:clientTest "));
     Assertions.assertTrue(result.getOutput().contains("Forge:clientTestLog"));
     Assertions.assertTrue(result.getOutput().contains("allClientTests"));
+  }
+
+  @Test
+  @DisplayName("Takes the existing loader projects when no loaders are named")
+  void defaultsToExistingLoaderProjects() throws IOException {
+    this.writeSettings("Common", "Fabric");
+    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.20.1\n");
+    write(
+        this.projectDirectory.resolve("build.gradle"),
+        """
+        plugins {
+          id 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
+        }
+        subprojects {
+          apply plugin: 'java'
+        }
+        """);
+    this.installToolkitJars();
+
+    String output = this.runner("tasks", "--all").build().getOutput();
+
+    Assertions.assertTrue(output.contains("Fabric:clientTest "), output);
+    Assertions.assertFalse(output.contains("Forge:"), output);
+    Assertions.assertFalse(output.contains("Common:clientTest "), output);
+  }
+
+  @Test
+  @DisplayName("Limits every client test method to 60 seconds unless the mod sets its own limit")
+  void limitsTestMethodDuration() throws IOException {
+    this.writeBuild("");
+    this.installToolkitJars();
+
+    String defaultOutput = this.runner("printClientTestWiring").build().getOutput();
+    this.writeBuild("  testTimeoutSeconds = 120");
+    String configuredOutput = this.runner("printClientTestWiring").build().getOutput();
+
+    Assertions.assertTrue(defaultOutput.contains("clientTest timeout 60 s"), defaultOutput);
+    Assertions.assertTrue(configuredOutput.contains("clientTest timeout 120 s"), configuredOutput);
+  }
+
+  @Test
+  @DisplayName("Wires the toolkit into Loom and ForgeGradle, and a clientTest run into Loom")
+  void wiresLoaderProjects() throws IOException {
+    this.writeBuild("", LOADER_PLUGIN_STANDINS);
+    this.installToolkitJars();
+
+    String output = this.runner("allClientTests", "--dry-run").build().getOutput();
+
+    Assertions.assertTrue(
+        output.contains(
+            "Fabric run clientTest [client, configName Fabric Client Test, runDir run/clienttest,"
+                + " property clientruntime.testScenario=]"),
+        output);
+    Assertions.assertTrue(output.contains("Forge run client []"), output);
+    Assertions.assertFalse(output.contains("Forge run clientTest"), output);
+    Assertions.assertTrue(output.contains("has no 'clientTest' run"), output);
+    Assertions.assertTrue(
+        output.contains(
+            "Fabric modLocalRuntime [client_runtime_interface_toolkit-fabric-1.20.1]"),
+        output);
+    Assertions.assertTrue(
+        output.contains("Forge runtimeOnly [client_runtime_interface_toolkit-forge-1.20.1]"),
+        output);
+  }
+
+  @Test
+  @DisplayName("Wires a clientTest run and the toolkit into the ModDevGradle project")
+  void wiresNeoForgeProject() throws IOException {
+    this.writeSettings("Common", "NeoForge");
+    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.20.1\n");
+    write(
+        this.projectDirectory.resolve("build.gradle"),
+        """
+        plugins {
+          id 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
+        }
+        subprojects {
+          apply plugin: 'java'
+        }
+        class StandInNeoForgeRun {
+          final String name
+          final DirectoryProperty gameDirectory
+          final List<String> calls = []
+          StandInNeoForgeRun(String name, DirectoryProperty gameDirectory) {
+            this.name = name
+            this.gameDirectory = gameDirectory
+          }
+          void client() { calls << 'client' }
+          void systemProperty(String key, String value) { calls << "systemProperty ${key}=${value}" }
+        }
+        class StandInNeoForge {
+          def runs
+        }
+        project(':NeoForge') {
+          def loaderProject = it
+          extensions.add('neoForge', new StandInNeoForge(runs: container(StandInNeoForgeRun) {
+            runName -> new StandInNeoForgeRun(runName, loaderProject.objects.directoryProperty())
+          }))
+        }
+        gradle.projectsEvaluated {
+          def neoForge = project(':NeoForge')
+          neoForge.neoForge.runs.each { run ->
+            def gameDirectory = run.gameDirectory.get().asFile
+            println "NeoForge run ${run.name} ${run.calls}" +
+                " gameDirectory ${gameDirectory.parentFile.name}/${gameDirectory.name}"
+          }
+          def modules = neoForge.configurations.runtimeOnly.dependencies.collect { dependency ->
+            dependency.name
+          }
+          println "NeoForge runtimeOnly ${modules}"
+        }
+        """);
+    this.installToolkitJars();
+
+    String output = this.runner("allClientTests", "--dry-run").build().getOutput();
+
+    Assertions.assertTrue(
+        output.contains(
+            "NeoForge run clientTest [client, systemProperty clientruntime.testScenario=]"
+                + " gameDirectory run/clienttest"),
+        output);
+    Assertions.assertTrue(
+        output.contains(
+            "NeoForge runtimeOnly [client_runtime_interface_toolkit-neoforge-1.20.1]"),
+        output);
+  }
+
+  @Test
+  @DisplayName("Keeps a clientTest run and a toolkit dependency the mod declares itself")
+  void keepsOwnLoaderWiring() throws IOException {
+    this.writeBuild(
+        "",
+        LOADER_PLUGIN_STANDINS
+            + """
+            project(':Fabric').loom.runConfigs.create('clientTest')
+            project(':Forge').dependencies {
+              implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:client_runtime_interface_toolkit-forge-1.20.1:1.0.0'
+            }
+            """);
+    this.installToolkitJars();
+
+    String output = this.runner("allClientTests", "--dry-run").build().getOutput();
+
+    Assertions.assertTrue(output.contains("Fabric run clientTest []"), output);
+    Assertions.assertTrue(output.contains("Forge runtimeOnly []"), output);
+  }
+
+  @Test
+  @DisplayName("Adds the toolkit to the loader projects only for a client test run")
+  void addsToolkitOnlyForClientTestRun() throws IOException {
+    this.writeBuild("", LOADER_PLUGIN_STANDINS);
+    this.installToolkitJars();
+
+    String output = this.runner("help").build().getOutput();
+
+    Assertions.assertTrue(output.contains("Fabric run clientTest [client"), output);
+    Assertions.assertTrue(output.contains("Fabric modLocalRuntime []"), output);
+    Assertions.assertTrue(output.contains("Forge runtimeOnly []"), output);
   }
 
   @Test
@@ -234,6 +448,21 @@ class ClientTestPluginTest {
   }
 
   @Test
+  @DisplayName("Reuses a passed run only within its time window")
+  void reusesPassedRunWithinWindow() throws IOException {
+    Path results = this.projectDirectory.resolve("results");
+    Path result = results.resolve("TEST-ExampleClientTest.xml");
+    Duration window = Duration.ofMinutes(60);
+
+    Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), window));
+    write(result, "<testsuite/>");
+    Assertions.assertTrue(ClientTestPlugin.passedWithin(results.toFile(), window));
+    Files.setLastModifiedTime(result, FileTime.from(Instant.now().minus(Duration.ofMinutes(61))));
+    Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), window));
+    Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), Duration.ZERO));
+  }
+
+  @Test
   @DisplayName("Limits a run to its included tests")
   void limitsRunToIncludedTests() throws IOException {
     this.writeBuild(
@@ -268,10 +497,13 @@ class ClientTestPluginTest {
             + "[12:00:02] [Render thread/ERROR]: Another Mod failed\n"
             + "[12:00:03] [Render thread/ERROR] (Minecraft) No data fixer registered for"
             + " ResourceKey[minecraft:entity_type / example_mod:statue]\n");
+    Path results = this.projectDirectory.resolve("Fabric/build/test-results/clientTest");
+    write(results.resolve("TEST-ExampleClientTest.xml"), "<testsuite/>");
 
     BuildResult result = this.runner(":Fabric:clientTestLog").buildAndFail();
 
     Assertions.assertTrue(result.getOutput().contains("1 error line(s)"), result.getOutput());
+    Assertions.assertFalse(Files.exists(results), "a failed log check must force a rerun");
     String summary =
         Files.readString(
             this.projectDirectory.resolve(".client_test/fabric-clientTest/summary.md"));

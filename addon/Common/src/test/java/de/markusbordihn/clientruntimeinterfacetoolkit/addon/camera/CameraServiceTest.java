@@ -61,7 +61,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("Closing the owning session returns the view")
   void closingTheOwningSessionReturnsTheView() {
-    this.service.detachOnClientThread("s1", PLACEMENT);
+    this.service.detachOnClientThread("s1", PLACEMENT, false);
 
     this.service.sessionClosed("s1");
 
@@ -71,7 +71,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("Closing another session keeps the view in place")
   void closingAnotherSessionKeepsTheView() {
-    this.service.detachOnClientThread("s1", PLACEMENT);
+    this.service.detachOnClientThread("s1", PLACEMENT, false);
 
     this.service.sessionClosed("s2");
 
@@ -82,7 +82,7 @@ class CameraServiceTest {
   @DisplayName("A failed or aborted run of the owner returns the view")
   void aFailedRunOfTheOwnerReturnsTheView() {
     for (RunStatus status : List.of(RunStatus.FAIL, RunStatus.ABORTED)) {
-      this.service.detachOnClientThread("s1", PLACEMENT);
+      this.service.detachOnClientThread("s1", PLACEMENT, false);
 
       this.service.runEnded(runOf("s1"), status);
 
@@ -93,7 +93,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A passed run or a run of another session keeps the view in place")
   void aPassedRunKeepsTheView() {
-    this.service.detachOnClientThread("s1", PLACEMENT);
+    this.service.detachOnClientThread("s1", PLACEMENT, false);
 
     this.service.runEnded(runOf("s1"), RunStatus.PASS);
     this.service.runEnded(runOf("s2"), RunStatus.FAIL);
@@ -104,7 +104,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("Stopping the toolkit returns the view")
   void stoppingTheToolkitReturnsTheView() {
-    this.service.detachOnClientThread("s1", PLACEMENT);
+    this.service.detachOnClientThread("s1", PLACEMENT, false);
 
     this.service.toolkitStopping();
 
@@ -114,7 +114,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("Release reports whether the view was detached")
   void releaseReportsWhetherTheViewWasDetached() {
-    this.service.detachOnClientThread("s1", PLACEMENT);
+    this.service.detachOnClientThread("s1", PLACEMENT, false);
 
     Assertions.assertTrue(this.service.release());
     Assertions.assertFalse(this.service.release());
@@ -123,11 +123,12 @@ class CameraServiceTest {
   @Test
   @DisplayName("A refused placement keeps the previous owner")
   void aRefusedPlacementKeepsThePreviousOwner() {
-    this.service.detachOnClientThread("s1", PLACEMENT);
+    this.service.detachOnClientThread("s1", PLACEMENT, false);
     this.view.failingWith(new IllegalStateException("No world is loaded."));
 
     Assertions.assertThrows(
-        IllegalStateException.class, () -> this.service.detachOnClientThread("s2", PLACEMENT));
+        IllegalStateException.class,
+        () -> this.service.detachOnClientThread("s2", PLACEMENT, false));
     this.service.sessionClosed("s1");
 
     Assertions.assertNull(this.view.placement());
@@ -136,7 +137,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A path starts running with its holds counted in the duration")
   void aPathStartsRunning() {
-    CameraPathStatus status = this.service.playOnClientThread("s1", PATH);
+    CameraPathStatus status = this.service.playOnClientThread("s1", PATH, false);
 
     Assertions.assertEquals(new CameraPathStatus(1, CameraPathState.RUNNING, 0, 6, null), status);
     Assertions.assertEquals(0.0, this.view.placement().eyeX());
@@ -145,7 +146,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A path completes after its ticks and keeps showing its last keyframe")
   void aPathCompletesAndKeepsItsLastKeyframe() {
-    this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
 
     this.tick(10);
 
@@ -159,7 +160,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A paused world holds the path")
   void aPausedWorldHoldsThePath() {
-    this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
     this.view.paused(true);
 
     this.tick(3);
@@ -171,19 +172,19 @@ class CameraServiceTest {
   @Test
   @DisplayName("Release, a fixed view or another path cancel a running path with a reason")
   void aRunningPathIsCancelledWithAReason() {
-    this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
     this.service.release();
     Assertions.assertEquals(
         new CameraPathStatus(1, CameraPathState.CANCELLED, 0, 6, CameraService.RELEASED),
         this.service.pathStatus());
 
-    this.service.playOnClientThread("s1", PATH);
-    this.service.detachOnClientThread("s1", PLACEMENT);
+    this.service.playOnClientThread("s1", PATH, false);
+    this.service.detachOnClientThread("s1", PLACEMENT, false);
     Assertions.assertEquals(
         CameraService.REPLACED_BY_FIXED_VIEW, this.service.pathStatus().detail());
 
-    this.service.playOnClientThread("s1", PATH);
-    CameraPathStatus replacement = this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
+    CameraPathStatus replacement = this.service.playOnClientThread("s1", PATH, false);
     Assertions.assertEquals(4, replacement.pathId());
     Assertions.assertEquals(CameraPathState.RUNNING, this.service.pathStatus().state());
   }
@@ -191,7 +192,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("Closing the owning session cancels its path")
   void closingTheOwningSessionCancelsItsPath() {
-    this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
 
     this.service.sessionClosed("s1");
 
@@ -202,7 +203,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A completed path stays completed after release")
   void aCompletedPathStaysCompletedAfterRelease() {
-    this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
     this.tick(6);
 
     this.service.release();
@@ -214,7 +215,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A path the view lost is reported failed and no longer advances")
   void aLostPathIsReportedFailed() {
-    this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
     this.tick(2);
 
     this.view.loseShot("The chunk at the view was unloaded.");
@@ -230,7 +231,7 @@ class CameraServiceTest {
   @DisplayName("A path asks the view to check every keyframe and the look-at point")
   void aPathChecksEveryPosition() {
     this.service.playOnClientThread(
-        "s1", new CameraPath(List.of(START, END), TARGET, 4, 0, 0, CameraEasing.LINEAR));
+        "s1", new CameraPath(List.of(START, END), TARGET, 4, 0, 0, CameraEasing.LINEAR), false);
 
     Assertions.assertEquals(
         List.of(START.position(), END.position(), TARGET), this.view.requiredPositions());
@@ -239,11 +240,11 @@ class CameraServiceTest {
   @Test
   @DisplayName("A refused path keeps the running one and its id")
   void aRefusedPathKeepsTheRunningOne() {
-    this.service.playOnClientThread("s1", PATH);
+    this.service.playOnClientThread("s1", PATH, false);
     this.view.failingWith(new IllegalStateException("No world is loaded."));
 
     Assertions.assertThrows(
-        IllegalStateException.class, () -> this.service.playOnClientThread("s1", PATH));
+        IllegalStateException.class, () -> this.service.playOnClientThread("s1", PATH, false));
 
     Assertions.assertEquals(1, this.service.pathStatus().pathId());
     Assertions.assertEquals(CameraPathState.RUNNING, this.service.pathStatus().state());

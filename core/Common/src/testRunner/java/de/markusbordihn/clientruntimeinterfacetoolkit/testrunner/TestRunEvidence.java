@@ -32,6 +32,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.opentest4j.TestAbortedException;
 
 final class TestRunEvidence {
 
@@ -41,6 +42,7 @@ final class TestRunEvidence {
   private static final String PARAM_REASON = "reason";
   private static final String RUN_STATUS_PASS = "PASS";
   private static final String RUN_STATUS_FAIL = "FAIL";
+  private static final String RUN_STATUS_ABORTED = "ABORTED";
   private static final String EVIDENCE_SCREENSHOT_FILE = "screenshot.png";
   private static final int MAXIMUM_RUN_TEXT_LENGTH = 64;
   private static final int MAXIMUM_RUN_REASON_LENGTH = 512;
@@ -69,6 +71,10 @@ final class TestRunEvidence {
     }
   }
 
+  private static String runStatusOf(Throwable failure) {
+    return failure instanceof TestAbortedException ? RUN_STATUS_ABORTED : RUN_STATUS_FAIL;
+  }
+
   void begin() {
     if (!this.client.sessionSetup().recordsRunEvidence() || !this.client.isOpen()) {
       return;
@@ -90,7 +96,7 @@ final class TestRunEvidence {
                   .withStrings(PARAM_TAGS, tags));
       this.runOfThread.set(test);
     } catch (CommandFailedException e) {
-      if (e.errorCode().filter(ApiErrorCode.CAPABILITY_UNAVAILABLE::equals).isEmpty()) {
+      if (!e.hasErrorCode(ApiErrorCode.CAPABILITY_UNAVAILABLE)) {
         log.log(
             System.Logger.Level.WARNING,
             "No evidence run for {0}: {1}",
@@ -111,7 +117,7 @@ final class TestRunEvidence {
         failure
             .map(
                 throwable ->
-                    Parameters.of(PARAM_STATUS, RUN_STATUS_FAIL)
+                    Parameters.of(PARAM_STATUS, runStatusOf(throwable))
                         .with(
                             PARAM_REASON,
                             GameClient.shortened(
@@ -125,7 +131,7 @@ final class TestRunEvidence {
           .evidencePath()
           .map(evidencePath -> this.keepEvidence(test, evidencePath));
     } catch (CommandFailedException e) {
-      if (e.errorCode().filter(ApiErrorCode.POLICY_DENIED::equals).isEmpty()) {
+      if (!e.hasErrorCode(ApiErrorCode.POLICY_DENIED)) {
         log.log(
             System.Logger.Level.WARNING,
             "Unable to end the evidence run of {0}: {1}",

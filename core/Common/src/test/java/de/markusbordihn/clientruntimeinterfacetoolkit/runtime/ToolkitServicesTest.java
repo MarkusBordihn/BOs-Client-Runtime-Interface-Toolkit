@@ -30,6 +30,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscri
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
@@ -148,9 +150,11 @@ class ToolkitServicesTest {
           WorldCreateCommandHandler.COMMAND,
           WorldLeaveCommandHandler.COMMAND,
           CoopTeleportCommandHandler.COMMAND,
+          CoopGameModeCommandHandler.COMMAND,
           CoopGiveCommandHandler.COMMAND,
           CoopInventoryClearCommandHandler.COMMAND,
           CoopTimeCommandHandler.COMMAND,
+          CoopGameRulesCommandHandler.COMMAND,
           CoopFillCommandHandler.COMMAND,
           CoopSpawnCommandHandler.COMMAND,
           CoopStructureCommandHandler.COMMAND,
@@ -263,9 +267,11 @@ class ToolkitServicesTest {
             RecordingSelectCommandHandler.COMMAND,
             CommandContracts.STATE_SERVER_PLAYER_GET.command(),
             CoopTeleportCommandHandler.COMMAND,
+            CoopGameModeCommandHandler.COMMAND,
             CoopGiveCommandHandler.COMMAND,
             CoopInventoryClearCommandHandler.COMMAND,
             CoopTimeCommandHandler.COMMAND,
+            CoopGameRulesCommandHandler.COMMAND,
             CoopFillCommandHandler.COMMAND,
             CoopSpawnCommandHandler.COMMAND,
             CoopStructureCommandHandler.COMMAND,

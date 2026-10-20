@@ -24,7 +24,9 @@ public sealed interface CoopResponse
         CoopAcknowledgement,
         ServerPlayerSnapshot,
         CoopEntityAcknowledgement,
-        CoopStructureAcknowledgement {
+        CoopStructureAcknowledgement,
+        CoopGameRulesAcknowledgement,
+        CoopTimeAcknowledgement {
 
   CoopResponseType type();
 }

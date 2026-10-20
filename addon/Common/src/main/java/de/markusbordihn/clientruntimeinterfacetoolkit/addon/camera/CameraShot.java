@@ -28,5 +28,7 @@ public interface CameraShot {
 
   CameraPlacement placementAt(float partialTick);
 
+  boolean showsPlayer();
+
   void lost(String reason);
 }

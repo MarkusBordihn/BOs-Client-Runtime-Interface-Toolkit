@@ -32,6 +32,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -45,11 +47,19 @@ public final class MinecraftCameraView implements CameraView {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final AtomicReference<CameraShot> shot = new AtomicReference<>();
+  private final boolean loaderExtractsLocalPlayer;
   private Marker viewpoint;
   private Entity replacedCameraEntity;
   private CameraType replacedCameraType;
+  private EntityRenderState playerStateInView;
   private float framePartialTick;
+  private boolean frameShowsPlayer;
   private boolean swapped;
+
+  // Vanilla 1.21.11 skips the local player unless it is the camera entity; NeoForge patches that.
+  public MinecraftCameraView(boolean loaderExtractsLocalPlayer) {
+    this.loaderExtractsLocalPlayer = loaderExtractsLocalPlayer;
+  }
 
   private static boolean isLoaded(ClientLevel level, double x, double z) {
     return level
@@ -161,7 +171,11 @@ public final class MinecraftCameraView implements CameraView {
     this.replacedCameraEntity = minecraft.getCameraEntity();
     minecraft.setCameraEntity(marker);
     this.framePartialTick = partialTick;
+    this.frameShowsPlayer = current.showsPlayer();
     this.swapped = true;
+    if (this.frameShowsPlayer && !this.loaderExtractsLocalPlayer) {
+      this.addPlayerToView(minecraft, partialTick);
+    }
   }
 
   @Override
@@ -174,9 +188,40 @@ public final class MinecraftCameraView implements CameraView {
     minecraft.setCameraEntity(this.replacedCameraEntity);
     minecraft.options.setCameraType(this.replacedCameraType);
     minecraft.gameRenderer.pick(this.framePartialTick);
+    if (this.playerStateInView != null) {
+      List<EntityRenderState> entityStates =
+          minecraft.gameRenderer.getLevelRenderState().entityRenderStates;
+      entityStates.remove(this.playerStateInView);
+      this.playerStateInView = null;
+    }
     this.replacedCameraEntity = null;
     this.replacedCameraType = null;
     this.swapped = false;
+  }
+
+  public boolean hidesFromView(int entityId) {
+    LocalPlayer player = Minecraft.getInstance().player;
+    return this.swapped && !this.frameShowsPlayer && player != null && entityId == player.getId();
+  }
+
+  public boolean hidesNameTagOf(Entity entity) {
+    return this.swapped && entity == Minecraft.getInstance().player;
+  }
+
+  private void addPlayerToView(Minecraft minecraft, float partialTick) {
+    LocalPlayer player = minecraft.player;
+    if (player.isSpectator()) {
+      return;
+    }
+
+    EntityRenderState state =
+        minecraft.getEntityRenderDispatcher().extractEntity(player, partialTick);
+    state.nameTag = null;
+    if (state instanceof AvatarRenderState avatarState) {
+      avatarState.scoreText = null;
+    }
+    minecraft.gameRenderer.getLevelRenderState().entityRenderStates.add(state);
+    this.playerStateInView = state;
   }
 
   private Marker viewpointIn(ClientLevel level) {

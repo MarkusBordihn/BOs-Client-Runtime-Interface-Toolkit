@@ -21,9 +21,10 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
-public record ControlWorldTimeResult(boolean applied, long gameTick) {
+public record ControlWorldTimeResult(boolean applied, long gameTick, long previousDayTime) {
 
   public static ControlWorldTimeResult from(JsonValue value) {
-    return new ControlWorldTimeResult(value.flag("applied"), value.integer("gameTick"));
+    return new ControlWorldTimeResult(
+        value.flag("applied"), value.integer("gameTick"), value.integer("previousDayTime"));
   }
 }

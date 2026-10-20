@@ -22,13 +22,18 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.command;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class Parameters {
@@ -180,6 +185,12 @@ public final class Parameters {
     return requiredBoundedInt(params, name, minimum, maximum);
   }
 
+  public static <E extends Enum<E> & WireNamed> E requiredEnum(
+      JsonObject params, String name, Class<E> enumType) {
+    required(params, name);
+    return namedEnum(params, name, enumType);
+  }
+
   public static <E extends Enum<E> & WireNamed> E optionalEnum(
       JsonObject params, String name, E fallback) {
     if (isAbsent(params, name)) {
@@ -204,6 +215,65 @@ public final class Parameters {
     }
 
     return objectOf(subjectOf(name), params.get(name));
+  }
+
+  public static Map<String, String> requiredGameRules(JsonObject params, String name) {
+    required(params, name);
+    Map<String, String> gameRules = optionalGameRules(params, name);
+    if (gameRules.isEmpty()) {
+      throw new InvalidParameterException(subjectOf(name) + " must name at least one rule.");
+    }
+
+    return gameRules;
+  }
+
+  public static Map<String, String> optionalGameRules(JsonObject params, String name) {
+    JsonObject gameRules = optionalObject(params, name);
+    if (gameRules == null) {
+      return Map.of();
+    }
+
+    if (gameRules.size() > CoopGameRulesRequest.MAX_GAME_RULES) {
+      throw new InvalidParameterException(
+          subjectOf(name)
+              + " must hold at most "
+              + CoopGameRulesRequest.MAX_GAME_RULES
+              + " rules.");
+    }
+
+    Map<String, String> values = new LinkedHashMap<>();
+    for (Map.Entry<String, JsonElement> gameRule : gameRules.entrySet()) {
+      if (gameRule.getKey().isBlank()
+          || gameRule.getKey().getBytes(StandardCharsets.UTF_8).length
+              > CoopGameRulesRequest.MAX_NAME_BYTES) {
+        throw new InvalidParameterException(
+            subjectOf(name)
+                + " must name rules with 1 to "
+                + CoopGameRulesRequest.MAX_NAME_BYTES
+                + " UTF-8 bytes.");
+      }
+      values.put(gameRule.getKey(), gameRuleValueOf(name, gameRule.getKey(), gameRule.getValue()));
+    }
+
+    return values;
+  }
+
+  private static String gameRuleValueOf(String name, String gameRule, JsonElement value) {
+    if (value.isJsonPrimitive()) {
+      JsonPrimitive primitive = value.getAsJsonPrimitive();
+      if (primitive.isBoolean()) {
+        return Boolean.toString(primitive.getAsBoolean());
+      }
+
+      if (primitive.isNumber()
+          && primitive.getAsDouble() == Math.rint(primitive.getAsDouble())
+          && Math.abs(primitive.getAsDouble()) <= Integer.MAX_VALUE) {
+        return Integer.toString(primitive.getAsInt());
+      }
+    }
+
+    throw new InvalidParameterException(
+        subjectOf(name) + " must map " + gameRule + " to a boolean or a whole number.");
   }
 
   public static List<String> requiredTexts(
