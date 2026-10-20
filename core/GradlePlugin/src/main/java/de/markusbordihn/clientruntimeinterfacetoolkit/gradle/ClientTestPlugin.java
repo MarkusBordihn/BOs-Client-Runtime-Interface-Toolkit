@@ -23,6 +23,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gradle.ClientTestExtension
 import de.markusbordihn.clientruntimeinterfacetoolkit.gradle.RunArtifacts.RunArtifactSources;
 import java.io.File;
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +42,7 @@ import org.gradle.api.attributes.LibraryElements;
 import org.gradle.api.attributes.Usage;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.plugins.JavaPlugin;
+import org.gradle.api.tasks.ClasspathNormalizer;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.TaskProvider;
@@ -63,6 +66,8 @@ public class ClientTestPlugin implements Plugin<Project> {
   static final String JUNIT_VERSION = "5.10.2";
   static final String GSON_VERSION = "2.10";
   static final String FABRIC_CACHE_DIRECTORY_NAME = ".fabric";
+  static final String TEST_METHOD_TIMEOUT_PROPERTY =
+      "junit.jupiter.execution.timeout.testable.method.default";
 
   static String aggregateTaskNameOf(String runName) {
     return "all" + capitalized(runName) + "s";
@@ -112,6 +117,19 @@ public class ClientTestPlugin implements Plugin<Project> {
         .getExtensions()
         .getByType(SourceSetContainer.class)
         .getByName(CLIENT_TEST_SOURCE_SET_NAME);
+  }
+
+  private static SourceSet mainSourceSetOf(Project loaderProject) {
+    return loaderProject
+        .getExtensions()
+        .getByType(SourceSetContainer.class)
+        .getByName(SourceSet.MAIN_SOURCE_SET_NAME);
+  }
+
+  static boolean passedWithin(File resultsDirectory, Duration reuseWindow) {
+    Instant oldestReusable = Instant.now().minus(reuseWindow);
+    return RunArtifacts.listSorted(resultsDirectory, File::isFile).stream()
+        .anyMatch(result -> Instant.ofEpochMilli(result.lastModified()).isAfter(oldestReusable));
   }
 
   @Override
@@ -166,6 +184,10 @@ public class ClientTestPlugin implements Plugin<Project> {
               repository ->
                   repository.content(
                       content -> content.includeGroup(extension.toolkitMetadata().group())));
+    }
+    for (String loader : loaders) {
+      LoaderRunWiring.wireBeforeLoaderPluginsCreateRunTasks(
+          project.project(":" + loader), extension);
     }
 
     Project commonProject = project.project(COMMON_PROJECT_PATH);
@@ -373,7 +395,24 @@ public class ClientTestPlugin implements Plugin<Project> {
                   task.useJUnitPlatform();
                   run.getIncludedTests().get().forEach(task.getFilter()::includeTestsMatching);
                   task.setMaxParallelForks(1);
-                  task.getOutputs().upToDateWhen(upToDateTask -> false);
+                  task.getInputs()
+                      .files(
+                          loaderProject.files(
+                              (Callable<Object>)
+                                  () -> mainSourceSetOf(loaderProject).getRuntimeClasspath()))
+                      .withPropertyName("modRuntimeClasspathOfNestedBuild")
+                      .withNormalizer(ClasspathNormalizer.class);
+                  task.getOutputs()
+                      .upToDateWhen(
+                          upToDateTask ->
+                              passedWithin(
+                                  task.getReports()
+                                      .getJunitXml()
+                                      .getOutputLocation()
+                                      .get()
+                                      .getAsFile(),
+                                  Duration.ofMinutes(
+                                      extension.getReusePassedRunMinutes().get())));
                   task.getTestLogging().events(TestLogEvent.FAILED);
                   task.getTestLogging().setExceptionFormat(TestExceptionFormat.FULL);
                   task.getTestLogging().setShowStandardStreams(true);
@@ -393,11 +432,16 @@ public class ClientTestPlugin implements Plugin<Project> {
                       "clientruntime.screenshotDirectory",
                       new File(runArtifacts.directoryOf(artifactRunName), "screenshots")
                           .getAbsolutePath());
-                  task.systemProperty("clientruntime.testScenario", run.getScenario().get());
+                  task.systemProperty(
+                      LoaderRunWiring.SCENARIO_PROPERTY, run.getScenario().get());
+                  task.systemProperty(
+                      TEST_METHOD_TIMEOUT_PROPERTY,
+                      extension.getTestTimeoutSeconds().get() + " s");
                   task.systemProperties(run.getSystemProperties().get());
                   task.environment("GRADLE_OPTS", gradleJavaHomeOption());
                   task.environment(
-                      "ORG_GRADLE_PROJECT_clientruntime.testScenario", run.getScenario().get());
+                      "ORG_GRADLE_PROJECT_" + LoaderRunWiring.SCENARIO_PROPERTY,
+                      run.getScenario().get());
 
                   task.addTestListener(secretCapture);
                   task.dependsOn(prepareTask);
@@ -446,6 +490,9 @@ public class ClientTestPlugin implements Plugin<Project> {
               task.getSecrets().set(loaderProject.provider(secretCapture::secrets));
               task.getTestTaskFailed()
                   .set(loaderProject.provider(() -> test.getState().getFailure() != null));
+              task.onlyIf(
+                  "the client test ran instead of reusing a passed run",
+                  logTask -> !test.getState().getUpToDate());
             });
     return testTask;
   }

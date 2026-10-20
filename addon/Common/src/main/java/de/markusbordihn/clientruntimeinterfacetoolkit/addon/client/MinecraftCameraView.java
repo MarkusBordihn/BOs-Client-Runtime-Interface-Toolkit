@@ -32,6 +32,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
@@ -46,11 +48,19 @@ public final class MinecraftCameraView implements CameraView {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private final AtomicReference<CameraShot> shot = new AtomicReference<>();
+  private final boolean loaderExtractsLocalPlayer;
   private Marker viewpoint;
   private Entity replacedCameraEntity;
   private CameraType replacedCameraType;
+  private EntityRenderState playerStateInView;
   private float framePartialTick;
+  private boolean frameShowsPlayer;
   private boolean swapped;
+
+  // Vanilla skips the local player unless it is the camera entity; NeoForge patches that.
+  public MinecraftCameraView(boolean loaderExtractsLocalPlayer) {
+    this.loaderExtractsLocalPlayer = loaderExtractsLocalPlayer;
+  }
 
   private static boolean isLoaded(ClientLevel level, double x, double z) {
     return level
@@ -162,7 +172,18 @@ public final class MinecraftCameraView implements CameraView {
     this.replacedCameraEntity = minecraft.getCameraEntity();
     minecraft.setCameraEntity(marker);
     this.framePartialTick = partialTick;
+    this.frameShowsPlayer = current.showsPlayer();
     this.swapped = true;
+  }
+
+  // 26.2 clears the entity states when LevelExtractor.extract starts, so the player joins after it.
+  public void levelExtracted() {
+    if (this.swapped
+        && this.frameShowsPlayer
+        && !this.loaderExtractsLocalPlayer
+        && this.playerStateInView == null) {
+      this.addPlayerToView(Minecraft.getInstance(), this.framePartialTick);
+    }
   }
 
   @Override
@@ -175,6 +196,12 @@ public final class MinecraftCameraView implements CameraView {
     minecraft.setCameraEntity(this.replacedCameraEntity);
     minecraft.options.setCameraType(this.replacedCameraType);
     this.pickFromPlayer(minecraft);
+    if (this.playerStateInView != null) {
+      List<EntityRenderState> entityStates =
+          minecraft.gameRenderer.gameRenderState().levelRenderState.entityRenderStates;
+      entityStates.remove(this.playerStateInView);
+      this.playerStateInView = null;
+    }
     this.replacedCameraEntity = null;
     this.replacedCameraType = null;
     this.swapped = false;
@@ -194,6 +221,31 @@ public final class MinecraftCameraView implements CameraView {
         minecraft.hitResult instanceof EntityHitResult entityHitResult
             ? entityHitResult.getEntity()
             : null;
+  }
+
+  public boolean hidesFromView(int entityId) {
+    LocalPlayer player = Minecraft.getInstance().player;
+    return this.swapped && !this.frameShowsPlayer && player != null && entityId == player.getId();
+  }
+
+  public boolean hidesNameTagOf(Entity entity) {
+    return this.swapped && entity == Minecraft.getInstance().player;
+  }
+
+  private void addPlayerToView(Minecraft minecraft, float partialTick) {
+    LocalPlayer player = minecraft.player;
+    if (player.isSpectator()) {
+      return;
+    }
+
+    EntityRenderState state =
+        minecraft.getEntityRenderDispatcher().extractEntity(player, partialTick);
+    state.nameTag = null;
+    if (state instanceof AvatarRenderState avatarState) {
+      avatarState.scoreText = null;
+    }
+    minecraft.gameRenderer.gameRenderState().levelRenderState.entityRenderStates.add(state);
+    this.playerStateInView = state;
   }
 
   private Marker viewpointIn(ClientLevel level) {

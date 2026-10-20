@@ -22,6 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
@@ -43,11 +46,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -57,7 +62,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
 
@@ -148,6 +155,9 @@ public final class CoopPayloadCodec {
       case REMOVE -> writeUuid(out, ((CoopRemoveRequest) request).entity());
       case STRUCTURE -> writeStructure(out, (CoopStructureRequest) request);
       case STRUCTURE_SAVE -> writeStructureSave(out, (CoopStructureSaveRequest) request);
+      case GAME_RULES -> writeGameRules(out, ((CoopGameRulesRequest) request).gameRules());
+      // Enum#ordinal is on the wire: add GameMode values at the end.
+      case GAME_MODE -> out.writeByte(((CoopGameModeRequest) request).gameMode().ordinal());
     }
   }
 
@@ -220,7 +230,23 @@ public final class CoopPayloadCodec {
           writeEntityAcknowledgement(out, (CoopEntityAcknowledgement) response);
       case STRUCTURE_ACKNOWLEDGEMENT ->
           writeStructureAcknowledgement(out, (CoopStructureAcknowledgement) response);
+      case GAME_RULES_ACKNOWLEDGEMENT ->
+          writeGameRulesAcknowledgement(out, (CoopGameRulesAcknowledgement) response);
+      case TIME_ACKNOWLEDGEMENT ->
+          writeTimeAcknowledgement(out, (CoopTimeAcknowledgement) response);
     }
+  }
+
+  private static void writeGameRulesAcknowledgement(
+      DataOutputStream out, CoopGameRulesAcknowledgement acknowledgement) throws IOException {
+    out.writeLong(acknowledgement.gameTick());
+    writeGameRules(out, acknowledgement.previousGameRules());
+  }
+
+  private static void writeTimeAcknowledgement(
+      DataOutputStream out, CoopTimeAcknowledgement acknowledgement) throws IOException {
+    out.writeLong(acknowledgement.gameTick());
+    out.writeLong(acknowledgement.previousDayTime());
   }
 
   private static void writeRefusal(DataOutputStream out, CoopRefusal refusal) throws IOException {
@@ -298,6 +324,10 @@ public final class CoopPayloadCodec {
       case STRUCTURE_SAVE ->
           new CoopStructureSaveRequest(
               readString(in), readBlockPosition(in), readBlockPosition(in));
+      case GAME_RULES -> new CoopGameRulesRequest(readGameRules(in));
+      case GAME_MODE ->
+          new CoopGameModeRequest(
+              readType(in, GameMode.values(), GameMode::ordinal, "game mode"));
     };
   }
 
@@ -332,6 +362,9 @@ public final class CoopPayloadCodec {
       case STRUCTURE_ACKNOWLEDGEMENT ->
           new CoopStructureAcknowledgement(
               in.readLong(), readBlockPosition(in), readBlockPosition(in));
+      case GAME_RULES_ACKNOWLEDGEMENT ->
+          new CoopGameRulesAcknowledgement(in.readLong(), readGameRules(in));
+      case TIME_ACKNOWLEDGEMENT -> new CoopTimeAcknowledgement(in.readLong(), in.readLong());
     };
   }
 
@@ -404,5 +437,36 @@ public final class CoopPayloadCodec {
     }
 
     return List.copyOf(values);
+  }
+
+  private static void writeGameRules(DataOutputStream out, Map<String, String> gameRules)
+      throws IOException {
+    if (gameRules.size() > CoopGameRulesRequest.MAX_GAME_RULES) {
+      throw new IllegalStateException("Cooperation game rules are too many: " + gameRules.size());
+    }
+
+    out.writeByte(gameRules.size());
+    for (Map.Entry<String, String> gameRule : gameRules.entrySet()) {
+      writeString(out, gameRule.getKey(), CoopGameRulesRequest.MAX_NAME_BYTES);
+      writeString(out, gameRule.getValue(), CoopGameRulesRequest.MAX_VALUE_BYTES);
+    }
+  }
+
+  private static Map<String, String> readGameRules(DataInputStream in)
+      throws IOException, CoopProtocolException {
+    int size = in.readUnsignedByte();
+    if (size > CoopGameRulesRequest.MAX_GAME_RULES) {
+      throw new CoopProtocolException("Cooperation game rules are too many: " + size);
+    }
+
+    Map<String, String> gameRules = new LinkedHashMap<>();
+    for (int i = 0; i < size; i++) {
+      String name = readString(in, CoopGameRulesRequest.MAX_NAME_BYTES);
+      if (gameRules.put(name, readString(in, CoopGameRulesRequest.MAX_VALUE_BYTES)) != null) {
+        throw new CoopProtocolException("Cooperation game rule " + name + " is repeated.");
+      }
+    }
+
+    return gameRules;
   }
 }

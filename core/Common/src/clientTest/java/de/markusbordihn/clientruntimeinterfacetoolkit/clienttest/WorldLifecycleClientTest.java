@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
 import java.time.Duration;
 import org.junit.jupiter.api.Assertions;
@@ -48,7 +50,6 @@ class WorldLifecycleClientTest {
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
     CLIENT.await(WORLD_TIMEOUT, Until.resourcesLoaded());
 
-    CLIENT.await(WORLD_TIMEOUT, Until.resourcesLoaded());
     WorldCreateResult created =
         CLIENT.world().create(Parameters.of("name", LEVEL_NAME).with("type", "void"));
     Assertions.assertTrue(created.creating(), created.toString());
@@ -66,7 +67,7 @@ class WorldLifecycleClientTest {
     Assumptions.assumeFalse(
         ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
 
-    CLIENT.recreateWorld(Parameters.of("name", LEVEL_NAME).with("type", "void"));
+    CLIENT.recreateWorld(WorldSetup.creative().withType(WorldType.VOID));
     Assertions.assertTrue(CLIENT.checkState(Until.playerAvailable(true)).passed());
 
     CLIENT.leaveWorld();

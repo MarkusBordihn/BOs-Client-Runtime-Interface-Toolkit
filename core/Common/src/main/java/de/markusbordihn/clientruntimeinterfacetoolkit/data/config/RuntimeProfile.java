@@ -40,6 +40,7 @@ public enum RuntimeProfile implements WireNamed {
       0,
       0,
       false,
+      false,
       RecordingPreset.FULL_HD),
   TEST(
       MouseGrabPolicy.NEVER,
@@ -52,6 +53,7 @@ public enum RuntimeProfile implements WireNamed {
       30,
       4,
       0,
+      true,
       true,
       RecordingPreset.TEST),
   BENCHMARK(
@@ -66,6 +68,7 @@ public enum RuntimeProfile implements WireNamed {
       0,
       12,
       false,
+      false,
       RecordingPreset.TEST),
   MOVIE(
       MouseGrabPolicy.NEVER,
@@ -79,6 +82,7 @@ public enum RuntimeProfile implements WireNamed {
       0,
       0,
       false,
+      false,
       RecordingPreset.FULL_HD),
   OBSERVER(
       MouseGrabPolicy.VANILLA,
@@ -91,6 +95,7 @@ public enum RuntimeProfile implements WireNamed {
       0,
       0,
       0,
+      false,
       false,
       RecordingPreset.UNCHANGED),
   CUSTOM;
@@ -113,6 +118,7 @@ public enum RuntimeProfile implements WireNamed {
       int renderDistanceLimit,
       int renderDistance,
       boolean reducedGraphics,
+      boolean moveWindowToOtherDesktop,
       RecordingPreset recordingPreset) {
     Map<ConfigKey, String> values = new EnumMap<>(ConfigKey.class);
     values.put(ConfigKey.MOUSE_GRAB_POLICY, mouseGrabPolicy.wireName());
@@ -128,6 +134,7 @@ public enum RuntimeProfile implements WireNamed {
     values.put(ConfigKey.RENDER_DISTANCE_LIMIT, Integer.toString(renderDistanceLimit));
     values.put(ConfigKey.RENDER_DISTANCE, Integer.toString(renderDistance));
     values.put(ConfigKey.REDUCED_GRAPHICS, Boolean.toString(reducedGraphics));
+    values.put(ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP, Boolean.toString(moveWindowToOtherDesktop));
     values.put(ConfigKey.RECORDING_PRESET, recordingPreset.wireName());
     this.pinnedValues = Collections.unmodifiableMap(values);
   }

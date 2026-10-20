@@ -25,14 +25,14 @@ import net.minecraftforge.client.event.RenderHandEvent;
 
 public class ClientRuntimeInterfaceToolkitAddonClient {
 
-  private final MinecraftCameraView cameraView = new MinecraftCameraView();
+  public static final MinecraftCameraView CAMERA_VIEW = new MinecraftCameraView(false);
 
   public ClientRuntimeInterfaceToolkitAddonClient() {
-    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(this.cameraView));
+    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(CAMERA_VIEW));
     RenderHandEvent.BUS.addListener(this::onRenderHand);
   }
 
   private boolean onRenderHand(RenderHandEvent event) {
-    return this.cameraView.hidesHand();
+    return CAMERA_VIEW.hidesHand();
   }
 }

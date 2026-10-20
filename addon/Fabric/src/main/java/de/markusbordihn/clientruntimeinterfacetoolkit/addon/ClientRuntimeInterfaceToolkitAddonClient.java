@@ -22,13 +22,15 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.MinecraftCameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 
 public class ClientRuntimeInterfaceToolkitAddonClient implements ClientModInitializer {
 
-  public static final MinecraftCameraView CAMERA_VIEW = new MinecraftCameraView();
+  public static final MinecraftCameraView CAMERA_VIEW = new MinecraftCameraView(false);
 
   @Override
   public void onInitializeClient() {
     ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(CAMERA_VIEW));
+    LevelExtractionEvents.END_EXTRACTION.register(context -> CAMERA_VIEW.levelExtracted());
   }
 }
