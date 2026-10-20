@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraShot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraView;
@@ -28,11 +29,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterEx
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.SectionPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
@@ -49,6 +53,7 @@ public final class MinecraftCameraView implements CameraView {
   private Entity replacedCameraEntity;
   private CameraType replacedCameraType;
   private float framePartialTick;
+  private boolean frameShowsPlayer;
   private boolean swapped;
 
   private static boolean isLoaded(ClientLevel level, double x, double z) {
@@ -156,6 +161,7 @@ public final class MinecraftCameraView implements CameraView {
     this.replacedCameraEntity = minecraft.cameraEntity;
     minecraft.cameraEntity = marker;
     this.framePartialTick = partialTick;
+    this.frameShowsPlayer = current.showsPlayer();
     this.swapped = true;
   }
 
@@ -173,6 +179,42 @@ public final class MinecraftCameraView implements CameraView {
     this.replacedCameraEntity = null;
     this.replacedCameraType = null;
     this.swapped = false;
+  }
+
+  public boolean hidesFromView(Entity entity) {
+    return this.swapped && !this.frameShowsPlayer && entity == Minecraft.getInstance().player;
+  }
+
+  public boolean hidesNameTagOf(Entity entity) {
+    return this.swapped && entity == Minecraft.getInstance().player;
+  }
+
+  public void renderPlayerInView(PoseStack poseStack, Camera camera, float partialTick) {
+    Minecraft minecraft = Minecraft.getInstance();
+    LocalPlayer player = minecraft.player;
+    if (!this.swapped || !this.frameShowsPlayer || player == null || player.isSpectator()) {
+      return;
+    }
+
+    Vec3 cameraPosition = camera.getPosition();
+    EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
+    boolean replacedHideGui = minecraft.options.hideGui;
+    // The name tag check only skips the camera entity, which is the marker here, not the player.
+    minecraft.options.hideGui = true;
+    try {
+      dispatcher.render(
+          player,
+          Mth.lerp((double) partialTick, player.xOld, player.getX()) - cameraPosition.x,
+          Mth.lerp((double) partialTick, player.yOld, player.getY()) - cameraPosition.y,
+          Mth.lerp((double) partialTick, player.zOld, player.getZ()) - cameraPosition.z,
+          Mth.lerp(partialTick, player.yRotO, player.getYRot()),
+          partialTick,
+          poseStack,
+          minecraft.renderBuffers().bufferSource(),
+          dispatcher.getPackedLightCoords(player, partialTick));
+    } finally {
+      minecraft.options.hideGui = replacedHideGui;
+    }
   }
 
   private Marker viewpointIn(ClientLevel level) {

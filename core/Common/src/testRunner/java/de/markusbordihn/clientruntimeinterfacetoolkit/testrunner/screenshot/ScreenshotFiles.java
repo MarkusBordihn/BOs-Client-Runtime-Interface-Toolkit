@@ -41,7 +41,7 @@ public final class ScreenshotFiles {
   private static final Pattern UNSAFE_CHARACTERS = Pattern.compile("[^A-Za-z0-9._-]+");
   private static final int MAXIMUM_CLASS_FOLDER_LENGTH = 40;
   private static final int MAXIMUM_TEST_NAME_LENGTH = 40;
-  private static final int MAXIMUM_LABEL_LENGTH = 24;
+  private static final int MAXIMUM_LABEL_LENGTH = 32;
 
   // Shared by every client of the test run, so a second client never overwrites a file the first
   // one wrote, and numbers left over from an earlier run are deleted once per run.
@@ -69,8 +69,14 @@ public final class ScreenshotFiles {
     }
 
     String fullNameHash = String.format(Locale.ROOT, "%04x", text.strip().hashCode() & 0xFFFF);
+    int keptLength = maximumLength - fullNameHash.length() - 2;
+    int headLength = (keptLength + 1) / 2;
 
-    return safeText.substring(0, maximumLength - fullNameHash.length() - 1) + "-" + fullNameHash;
+    return safeText.substring(0, headLength)
+        + "-"
+        + fullNameHash
+        + "-"
+        + safeText.substring(safeText.length() - (keptLength - headLength));
   }
 
   private static String baseName(TestIdentity test, String label) {

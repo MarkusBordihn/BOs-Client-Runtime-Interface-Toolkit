@@ -22,7 +22,6 @@ tasks.register('fullCheck') {
 }
 
 clientRuntimeTest {
-  loaders = ['Fabric', 'Forge']
   // The add-on's name and id start with the toolkit's, so these markers cover both mods.
   errorLogMarkers = [core_mod_name, core_mod_id]
 
@@ -90,6 +89,20 @@ subprojects {
 
   tasks.withType(Javadoc).configureEach {
     enabled = false
+  }
+
+  // A finalizer also runs after a failed check, and such a jar must not reach local Maven.
+  plugins.withId('maven-publish') {
+    def buildTask = tasks.named('build')
+    def publishLocalTask = tasks.named('publishToMavenLocal')
+    buildTask.configure {
+      finalizedBy publishLocalTask
+    }
+    publishLocalTask.configure {
+      onlyIf {
+        buildTask.get().state.failure == null
+      }
+    }
   }
 
   tasks.register("prepareKotlinBuildScriptModel") {}

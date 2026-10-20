@@ -50,6 +50,7 @@ final class CameraResponses {
   static final String FIELD_Z = "z";
   static final String FIELD_YAW = "yaw";
   static final String FIELD_PITCH = "pitch";
+  static final String FIELD_SHOW_PLAYER = "showPlayer";
   static final String FIELD_PATH = "path";
   static final String FIELD_PATH_ID = "pathId";
   static final String FIELD_STATE = "state";
@@ -63,6 +64,7 @@ final class CameraResponses {
     of(FIELD_POSITION, OBJECT).orNull().noting("The eye position as x, y and z."),
     of(FIELD_YAW, NUMBER).orNull(),
     of(FIELD_PITCH, NUMBER).orNull(),
+    of(FIELD_SHOW_PLAYER, BOOLEAN).orNull(),
     of(FIELD_PATH, OBJECT)
         .orNull()
         .noting(
@@ -70,6 +72,13 @@ final class CameraResponses {
                 + " elapsedTicks, durationTicks including both holds and detail with the reason"
                 + " it ended; kept until the next play.")
   };
+
+  static final FieldContract SHOW_PLAYER_PARAM =
+      of(FIELD_SHOW_PLAYER, BOOLEAN)
+          .optional()
+          .noting(
+              "Draws the player like the third person view, without its name tag; defaults to"
+                  + " false.");
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
@@ -83,6 +92,7 @@ final class CameraResponses {
       result.add(FIELD_POSITION, null);
       result.add(FIELD_YAW, null);
       result.add(FIELD_PITCH, null);
+      result.add(FIELD_SHOW_PLAYER, null);
     } else {
       CameraPlacement placement = shot.placementAt(0.0f);
       result.addProperty(FIELD_MODE, shot.mode().wireName());
@@ -91,6 +101,7 @@ final class CameraResponses {
           positionOf(new PositionSnapshot(placement.eyeX(), placement.eyeY(), placement.eyeZ())));
       result.addProperty(FIELD_YAW, placement.yawDegrees());
       result.addProperty(FIELD_PITCH, placement.pitchDegrees());
+      result.addProperty(FIELD_SHOW_PLAYER, shot.showsPlayer());
     }
     result.add(FIELD_PATH, pathStatus == null ? null : pathOf(pathStatus));
 

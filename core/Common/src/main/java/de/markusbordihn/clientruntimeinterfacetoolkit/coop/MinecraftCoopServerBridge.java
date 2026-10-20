@@ -25,6 +25,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveRequest;
@@ -35,14 +38,21 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSaveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.ResourceLocationException;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.commands.arguments.item.ItemParser;
@@ -65,6 +75,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -200,6 +212,21 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     return new CoopAcknowledgement(level.getGameTime());
   }
 
+  private static CoopResponse setGameMode(
+      ServerPlayer player, ServerLevel level, CoopGameModeRequest request) {
+    player.setGameMode(GameType.byName(request.gameMode().wireName(), GameType.SURVIVAL));
+    return new CoopAcknowledgement(level.getGameTime());
+  }
+
+  private static boolean isInteger(String value) {
+    try {
+      Integer.parseInt(value);
+      return true;
+    } catch (NumberFormatException e) {
+      return false;
+    }
+  }
+
   private static CoopStructureAcknowledgement structureAcknowledgement(
       ServerLevel level, BoundingBox box) {
     return new CoopStructureAcknowledgement(
@@ -239,8 +266,79 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       case STRUCTURE_SAVE ->
           this.saveStructure(serverPlayer, level, (CoopStructureSaveRequest) request);
       case INVENTORY_CLEAR -> clearInventory(serverPlayer, level);
+      case GAME_RULES -> this.setGameRules((CoopGameRulesRequest) request);
+      case GAME_MODE -> setGameMode(serverPlayer, level, (CoopGameModeRequest) request);
     };
   }
+
+  private CoopResponse setGameRules(CoopGameRulesRequest request) {
+    Map<String, GameRuleSetter> setters = this.gameRuleSetters();
+    for (Map.Entry<String, String> gameRule : request.gameRules().entrySet()) {
+      GameRuleSetter setter = setters.get(gameRule.getKey());
+      if (setter == null) {
+        return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown game rule " + gameRule.getKey() + ".");
+      }
+
+      if (!setter.accepts().test(gameRule.getValue())) {
+        return refusal(
+            ApiErrorCode.INVALID_PARAMS,
+            "Game rule " + gameRule.getKey() + " must be " + setter.expectation() + ".");
+      }
+    }
+
+    Map<String, String> previousGameRules = new LinkedHashMap<>();
+    for (Map.Entry<String, String> gameRule : request.gameRules().entrySet()) {
+      GameRuleSetter setter = setters.get(gameRule.getKey());
+      previousGameRules.put(gameRule.getKey(), setter.current().get());
+      setter.apply().accept(gameRule.getValue());
+    }
+
+    return new CoopGameRulesAcknowledgement(
+        this.server.overworld().getGameTime(), previousGameRules);
+  }
+
+  private Map<String, GameRuleSetter> gameRuleSetters() {
+    MinecraftServer minecraftServer = this.server;
+    GameRules gameRules = minecraftServer.getGameRules();
+    Map<String, GameRuleSetter> setters = new HashMap<>();
+    GameRules.visitGameRuleTypes(
+        new GameRules.GameRuleTypeVisitor() {
+          @Override
+          public void visitBoolean(
+              GameRules.Key<GameRules.BooleanValue> key,
+              GameRules.Type<GameRules.BooleanValue> type) {
+            GameRules.BooleanValue rule = gameRules.getRule(key);
+            setters.put(
+                key.getId(),
+                new GameRuleSetter(
+                    "true or false",
+                    value -> value.equals("true") || value.equals("false"),
+                    rule::serialize,
+                    value -> rule.set(Boolean.parseBoolean(value), minecraftServer)));
+          }
+
+          @Override
+          public void visitInteger(
+              GameRules.Key<GameRules.IntegerValue> key,
+              GameRules.Type<GameRules.IntegerValue> type) {
+            GameRules.IntegerValue rule = gameRules.getRule(key);
+            setters.put(
+                key.getId(),
+                new GameRuleSetter(
+                    "a whole number",
+                    MinecraftCoopServerBridge::isInteger,
+                    rule::serialize,
+                    value -> rule.set(Integer.parseInt(value), minecraftServer)));
+          }
+        });
+    return setters;
+  }
+
+  private record GameRuleSetter(
+      String expectation,
+      Predicate<String> accepts,
+      Supplier<String> current,
+      Consumer<String> apply) {}
 
   private CoopResponse teleport(
       ServerPlayer player, ServerLevel level, CoopTeleportRequest request) {
@@ -288,8 +386,10 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   // DerivedLevelData.setDayTime of the Nether and the End is a no-op.
   private CoopResponse setDayTime(CoopTimeRequest request) {
     ServerLevel overworld = this.server.overworld();
+    long previousDayTime = overworld.getDayTime();
     overworld.setDayTime(request.dayTime());
-    return new CoopAcknowledgement(overworld.getGameTime());
+    this.server.forceTimeSynchronization();
+    return new CoopTimeAcknowledgement(overworld.getGameTime(), previousDayTime);
   }
 
   private CoopResponse fill(ServerPlayer player, ServerLevel level, CoopFillRequest request) {

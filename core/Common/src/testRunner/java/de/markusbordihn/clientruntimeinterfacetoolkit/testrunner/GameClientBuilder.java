@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.SessionSetup;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotFiles;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ClientProcess;
@@ -58,7 +59,7 @@ public final class GameClientBuilder {
   public static final int MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND = 10;
   public static final Duration DEFAULT_STARTUP_TIMEOUT = Duration.ofMinutes(3);
   public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
-  public static final Duration DEFAULT_WAIT_TIMEOUT = Duration.ofSeconds(60);
+  public static final Duration DEFAULT_WAIT_TIMEOUT = Duration.ofSeconds(30);
   public static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
 
   private static final System.Logger log = System.getLogger(GameClientBuilder.class.getName());
@@ -341,12 +342,12 @@ public final class GameClientBuilder {
   }
 
   public GameClientBuilder withWorld() {
-    return this.withWorld(Parameters.of());
+    return this.withWorld(WorldSetup.DEFAULT);
   }
 
-  public GameClientBuilder withWorld(Parameters worldCreate) {
+  public GameClientBuilder withWorld(WorldSetup worldSetup) {
     this.sessionSetup =
-        this.sessionSetup.withWorld(Objects.requireNonNull(worldCreate, "worldCreate"));
+        this.sessionSetup.withWorld(Objects.requireNonNull(worldSetup, "worldSetup"));
 
     return this;
   }
@@ -354,6 +355,14 @@ public final class GameClientBuilder {
   public GameClientBuilder withRenderProfile(Parameters renderProfile) {
     this.sessionSetup =
         this.sessionSetup.withRenderProfile(Objects.requireNonNull(renderProfile, "renderProfile"));
+
+    return this;
+  }
+
+  public GameClientBuilder withRenderSettings(Parameters renderSettings) {
+    this.sessionSetup =
+        this.sessionSetup.withRenderSettings(
+            Objects.requireNonNull(renderSettings, "renderSettings"));
 
     return this;
   }

@@ -49,6 +49,7 @@ import org.junit.jupiter.api.extension.ExecutionCondition;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolver;
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.platform.commons.support.AnnotationSupport;
 import org.opentest4j.TestAbortedException;
 
@@ -59,12 +60,13 @@ public final class GameClientExtension extends GameClient
         AfterTestExecutionCallback,
         AfterEachCallback,
         ExecutionCondition,
-        ParameterResolver {
+        ParameterResolver,
+        TestExecutionExceptionHandler {
 
   public static final String RESOURCE_KEY = "clientRuntimeInterfaceToolkitClient";
   public static final String TEST_PROGRESS_PROPERTY = "clientruntime.testProgress";
   public static final String SLOW_TEST_SECONDS_PROPERTY = "clientruntime.slowTestSeconds";
-  public static final long DEFAULT_SLOW_TEST_SECONDS = 60;
+  public static final long DEFAULT_SLOW_TEST_SECONDS = 10;
 
   private static final System.Logger progressLog =
       System.getLogger(GameClientExtension.class.getName() + ".progress");
@@ -288,6 +290,17 @@ public final class GameClientExtension extends GameClient
     if (failure.isPresent() && evidenceNotice.isPresent()) {
       failure.get().addSuppressed(new TestEvidenceNotice(evidenceNotice.get()));
     }
+    this.closeScreensAndReleaseInput();
+  }
+
+  @Override
+  public void handleTestExecutionException(ExtensionContext context, Throwable throwable)
+      throws Throwable {
+    if (throwable instanceof ConditionNotMetException notMet) {
+      throw new AssertionError(notMet.getMessage(), notMet);
+    }
+
+    throw throwable;
   }
 
   @Override

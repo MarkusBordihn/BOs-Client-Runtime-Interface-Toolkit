@@ -43,7 +43,7 @@ public final class RuntimeConnection implements AutoCloseable {
   private final String sessionId;
   private final Object sendLock = new Object();
 
-  private RuntimeConnection(MessageRouter router, WebSocket webSocket, String sessionId) {
+  RuntimeConnection(MessageRouter router, WebSocket webSocket, String sessionId) {
     this.router = router;
     this.webSocket = webSocket;
     this.sessionId = sessionId;
@@ -129,6 +129,11 @@ public final class RuntimeConnection implements AutoCloseable {
       }
 
       return await(result, timeout, "run " + command);
+    } catch (ConnectionClosedException e) {
+      if (e.getCause() instanceof TimeoutException) {
+        this.fail("The client is frozen: " + e.getMessage());
+      }
+      throw e;
     } finally {
       this.router.forget(requestId);
     }

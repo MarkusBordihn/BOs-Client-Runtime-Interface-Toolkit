@@ -17,7 +17,8 @@
       "params": [
         {
           "name": "all", "type": "array", "itemType": "object", "shape": "waitCondition",
-          "optional": true, "notes": "Exactly one of all and any is required. A failed check answers ASSERTION_FAILED and carries the expected and the actual value of every condition."
+          "optional": true,
+          "notes": "Exactly one of all and any is required. A failed check answers ASSERTION_FAILED and carries the expected and the actual value of every condition."
         },
         {
           "name": "any", "type": "array", "itemType": "object", "shape": "waitCondition",
@@ -36,7 +37,8 @@
       "capability": "browser",
       "params": [
         {
-          "name": "action", "type": "string", "allowedValues": ["request", "confirm", "allow"], "notes": "request shows a short code on the client's own screen and answers only the pairing id, confirm exchanges that code for an observing grant bound to the same origin, and allow lets a session holding the session secret grant a waiting pairing without the code."
+          "name": "action", "type": "string", "allowedValues": ["request", "confirm", "allow"],
+          "notes": "request shows a short code on the client's own screen and answers only the pairing id, confirm exchanges that code for an observing grant bound to the same origin, and allow lets a session holding the session secret grant a waiting pairing without the code."
         },
         {
           "name": "pairingId", "type": "string", "optional": true,
@@ -83,7 +85,8 @@
         {"name": "yaw", "type": "number", "optional": true},
         {"name": "pitch", "type": "number", "optional": true},
         {
-          "name": "lookAt", "type": "object", "optional": true, "notes": "Turns towards the center of the block at the whole numbers x, y and z instead, and rules out mode, yaw, pitch and lookAtPoint."
+          "name": "lookAt", "type": "object", "optional": true,
+          "notes": "Turns towards the center of the block at the whole numbers x, y and z instead, and rules out mode, yaw, pitch and lookAtPoint."
         },
         {
           "name": "face", "type": "string", "optional": true,
@@ -91,10 +94,12 @@
           "notes": "Aims at the center of that face of the lookAt block instead."
         },
         {
-          "name": "lookAtPoint", "type": "object", "optional": true, "notes": "Turns towards the exact point x, y and z, fractions included, and rules out mode, yaw and pitch."
+          "name": "lookAtPoint", "type": "object", "optional": true,
+          "notes": "Turns towards the exact point x, y and z, fractions included, and rules out mode, yaw and pitch."
         },
         {
-          "name": "ticks", "type": "integer", "optional": true, "notes": "Spreads the turn over that many client ticks, one step per tick, and answers once the last step ran. Such a turn takes the whole tick it starts in, a second camera.look of the same session replaces it, and it is dropped when the session closes or the world changes."
+          "name": "ticks", "type": "integer", "optional": true,
+          "notes": "Spreads the turn over that many client ticks, one step per tick, and answers once the last step ran. Such a turn takes the whole tick it starts in, a second camera.look of the same session replaces it, and it is dropped when the session closes or the world changes."
         }
       ],
       "result": [
@@ -103,7 +108,8 @@
         {"name": "executedAtTick", "type": "integer", "nullable": true},
         {"name": "sequenceAfter", "type": "integer"},
         {
-          "name": "eye", "type": "object", "shape": "position", "optional": true, "notes": "The eye position the turn was computed from, answered by every turn the player could take."
+          "name": "eye", "type": "object", "shape": "position", "optional": true,
+          "notes": "The eye position the turn was computed from, answered by every turn the player could take."
         },
         {
           "name": "yaw", "type": "number", "optional": true,
@@ -122,7 +128,8 @@
       "capability": "capture.screenshot",
       "params": [
         {
-          "name": "baseline", "type": "string", "notes": "The frameId of a capture.screenshot with transfer retain; the new frame is captured with its space, crop and maxWidth."
+          "name": "baseline", "type": "string",
+          "notes": "The frameId of a capture.screenshot with transfer retain; the new frame is captured with its space, crop and maxWidth."
         },
         {
           "name": "tolerance", "type": "integer", "optional": true,
@@ -137,7 +144,8 @@
           "notes": "Captures until this many frames in a row are equal, then compares."
         },
         {
-          "name": "awaitRatio", "type": "object", "shape": "captureRatio", "optional": true, "notes": "Captures until the changed ratio reaches a bound, then answers; exclusive with awaitStable."
+          "name": "awaitRatio", "type": "object", "shape": "captureRatio", "optional": true,
+          "notes": "Captures until the changed ratio reaches a bound, then answers; exclusive with awaitStable."
         },
         {
           "name": "retain", "type": "boolean", "optional": true,
@@ -198,13 +206,16 @@
         },
         {
           "name": "transfer", "type": "string", "optional": true,
-          "allowedValues": ["binary", "base64", "file", "retain"], "notes": "file stores the image in evidence/captures next to the run bundles and answers with its path below the game directory and a url for GET /api/v1/evidence; it needs evidence enabled, never joins the bundle of a running run, and the newest 200 are kept. retain encodes nothing and keeps the frame in the client for capture.compare, the newest 8 are kept."
+          "allowedValues": ["binary", "base64", "file", "retain"],
+          "notes": "file stores the image in evidence/captures next to the run bundles and answers with its path below the game directory and a url for GET /api/v1/evidence; it needs evidence enabled, never joins the bundle of a running run, and the newest 200 are kept. retain encodes nothing and keeps the frame in the client for capture.compare, the newest 8 are kept."
         },
         {
-          "name": "crop", "type": "object", "shape": "captureCrop", "optional": true, "notes": "Cuts a region out of the frame, read in the space of the request, so GUI pixels unless space is window."
+          "name": "crop", "type": "object", "shape": "captureCrop", "optional": true,
+          "notes": "Cuts a region out of the frame, read in the space of the request, so GUI pixels unless space is window."
         },
         {
-          "name": "frameId", "type": "string", "optional": true, "notes": "Encodes a frame kept with transfer retain instead of capturing a new one; refuses space, maxWidth and crop."
+          "name": "frameId", "type": "string", "optional": true,
+          "notes": "Encodes a frame kept with transfer retain instead of capturing a new one; refuses space, maxWidth and crop."
         }
       ],
       "result": [
@@ -224,7 +235,8 @@
       "params": [],
       "result": [
         {
-          "name": "stopping", "type": "boolean", "notes": "The toolkit writes shutdown.json next to the discovery file while it stops, so a runner tells an ordinary quit from a client that crashed or was killed."
+          "name": "stopping", "type": "boolean",
+          "notes": "The toolkit writes shutdown.json next to the discovery file while it stops, so a runner tells an ordinary quit from a client that crashed or was killed."
         }
       ],
       "errors": ["POLICY_DENIED", "QUEUE_FULL"]
@@ -238,7 +250,8 @@
       ],
       "result": [
         {
-          "name": "sent", "type": "boolean", "notes": "True means the command left the client, never that the server accepted or executed it."
+          "name": "sent", "type": "boolean",
+          "notes": "True means the command left the client, never that the server accepted or executed it."
         },
         {"name": "command", "type": "string"},
         {"name": "root", "type": "string"},
@@ -253,7 +266,8 @@
       "capability": "companion",
       "params": [
         {
-          "name": "ratePerSecond", "type": "integer", "optional": true, "notes": "Clamped to companionFeedMaxRatePerSecond of the status limits. A frame equal to the one before is not sent, so a still client is silent."
+          "name": "ratePerSecond", "type": "integer", "optional": true,
+          "notes": "Clamped to companionFeedMaxRatePerSecond of the status limits. A frame equal to the one before is not sent, so a still client is silent."
         }
       ],
       "result": [
@@ -280,7 +294,8 @@
       "capability": "contract",
       "params": [
         {
-          "name": "capability", "type": "string", "optional": true, "notes": "Keeps the commands of that capability and drops every other one, so a generator for one area reads one area."
+          "name": "capability", "type": "string", "optional": true,
+          "notes": "Keeps the commands of that capability and drops every other one, so a generator for one area reads one area."
         }
       ],
       "result": [
@@ -308,7 +323,8 @@
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
         {"name": "gameTick", "type": "integer"}
       ],
@@ -321,7 +337,8 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "type", "type": "string", "notes": "An entity type such as minecraft:zombie, spawned without random equipment, variant or rider. Players and types that cannot be summoned are refused."
+          "name": "type", "type": "string",
+          "notes": "An entity type such as minecraft:zombie, spawned without random equipment, variant or rider. Players and types that cannot be summoned are refused."
         },
         {"name": "x", "type": "number"},
         {"name": "y", "type": "number"},
@@ -335,19 +352,23 @@
           "notes": "Degrees from -90, looking up, to 90, looking down."
         },
         {
-          "name": "nbt", "type": "string", "optional": true, "notes": "SNBT merged into the entity as /summon does, such as {Color:14b,Sheared:1b} for a shorn red sheep, at most 2048 bytes. Reserved for operators and the host of a singleplayer world. Passengers and UUID are refused, and x, y, z, yaw and pitch win over Pos and Rotation."
+          "name": "nbt", "type": "string", "optional": true,
+          "notes": "SNBT merged into the entity as /summon does, such as {Color:14b,Sheared:1b} for a shorn red sheep, at most 2048 bytes. Reserved for operators and the host of a singleplayer world. Passengers and UUID are refused, and x, y, z, yaw and pitch win over Pos and Rotation."
         },
         {
-          "name": "noAi", "type": "boolean", "optional": true, "notes": "Applies to mobs only, NoAI in nbt is kept. A spawned mob never despawns on its own."
+          "name": "noAi", "type": "boolean", "optional": true,
+          "notes": "Applies to mobs only, NoAI in nbt is kept. A spawned mob never despawns on its own."
         }
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
         {"name": "gameTick", "type": "integer"},
         {
-          "name": "uuid", "type": "string", "notes": "The spawned entity, tagged client_runtime_interface_toolkit.fixture. A level holds at most 256 of them."
+          "name": "uuid", "type": "string",
+          "notes": "The spawned entity, tagged client_runtime_interface_toolkit.fixture. A level holds at most 256 of them."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
@@ -375,7 +396,8 @@
       "params": [],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
         {"name": "gameTick", "type": "integer"}
       ],
@@ -388,16 +410,39 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "item", "type": "string", "notes": "An item such as minecraft:fishing_rod, with NBT in braces as in /give. What does not fit drops at the player."
+          "name": "item", "type": "string",
+          "notes": "An item such as minecraft:fishing_rod, with NBT in braces as in /give. What does not fit drops at the player."
         },
         {"name": "count", "type": "integer", "optional": true},
         {
-          "name": "slot", "type": "integer", "optional": true, "notes": "Replaces the stack in that inventory slot instead, numbered as in state.inventory.get from 0 to 40."
+          "name": "slot", "type": "integer", "optional": true,
+          "notes": "Replaces the stack in that inventory slot instead, numbered as in state.inventory.get from 0 to 40."
         }
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+        },
+        {"name": "gameTick", "type": "integer"}
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
+    },
+    {
+      "command": "control.player.gameMode",
+      "summary": "Asks the server to switch the game mode of the local player, as /gamemode does.",
+      "capability": "world.setup",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {
+          "name": "gameMode", "type": "string",
+          "allowedValues": ["survival", "creative", "adventure", "spectator"]
+        }
+      ],
+      "result": [
+        {
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
         {"name": "gameTick", "type": "integer"}
       ],
@@ -435,7 +480,8 @@
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
         {"name": "gameTick", "type": "integer"}
       ],
@@ -462,17 +508,44 @@
       "params": [
         {"name": "from", "type": "object", "shape": "blockPosition"},
         {
-          "name": "to", "type": "object", "shape": "blockPosition", "notes": "Both corners belong to the box, which holds at most 32768 blocks and must be loaded."
+          "name": "to", "type": "object", "shape": "blockPosition",
+          "notes": "Both corners belong to the box, which holds at most 32768 blocks and must be loaded."
         },
         {
-          "name": "block", "type": "string", "notes": "A block state such as minecraft:oak_stairs[facing=east], without NBT. Containers in the box are emptied before they are replaced, and entities left in it afterwards are removed, except players and entities spawned by control.entity.spawn."
+          "name": "block", "type": "string",
+          "notes": "A block state such as minecraft:oak_stairs[facing=east], without NBT. Containers in the box are emptied before they are replaced, and entities left in it afterwards are removed, except players and entities spawned by control.entity.spawn."
         }
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
         {"name": "gameTick", "type": "integer"}
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
+    },
+    {
+      "command": "control.world.gameRules",
+      "summary": "Asks the server to change game rules, all of them or none.",
+      "capability": "world.setup",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {
+          "name": "gameRules", "type": "object",
+          "notes": "Maps a game rule id such as doMobSpawning to a boolean or a whole number, 1 to 64 rules. An unknown rule or a wrong value type refuses the request."
+        }
+      ],
+      "result": [
+        {
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+        },
+        {"name": "gameTick", "type": "integer"},
+        {
+          "name": "previousGameRules", "type": "object",
+          "notes": "The values the changed rules held before, ready to send back as gameRules to restore them."
+        }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
@@ -483,7 +556,8 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "structure", "type": "string", "notes": "A template id such as minecraft:igloo/top, read from the data packs, the mods and the generated folder of the world. Entities in it are left out, and entities left in the placed box are removed, except players and entities spawned by control.entity.spawn."
+          "name": "structure", "type": "string",
+          "notes": "A template id such as minecraft:igloo/top, read from the data packs, the mods and the generated folder of the world. Entities in it are left out, and entities left in the placed box are removed, except players and entities spawned by control.entity.spawn."
         },
         {
           "name": "position", "type": "object", "shape": "blockPosition",
@@ -500,12 +574,14 @@
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
         {"name": "gameTick", "type": "integer"},
         {"name": "from", "type": "object", "shape": "blockPosition"},
         {
-          "name": "to", "type": "object", "shape": "blockPosition", "notes": "The box the template was placed into, both corners included. It holds at most 32768 blocks and must be loaded."
+          "name": "to", "type": "object", "shape": "blockPosition",
+          "notes": "The box the template was placed into, both corners included. It holds at most 32768 blocks and must be loaded."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
@@ -517,16 +593,19 @@
       "availability": ["singleplayer"],
       "params": [
         {
-          "name": "structure", "type": "string", "notes": "The template id, written to the generated folder of the world and placeable with control.world.structure.place right away. An existing template of that id is replaced."
+          "name": "structure", "type": "string",
+          "notes": "The template id, written to the generated folder of the world and placeable with control.world.structure.place right away. An existing template of that id is replaced."
         },
         {"name": "from", "type": "object", "shape": "blockPosition"},
         {
-          "name": "to", "type": "object", "shape": "blockPosition", "notes": "Both corners belong to the box, which holds at most 32768 blocks and must be loaded. Air is saved, entities and structure void are left out."
+          "name": "to", "type": "object", "shape": "blockPosition",
+          "notes": "Both corners belong to the box, which holds at most 32768 blocks and must be loaded. Air is saved, entities and structure void are left out."
         }
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "Only the host of a singleplayer world may save; anyone else is refused with POLICY_DENIED."
+          "name": "applied", "type": "boolean",
+          "notes": "Only the host of a singleplayer world may save; anyone else is refused with POLICY_DENIED."
         },
         {"name": "gameTick", "type": "integer"},
         {"name": "from", "type": "object", "shape": "blockPosition"},
@@ -539,17 +618,25 @@
     },
     {
       "command": "control.world.time",
-      "summary": "Asks the server to set the day time of the dimension the local player is in.",
+      "summary": "Asks the server to set the day time of the overworld, which every dimension follows.",
       "capability": "world.setup",
       "availability": ["singleplayer", "server-granted"],
       "params": [
-        {"name": "dayTime", "type": "integer"}
+        {
+          "name": "dayTime", "type": "integer",
+          "notes": "Absolute ticks as in /time set, so 24000 and more also set the day count."
+        }
       ],
       "result": [
         {
-          "name": "applied", "type": "boolean", "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
+          "name": "applied", "type": "boolean",
+          "notes": "The host of a singleplayer world may do this directly; on another server the server decides whether it runs the request at all, and it needs a server that runs the toolkit, grants this client cooperation and allows world setup."
         },
-        {"name": "gameTick", "type": "integer"}
+        {"name": "gameTick", "type": "integer"},
+        {
+          "name": "previousDayTime", "type": "integer",
+          "notes": "The absolute day time before, day count included, ready to send back as dayTime to restore it."
+        }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
     },
@@ -574,18 +661,22 @@
       "capability": "events",
       "params": [
         {
-          "name": "families", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
-          "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation", "recording"
-        ],"notes": "The companion family is not part of this selection, it is subscribed with companion.subscribe."
+          "name": "families", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
+            "target", "world", "cooperation", "recording"
+          ],
+          "notes": "The companion family is not part of this selection, it is subscribed with companion.subscribe."
         },
         {
-          "name": "events", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
-          "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
-          "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
-          "recording.state.changed"
-        ]
+          "name": "events", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
+            "player.movement.changed", "player.health.changed", "hotbar.changed",
+            "inventory.changed",
+            "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
+            "recording.state.changed"
+          ]
         }
       ],
       "result": [
@@ -601,18 +692,21 @@
       "capability": "events",
       "params": [
         {
-          "name": "families", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
-          "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation", "recording"
-        ]
+          "name": "families", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
+            "target", "world", "cooperation", "recording"
+          ]
         },
         {
-          "name": "events", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
-          "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
-          "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
-          "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
-          "recording.state.changed"
-        ]
+          "name": "events", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
+            "player.movement.changed", "player.health.changed", "hotbar.changed",
+            "inventory.changed",
+            "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
+            "recording.state.changed"
+          ]
         }
       ],
       "result": [
@@ -628,12 +722,14 @@
       "params": [
         {"name": "target", "type": "object", "optional": true},
         {
-          "name": "id", "type": "string", "optional": true, "notes": "The id from state.gui.get is the only target that stays unique when several widgets carry the same text; an ambiguous match answers with the ids it found."
+          "name": "id", "type": "string", "optional": true,
+          "notes": "The id from state.gui.get is the only target that stays unique when several widgets carry the same text; an ambiguous match answers with the ids it found."
         },
         {"name": "text", "type": "string", "optional": true},
         {"name": "translationKey", "type": "string", "optional": true},
         {
-          "name": "index", "type": "integer", "optional": true, "notes": "Picks one of several matches by their order in state.gui.get and needs text or translationKey."
+          "name": "index", "type": "integer", "optional": true,
+          "notes": "Picks one of several matches by their order in state.gui.get and needs text or translationKey."
         },
         {"name": "slot", "type": "integer", "optional": true},
         {"name": "x", "type": "number", "optional": true},
@@ -644,10 +740,12 @@
         },
         {"name": "waitTicks", "type": "integer", "optional": true},
         {
-          "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
+          "name": "onScreen", "type": "string", "optional": true,
+          "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
         },
         {
-          "name": "expectScreen", "type": "string", "optional": true, "notes": "Names the screen the click has to lead to, none the closed screen; another screen answers ASSERTION_FAILED instead of a result."
+          "name": "expectScreen", "type": "string", "optional": true,
+          "notes": "Names the screen the click has to lead to, none the closed screen; another screen answers ASSERTION_FAILED instead of a result."
         }
       ],
       "result": [
@@ -692,7 +790,8 @@
         {"name": "x", "type": "number", "optional": true},
         {"name": "y", "type": "number", "optional": true},
         {
-          "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
+          "name": "onScreen", "type": "string", "optional": true,
+          "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
         }
       ],
       "result": [
@@ -724,7 +823,8 @@
         {"name": "clear", "type": "boolean", "optional": true},
         {"name": "submit", "type": "boolean", "optional": true},
         {
-          "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
+          "name": "onScreen", "type": "string", "optional": true,
+          "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
         }
       ],
       "result": [
@@ -743,10 +843,12 @@
       "capability": "input.key",
       "params": [
         {
-          "name": "key", "type": "string", "optional": true, "notes": "Without an open screen f1, f2, f3 and the bindings key.screenshot and key.fullscreen answer POLICY_DENIED, because the game reads them from the physical keyboard only."
+          "name": "key", "type": "string", "optional": true,
+          "notes": "Without an open screen f1, f2, f3 and the bindings key.screenshot and key.fullscreen answer POLICY_DENIED, because the game reads them from the physical keyboard only."
         },
         {
-          "name": "binding", "type": "string", "optional": true, "notes": "Only a binding answers the key it resolved to and, in keySharedWith, every other binding on that key."
+          "name": "binding", "type": "string", "optional": true,
+          "notes": "Only a binding answers the key it resolved to and, in keySharedWith, every other binding on that key."
         },
         {
           "name": "action", "type": "string", "optional": true,
@@ -782,7 +884,8 @@
           "allowedValues": ["press", "release", "click"]
         },
         {
-          "name": "x", "type": "number", "optional": true, "notes": "Needs an open screen. Without x and y in the world the button acts on whatever the crosshair points at, left attacking and right using the held item."
+          "name": "x", "type": "number", "optional": true,
+          "notes": "Needs an open screen. Without x and y in the world the button acts on whatever the crosshair points at, left attacking and right using the held item."
         },
         {"name": "y", "type": "number", "optional": true}
       ],
@@ -863,10 +966,12 @@
         {"name": "markers", "type": "integer"},
         {"name": "detail", "type": "string", "nullable": true},
         {
-          "name": "label", "type": "string", "notes": "The answer reports what the provider knew at the time of the call, never that the marker is stored."
+          "name": "label", "type": "string",
+          "notes": "The answer reports what the provider knew at the time of the call, never that the marker is stored."
         },
         {
-          "name": "timecode", "type": "string", "nullable": true, "notes": "The position in the recording at the marker, as the provider reports it. Null when the provider keeps no timecode."
+          "name": "timecode", "type": "string", "nullable": true,
+          "notes": "The position in the recording at the marker, as the provider reports it. Null when the provider keeps no timecode."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED"]
@@ -878,7 +983,8 @@
       "params": [],
       "result": [
         {
-          "name": "providers", "type": "array", "itemType": "object", "shape": "recordingStatus", "notes": "A provider whose tool is not running answers unavailable with a detail instead of disappearing."
+          "name": "providers", "type": "array", "itemType": "object", "shape": "recordingStatus",
+          "notes": "A provider whose tool is not running answers unavailable with a detail instead of disappearing."
         },
         {
           "name": "selected", "type": "string", "nullable": true,
@@ -893,7 +999,8 @@
       "capability": "recording",
       "params": [
         {
-          "name": "provider", "type": "string", "notes": "The answer is the state of the picked provider, which stays unavailable if its tool is not running."
+          "name": "provider", "type": "string",
+          "notes": "The answer is the state of the picked provider, which stays unavailable if its tool is not running."
         }
       ],
       "result": [
@@ -910,11 +1017,13 @@
       "capability": "recording",
       "params": [
         {
-          "name": "provider", "type": "string", "optional": true, "notes": "Without it the provider of recording.select records, and without a selection the built-in screenshot provider."
+          "name": "provider", "type": "string", "optional": true,
+          "notes": "Without it the provider of recording.select records, and without a selection the built-in screenshot provider."
         },
         {
           "name": "preset", "type": "string", "optional": true,
-          "allowedValues": ["unchanged", "test", "1080p", "1440p", "2160p"], "notes": "Size and frame rate of a provider recording the game window. Without it such a provider uses recording_preset, any other provider unchanged. A preset larger than the monitor is refused; window and frame rate limit return when the recording ends."
+          "allowedValues": ["unchanged", "test", "1080p", "1440p", "2160p"],
+          "notes": "Size and frame rate of a provider recording the game window. Without it such a provider uses recording_preset, any other provider unchanged. A preset larger than the monitor is refused; window and frame rate limit return when the recording ends."
         }
       ],
       "result": [
@@ -923,7 +1032,8 @@
         {"name": "markers", "type": "integer"},
         {"name": "detail", "type": "string", "nullable": true},
         {
-          "name": "runId", "type": "string", "notes": "The recording belongs to the session that started it and stops when that session closes."
+          "name": "runId", "type": "string",
+          "notes": "The recording belongs to the session that started it and stops when that session closes."
         },
         {"name": "providers", "type": "array", "itemType": "string"},
         {
@@ -949,7 +1059,8 @@
         {"name": "markers", "type": "integer"},
         {"name": "detail", "type": "string", "nullable": true},
         {
-          "name": "outputPath", "type": "string", "nullable": true, "notes": "The file the provider wrote, as the provider reports it. Null when the provider writes no single file or does not report one."
+          "name": "outputPath", "type": "string", "nullable": true,
+          "notes": "The file the provider wrote, as the provider reports it. Null when the provider writes no single file or does not report one."
         }
       ]
     },
@@ -960,7 +1071,8 @@
       "params": [
         {
           "name": "preset", "type": "string", "optional": true,
-          "allowedValues": ["deterministic", "vanilla"], "notes": "deterministic also stops the daylight and the weather cycle, so a frame taken now and one taken a minute later match. vanilla puts every changed value back, and so does the end of the session that asked for the profile."
+          "allowedValues": ["deterministic", "vanilla"],
+          "notes": "deterministic also stops the daylight and the weather cycle, so a frame taken now and one taken a minute later match. vanilla puts every changed value back, and so does the end of the session that asked for the profile."
         },
         {
           "name": "dayTime", "type": "integer", "optional": true,
@@ -971,16 +1083,19 @@
           "allowedValues": ["clear", "rain", "thunder"], "notes": "Without it the sky clears."
         },
         {
-          "name": "hud", "type": "string", "optional": true, "allowedValues": ["shown", "hidden"], "notes": "hidden hides the HUD as F1 does, also behind an open screen, chat included. Without it the HUD stays as it is."
+          "name": "hud", "type": "string", "optional": true, "allowedValues": ["shown", "hidden"],
+          "notes": "hidden hides the HUD as F1 does, also behind an open screen, chat included. Without it the HUD stays as it is."
         },
         {
           "name": "perspective", "type": "string", "optional": true,
-          "allowedValues": ["first", "back", "front"], "notes": "back and front are the third person views of the perspective key. Without it the perspective stays as it is."
+          "allowedValues": ["first", "back", "front"],
+          "notes": "back and front are the third person views of the perspective key. Without it the perspective stays as it is."
         }
       ],
       "result": [
         {
-          "name": "profile", "type": "object", "shape": "renderProfile", "notes": "Time and weather need a single player world; on a server the answer carries a detail and worldApplied false while the client side still applies. A living entity in frame keeps moving, because the profile pins the presentation and not the world, so a frame that has to repeat byte for byte points somewhere no mob walks through."
+          "name": "profile", "type": "object", "shape": "renderProfile",
+          "notes": "Time and weather need a single player world; on a server the answer carries a detail and worldApplied false while the client side still applies. A living entity in frame keeps moving, because the profile pins the presentation and not the world, so a frame that has to repeat byte for byte points somewhere no mob walks through."
         }
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
@@ -997,7 +1112,8 @@
         },
         {
           "name": "unsupported", "type": "array", "itemType": "object",
-          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+          "shape": "renderSettingRefusal",
+          "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
         }
       ],
       "errors": ["QUEUE_FULL", "TIMEOUT"]
@@ -1008,10 +1124,11 @@
       "capability": "render.profile",
       "params": [
         {
-          "name": "keys", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
-          "gui", "hud", "crosshair", "hand", "chat", "dayTime", "daylightCycle", "weather",
-          "weatherCycle", "particles", "clouds", "toasts", "fog", "perspective"
-        ],"notes": "Without it every setting goes back."
+          "name": "keys", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "gui", "hud", "crosshair", "hand", "chat", "dayTime", "daylightCycle", "weather",
+            "weatherCycle", "particles", "clouds", "toasts", "fog", "perspective"
+          ], "notes": "Without it every setting goes back."
         }
       ],
       "result": [
@@ -1021,7 +1138,8 @@
         },
         {
           "name": "unsupported", "type": "array", "itemType": "object",
-          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+          "shape": "renderSettingRefusal",
+          "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
         }
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
@@ -1036,7 +1154,8 @@
           "notes": "false hides the whole GUI as F1 does, also behind an open screen."
         },
         {
-          "name": "hud", "type": "boolean", "optional": true, "notes": "false hides hotbar, health, food, armor, air, experience, mount bars, item name and effects; overlays added by other mods stay visible."
+          "name": "hud", "type": "boolean", "optional": true,
+          "notes": "false hides hotbar, health, food, armor, air, experience, mount bars, item name and effects; overlays added by other mods stay visible."
         },
         {"name": "crosshair", "type": "boolean", "optional": true},
         {"name": "hand", "type": "boolean", "optional": true},
@@ -1045,7 +1164,8 @@
           "notes": "Hides the chat only on screen, the server still sends messages."
         },
         {
-          "name": "dayTime", "type": "integer", "optional": true, "notes": "Ticks from 0 to 23999. Without daylightCycle false the time moves on from there."
+          "name": "dayTime", "type": "integer", "optional": true,
+          "notes": "Ticks from 0 to 23999. Without daylightCycle false the time moves on from there."
         },
         {"name": "daylightCycle", "type": "boolean", "optional": true},
         {
@@ -1075,7 +1195,8 @@
         },
         {
           "name": "unsupported", "type": "array", "itemType": "object",
-          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+          "shape": "renderSettingRefusal",
+          "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
         }
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
@@ -1103,7 +1224,8 @@
       "capability": "resource.packs",
       "params": [
         {
-          "name": "packs", "type": "array", "itemType": "string", "notes": "Pack ids, the lowest first so the last one wins, at most 64. Required and fixed packs, the server pack among them, stay loaded even when the list leaves them out."
+          "name": "packs", "type": "array", "itemType": "string",
+          "notes": "Pack ids, the lowest first so the last one wins, at most 64. Required and fixed packs, the server pack among them, stay loaded even when the list leaves them out."
         }
       ],
       "result": [
@@ -1145,7 +1267,8 @@
       ],
       "result": [
         {
-          "name": "runId", "type": "string", "notes": "A session that closes while its run is open ends the run as ABORTED and writes the evidence bundle, so a driver that dies leaves its evidence behind."
+          "name": "runId", "type": "string",
+          "notes": "A session that closes while its run is open ends the run as ABORTED and writes the evidence bundle, so a driver that dies leaves its evidence behind."
         },
         {"name": "name", "type": "string"},
         {"name": "tags", "type": "array", "itemType": "string"},
@@ -1194,7 +1317,8 @@
         {"name": "status", "type": "string", "allowedValues": ["PASS", "FAIL", "ABORTED"]},
         {"name": "durationMillis", "type": "integer"},
         {
-          "name": "evidencePath", "type": "string", "optional": true, "notes": "Relative to the game directory; its last segment addresses the same bundle under GET /api/v1/evidence/, which reads a file of it without a shared file system."
+          "name": "evidencePath", "type": "string", "optional": true,
+          "notes": "Relative to the game directory; its last segment addresses the same bundle under GET /api/v1/evidence/, which reads a file of it without a shared file system."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "TIMEOUT"]
@@ -1205,7 +1329,8 @@
       "capability": "session",
       "params": [
         {
-          "name": "name", "type": "string", "notes": "At most 128 characters; formatting codes, control, bidirectional and invisible characters are removed. A granted browser page is refused."
+          "name": "name", "type": "string",
+          "notes": "At most 128 characters; formatting codes, control, bidirectional and invisible characters are removed. A granted browser page is refused."
         }
       ],
       "result": [
@@ -1230,7 +1355,8 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "x", "type": "integer", "notes": "The host of a singleplayer world reads blocks directly; on another server this needs a server that runs the toolkit and grants this client cooperation."
+          "name": "x", "type": "integer",
+          "notes": "The host of a singleplayer world reads blocks directly; on another server this needs a server that runs the toolkit and grants this client cooperation."
         },
         {"name": "y", "type": "integer"},
         {"name": "z", "type": "integer"}
@@ -1252,7 +1378,8 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "radius", "type": "integer", "optional": true, "notes": "Blocks around the player, 1 to 32, 16 when omitted. Like state.block.get this needs the host of a singleplayer world or a server that grants this client cooperation."
+          "name": "radius", "type": "integer", "optional": true,
+          "notes": "Blocks around the player, 1 to 32, 16 when omitted. Like state.block.get this needs the host of a singleplayer world or a server that grants this client cooperation."
         },
         {
           "name": "type", "type": "string", "optional": true,
@@ -1317,7 +1444,8 @@
         {"name": "scope", "type": "string"},
         {"name": "truncated", "type": "boolean"},
         {
-          "name": "frameObserved", "type": "boolean", "notes": "False until the first screen was drawn, where clipped rests on the enclosing scroll list alone."
+          "name": "frameObserved", "type": "boolean",
+          "notes": "False until the first screen was drawn, where clipped rests on the enclosing scroll list alone."
         },
         {"name": "screen", "type": "object", "shape": "screen"},
         {"name": "widgets", "type": "array", "itemType": "object", "shape": "guiWidget"},
@@ -1427,7 +1555,8 @@
       "params": [],
       "result": [
         {
-          "name": "dimension", "type": "string", "notes": "The host of a singleplayer world reads this directly; on another server it needs a server that runs the toolkit and grants this client cooperation. Without either the capability is absent and the command answers CAPABILITY_UNAVAILABLE."
+          "name": "dimension", "type": "string",
+          "notes": "The host of a singleplayer world reads this directly; on another server it needs a server that runs the toolkit and grants this client cooperation. Without either the capability is absent and the command answers CAPABILITY_UNAVAILABLE."
         },
         {"name": "position", "type": "object", "shape": "position"},
         {"name": "rotation", "type": "object", "shape": "rotation"},
@@ -1508,19 +1637,22 @@
       "params": [
         {
           "name": "all", "type": "array", "itemType": "object", "shape": "waitCondition",
-          "optional": true, "notes": "Exactly one of all and any is required, and every entry names exactly one condition."
+          "optional": true,
+          "notes": "Exactly one of all and any is required, and every entry names exactly one condition."
         },
         {
           "name": "any", "type": "array", "itemType": "object", "shape": "waitCondition",
           "optional": true
         },
         {
-          "name": "include", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
-          "player", "hotbar", "inventory", "target", "world", "screen", "profile"
-        ],"notes": "Adds the state the wait matched on to the answer."
+          "name": "include", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": [
+            "player", "hotbar", "inventory", "target", "world", "screen", "profile"
+          ], "notes": "Adds the state the wait matched on to the answer."
         },
         {
-          "name": "timeoutMillis", "type": "integer", "optional": true, "notes": "May not exceed maxWaitTimeoutMillis of the status limits and defaults to it; a longer wait is repeated by the caller."
+          "name": "timeoutMillis", "type": "integer", "optional": true,
+          "notes": "May not exceed maxWaitTimeoutMillis of the status limits and defaults to it; a longer wait is repeated by the caller."
         }
       ],
       "result": [
@@ -1542,11 +1674,13 @@
       "capability": "client.lifecycle",
       "params": [
         {
-          "name": "name", "type": "string", "optional": true, "notes": "The world name shown in the world list, at most 64 characters. Defaults to Toolkit World."
+          "name": "name", "type": "string", "optional": true,
+          "notes": "The world name shown in the world list, at most 64 characters. Defaults to Toolkit World."
         },
         {
           "name": "type", "type": "string", "optional": true,
-          "allowedValues": ["flat", "void", "normal"], "notes": "Defaults to flat. void leaves a single platform to stand on, and only normal generates structures."
+          "allowedValues": ["flat", "void", "normal"],
+          "notes": "Defaults to flat. void leaves a single platform to stand on, and only normal generates structures."
         },
         {
           "name": "gameMode", "type": "string", "optional": true,
@@ -1566,7 +1700,8 @@
           "notes": "Defaults to true, so the session can run game commands."
         },
         {
-          "name": "gameRules", "type": "object", "optional": true, "notes": "Maps a game rule id such as doDaylightCycle to a boolean or a whole number, at most 64 rules. An unknown rule is rejected."
+          "name": "gameRules", "type": "object", "optional": true,
+          "notes": "Maps a game rule id such as doDaylightCycle to a boolean or a whole number, at most 64 rules. An unknown rule is rejected."
         }
       ],
       "result": [
@@ -1576,7 +1711,8 @@
         },
         {"name": "levelName", "type": "string"},
         {
-          "name": "levelId", "type": "string", "notes": "The save folder. An existing save is never replaced, a taken name gets a numbered folder instead."
+          "name": "levelId", "type": "string",
+          "notes": "The save folder. An existing save is never replaced, a taken name gets a numbered folder instead."
         },
         {"name": "seed", "type": "integer"}
       ],
@@ -1589,7 +1725,8 @@
       "params": [],
       "result": [
         {
-          "name": "left", "type": "boolean", "notes": "False when no world was loaded, so a test teardown may call it every time. A world that is still loading counts as not loaded."
+          "name": "left", "type": "boolean",
+          "notes": "False when no world was loaded, so a test teardown may call it every time. A world that is still loading counts as not loaded."
         }
       ],
       "errors": ["POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
@@ -1667,7 +1804,8 @@
       "httpStatus": 400
     },
     {
-      "code": "CAPABILITY_UNAVAILABLE", "summary": "The capability is switched off, or the client is not in a state that can serve it.",
+      "code": "CAPABILITY_UNAVAILABLE",
+      "summary": "The capability is switched off, or the client is not in a state that can serve it.",
       "httpStatus": 503
     },
     {
@@ -1854,7 +1992,7 @@
       "source": "client"
     },
     {
-      "id": "world.setup", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "id": "world.setup", "version": "1.1", "stability": "stable", "environment": "WORLD",
       "scope": "SELF", "source": "server"
     }
   ],
@@ -1899,7 +2037,7 @@
       {
         "name": "pose", "type": "string", "allowedValues": [
         "standing", "crouching", "swimming", "fall_flying", "spin_attack", "sleeping", "dying"
-      ],"notes": "The pose the body is drawn in, independent of the keys held."
+      ], "notes": "The pose the body is drawn in, independent of the keys held."
       }
     ],
     "player": [
@@ -1985,15 +2123,18 @@
       },
       {"name": "particle", "type": "object", "shape": "itemModelResource", "nullable": true},
       {
-        "name": "sources", "type": "array", "itemType": "object", "shape": "itemModelResource", "notes": "The model files this game version read for the item; the set differs between versions."
+        "name": "sources", "type": "array", "itemType": "object", "shape": "itemModelResource",
+        "notes": "The model files this game version read for the item; the set differs between versions."
       }
     ],
     "itemModelResource": [
       {
-        "name": "location", "type": "string", "notes": "minecraft:item/diamond for a sprite, minecraft:models/item/diamond.json for a model file."
+        "name": "location", "type": "string",
+        "notes": "minecraft:item/diamond for a sprite, minecraft:models/item/diamond.json for a model file."
       },
       {
-        "name": "packs", "type": "array", "itemType": "string", "notes": "The ids of the packs holding this file, the pack that wins first. Empty when no pack holds it."
+        "name": "packs", "type": "array", "itemType": "string",
+        "notes": "The ids of the packs holding this file, the pack that wins first. Empty when no pack holds it."
       }
     ],
     "world": [
@@ -2013,16 +2154,20 @@
     "screen": [
       {"name": "open", "type": "boolean"},
       {
-        "name": "loadingOverlay", "type": "boolean", "notes": "True while the resource loading overlay covers the client, at start, after F3+T or a resource pack change. Screenshots then show the overlay, and input still reaches the screen behind it."
+        "name": "loadingOverlay", "type": "boolean",
+        "notes": "True while the resource loading overlay covers the client, at start, after F3+T or a resource pack change. Screenshots then show the overlay, and input still reaches the screen behind it."
       },
       {
-        "name": "className", "type": "string", "optional": true, "nullable": true, "notes": "A vanilla screen is reported under its official name on every loader, never under the obfuscated name a release runs against."
+        "name": "className", "type": "string", "optional": true, "nullable": true,
+        "notes": "A vanilla screen is reported under its official name on every loader, never under the obfuscated name a release runs against."
       },
       {
-        "name": "classHierarchy", "type": "array", "itemType": "string", "optional": true, "notes": "The class of the screen and its superclasses up to, but not including, the vanilla Screen, each under the name className would report."
+        "name": "classHierarchy", "type": "array", "itemType": "string", "optional": true,
+        "notes": "The class of the screen and its superclasses up to, but not including, the vanilla Screen, each under the name className would report."
       },
       {
-        "name": "id", "type": "string", "optional": true, "nullable": true, "notes": "Derived from the official class name, so the title screen is minecraft:title on every loader."
+        "name": "id", "type": "string", "optional": true, "nullable": true,
+        "notes": "Derived from the official class name, so the title screen is minecraft:title on every loader."
       },
       {"name": "title", "type": "string", "optional": true, "nullable": true},
       {"name": "titleKey", "type": "string", "optional": true, "nullable": true},
@@ -2099,11 +2244,13 @@
       ]
       },
       {
-        "name": "className", "type": "string", "notes": "Fully qualified, so it names the mod a widget comes from; a vanilla GUI class is reported under its official name on every loader, never under the obfuscated name a release runs against."
+        "name": "className", "type": "string",
+        "notes": "Fully qualified, so it names the mod a widget comes from; a vanilla GUI class is reported under its official name on every loader, never under the obfuscated name a release runs against."
       },
       {"name": "text", "type": "string", "nullable": true},
       {
-        "name": "textWidth", "type": "integer", "notes": "The width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry reports 0, its text is the narration and not a drawn label."
+        "name": "textWidth", "type": "integer",
+        "notes": "The width of the label in GUI pixels as the client font measures it, so a label wider than the bounds overflows; a list entry reports 0, its text is the narration and not a drawn label."
       },
       {"name": "translationKey", "type": "string", "nullable": true},
       {"name": "tooltip", "type": "string", "nullable": true},
@@ -2114,10 +2261,12 @@
       {"name": "focused", "type": "boolean"},
       {"name": "hovered", "type": "boolean"},
       {
-        "name": "clipped", "type": "boolean", "notes": "Marks a widget outside an enclosing scroll list or outside the GUI area of the last drawn frame, which is listed but cannot be clicked; it catches neither a widget behind a modal overlay nor one a screen clips itself."
+        "name": "clipped", "type": "boolean",
+        "notes": "Marks a widget outside an enclosing scroll list or outside the GUI area of the last drawn frame, which is listed but cannot be clicked; it catches neither a widget behind a modal overlay nor one a screen clips itself."
       },
       {
-        "name": "value", "type": "string", "nullable": true, "notes": "The text of an edit box, the state of a checkbox, the option of a cycle button, and the world folder name of an entry in the world list, which tells two worlds with the same display name apart."
+        "name": "value", "type": "string", "nullable": true,
+        "notes": "The text of an edit box, the state of a checkbox, the option of a cycle button, and the world folder name of an entry in the world list, which tells two worlds with the same display name apart."
       }
     ],
     "guiSlot": [
@@ -2189,7 +2338,8 @@
       },
       {"name": "base64", "type": "string", "optional": true},
       {
-        "name": "frameId", "type": "string", "optional": true, "notes": "Names the binary frame, or with transfer retain the frame for capture.compare and capture.screenshot frameId."
+        "name": "frameId", "type": "string", "optional": true,
+        "notes": "Names the binary frame, or with transfer retain the frame for capture.compare and capture.screenshot frameId."
       },
       {"name": "path", "type": "string", "optional": true},
       {"name": "url", "type": "string", "optional": true}
@@ -2292,7 +2442,8 @@
       {"name": "position", "type": "object", "shape": "blockPosition"},
       {"name": "id", "type": "string", "optional": true},
       {
-        "name": "properties", "type": "object", "optional": true, "notes": "Holds when every named property has that value; a value may be a string, a boolean or a whole number."
+        "name": "properties", "type": "object", "optional": true,
+        "notes": "Holds when every named property has that value; a value may be a string, a boolean or a whole number."
       }
     ],
     "waitDayTime": [
@@ -2330,7 +2481,8 @@
         "notes": "Runs every check when left out; an empty list is refused."
       },
       {
-        "name": "ignore", "type": "array", "itemType": "string", "optional": true, "notes": "Widget ids as reported by gui.inspect; an ignored widget also hides its children. An id matching no widget is named in actual and never fails."
+        "name": "ignore", "type": "array", "itemType": "string", "optional": true,
+        "notes": "Widget ids as reported by gui.inspect; an ignored widget also hides its children. An id matching no widget is named in actual and never fails."
       }
     ],
     "waitCondition": [
@@ -2341,18 +2493,21 @@
         "notes": "Holds while another screen or no screen is open; none waits for any screen."
       },
       {
-        "name": "screenInstanceOf", "type": "string", "optional": true, "notes": "Holds while the open screen is of that class or extends it, named as in classHierarchy."
+        "name": "screenInstanceOf", "type": "string", "optional": true,
+        "notes": "Holds while the open screen is of that class or extends it, named as in classHierarchy."
       },
       {"name": "worldLoaded", "type": "boolean", "optional": true},
       {
-        "name": "resourcesLoaded", "type": "boolean", "optional": true, "notes": "False until the first state capture and while the resource loading overlay is shown, see loadingOverlay."
+        "name": "resourcesLoaded", "type": "boolean", "optional": true,
+        "notes": "False until the first state capture and while the resource loading overlay is shown, see loadingOverlay."
       },
       {"name": "playerAvailable", "type": "boolean", "optional": true},
       {"name": "positionWithin", "type": "object", "shape": "waitArea", "optional": true},
       {"name": "healthAtLeast", "type": "number", "optional": true},
       {"name": "widgetPresent", "type": "object", "shape": "waitWidget", "optional": true},
       {
-        "name": "layoutClean", "type": "object", "shape": "waitLayout", "optional": true, "notes": "Checks the widgets gui.inspect reports; text drawn without a widget and the background of a container screen are not seen."
+        "name": "layoutClean", "type": "object", "shape": "waitLayout", "optional": true,
+        "notes": "Checks the widgets gui.inspect reports; text drawn without a widget and the background of a container screen are not seen."
       },
       {
         "name": "eventReceived", "type": "string", "optional": true, "allowedValues": [
@@ -2362,33 +2517,38 @@
         "player.health.changed", "hotbar.changed", "inventory.changed", "target.changed",
         "world.changed", "world.time.changed", "cooperation.grant.changed",
         "recording.state.changed", "companion.state"
-      ],"notes": "Rejected by assert.state, which checks once instead of watching a span of time."
+      ], "notes": "Rejected by assert.state, which checks once instead of watching a span of time."
       },
       {"name": "dimension", "type": "string", "optional": true},
       {"name": "hotbarSlot", "type": "integer", "optional": true},
       {"name": "targetBlock", "type": "object", "shape": "waitTargetBlock", "optional": true},
       {
-        "name": "blockState", "type": "object", "shape": "waitBlockState", "optional": true, "notes": "Reads the block like state.block.get and needs its capability; an unloaded or distant block never matches."
+        "name": "blockState", "type": "object", "shape": "waitBlockState", "optional": true,
+        "notes": "Reads the block like state.block.get and needs its capability; an unloaded or distant block never matches."
       },
       {
         "name": "dayTimeWithin", "type": "object", "shape": "waitDayTime", "optional": true,
         "notes": "Takes day time ticks from 0 to 23999 and may wrap around midnight."
       },
       {
-        "name": "itemInSlot", "type": "object", "shape": "waitItemSlot", "optional": true, "notes": "Reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the inventory."
+        "name": "itemInSlot", "type": "object", "shape": "waitItemSlot", "optional": true,
+        "notes": "Reads slot -1 as the carried stack, 0 to 8 as the hotbar and 9 to 40 as the rest of the inventory."
       },
       {
-        "name": "itemCount", "type": "object", "shape": "waitItemCount", "optional": true, "notes": "Adds up the item over the hotbar, the inventory, the armor and the offhand; the carried stack is not counted."
+        "name": "itemCount", "type": "object", "shape": "waitItemCount", "optional": true,
+        "notes": "Adds up the item over the hotbar, the inventory, the armor and the offhand; the carried stack is not counted."
       },
       {
-        "name": "entityPresent", "type": "object", "shape": "waitEntity", "optional": true, "notes": "Reads the entities like state.entities.get and needs its capability; a type or uuid narrows the match."
+        "name": "entityPresent", "type": "object", "shape": "waitEntity", "optional": true,
+        "notes": "Reads the entities like state.entities.get and needs its capability; a type or uuid narrows the match."
       },
       {
         "name": "ticksElapsed", "type": "integer", "optional": true,
         "notes": "Counts from the request. Rejected by assert.state."
       },
       {
-        "name": "settled", "type": "object", "shape": "waitSettle", "optional": true, "notes": "Holds once the screen stopped changing for that many ticks and no injected action is still queued. Rejected by assert.state."
+        "name": "settled", "type": "object", "shape": "waitSettle", "optional": true,
+        "notes": "Holds once the screen stopped changing for that many ticks and no injected action is still queued. Rejected by assert.state."
       }
     ],
     "assertOutcome": [

@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.CameraRenderEventHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.client.MinecraftCameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitExtensions;
 import net.fabricmc.api.ClientModInitializer;
@@ -27,6 +28,8 @@ public class ClientRuntimeInterfaceToolkitAddonClient implements ClientModInitia
 
   @Override
   public void onInitializeClient() {
-    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(new MinecraftCameraView()));
+    MinecraftCameraView cameraView = new MinecraftCameraView();
+    ToolkitExtensions.INSTANCE.register(new ToolkitAddonExtension(cameraView));
+    CameraRenderEventHandler.register(cameraView);
   }
 }

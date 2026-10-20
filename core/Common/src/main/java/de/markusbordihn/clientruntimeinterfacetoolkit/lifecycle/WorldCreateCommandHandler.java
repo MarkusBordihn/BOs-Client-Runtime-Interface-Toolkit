@@ -19,9 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
@@ -39,8 +37,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
@@ -64,7 +60,6 @@ public final class WorldCreateCommandHandler implements CommandHandler {
   public static final String FIELD_SEED = "seed";
   public static final String DEFAULT_NAME = "Toolkit World";
   public static final int MAXIMUM_NAME_LENGTH = 64;
-  public static final int MAXIMUM_GAME_RULES = 64;
 
   // JSON numbers are IEEE 754 doubles, a seed beyond 2^53 would come back changed.
   public static final long MAXIMUM_SEED = (1L << 53) - 1;
@@ -89,7 +84,7 @@ public final class WorldCreateCommandHandler implements CommandHandler {
         Parameters.optionalEnum(params, PARAM_DIFFICULTY, Difficulty.PEACEFUL),
         seedOf(params),
         Parameters.optionalFlag(params, PARAM_CHEATS, true),
-        gameRulesOf(Parameters.optionalObject(params, PARAM_GAME_RULES)));
+        Parameters.optionalGameRules(params, PARAM_GAME_RULES));
   }
 
   private static long seedOf(JsonObject params) {
@@ -112,42 +107,6 @@ public final class WorldCreateCommandHandler implements CommandHandler {
     }
 
     return seed;
-  }
-
-  private static Map<String, String> gameRulesOf(JsonObject gameRules) {
-    if (gameRules == null) {
-      return Map.of();
-    }
-
-    if (gameRules.size() > MAXIMUM_GAME_RULES) {
-      throw new InvalidParameterException(
-          "Parameter " + PARAM_GAME_RULES + " must hold at most " + MAXIMUM_GAME_RULES + " rules.");
-    }
-
-    Map<String, String> values = new LinkedHashMap<>();
-    for (Map.Entry<String, JsonElement> gameRule : gameRules.entrySet()) {
-      values.put(gameRule.getKey(), gameRuleValueOf(gameRule.getKey(), gameRule.getValue()));
-    }
-
-    return values;
-  }
-
-  private static String gameRuleValueOf(String name, JsonElement value) {
-    if (value.isJsonPrimitive()) {
-      JsonPrimitive primitive = value.getAsJsonPrimitive();
-      if (primitive.isBoolean()) {
-        return Boolean.toString(primitive.getAsBoolean());
-      }
-
-      if (primitive.isNumber()
-          && primitive.getAsDouble() == Math.rint(primitive.getAsDouble())
-          && Math.abs(primitive.getAsDouble()) <= Integer.MAX_VALUE) {
-        return Integer.toString(primitive.getAsInt());
-      }
-    }
-
-    throw new InvalidParameterException(
-        "Parameter " + PARAM_GAME_RULES + " must map " + name + " to a boolean or a whole number.");
   }
 
   private static ApiError failureOf(Throwable throwable) {

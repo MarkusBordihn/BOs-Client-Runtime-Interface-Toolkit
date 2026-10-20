@@ -21,7 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 public final class CoopProtocol {
 
-  public static final int VERSION = 2;
+  public static final int VERSION = 3;
   public static final String CHANNEL_PATH = "coop";
 
   // Forge NetworkRegistry drops the whole connection on a mismatch, so only VERSION is raised.

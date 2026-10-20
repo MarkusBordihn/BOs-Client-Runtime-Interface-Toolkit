@@ -39,6 +39,8 @@ public abstract class ClientTestExtension {
   private static final String MAVEN_LOCAL_PROPERTY = "maven.repo.local";
   private static final String TESTRUNNER_CLASSIFIER = "testrunner";
   private static final String COMMON_ARTIFACT = "common";
+  private static final List<String> WIRED_LOADER_PROJECT_NAMES = List.of("Fabric", "Forge");
+  private static final int DEFAULT_TEST_TIMEOUT_SECONDS = 60;
 
   private final Project project;
   private final ToolkitMetadata toolkitMetadata;
@@ -52,6 +54,13 @@ public abstract class ClientTestExtension {
     this.toolkitMetadata = toolkitMetadata;
     this.runs = project.getObjects().domainObjectContainer(ClientTestRun.class);
     this.runs.whenObjectAdded(run -> this.runNamesInDeclarationOrder.add(run.getName()));
+    this.getLoaders()
+        .convention(
+            project.provider(
+                () ->
+                    WIRED_LOADER_PROJECT_NAMES.stream()
+                        .filter(loader -> project.findProject(":" + loader) != null)
+                        .toList()));
     this.getErrorLogMarkers()
         .convention(
             project.provider(
@@ -60,6 +69,8 @@ public abstract class ClientTestExtension {
                         .filter(marker -> marker != null && !marker.isBlank())
                         .toList()));
     this.getGameDirectory().convention("run/clienttest");
+    this.getReusePassedRunMinutes().convention(60);
+    this.getTestTimeoutSeconds().convention(DEFAULT_TEST_TIMEOUT_SECONDS);
   }
 
   static String lastSegmentOf(String taskName) {
@@ -76,6 +87,10 @@ public abstract class ClientTestExtension {
   public abstract ListProperty<String> getErrorLogMarkers();
 
   public abstract Property<String> getGameDirectory();
+
+  public abstract Property<Integer> getReusePassedRunMinutes();
+
+  public abstract Property<Integer> getTestTimeoutSeconds();
 
   public NamedDomainObjectContainer<ClientTestRun> getRuns() {
     return this.runs;

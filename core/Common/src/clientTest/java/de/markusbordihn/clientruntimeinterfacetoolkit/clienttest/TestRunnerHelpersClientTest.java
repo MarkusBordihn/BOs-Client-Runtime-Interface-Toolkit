@@ -19,24 +19,33 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.ConditionNotMetException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient.HeldInput;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient.TemporaryChange;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.WidgetNotFoundException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CommandRunResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemStack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettings;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
@@ -44,6 +53,8 @@ import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Assertions;
@@ -89,17 +100,33 @@ class TestRunnerHelpersClientTest {
   private static final String COMMAND_OUTSIDE_THE_ALLOWLIST = "weather clear";
   private static final String VANILLA_PACKAGE = "net.minecraft";
   private static final String WORLD_SETUP_CAPABILITY = "world.setup";
-  private static final String FIELD_CAPABILITIES = "capabilities";
-  private static final String FIELD_CAPABILITY_ID = "id";
   private static final String FIELD_ENABLED = "enabled";
+  private static final String RANDOM_TICK_SPEED_RULE = "randomTickSpeed";
+  private static final long PROBED_RANDOM_TICK_SPEED = 0L;
+  private static final long RANDOM_TICK_SPEED_STEP = 7L;
+  private static final long MIDNIGHT_DAY_TIME = 18000L;
+  private static final long MORNING_TIME_OF_DAY = 6000L;
+  private static final long LATER_DAY = 5L;
+  private static final long TICKS_PER_DAY = 24000L;
+  private static final long DAY_TIME_TOLERANCE_TICKS = 200L;
 
   private static final int GIVEN_ITEM_COUNT = 3;
   private static final int HOTBAR_SIZE = 9;
   private static final int LAST_MAIN_INVENTORY_SLOT = 35;
+  private static final int INVENTORY_MENU_SLOT_COUNT = 46;
+  private static final int INVENTORY_MENU_FIRST_HOTBAR_INDEX = 36;
   private static final long FISHING_ROD_DAMAGE = 3L;
   private static final float TELEPORT_YAW_DEGREES = 90.0f;
   private static final float TELEPORT_PITCH_DEGREES = 30.0f;
   private static final double ROTATION_TOLERANCE_DEGREES = 0.5d;
+  private static final double EAST_YAW_DEGREES = -90.0d;
+  private static final double STRAIGHT_DOWN_PITCH_DEGREES = 90.0d;
+  private static final double FULL_TURN_DEGREES = 360.0d;
+  private static final double LOOK_DISTANCE_BLOCKS = 10.0d;
+  private static final int FIRST_SELECTED_HOTBAR_SLOT = 3;
+  private static final int SECOND_SELECTED_HOTBAR_SLOT = 5;
+  private static final int PIXEL_CHANGE_THRESHOLD = 24;
+  private static final int STABLE_FRAME_COUNT = 3;
   private static final int CHEST_DISTANCE_BLOCKS = 2;
   private static final int GLASS_DISTANCE_BLOCKS = 3;
   private static final int STRUCTURE_DISTANCE_BLOCKS = 3;
@@ -112,7 +139,6 @@ class TestRunnerHelpersClientTest {
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
   private static final Duration SHORT_TIMEOUT = Duration.ofMillis(500);
   private static final Duration NEVER_DURATION = Duration.ofSeconds(1);
-  private static final Duration POLL_INTERVAL = Duration.ofMillis(250);
 
   private static void assumeInputScenario() {
     Assumptions.assumeTrue(
@@ -130,17 +156,7 @@ class TestRunnerHelpersClientTest {
   }
 
   private static void awaitWorldSetupGrant() {
-    long deadline = System.nanoTime() + SCENARIO_TIMEOUT.toNanos();
-    List<String> granted = grantedCapabilityIds();
-    while (!granted.contains(WORLD_SETUP_CAPABILITY)) {
-      if (System.nanoTime() > deadline) {
-        Assertions.fail(
-            "The hosting server never granted " + WORLD_SETUP_CAPABILITY + ", granted " + granted);
-      }
-
-      CLIENT.await(Until.ticksElapsed(2L));
-      granted = grantedCapabilityIds();
-    }
+    CLIENT.awaitCapability(WORLD_SETUP_CAPABILITY, SCENARIO_TIMEOUT);
   }
 
   private static Position playerPositionWithWorldSetup() {
@@ -177,12 +193,6 @@ class TestRunnerHelpersClientTest {
     awaitCorners(area, AIR_BLOCK, AIR_BLOCK);
   }
 
-  private static List<String> grantedCapabilityIds() {
-    return CLIENT.status().list(FIELD_CAPABILITIES).stream()
-        .map(capability -> capability.string(FIELD_CAPABILITY_ID))
-        .toList();
-  }
-
   private static Player player() {
     StatePlayerGetResult state = CLIENT.state().playerGet();
     Assertions.assertTrue(state.available(), state.toString());
@@ -192,28 +202,87 @@ class TestRunnerHelpersClientTest {
 
   private static Player awaitPlayer(
       Duration timeout, Predicate<Player> matches, String expectation) {
-    long deadline = System.nanoTime() + timeout.toNanos();
-    Player state = player();
-    while (!matches.test(state)) {
-      if (System.nanoTime() > deadline) {
-        return Assertions.fail(
-            "The client never reported " + expectation + ", last report " + state);
-      }
-
-      sleep(POLL_INTERVAL);
-      state = player();
-    }
-
-    return state;
+    return CLIENT.awaitValue(expectation, TestRunnerHelpersClientTest::player, matches, timeout);
   }
 
-  private static void sleep(Duration duration) {
-    try {
-      Thread.sleep(duration.toMillis());
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException("Interrupted while waiting for the client.", e);
-    }
+  private static long timeOfDay() {
+    return Math.floorMod(CLIENT.state().worldGet().world().orElseThrow().dayTime(), TICKS_PER_DAY);
+  }
+
+  private static Until dayTimeNear(long timeOfDay) {
+    return Until.dayTimeWithin(
+        timeOfDay, Math.floorMod(timeOfDay + DAY_TIME_TOLERANCE_TICKS, TICKS_PER_DAY));
+  }
+
+  private static long dayTimeReplacedBy(long dayTime) {
+    return CLIENT
+        .control()
+        .worldTime(Parameters.of().with(CoopTimeCommandHandler.PARAM_DAY_TIME, dayTime))
+        .previousDayTime();
+  }
+
+  private static long randomTickSpeedReplacedBy(long randomTickSpeed) {
+    Parameters gameRules = Parameters.of().with(RANDOM_TICK_SPEED_RULE, randomTickSpeed);
+
+    return CLIENT
+        .control()
+        .worldGameRules(
+            Parameters.of().with(CoopGameRulesCommandHandler.PARAM_GAME_RULES, gameRules))
+        .previousGameRules()
+        .get(RANDOM_TICK_SPEED_RULE)
+        .asLong();
+  }
+
+  private static World world() {
+    return CLIENT.state().worldGet().world().orElseThrow();
+  }
+
+  private static double degreesBetween(double fromDegrees, double toDegrees) {
+    return Math.abs(Math.IEEEremainder(toDegrees - fromDegrees, FULL_TURN_DEGREES));
+  }
+
+  private static void selectHotbarSlot(int slot) {
+    CLIENT.control().hotbarSelect(Parameters.of().with("slot", slot));
+    CLIENT.await(Until.hotbarSlot(slot));
+  }
+
+  private static String retainSettledFrame() {
+    return CLIENT
+        .compare(
+            CLIENT.retainFrame(),
+            CompareOptions.DEFAULT.withAwaitStable(STABLE_FRAME_COUNT).withRetainedFrame(true))
+        .comparison()
+        .frameId()
+        .orElseThrow();
+  }
+
+  private static String retainGroundFrameOnHotbarSlot(int slot) {
+    assumeInputScenario();
+    awaitWorldSetupGrant();
+    CLIENT.closeAllScreens();
+    CLIENT.clearInventory();
+    CLIENT.renderSettings(Parameters.of().with("hand", false).with("daylightCycle", false));
+    CLIENT
+        .camera()
+        .look(
+            Parameters.of("mode", MoveMode.ABSOLUTE.wireName())
+                .with("yaw", 0.0d)
+                .with("pitch", STRAIGHT_DOWN_PITCH_DEGREES));
+    awaitPlayer(
+        OBSERVATION_TIMEOUT,
+        player ->
+            degreesBetween(player.rotation().pitch(), STRAIGHT_DOWN_PITCH_DEGREES)
+                <= ROTATION_TOLERANCE_DEGREES,
+        "the player looking straight down");
+    selectHotbarSlot(slot);
+
+    return retainSettledFrame();
+  }
+
+  private static CompareOptions settledComparison() {
+    return CompareOptions.DEFAULT
+        .withTolerance(PIXEL_CHANGE_THRESHOLD)
+        .withAwaitStable(STABLE_FRAME_COUNT);
   }
 
   private static int blockX(Position position) {
@@ -375,6 +444,186 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @DisplayName("setGameMode switches the game mode and restores the previous one on close")
+  void setGameModeRestoresThePreviousGameMode() {
+    playerPositionWithWorldSetup();
+    GameMode previousGameMode = CLIENT.gameMode();
+
+    try (TemporaryChange adventure = CLIENT.setGameMode(GameMode.ADVENTURE)) {
+      Assertions.assertEquals(GameMode.ADVENTURE, CLIENT.gameMode());
+    }
+
+    Assertions.assertEquals(previousGameMode, CLIENT.gameMode());
+  }
+
+  @Test
+  @DisplayName("setDayTime changes the day time and restores the previous one on close")
+  void setDayTimeRestoresThePreviousDayTime() {
+    playerPositionWithWorldSetup();
+    long previousTimeOfDay = timeOfDay();
+
+    try (TemporaryChange midnight = CLIENT.setDayTime(MIDNIGHT_DAY_TIME)) {
+      CLIENT.assertState(dayTimeNear(MIDNIGHT_DAY_TIME));
+    }
+
+    CLIENT.assertState(dayTimeNear(previousTimeOfDay));
+  }
+
+  @Test
+  @DisplayName("setDayTime restores the absolute day time, the day count included")
+  void setDayTimeKeepsTheDayCount() {
+    playerPositionWithWorldSetup();
+    long morningOfALaterDay = LATER_DAY * TICKS_PER_DAY + MORNING_TIME_OF_DAY;
+
+    try (TemporaryChange laterDay = CLIENT.setDayTime(morningOfALaterDay)) {
+      try (TemporaryChange midnight = CLIENT.setDayTime(MIDNIGHT_DAY_TIME)) {
+        CLIENT.assertState(dayTimeNear(MIDNIGHT_DAY_TIME));
+      }
+
+      long restoredDayTime = dayTimeReplacedBy(morningOfALaterDay);
+      Assertions.assertEquals(
+          LATER_DAY, restoredDayTime / TICKS_PER_DAY, "restored day time " + restoredDayTime);
+    }
+  }
+
+  @Test
+  @DisplayName("setGameRule changes a game rule and restores the previous value on close")
+  void setGameRuleRestoresThePreviousValue() {
+    playerPositionWithWorldSetup();
+    long originalRandomTickSpeed = randomTickSpeedReplacedBy(PROBED_RANDOM_TICK_SPEED);
+    long raisedRandomTickSpeed = originalRandomTickSpeed + RANDOM_TICK_SPEED_STEP;
+
+    try (TemporaryChange raised =
+        CLIENT.setGameRule(RANDOM_TICK_SPEED_RULE, raisedRandomTickSpeed)) {
+      Assertions.assertEquals(
+          raisedRandomTickSpeed, randomTickSpeedReplacedBy(raisedRandomTickSpeed));
+    }
+
+    Assertions.assertEquals(
+        PROBED_RANDOM_TICK_SPEED, randomTickSpeedReplacedBy(originalRandomTickSpeed));
+  }
+
+  @Test
+  @DisplayName("ensureWorld aligns the game mode and game rules of the loaded world")
+  void ensureWorldAlignsTheLoadedWorld() {
+    playerPositionWithWorldSetup();
+    World before = world();
+    GameMode previousGameMode = CLIENT.gameMode();
+    long originalRandomTickSpeed = randomTickSpeedReplacedBy(PROBED_RANDOM_TICK_SPEED);
+    long alignedRandomTickSpeed = originalRandomTickSpeed + RANDOM_TICK_SPEED_STEP;
+
+    try {
+      CLIENT.ensureWorld(
+          WorldSetup.adventure().withGameRule(RANDOM_TICK_SPEED_RULE, alignedRandomTickSpeed));
+
+      World after = world();
+      Assertions.assertEquals(before.dimension(), after.dimension());
+      Assertions.assertTrue(after.gameTime() >= before.gameTime(), before + " -> " + after);
+      Assertions.assertEquals(GameMode.ADVENTURE, CLIENT.gameMode());
+      Assertions.assertEquals(
+          alignedRandomTickSpeed, randomTickSpeedReplacedBy(alignedRandomTickSpeed));
+      Player settled = player();
+      Assertions.assertTrue(
+          settled.movement().onGround()
+              || settled.movement().swimming()
+              || settled.movement().flying(),
+          settled.toString());
+    } finally {
+      CLIENT.ensureWorld(
+          WorldSetup.DEFAULT
+              .withGameMode(previousGameMode)
+              .withGameRule(RANDOM_TICK_SPEED_RULE, originalRandomTickSpeed));
+    }
+  }
+
+  @Test
+  @DisplayName("playerPosition and playerHealth read the current player state")
+  void playerPositionAndHealthMatchThePlayerState() {
+    assumeInputScenario();
+    Position expected = player().position();
+
+    Position position = CLIENT.playerPosition();
+
+    Assertions.assertEquals(expected.x(), position.x(), POSITION_TOLERANCE_BLOCKS);
+    Assertions.assertEquals(expected.y(), position.y(), POSITION_TOLERANCE_BLOCKS);
+    Assertions.assertEquals(expected.z(), position.z(), POSITION_TOLERANCE_BLOCKS);
+    Assertions.assertTrue(CLIENT.playerHealth() > 0.0d, player().toString());
+  }
+
+  @Test
+  @DisplayName("lookAtPoint turns the player towards a point east of it")
+  void lookAtPointFacesThePoint() {
+    assumeInputScenario();
+    Position position = CLIENT.playerPosition();
+
+    CLIENT.lookAtPoint(position.x() + LOOK_DISTANCE_BLOCKS, position.y(), position.z());
+
+    awaitPlayer(
+        OBSERVATION_TIMEOUT,
+        player ->
+            degreesBetween(player.rotation().yaw(), EAST_YAW_DEGREES) <= ROTATION_TOLERANCE_DEGREES,
+        "the player facing east");
+  }
+
+  @Test
+  @DisplayName("isScreenInstanceOf follows the open screen and its superclasses")
+  void isScreenInstanceOfFollowsTheOpenScreen() {
+    assumeInputScenario();
+    CLIENT.closeAllScreens();
+    Assertions.assertFalse(CLIENT.isScreenInstanceOf(CHAT_SCREEN_CLASS));
+
+    CLIENT.pressBindingAndAwaitScreen(CHAT_BINDING, Until.screenInstanceOf(CHAT_SCREEN_CLASS));
+    Assertions.assertTrue(CLIENT.isScreenInstanceOf(CHAT_SCREEN_CLASS));
+
+    CLIENT.closeAllScreens();
+    Assertions.assertFalse(CLIENT.isScreenInstanceOf(CHAT_SCREEN_CLASS));
+  }
+
+  @Test
+  @DisplayName("A session hides the chat and toasts unless it asks for them")
+  void sessionHidesChatAndToastsByDefault() {
+    assumeInputScenario();
+
+    RenderSettings settings = CLIENT.render().settingsGet().settings();
+
+    Assertions.assertEquals(Optional.of(false), settings.chat(), settings.toString());
+    Assertions.assertEquals(Optional.of(false), settings.toasts(), settings.toString());
+  }
+
+  @Test
+  @DisplayName("assertChangedIn locates a hotbar selection change in the bottom middle area")
+  void assertChangedInLocatesTheHotbarSelection() {
+    String baseline = retainGroundFrameOnHotbarSlot(FIRST_SELECTED_HOTBAR_SLOT);
+
+    selectHotbarSlot(SECOND_SELECTED_HOTBAR_SLOT);
+
+    Assertions.assertEquals(
+        Set.of(ScreenArea.BOTTOM),
+        CLIENT.assertChangedIn(baseline, settledComparison(), ScreenArea.BOTTOM));
+  }
+
+  @Test
+  @DisplayName("assertChangedIn fails without a change and for a change outside its areas")
+  void assertChangedInRejectsMissingAndMisplacedChanges() {
+    String baseline = retainGroundFrameOnHotbarSlot(FIRST_SELECTED_HOTBAR_SLOT);
+
+    AssertionError unchanged =
+        Assertions.assertThrows(
+            AssertionError.class,
+            () -> CLIENT.assertChangedIn(baseline, settledComparison(), ScreenArea.BOTTOM));
+    Assertions.assertTrue(unchanged.getMessage().contains("no area"), unchanged.getMessage());
+
+    selectHotbarSlot(SECOND_SELECTED_HOTBAR_SLOT);
+
+    AssertionError misplaced =
+        Assertions.assertThrows(
+            AssertionError.class,
+            () -> CLIENT.assertChangedIn(baseline, settledComparison(), ScreenArea.TOP_RIGHT));
+    Assertions.assertTrue(
+        misplaced.getMessage().contains(ScreenArea.BOTTOM.name()), misplaced.getMessage());
+  }
+
+  @Test
   @DisplayName("closeAllScreens closes stacked screens until none is open")
   void closeAllScreensClosesStackedScreens() {
     assumeInputScenario();
@@ -421,6 +670,23 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @DisplayName("menuSlot reads an equipped hotbar item through the open inventory menu")
+  void menuSlotShowsTheEquippedHotbarItem() {
+    assumeInputScenario();
+    awaitWorldSetupGrant();
+    CLIENT.closeAllScreens();
+    int hotbarSlot = CLIENT.equip(FIRST_HOTBAR_ITEM);
+
+    CLIENT.pressBindingAndAwaitScreen(
+        INVENTORY_BINDING, Until.screenInstanceOf(ABSTRACT_CONTAINER_SCREEN_CLASS));
+
+    Assertions.assertEquals(INVENTORY_MENU_SLOT_COUNT, CLIENT.menuSlots().size());
+    Assertions.assertEquals(
+        FIRST_HOTBAR_ITEM,
+        CLIENT.menuSlot(INVENTORY_MENU_FIRST_HOTBAR_INDEX + hotbarSlot).item().item());
+  }
+
+  @Test
   @DisplayName("holdKey keeps the player sneaking until the held key is released")
   void holdKeySneaksUntilReleased() {
     assumeInputScenario();
@@ -462,9 +728,14 @@ class TestRunnerHelpersClientTest {
     awaitWorldSetupGrant();
 
     try {
+      long countBefore = CLIENT.itemCount(GIVEN_ITEM);
       int givenSlot = CLIENT.giveItem(GIVEN_ITEM, GIVEN_ITEM_COUNT);
       int equippedSlot = CLIENT.equip(GIVEN_ITEM);
 
+      Assertions.assertEquals(countBefore + GIVEN_ITEM_COUNT, CLIENT.itemCount(GIVEN_ITEM));
+      Assertions.assertTrue(CLIENT.slotOf(GIVEN_ITEM).isPresent());
+      Assertions.assertTrue(
+          CLIENT.itemStacks(GIVEN_ITEM).stream().anyMatch(stack -> stack.slot() == givenSlot));
       Assertions.assertEquals(givenSlot, equippedSlot);
       Assertions.assertTrue(equippedSlot < HOTBAR_SIZE, "Slot " + equippedSlot);
       CLIENT.assertState(
@@ -567,6 +838,37 @@ class TestRunnerHelpersClientTest {
         Assertions.assertThrows(
             AssertionError.class, () -> CLIENT.assertNever(NEVER_DURATION, Until.noScreen()));
 
+    Assertions.assertTrue(failure.getMessage().contains(Until.NO_SCREEN_ID), failure.getMessage());
+  }
+
+  @Test
+  @DisplayName("tryAwait answers whether the conditions held within the timeout")
+  void tryAwaitAnswersWithoutThrowing() {
+    assumeInputScenario();
+    CLIENT.closeAllScreens();
+
+    Assertions.assertTrue(CLIENT.tryAwait(SHORT_TIMEOUT, Until.noScreen()));
+    Assertions.assertFalse(CLIENT.tryAwait(SHORT_TIMEOUT, Until.screen(OPTIONS_SCREEN_ID)));
+  }
+
+  @Test
+  @DisplayName("awaitValue fails with the expectation and the last observed value")
+  void awaitValueReportsTheLastObservation() {
+    assumeInputScenario();
+    CLIENT.closeAllScreens();
+
+    AssertionError failure =
+        Assertions.assertThrows(
+            AssertionError.class,
+            () ->
+                CLIENT.awaitValue(
+                    "the options screen",
+                    CLIENT::screenId,
+                    OPTIONS_SCREEN_ID::equals,
+                    SHORT_TIMEOUT));
+
+    Assertions.assertTrue(
+        failure.getMessage().contains("the options screen"), failure.getMessage());
     Assertions.assertTrue(failure.getMessage().contains(Until.NO_SCREEN_ID), failure.getMessage());
   }
 

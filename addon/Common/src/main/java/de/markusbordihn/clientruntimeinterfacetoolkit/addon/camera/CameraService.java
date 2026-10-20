@@ -87,16 +87,18 @@ public final class CameraService
     return this.playback == null ? null : this.playback.status();
   }
 
-  public synchronized void detachOnClientThread(String sessionId, CameraPlacement placement) {
+  public synchronized void detachOnClientThread(
+      String sessionId, CameraPlacement placement, boolean showsPlayer) {
     this.view.showOnClientThread(
-        new FixedCameraShot(placement),
+        new FixedCameraShot(placement, showsPlayer),
         List.of(new PositionSnapshot(placement.eyeX(), placement.eyeY(), placement.eyeZ())));
     this.cancelPath(REPLACED_BY_FIXED_VIEW);
     this.ownerSessionId = sessionId;
   }
 
-  public synchronized CameraPathStatus playOnClientThread(String sessionId, CameraPath path) {
-    CameraPathPlayback started = new CameraPathPlayback(this.lastPathId + 1, path);
+  public synchronized CameraPathStatus playOnClientThread(
+      String sessionId, CameraPath path, boolean showsPlayer) {
+    CameraPathPlayback started = new CameraPathPlayback(this.lastPathId + 1, path, showsPlayer);
     this.view.showOnClientThread(started, positionsOf(path));
     this.cancelPath(REPLACED_BY_PATH);
     this.lastPathId = started.pathId();

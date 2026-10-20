@@ -221,6 +221,7 @@ def registerClientRun = {
       showStandardStreams = true
     }
     systemProperty 'java.util.logging.SimpleFormatter.format', '%4$s %5$s%6$s%n'
+    systemProperty 'junit.jupiter.execution.timeout.testable.method.default', '60 s'
 
     doFirst {
       systemProperty 'clientruntime.sessionFile', clientSessionFile.absolutePath
@@ -267,7 +268,8 @@ def benchmarkBaselineProfile = [
     confirm_experimental_world_warning: 'true',
     frame_rate_limit: '0',
     render_distance_limit: '0',
-    reduced_graphics: 'false']
+    reduced_graphics: 'false',
+    move_window_to_other_desktop: 'true']
 def benchmarkTestFilter = '*PerformanceBenchmarkClientTest'
 
 registerClientRun('clientBenchmarkBaseline', 'benchmark', developmentWindow,
