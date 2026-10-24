@@ -46,6 +46,7 @@ public enum ActionParam implements WireNamed {
   SLOT,
   ID,
   TRANSLATION_KEY,
+  ROLE,
   TARGET,
   INDEX,
   LOOK_AT,
@@ -55,7 +56,11 @@ public enum ActionParam implements WireNamed {
   ON_SCREEN,
   EXPECT_SCREEN,
   CLEAR,
-  SUBMIT;
+  SUBMIT,
+  DURATION_TICKS,
+  EASING,
+  FROM,
+  TO;
 
   private final String wireName;
 

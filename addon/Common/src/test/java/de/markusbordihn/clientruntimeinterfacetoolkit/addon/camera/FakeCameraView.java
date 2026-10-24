@@ -19,10 +19,16 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 public final class FakeCameraView implements CameraView {
 
@@ -33,6 +39,8 @@ public final class FakeCameraView implements CameraView {
   private List<PositionSnapshot> requiredPositions = List.of();
   private RuntimeException showFailure;
   private boolean worldTicking = true;
+  private final Map<UUID, PositionSnapshot> entities = new HashMap<>();
+  private List<CameraSightBlock> sightBlocks = List.of();
 
   void failingWith(RuntimeException failure) {
     this.showFailure = failure;
@@ -42,8 +50,20 @@ public final class FakeCameraView implements CameraView {
     this.worldTicking = !paused;
   }
 
+  void placeEntity(UUID entity, PositionSnapshot position) {
+    this.entities.put(entity, position);
+  }
+
+  void removeEntity(UUID entity) {
+    this.entities.remove(entity);
+  }
+
+  void blockingSightWith(List<CameraSightBlock> sightBlocks) {
+    this.sightBlocks = List.copyOf(sightBlocks);
+  }
+
   CameraPlacement placement() {
-    return this.shot == null ? null : this.shot.placementAt(0.0f);
+    return this.shot == null ? null : this.shot.lastKnownPlacement();
   }
 
   List<PositionSnapshot> requiredPositions() {
@@ -88,6 +108,17 @@ public final class FakeCameraView implements CameraView {
     }
 
     return PLAYER_EYES;
+  }
+
+  @Override
+  public List<CameraSightBlock> blocksBetweenOnClientThread(
+      PositionSnapshot eye, PositionSnapshot target) {
+    return this.sightBlocks;
+  }
+
+  @Override
+  public Optional<PositionSnapshot> locate(CameraEntityTarget target, float partialTick) {
+    return Optional.ofNullable(this.entities.get(target.entity()));
   }
 
   @Override

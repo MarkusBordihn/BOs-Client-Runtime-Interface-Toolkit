@@ -49,13 +49,17 @@ public final class FocusPauseGuard {
 
     Options options = Minecraft.getInstance().options;
     options.pauseOnLostFocus = playerPreference;
-    overwriteSuppressedValueInOptionsFile(options);
     log.info("Restored pauseOnLostFocus to {}.", playerPreference);
     playerPreference = null;
+    overwriteSuppressedValueInOptionsFile(options);
+  }
+
+  static boolean holdsOptions() {
+    return playerPreference != null;
   }
 
   private static void overwriteSuppressedValueInOptionsFile(Options options) {
-    options.save();
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, true);
   }
 
   private static void suppress() {

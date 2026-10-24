@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
@@ -41,10 +42,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.Session
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.ToolkitProperties;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -387,6 +390,23 @@ class GameClientBuilderTest {
   }
 
   @Test
+  @DisplayName("A Forge launch without a window size still turns off the version check")
+  void forgeLaunchWithoutWindowSizeTurnsOffVersionCheck() throws IOException {
+    GameClientBuilder builder =
+        GameClient.launch()
+            .withGameDirectory(this.gameDirectory)
+            .withLoader(Loader.FORGE)
+            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+
+    Assertions.assertThrows(SessionUnavailableException.class, builder::start);
+
+    Assertions.assertEquals(
+        List.of("versionCheck = false"),
+        Files.readAllLines(
+            this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+  }
+
+  @Test
   @DisplayName("A Fabric launch leaves fml.toml alone")
   void fabricLaunchWritesNoFmlConfiguration() {
     GameClientBuilder builder =
@@ -483,6 +503,15 @@ class GameClientBuilderTest {
     Assertions.assertEquals(
         shownChat,
         GameClient.attach().withRenderSettings(shownChat).sessionSetup().renderSettings());
+  }
+
+  @Test
+  @DisplayName("A session leaves the window alone unless a window state is asked for")
+  void sessionLeavesTheWindowAloneByDefault() {
+    Assertions.assertEquals(Optional.empty(), GameClient.attach().sessionSetup().window());
+    Assertions.assertEquals(
+        Optional.of(WindowState.MAXIMIZED),
+        GameClient.attach().withWindow(WindowState.MAXIMIZED).sessionSetup().window());
   }
 
   @Test

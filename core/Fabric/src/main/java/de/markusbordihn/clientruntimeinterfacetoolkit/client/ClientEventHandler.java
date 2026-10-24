@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -43,6 +44,10 @@ public final class ClientEventHandler {
         client -> ClientEvents.handleClientStartedEvent(client, new LoaderContainerScreenOrigin()));
     ClientTickEvents.END_CLIENT_TICK.register(client -> ClientEvents.handleClientTickEvent());
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
+    ClientReceiveMessageEvents.GAME.register(ClientEvents::handleChatMessage);
+    ClientReceiveMessageEvents.CHAT.register(
+        (message, signedMessage, sender, chatType, receivedAt) ->
+            ClientEvents.handleChatMessage(message, false));
 
     HudElementRegistry.addLast(
         Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
@@ -54,7 +59,7 @@ public final class ClientEventHandler {
           ScreenEvents.afterExtract(screen)
               .register(
                   (renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
-                      ClientEvents.handleRenderScreenEvent(guiGraphics));
+                      ClientEvents.handleRenderScreenEvent(guiGraphics, tickDelta));
         });
   }
 }

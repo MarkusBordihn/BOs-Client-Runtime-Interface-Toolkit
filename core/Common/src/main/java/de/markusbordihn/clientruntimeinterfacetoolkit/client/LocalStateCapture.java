@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 import com.mojang.authlib.properties.Property;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EffectSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
@@ -31,6 +32,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapsho
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryCapture;
@@ -38,6 +40,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldCapture;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
@@ -47,7 +52,13 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
@@ -104,7 +115,7 @@ public final class LocalStateCapture {
     return RuntimeSnapshot.captured(
             ClientConnectionMode.current(),
             level.getGameTime(),
-            capturePlayer(player, level, minecraft.gameMode),
+            capturePlayer(player, level, minecraft.gameMode, minecraft.getSingleplayerServer()),
             HotbarCapture.capture(player.getInventory()),
             ScreenStateCapture.captureScreen(minecraft),
             ScreenStateCapture.captureWindow(minecraft),
@@ -134,7 +145,10 @@ public final class LocalStateCapture {
   }
 
   private static PlayerSnapshot capturePlayer(
-      LocalPlayer player, ClientLevel level, MultiPlayerGameMode gameMode) {
+      LocalPlayer player,
+      ClientLevel level,
+      MultiPlayerGameMode gameMode,
+      IntegratedServer server) {
     Vec3 deltaMovement = player.getDeltaMovement();
     return new PlayerSnapshot(
         new PositionSnapshot(player.getX(), player.getY(), player.getZ()),
@@ -154,7 +168,50 @@ public final class LocalStateCapture {
             player.getAbilities().flying,
             pose(player.getPose())),
         level.dimension().identifier().toString(),
-        gameMode(gameMode));
+        gameMode(gameMode),
+        player.isOnFire(),
+        effectsOf(player),
+        captureShoulderEntities(player, server));
+  }
+
+  // Minecraft 1.21.11 sends the client only the variant of a shoulder parrot, no other entity.
+  private static ShoulderEntitiesSnapshot captureShoulderEntities(
+      LocalPlayer player, IntegratedServer server) {
+    if (server != null) {
+      ServerPlayer serverPlayer = server.getPlayerList().getPlayer(player.getUUID());
+      if (serverPlayer != null) {
+        return new ShoulderEntitiesSnapshot(
+            shoulderEntityType(serverPlayer.getShoulderEntityLeft()),
+            shoulderEntityType(serverPlayer.getShoulderEntityRight()));
+      }
+    }
+
+    return new ShoulderEntitiesSnapshot(
+        shoulderEntityType(player.getShoulderParrotLeft()),
+        shoulderEntityType(player.getShoulderParrotRight()));
+  }
+
+  private static List<EffectSnapshot> effectsOf(LocalPlayer player) {
+    return player.getActiveEffects().stream()
+        .map(
+            effect ->
+                new EffectSnapshot(
+                    BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect().value()).toString(),
+                    effect.getAmplifier(),
+                    effect.getDuration()))
+        .sorted(Comparator.comparing(EffectSnapshot::id))
+        .toList();
+  }
+
+  private static String shoulderEntityType(CompoundTag shoulderEntity) {
+    String type = shoulderEntity.getStringOr(Entity.TAG_ID, "");
+    return type.isEmpty() ? null : type;
+  }
+
+  private static String shoulderEntityType(Optional<Parrot.Variant> shoulderParrot) {
+    return shoulderParrot.isPresent()
+        ? BuiltInRegistries.ENTITY_TYPE.getKey(EntityType.PARROT).toString()
+        : null;
   }
 
   private static PlayerPose pose(Pose pose) {

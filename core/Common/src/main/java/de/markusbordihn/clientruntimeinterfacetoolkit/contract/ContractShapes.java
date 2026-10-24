@@ -41,6 +41,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsE
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsRequestsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsSessionsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.DiagnosticsSnapshotField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EffectField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityBoundsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EventField;
@@ -69,18 +70,22 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettin
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ResourcePackField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RotationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ScreenField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShoulderEntitiesField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.SkinTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.StateBundleField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.TargetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.VitalsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockStateField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitChatMessageField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitEntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemCountField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitLayoutField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerEffectField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerShoulderField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitTargetBlockField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
@@ -99,6 +104,8 @@ public final class ContractShapes {
           VitalsField.SHAPE,
           MovementField.SHAPE,
           PlayerField.SHAPE,
+          EffectField.SHAPE,
+          ShoulderEntitiesField.SHAPE,
           ItemStackField.SHAPE,
           HotbarField.SHAPE,
           InventoryField.SHAPE,
@@ -142,6 +149,9 @@ public final class ContractShapes {
           WaitItemSlotField.SHAPE,
           WaitItemCountField.SHAPE,
           WaitEntityField.SHAPE,
+          WaitChatMessageField.SHAPE,
+          WaitPlayerEffectField.SHAPE,
+          WaitPlayerShoulderField.SHAPE,
           WaitSettleField.SHAPE,
           WaitLayoutField.SHAPE,
           WaitConditionField.SHAPE,

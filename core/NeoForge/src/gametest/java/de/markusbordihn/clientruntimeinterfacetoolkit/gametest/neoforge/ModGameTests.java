@@ -138,6 +138,9 @@ public final class ModGameTests {
         "structure_is_placed_by_id_and_unknown_ones_are_refused",
         COOPERATION_TESTS::testStructureIsPlacedByIdAndUnknownOnesAreRefused);
     register(
+        "unloaded_area_is_loaded_up_to_the_chunk_limit",
+        COOPERATION_TESTS::testUnloadedAreaIsLoadedUpToTheChunkLimit);
+    register(
         "fill_removes_the_crops_it_dropped", COOPERATION_TESTS::testFillRemovesTheCropsItDropped);
     register(
         "structure_removes_leftover_entities_but_keeps_fixtures",

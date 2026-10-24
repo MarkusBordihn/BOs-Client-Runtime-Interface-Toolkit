@@ -37,7 +37,7 @@ class ObsToolkitSceneTest {
   }
 
   @Test
-  @DisplayName("The game capture matches the game window of the given executable")
+  @DisplayName("The game capture matches the game window of the given executable with its sound")
   void gameCaptureMatchesTheGameWindow() {
     JsonObject settings = ObsToolkitScene.gameCaptureSettings("java.exe");
 
@@ -45,6 +45,7 @@ class ObsToolkitSceneTest {
     Assertions.assertEquals("Minecraft:GLFW30:java.exe", settings.get("window").getAsString());
     Assertions.assertEquals(2, settings.get("priority").getAsInt());
     Assertions.assertEquals(3, settings.get("hook_rate").getAsInt());
+    Assertions.assertTrue(settings.get("capture_audio").getAsBoolean());
   }
 
   @Test

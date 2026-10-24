@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.gametest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ToolkitAddonExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraDetachCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraKeyframeCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraPlayCommandHandler;
@@ -30,7 +31,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraShot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.CaptureStatsCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineAwaitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineCancelCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelinePauseCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineResumeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -45,6 +55,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -53,15 +64,23 @@ public final class ExtensionTestHelper {
 
   private static final Contributor ADDON = Contributor.extension(Constants.MOD_ID);
   private static final List<Capability> ADDON_CAPABILITIES =
-      List.of(CaptureStatsCommandHandler.CAPABILITY, CameraService.CAPABILITY);
+      List.of(
+          CaptureStatsCommandHandler.CAPABILITY, CameraService.CAPABILITY, TimelineService.CAPABILITY);
   private static final Set<String> ADDON_COMMANDS =
       Set.of(
           CaptureStatsCommandHandler.CONTRACT.command(),
           CameraDetachCommandHandler.CONTRACT.command(),
           CameraPlayCommandHandler.CONTRACT.command(),
+          CameraCheckCommandHandler.CONTRACT.command(),
           CameraKeyframeCaptureCommandHandler.CONTRACT.command(),
           CameraReleaseCommandHandler.CONTRACT.command(),
-          CameraStateCommandHandler.CONTRACT.command());
+          CameraStateCommandHandler.CONTRACT.command(),
+          TimelineStartCommandHandler.CONTRACT.command(),
+          TimelineAwaitCommandHandler.CONTRACT.command(),
+          TimelineCancelCommandHandler.CONTRACT.command(),
+          TimelinePauseCommandHandler.CONTRACT.command(),
+          TimelineResumeCommandHandler.CONTRACT.command(),
+          TimelineStateCommandHandler.CONTRACT.command());
 
   private ExtensionTestHelper() {}
 
@@ -128,6 +147,17 @@ public final class ExtensionTestHelper {
     @Override
     public CameraKeyframe captureOnClientThread() {
       throw new UnsupportedOperationException(NO_CLIENT);
+    }
+
+    @Override
+    public List<CameraSightBlock> blocksBetweenOnClientThread(
+        PositionSnapshot eye, PositionSnapshot target) {
+      throw new UnsupportedOperationException(NO_CLIENT);
+    }
+
+    @Override
+    public Optional<PositionSnapshot> locate(CameraEntityTarget target, float partialTick) {
+      return Optional.empty();
     }
 
     @Override

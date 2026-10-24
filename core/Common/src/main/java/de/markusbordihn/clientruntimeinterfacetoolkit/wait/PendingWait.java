@@ -22,23 +22,30 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ChatMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
-import java.util.EnumSet;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.ChatMessageQueue;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class PendingWait {
 
+  public static final int MAX_RECORDED_CHAT_MESSAGES = 256;
+
   private final String sessionId;
   private final ConditionSet conditions;
   private final Set<StateSection> include;
   private final CompletableFuture<CommandResult> future;
-  private final Set<EventName> receivedEvents = EnumSet.noneOf(EventName.class);
+  private final Set<String> receivedEvents = new HashSet<>();
+  private final List<ChatMessage> chatMessages = new ArrayList<>();
   private final long startedSequence;
   private final long startedNanos;
   private final long deadlineNanos;
@@ -72,12 +79,27 @@ public final class PendingWait {
     return this.include;
   }
 
-  public Set<EventName> receivedEvents() {
+  public Set<String> receivedEvents() {
     return this.receivedEvents;
   }
 
   public void recordEvent(ToolkitEvent event) {
-    this.receivedEvents.add(event.name());
+    this.receivedEvents.add(event.name().wireName());
+    this.receivedEvents.add(event.wireName());
+    if (event.name() == EventName.CHAT_MESSAGE_RECEIVED) {
+      this.recordChatMessage(ChatMessageQueue.messageOf(event.data()));
+    }
+  }
+
+  public List<ChatMessage> chatMessages() {
+    return this.chatMessages;
+  }
+
+  private void recordChatMessage(ChatMessage message) {
+    if (this.chatMessages.size() >= MAX_RECORDED_CHAT_MESSAGES) {
+      this.chatMessages.remove(0);
+    }
+    this.chatMessages.add(message);
   }
 
   public boolean overdue(long nowNanos) {

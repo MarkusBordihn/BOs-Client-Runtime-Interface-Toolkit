@@ -26,9 +26,15 @@ public interface CameraShot {
 
   CameraMode mode();
 
-  CameraPlacement placementAt(float partialTick);
+  CameraPlacement placementAt(float partialTick, EntityLocator locator);
+
+  CameraPlacement lastKnownPlacement();
+
+  default void tick(EntityLocator locator) {}
 
   boolean showsPlayer();
+
+  boolean targetLost();
 
   void lost(String reason);
 }

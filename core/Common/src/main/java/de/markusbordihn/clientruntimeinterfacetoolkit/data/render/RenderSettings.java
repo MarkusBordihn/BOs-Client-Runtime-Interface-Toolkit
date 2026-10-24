@@ -31,6 +31,7 @@ public record RenderSettings(
     Boolean crosshair,
     Boolean hand,
     Boolean chat,
+    Boolean nameTags,
     Long dayTime,
     Boolean daylightCycle,
     WeatherKind weather,
@@ -38,12 +39,26 @@ public record RenderSettings(
     ParticleLevel particles,
     CloudMode clouds,
     Boolean toasts,
+    Boolean autosaveIndicator,
     Boolean fog,
-    CameraPerspective perspective) {
+    CameraPerspective perspective,
+    Boolean pointer,
+    Boolean actionBar,
+    Integer brightness,
+    Integer renderDistance,
+    Integer simulationDistance,
+    Integer soundVolume,
+    Boolean systemCursor) {
+
+  public static final int MAXIMUM_PERCENT = 100;
+  public static final int MINIMUM_RENDER_DISTANCE = 2;
+  public static final int MINIMUM_SIMULATION_DISTANCE = 5;
+  public static final int MAXIMUM_DISTANCE = 32;
 
   public static final RenderSettings EMPTY =
       new RenderSettings(
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+          null, null, null, null, null, null, null, null);
 
   public RenderSettings {
     RenderProfile.requireDayTimeInRange(dayTime);
@@ -56,6 +71,7 @@ public record RenderSettings(
         (Boolean) values.get(RenderSettingKey.CROSSHAIR),
         (Boolean) values.get(RenderSettingKey.HAND),
         (Boolean) values.get(RenderSettingKey.CHAT),
+        (Boolean) values.get(RenderSettingKey.NAME_TAGS),
         (Long) values.get(RenderSettingKey.DAY_TIME),
         (Boolean) values.get(RenderSettingKey.DAYLIGHT_CYCLE),
         (WeatherKind) values.get(RenderSettingKey.WEATHER),
@@ -63,8 +79,16 @@ public record RenderSettings(
         (ParticleLevel) values.get(RenderSettingKey.PARTICLES),
         (CloudMode) values.get(RenderSettingKey.CLOUDS),
         (Boolean) values.get(RenderSettingKey.TOASTS),
+        (Boolean) values.get(RenderSettingKey.AUTOSAVE_INDICATOR),
         (Boolean) values.get(RenderSettingKey.FOG),
-        (CameraPerspective) values.get(RenderSettingKey.PERSPECTIVE));
+        (CameraPerspective) values.get(RenderSettingKey.PERSPECTIVE),
+        (Boolean) values.get(RenderSettingKey.POINTER),
+        (Boolean) values.get(RenderSettingKey.ACTION_BAR),
+        (Integer) values.get(RenderSettingKey.BRIGHTNESS),
+        (Integer) values.get(RenderSettingKey.RENDER_DISTANCE),
+        (Integer) values.get(RenderSettingKey.SIMULATION_DISTANCE),
+        (Integer) values.get(RenderSettingKey.SOUND_VOLUME),
+        (Boolean) values.get(RenderSettingKey.SYSTEM_CURSOR));
   }
 
   public Object value(RenderSettingKey key) {
@@ -74,6 +98,7 @@ public record RenderSettings(
       case CROSSHAIR -> this.crosshair;
       case HAND -> this.hand;
       case CHAT -> this.chat;
+      case NAME_TAGS -> this.nameTags;
       case DAY_TIME -> this.dayTime;
       case DAYLIGHT_CYCLE -> this.daylightCycle;
       case WEATHER -> this.weather;
@@ -81,8 +106,16 @@ public record RenderSettings(
       case PARTICLES -> this.particles;
       case CLOUDS -> this.clouds;
       case TOASTS -> this.toasts;
+      case AUTOSAVE_INDICATOR -> this.autosaveIndicator;
       case FOG -> this.fog;
       case PERSPECTIVE -> this.perspective;
+      case POINTER -> this.pointer;
+      case ACTION_BAR -> this.actionBar;
+      case BRIGHTNESS -> this.brightness;
+      case RENDER_DISTANCE -> this.renderDistance;
+      case SIMULATION_DISTANCE -> this.simulationDistance;
+      case SOUND_VOLUME -> this.soundVolume;
+      case SYSTEM_CURSOR -> this.systemCursor;
     };
   }
 
@@ -138,6 +171,10 @@ public record RenderSettings(
     return this.with(RenderSettingKey.CHAT, chat);
   }
 
+  public RenderSettings withNameTags(Boolean nameTags) {
+    return this.with(RenderSettingKey.NAME_TAGS, nameTags);
+  }
+
   public RenderSettings withDayTime(Long dayTime) {
     return this.with(RenderSettingKey.DAY_TIME, dayTime);
   }
@@ -166,12 +203,44 @@ public record RenderSettings(
     return this.with(RenderSettingKey.TOASTS, toasts);
   }
 
+  public RenderSettings withAutosaveIndicator(Boolean autosaveIndicator) {
+    return this.with(RenderSettingKey.AUTOSAVE_INDICATOR, autosaveIndicator);
+  }
+
   public RenderSettings withFog(Boolean fog) {
     return this.with(RenderSettingKey.FOG, fog);
   }
 
   public RenderSettings withPerspective(CameraPerspective perspective) {
     return this.with(RenderSettingKey.PERSPECTIVE, perspective);
+  }
+
+  public RenderSettings withPointer(Boolean pointer) {
+    return this.with(RenderSettingKey.POINTER, pointer);
+  }
+
+  public RenderSettings withActionBar(Boolean actionBar) {
+    return this.with(RenderSettingKey.ACTION_BAR, actionBar);
+  }
+
+  public RenderSettings withBrightness(Integer brightness) {
+    return this.with(RenderSettingKey.BRIGHTNESS, brightness);
+  }
+
+  public RenderSettings withRenderDistance(Integer renderDistance) {
+    return this.with(RenderSettingKey.RENDER_DISTANCE, renderDistance);
+  }
+
+  public RenderSettings withSimulationDistance(Integer simulationDistance) {
+    return this.with(RenderSettingKey.SIMULATION_DISTANCE, simulationDistance);
+  }
+
+  public RenderSettings withSoundVolume(Integer soundVolume) {
+    return this.with(RenderSettingKey.SOUND_VOLUME, soundVolume);
+  }
+
+  public RenderSettings withSystemCursor(Boolean systemCursor) {
+    return this.with(RenderSettingKey.SYSTEM_CURSOR, systemCursor);
   }
 
   private RenderSettings with(RenderSettingKey key, Object value) {

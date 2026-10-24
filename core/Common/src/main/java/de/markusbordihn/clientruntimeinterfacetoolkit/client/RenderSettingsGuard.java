@@ -29,17 +29,21 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingR
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingsStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.WorldPins;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.sounds.SoundSource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.lwjgl.glfw.GLFW;
 
 public final class RenderSettingsGuard {
 
@@ -49,12 +53,20 @@ public final class RenderSettingsGuard {
       "No world is loaded, the day time and the weather stay as they are.";
   private static final String REMOTE_SERVER_REASON =
       "A server owns the day time and the weather, only the client side was pinned.";
+  private static final String DISTANCE_OUT_OF_RANGE_REASON =
+      "Vanilla allows at most 16 chunks on 32 bit Java or with less than 1 GB of memory.";
+  private static final String REMOTE_SIMULATION_DISTANCE_REASON =
+      "A server owns the simulation distance, the client option has no effect there.";
 
   private static volatile RenderSettings active = RenderSettings.EMPTY;
   private static Boolean hideGuiPreference;
   private static ParticleStatus particlePreference;
   private static CloudStatus cloudPreference;
   private static CameraType perspectivePreference;
+  private static Double brightnessPreference;
+  private static Integer renderDistancePreference;
+  private static Integer simulationDistancePreference;
+  private static Double soundVolumePreference;
   private static IntegratedServer pinnedServer;
 
   private RenderSettingsGuard() {}
@@ -65,11 +77,20 @@ public final class RenderSettingsGuard {
     RenderSettings world = worldPartOf(requested);
     String worldRefusal = world.isEmpty() ? null : worldRefusalOf(minecraft);
     RenderSettings accepted = requested;
-    List<RenderSettingRefusal> refusals = List.of();
+    List<RenderSettingRefusal> refusals = new ArrayList<>();
     if (worldRefusal != null) {
       accepted = requested.without(world.keys());
-      refusals =
-          world.keys().stream().map(key -> new RenderSettingRefusal(key, worldRefusal)).toList();
+      world.keys().forEach(key -> refusals.add(new RenderSettingRefusal(key, worldRefusal)));
+    }
+    List<RenderSettingKey> distancesOutOfRange = distancesOutOfRange(minecraft.options, accepted);
+    accepted = accepted.without(distancesOutOfRange);
+    distancesOutOfRange.forEach(
+        key -> refusals.add(new RenderSettingRefusal(key, DISTANCE_OUT_OF_RANGE_REASON)));
+    if (accepted.simulationDistance() != null && isOnRemoteServer(minecraft)) {
+      accepted = accepted.without(List.of(RenderSettingKey.SIMULATION_DISTANCE));
+      refusals.add(
+          new RenderSettingRefusal(
+              RenderSettingKey.SIMULATION_DISTANCE, REMOTE_SIMULATION_DISTANCE_REASON));
     }
     applyPresentation(minecraft, accepted);
     applyOptions(minecraft, accepted);
@@ -113,6 +134,10 @@ public final class RenderSettingsGuard {
     if (isOff(active.toasts())) {
       minecraft.getToastManager().clear();
     }
+    // MouseHandler.releaseMouse puts the cursor back to GLFW_CURSOR_NORMAL.
+    if (isOff(active.systemCursor())) {
+      setSystemCursorVisible(minecraft, false);
+    }
   }
 
   public static FogOverride fogOverride() {
@@ -143,6 +168,36 @@ public final class RenderSettingsGuard {
     return isOff(active.chat());
   }
 
+  public static boolean hidesNameTags() {
+    return isOff(active.nameTags());
+  }
+
+  public static boolean hidesAutosaveIndicator() {
+    return isOff(active.autosaveIndicator());
+  }
+
+  public static boolean hidesActionBar() {
+    return isOff(active.actionBar());
+  }
+
+  public static boolean showsPointer(boolean profileShowsPointer) {
+    Boolean pointer = active.pointer();
+    if (pointer == null) {
+      return profileShowsPointer;
+    }
+
+    return pointer;
+  }
+
+  static boolean holdsOptions() {
+    return particlePreference != null
+        || cloudPreference != null
+        || brightnessPreference != null
+        || renderDistancePreference != null
+        || simulationDistancePreference != null
+        || soundVolumePreference != null;
+  }
+
   private static boolean isOff(Boolean setting) {
     return Boolean.FALSE.equals(setting);
   }
@@ -161,6 +216,9 @@ public final class RenderSettingsGuard {
       }
       setCameraType(minecraft, cameraTypeOf(settings.perspective()));
     }
+    if (settings.systemCursor() != null) {
+      setSystemCursorVisible(minecraft, settings.systemCursor());
+    }
   }
 
   private static void restorePresentation(Minecraft minecraft, Set<RenderSettingKey> keys) {
@@ -171,6 +229,21 @@ public final class RenderSettingsGuard {
     if (keys.contains(RenderSettingKey.PERSPECTIVE) && perspectivePreference != null) {
       setCameraType(minecraft, perspectivePreference);
       perspectivePreference = null;
+    }
+    if (keys.contains(RenderSettingKey.SYSTEM_CURSOR) && active.systemCursor() != null) {
+      setSystemCursorVisible(minecraft, true);
+    }
+  }
+
+  private static void setSystemCursorVisible(Minecraft minecraft, boolean visible) {
+    if (minecraft.mouseHandler.isMouseGrabbed()) {
+      return;
+    }
+
+    long window = minecraft.getWindow().handle();
+    int cursorMode = visible ? GLFW.GLFW_CURSOR_NORMAL : GLFW.GLFW_CURSOR_HIDDEN;
+    if (GLFW.glfwGetInputMode(window, GLFW.GLFW_CURSOR) != cursorMode) {
+      GLFW.glfwSetInputMode(window, GLFW.GLFW_CURSOR, cursorMode);
     }
   }
 
@@ -208,6 +281,28 @@ public final class RenderSettingsGuard {
       }
       options.cloudStatus().set(cloudStatusOf(settings.clouds()));
     }
+    if (settings.brightness() != null) {
+      brightnessPreference =
+          override(options.gamma(), brightnessPreference, fractionOf(settings.brightness()));
+    }
+    if (settings.renderDistance() != null) {
+      renderDistancePreference =
+          override(options.renderDistance(), renderDistancePreference, settings.renderDistance());
+    }
+    if (settings.simulationDistance() != null) {
+      simulationDistancePreference =
+          override(
+              options.simulationDistance(),
+              simulationDistancePreference,
+              settings.simulationDistance());
+    }
+    if (settings.soundVolume() != null) {
+      soundVolumePreference =
+          override(
+              options.getSoundSourceOptionInstance(SoundSource.MASTER),
+              soundVolumePreference,
+              fractionOf(settings.soundVolume()));
+    }
     if (isOff(settings.toasts())) {
       minecraft.getToastManager().clear();
     }
@@ -226,9 +321,73 @@ public final class RenderSettingsGuard {
       cloudPreference = null;
       optionsChanged = true;
     }
-    if (optionsChanged) {
-      options.save();
+    if (keys.contains(RenderSettingKey.BRIGHTNESS) && brightnessPreference != null) {
+      restoreUnlessChangedElsewhere(
+          options.gamma(), brightnessPreference, fractionOf(active.brightness()));
+      brightnessPreference = null;
+      optionsChanged = true;
     }
+    if (keys.contains(RenderSettingKey.RENDER_DISTANCE) && renderDistancePreference != null) {
+      restoreUnlessChangedElsewhere(
+          options.renderDistance(), renderDistancePreference, active.renderDistance());
+      renderDistancePreference = null;
+      optionsChanged = true;
+    }
+    if (keys.contains(RenderSettingKey.SIMULATION_DISTANCE)
+        && simulationDistancePreference != null) {
+      restoreUnlessChangedElsewhere(
+          options.simulationDistance(), simulationDistancePreference, active.simulationDistance());
+      simulationDistancePreference = null;
+      optionsChanged = true;
+    }
+    if (keys.contains(RenderSettingKey.SOUND_VOLUME) && soundVolumePreference != null) {
+      restoreUnlessChangedElsewhere(
+          options.getSoundSourceOptionInstance(SoundSource.MASTER),
+          soundVolumePreference,
+          fractionOf(active.soundVolume()));
+      soundVolumePreference = null;
+      optionsChanged = true;
+    }
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, optionsChanged);
+  }
+
+  private static <T> T override(OptionInstance<T> option, T preference, T value) {
+    T keptPreference = preference == null ? option.get() : preference;
+    option.set(value);
+    return keptPreference;
+  }
+
+  private static <T> void restoreUnlessChangedElsewhere(
+      OptionInstance<T> option, T preference, T applied) {
+    if (option.get().equals(applied)) {
+      option.set(preference);
+    }
+  }
+
+  private static double fractionOf(int percent) {
+    return percent / (double) RenderSettings.MAXIMUM_PERCENT;
+  }
+
+  private static List<RenderSettingKey> distancesOutOfRange(
+      Options options, RenderSettings settings) {
+    List<RenderSettingKey> keys = new ArrayList<>();
+    if (settings.renderDistance() != null
+        && !accepts(options.renderDistance(), settings.renderDistance())) {
+      keys.add(RenderSettingKey.RENDER_DISTANCE);
+    }
+    if (settings.simulationDistance() != null
+        && !accepts(options.simulationDistance(), settings.simulationDistance())) {
+      keys.add(RenderSettingKey.SIMULATION_DISTANCE);
+    }
+    return keys;
+  }
+
+  private static boolean accepts(OptionInstance<Integer> option, int value) {
+    if (option.values() instanceof OptionInstance.IntRange range) {
+      return value >= range.minInclusive() && value <= range.maxInclusive();
+    }
+
+    return true;
   }
 
   private static ParticleStatus particleStatusOf(ParticleLevel particles) {
@@ -252,11 +411,15 @@ public final class RenderSettingsGuard {
       return NO_WORLD_REASON;
     }
 
-    if (minecraft.getSingleplayerServer() == null) {
+    if (isOnRemoteServer(minecraft)) {
       return REMOTE_SERVER_REASON;
     }
 
     return null;
+  }
+
+  private static boolean isOnRemoteServer(Minecraft minecraft) {
+    return minecraft.level != null && minecraft.getSingleplayerServer() == null;
   }
 
   private static void restoreWorld(Set<RenderSettingKey> keys) {

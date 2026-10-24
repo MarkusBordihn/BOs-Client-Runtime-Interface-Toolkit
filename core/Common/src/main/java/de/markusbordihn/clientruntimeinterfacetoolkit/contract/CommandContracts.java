@@ -59,6 +59,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
@@ -85,6 +86,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
@@ -100,6 +104,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.ParticleLevel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
@@ -109,6 +114,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.window.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
@@ -139,11 +145,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginComma
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpointCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.window.GameWindowService;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 public final class CommandContracts {
+
+  private static final String ALWAYS_EMPTY_REFUSALS =
+      "Always empty, only render.settings.set reports settings it could not apply.";
+  private static final String LOADED_AREA_NOTE =
+      "Unloaded chunks of a box spanning at most "
+          + CoopProtocol.MAX_LOADED_CHUNKS_PER_REQUEST
+          + " chunks are loaded first and stay loaded for 2 seconds; a larger box must be loaded.";
 
   public static final CommandContract STATUS =
       CommandContract.of(
@@ -690,7 +704,8 @@ public final class CommandContracts {
                   .optional()
                   .noting(
                       "Without it the provider of recording.select records, and without a selection"
-                          + " the built-in screenshot provider."),
+                          + " the built-in screenshot provider. A provider recording the game"
+                          + " window is refused while that window is minimized."),
               of("preset", STRING)
                   .optional()
                   .allowing(RecordingPreset.class)
@@ -857,8 +872,9 @@ public final class CommandContracts {
                   .optional()
                   .allowing(HudVisibility.class)
                   .noting(
-                      "hidden hides the HUD as F1 does, also behind an open screen, chat"
-                          + " included. Without it the HUD stays as it is."),
+                      "hidden hides the whole GUI as F1 does, also behind an open screen, chat"
+                          + " included, the same as gui false of render.settings and not hud"
+                          + " false. Without it the HUD stays as it is."),
               of(RenderProfileCommandHandler.PARAM_PERSPECTIVE, STRING)
                   .optional()
                   .allowing(CameraPerspective.class)
@@ -894,6 +910,9 @@ public final class CommandContracts {
               of(RenderSettingKey.CHAT, BOOLEAN)
                   .optional()
                   .noting("Hides the chat only on screen, the server still sends messages."),
+              of(RenderSettingKey.NAME_TAGS, BOOLEAN)
+                  .optional()
+                  .noting("false hides the names above players, named mobs and armor stands."),
               of(RenderSettingKey.DAY_TIME, INTEGER)
                   .optional()
                   .noting(
@@ -908,9 +927,63 @@ public final class CommandContracts {
               of(RenderSettingKey.PARTICLES, STRING).optional().allowing(ParticleLevel.class),
               of(RenderSettingKey.CLOUDS, STRING).optional().allowing(CloudMode.class),
               of(RenderSettingKey.TOASTS, BOOLEAN).optional(),
+              of(RenderSettingKey.AUTOSAVE_INDICATOR, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "false hides the \"Saving world\" corner indicator of an autosave, except on"
+                          + " Forge and NeoForge. The screen shown while leaving a world stays."),
               of(RenderSettingKey.FOG, BOOLEAN).optional(),
-              of(RenderSettingKey.PERSPECTIVE, STRING).optional().allowing(CameraPerspective.class))
-          .withResult(renderSettingsListing())
+              of(RenderSettingKey.PERSPECTIVE, STRING).optional().allowing(CameraPerspective.class),
+              of(RenderSettingKey.POINTER, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "true draws a pointer where the toolkit moved the cursor on an open screen"
+                          + " and a fading ring where it clicked, false hides them. Without it"
+                          + " show_pointer of the runtime profile decides."),
+              of(RenderSettingKey.ACTION_BAR, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "false hides the message above the hotbar, which hud false keeps; titles"
+                          + " stay visible."),
+              of(RenderSettingKey.BRIGHTNESS, INTEGER)
+                  .optional()
+                  .noting(
+                      "Percent of the brightness slider from 0 (Moody) to "
+                          + RenderSettings.MAXIMUM_PERCENT
+                          + " (Bright). The light level of the world stays as it is."),
+              of(RenderSettingKey.RENDER_DISTANCE, INTEGER)
+                  .optional()
+                  .noting(
+                      "Chunks from "
+                          + RenderSettings.MINIMUM_RENDER_DISTANCE
+                          + " to "
+                          + RenderSettings.MAXIMUM_DISTANCE
+                          + ". A server caps it to its own view distance. Vanilla allows 16 at"
+                          + " most on 32 bit Java or with less than 1 GB of memory, a larger"
+                          + " value is reported unsupported there."),
+              of(RenderSettingKey.SIMULATION_DISTANCE, INTEGER)
+                  .optional()
+                  .noting(
+                      "Chunks from "
+                          + RenderSettings.MINIMUM_SIMULATION_DISTANCE
+                          + " to "
+                          + RenderSettings.MAXIMUM_DISTANCE
+                          + ". Only a single player world follows it, a server keeps its own."),
+              of(RenderSettingKey.SOUND_VOLUME, INTEGER)
+                  .optional()
+                  .noting(
+                      "Percent of the master volume, 0 mutes the client. It replaces"
+                          + " master_volume_limit_percent of the runtime profile until the reset."),
+              of(RenderSettingKey.SYSTEM_CURSOR, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "false hides the cursor of the operating system over the game window, for"
+                          + " a recording of the screen. Screenshots never contain it."))
+          .withResult(
+              renderSettingsListing(
+                  "Settings this call could not apply. Time and weather need a single player"
+                      + " world, a server owns the simulation distance, a distance this client does"
+                      + " not offer stays as it is, every other setting still applies."))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract RENDER_SETTINGS_GET =
@@ -918,7 +991,7 @@ public final class CommandContracts {
               RenderSettingsService.GET_COMMAND,
               "Lists the presentation settings the toolkit currently holds, from render.settings.set"
                   + " and render.profile alike.")
-          .withResult(renderSettingsListing())
+          .withResult(renderSettingsListing(ALWAYS_EMPTY_REFUSALS))
           .withErrors(QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract RENDER_SETTINGS_RESET =
@@ -931,7 +1004,7 @@ public final class CommandContracts {
                   .optional()
                   .allowing(RenderSettingKey.class)
                   .noting("Without it every setting goes back."))
-          .withResult(renderSettingsListing())
+          .withResult(renderSettingsListing(ALWAYS_EMPTY_REFUSALS))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract RESOURCES_PACKS_SELECT =
@@ -956,6 +1029,27 @@ public final class CommandContracts {
               "Reloads the resources of the loaded packs, as F3+T does, and answers once the"
                   + " reload finished.")
           .withResult(resourcePackListing())
+          .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract WINDOW_SET =
+      CommandContract.of(
+              GameWindowService.SET_COMMAND,
+              "Shows the game window windowed, maximized, minimized, fullscreen or borderless on"
+                  + " its monitor. The client restores the window when the session closes.")
+          .withParams(
+              of(GameWindowService.PARAM_STATE, STRING)
+                  .allowing(WindowState.class)
+                  .noting(
+                      "Leaving fullscreen completes with the next frame, so the size of the window"
+                          + " can lag one frame behind the answer."))
+          .withResult(windowListing())
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract WINDOW_RESET =
+      CommandContract.of(
+              GameWindowService.RESET_COMMAND,
+              "Puts the game window back the way it was before the first window.set.")
+          .withResult(windowListing())
           .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract INPUT_KEY =
@@ -992,13 +1086,18 @@ public final class CommandContracts {
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_MOVE =
-      action(MouseMoveAction.COMMAND, "Moves the virtual cursor in gui coordinates.")
+      action(
+              MouseMoveAction.COMMAND,
+              "Moves the virtual cursor in gui coordinates, dragging while a mouse button is"
+                  + " pressed on a screen.")
           .withParams(
               of(ActionParam.MODE, STRING).optional().allowing(MoveMode.class),
               of(ActionParam.X, NUMBER).optional(),
               of(ActionParam.Y, NUMBER).optional(),
               of(ActionParam.DELTA_X, NUMBER).optional(),
-              of(ActionParam.DELTA_Y, NUMBER).optional())
+              of(ActionParam.DELTA_Y, NUMBER).optional(),
+              durationTicksParam(),
+              easingParam())
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_BUTTON =
@@ -1012,7 +1111,8 @@ public final class CommandContracts {
                       "Needs an open screen. Without x and y in the world the button acts on"
                           + " whatever the crosshair points at, left attacking and right using the"
                           + " held item."),
-              of(ActionParam.Y, NUMBER).optional())
+              of(ActionParam.Y, NUMBER).optional(),
+              of(ActionParam.HOLD_TICKS, INTEGER).optional())
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_SCROLL =
@@ -1093,22 +1193,47 @@ public final class CommandContracts {
                           + " it found."),
               of(ActionParam.TEXT, STRING).optional(),
               of(ActionParam.TRANSLATION_KEY, STRING).optional(),
+              of(ActionParam.ROLE, STRING)
+                  .optional()
+                  .allowing(WidgetRole.class)
+                  .noting("Matches the role state.gui.get reports, e.g. the second checkbox."),
               of(ActionParam.INDEX, INTEGER)
                   .optional()
                   .noting(
-                      "Picks one of several matches by their order in state.gui.get and needs text"
-                          + " or translationKey."),
+                      "Picks one of several matches by their order in state.gui.get and needs text,"
+                          + " translationKey or role."),
               of(ActionParam.SLOT, INTEGER).optional(),
               of(ActionParam.X, NUMBER).optional(),
               of(ActionParam.Y, NUMBER).optional(),
               of(ActionParam.BUTTON, STRING).optional().allowing(MouseButton.class),
               of(ActionParam.WAIT_TICKS, INTEGER).optional(),
+              durationTicksParam(),
+              easingParam(),
               onScreenParam(),
               of(ActionParam.EXPECT_SCREEN, STRING)
                   .optional()
                   .noting(
                       "Names the screen the click has to lead to, none the closed screen; another"
                           + " screen answers ASSERTION_FAILED instead of a result."));
+
+  public static final CommandContract GUI_DRAG =
+      guiAction(
+              GuiDragAction.COMMAND,
+              "Presses a mouse button on one widget or slot and releases it on another.")
+          .withParams(
+              of(ActionParam.FROM, OBJECT)
+                  .noting(
+                      "Where the button goes down, with the fields of target in gui.click; the"
+                          + " widget has to be active."),
+              of(ActionParam.TO, OBJECT)
+                  .noting(
+                      "Where the button comes up, with the fields of target in gui.click; x and y"
+                          + " drop it on a free spot."),
+              of(ActionParam.BUTTON, STRING).optional().allowing(MouseButton.class),
+              of(ActionParam.WAIT_TICKS, INTEGER).optional(),
+              durationTicksParam(),
+              easingParam(),
+              onScreenParam());
 
   public static final CommandContract GUI_HOVER =
       guiAction(GuiHoverAction.COMMAND, "Moves the virtual cursor onto a widget or slot.")
@@ -1117,12 +1242,17 @@ public final class CommandContracts {
               of(ActionParam.ID, STRING).optional(),
               of(ActionParam.TEXT, STRING).optional(),
               of(ActionParam.TRANSLATION_KEY, STRING).optional(),
+              of(ActionParam.ROLE, STRING).optional().allowing(WidgetRole.class),
               of(ActionParam.INDEX, INTEGER)
                   .optional()
-                  .noting("Picks one of several widgets sharing the same text or translationKey."),
+                  .noting(
+                      "Picks one of several widgets sharing the same text, translationKey or"
+                          + " role."),
               of(ActionParam.SLOT, INTEGER).optional(),
               of(ActionParam.X, NUMBER).optional(),
               of(ActionParam.Y, NUMBER).optional(),
+              durationTicksParam(),
+              easingParam(),
               onScreenParam());
 
   public static final CommandContract GUI_TYPE =
@@ -1132,9 +1262,14 @@ public final class CommandContracts {
               of(ActionParam.TARGET, OBJECT).optional(),
               of(ActionParam.ID, STRING).optional(),
               of(ActionParam.TRANSLATION_KEY, STRING).optional(),
+              of(ActionParam.ROLE, STRING)
+                  .optional()
+                  .allowing(WidgetRole.class)
+                  .noting("Only editbox leads to an edit box; with index it picks the nth one."),
               of(ActionParam.INDEX, INTEGER)
                   .optional()
-                  .noting("Picks one of several edit boxes sharing the same translationKey."),
+                  .noting(
+                      "Picks one of several edit boxes sharing the same translationKey or role."),
               of(ActionParam.SLOT, INTEGER).optional(),
               of(ActionParam.X, NUMBER).optional(),
               of(ActionParam.Y, NUMBER).optional(),
@@ -1253,7 +1388,8 @@ public final class CommandContracts {
                   .noting(
                       "Both corners belong to the box, which holds at most "
                           + CoopProtocol.MAX_BLOCKS_PER_REQUEST
-                          + " blocks and must be loaded."),
+                          + " blocks. "
+                          + LOADED_AREA_NOTE),
               of(CoopFillCommandHandler.PARAM_BLOCK, STRING)
                   .noting(
                       "A block state such as minecraft:oak_stairs[facing=east], without NBT."
@@ -1274,7 +1410,9 @@ public final class CommandContracts {
                           + " and entities left in the placed box are removed, except players and"
                           + " entities spawned by control.entity.spawn."),
               object(CoopStructureCommandHandler.PARAM_POSITION, ShapeName.BLOCK_POSITION)
-                  .noting("The template corner that rotation and mirror turn around."),
+                  .noting(
+                      "The template corner that rotation and mirror turn around. "
+                          + LOADED_AREA_NOTE),
               of(CoopStructureCommandHandler.PARAM_ROTATION, STRING)
                   .optional()
                   .allowing(StructureRotation.class),
@@ -1403,7 +1541,7 @@ public final class CommandContracts {
             .noting(
                 "The box the template was placed into, both corners included. It holds at most "
                     + CoopProtocol.MAX_BLOCKS_PER_REQUEST
-                    + " blocks and must be loaded."));
+                    + " blocks."));
   }
 
   private static FieldContract[] resourcePackListing() {
@@ -1415,14 +1553,20 @@ public final class CommandContracts {
     };
   }
 
-  private static FieldContract[] renderSettingsListing() {
+  private static FieldContract[] windowListing() {
+    return new FieldContract[] {
+      of(GameWindowService.PARAM_STATE, STRING)
+          .orNull()
+          .allowing(WindowState.class)
+          .noting("null means the toolkit leaves the window as the player has it.")
+    };
+  }
+
+  private static FieldContract[] renderSettingsListing(String unsupportedNote) {
     return new FieldContract[] {
       object(RenderResponses.SETTINGS, ShapeName.RENDER_SETTINGS)
           .noting("null means the toolkit leaves that setting as the player has it."),
-      arrayOf(RenderResponses.UNSUPPORTED, ShapeName.RENDER_SETTING_REFUSAL)
-          .noting(
-              "Settings this call could not apply. Time and weather need a single player world,"
-                  + " every other setting still applies.")
+      arrayOf(RenderResponses.UNSUPPORTED, ShapeName.RENDER_SETTING_REFUSAL).noting(unsupportedNote)
     };
   }
 
@@ -1434,6 +1578,24 @@ public final class CommandContracts {
     return action(command, summary)
         .withResult(guiResult())
         .withErrors(INVALID_PARAMS, ASSERTION_FAILED, QUEUE_FULL, TIMEOUT);
+  }
+
+  private static FieldContract durationTicksParam() {
+    return of(ActionParam.DURATION_TICKS, INTEGER)
+        .optional()
+        .noting(
+            "Glides the virtual cursor to its target over that many client ticks, 0 to "
+                + CursorMotion.MAX_DURATION_TICKS
+                + ", instead of jumping, and answers once it arrived. The next cursor action"
+                + " completes a running glide at once, the end of the session or a world change"
+                + " drops it.");
+  }
+
+  private static FieldContract easingParam() {
+    return of(ActionParam.EASING, STRING)
+        .optional()
+        .allowing(Easing.class)
+        .noting("How the glide of durationTicks speeds up and slows down, linear by default.");
   }
 
   private static FieldContract onScreenParam() {

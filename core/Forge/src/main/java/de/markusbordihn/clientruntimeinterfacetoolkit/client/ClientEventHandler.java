@@ -25,14 +25,18 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.client.event.SystemMessageReceivedEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
+import net.minecraftforge.eventbus.api.listener.Priority;
 import net.minecraftforge.fml.ModLoader;
 import net.minecraftforge.fml.ModLoadingWarning;
 import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
@@ -61,6 +65,10 @@ public final class ClientEventHandler {
     ScreenEvent.Init.Post.BUS.addListener(ClientEventHandler::onScreenInit);
     RenderHandEvent.BUS.addListener(ClientEventHandler::onRenderHand);
     ScreenEvent.Render.Post.BUS.addListener(ClientEventHandler::onScreenRender);
+    RenderNameTagEvent.BUS.addListener(ClientEventHandler::onRenderNameTag);
+    ClientChatReceivedEvent.BUS.addListener(Priority.LOWEST, ClientEventHandler::onChatReceived);
+    SystemMessageReceivedEvent.BUS.addListener(
+        Priority.LOWEST, ClientEventHandler::onSystemMessageReceived);
     TickEvent.ClientTickEvent.Post.BUS.addListener(event -> ClientEvents.handleClientTickEvent());
     TickEvent.RenderTickEvent.Post.BUS.addListener(
         event -> ClientEvents.handleRenderFrameEndEvent());
@@ -95,6 +103,14 @@ public final class ClientEventHandler {
     ClientEvents.pauseScreenDisconnectButton(event.getScreen()).ifPresent(event::addListener);
   }
 
+  private static void onChatReceived(ClientChatReceivedEvent event) {
+    ClientEvents.handleChatMessage(event.getMessage(), false);
+  }
+
+  private static void onSystemMessageReceived(SystemMessageReceivedEvent event) {
+    ClientEvents.handleChatMessage(event.getMessage(), event.isOverlay());
+  }
+
   // Forge 52 dropped RenderGuiEvent and RenderGuiOverlayEvent; conditions on the ForgeLayeredDraw
   // layers and a layer appended last replace them. Both vanilla stacks already follow hideGui, only
   // the sleep overlay is drawn regardless.
@@ -118,6 +134,10 @@ public final class ClientEventHandler {
             ForgeLayeredDraw.POST_SLEEP_STACK,
             ForgeLayeredDraw.CHAT_OVERLAY,
             () -> !ClientEvents.shouldSkipChatRender())
+        .addConditionTo(
+            ForgeLayeredDraw.POST_SLEEP_STACK,
+            ForgeLayeredDraw.HOTBAR_MESSAGE,
+            () -> !ClientEvents.shouldSkipActionBarRender())
         .add(
             Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
             (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
@@ -127,8 +147,15 @@ public final class ClientEventHandler {
     return ClientEvents.shouldSkipHandRender();
   }
 
+  private static void onRenderNameTag(RenderNameTagEvent event) {
+    if (ClientEvents.shouldSkipNameTagRender()) {
+      event.setContent(null);
+      event.setScoreContent(null);
+    }
+  }
+
   private static void onScreenRender(ScreenEvent.Render.Post event) {
-    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics());
+    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics(), event.getPartialTick());
   }
 
   private static void onRenderFog(ViewportEvent.RenderFog event) {

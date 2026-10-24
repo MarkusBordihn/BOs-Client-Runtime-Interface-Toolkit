@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapeTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CursorField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EffectField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityBoundsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.EntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.HotbarField;
@@ -42,6 +43,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Presentation
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RotationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ScreenField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShoulderEntitiesField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.SkinTextureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.TargetField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.VitalsField;
@@ -51,6 +53,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EffectSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityBoundsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
@@ -67,6 +70,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateResultKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
@@ -256,6 +260,31 @@ public final class StateResponses {
     described.addProperty(
         PlayerField.GAME_MODE.wireName(),
         player.gameMode() == null ? null : player.gameMode().wireName());
+    described.addProperty(PlayerField.ON_FIRE.wireName(), player.onFire());
+    described.add(PlayerField.EFFECTS.wireName(), describeEffects(player.effects()));
+    described.add(
+        PlayerField.SHOULDER_ENTITIES.wireName(),
+        describeShoulderEntities(player.shoulderEntities()));
+    return described;
+  }
+
+  private static JsonArray describeEffects(List<EffectSnapshot> effects) {
+    JsonArray described = new JsonArray();
+    for (EffectSnapshot effect : effects) {
+      JsonObject describedEffect = new JsonObject();
+      describedEffect.addProperty(EffectField.ID.wireName(), effect.id());
+      describedEffect.addProperty(EffectField.AMPLIFIER.wireName(), effect.amplifier());
+      describedEffect.addProperty(
+          EffectField.REMAINING_TICKS.wireName(), effect.remainingTicks());
+      described.add(describedEffect);
+    }
+    return described;
+  }
+
+  private static JsonObject describeShoulderEntities(ShoulderEntitiesSnapshot shoulderEntities) {
+    JsonObject described = new JsonObject();
+    described.addProperty(ShoulderEntitiesField.LEFT.wireName(), shoulderEntities.left());
+    described.addProperty(ShoulderEntitiesField.RIGHT.wireName(), shoulderEntities.right());
     return described;
   }
 
@@ -395,10 +424,16 @@ public final class StateResponses {
     described.addProperty(EntityField.CUSTOM_NAME_VISIBLE.wireName(), entity.customNameVisible());
     described.add(EntityField.POSITION.wireName(), describePosition(entity.position()));
     described.add(EntityField.ROTATION.wireName(), describeRotation(entity.rotation()));
+    described.addProperty(EntityField.HEAD_YAW.wireName(), entity.headYaw());
     described.add(EntityField.BOUNDING_BOX.wireName(), describeBounds(entity.boundingBox()));
     described.addProperty(EntityField.EYE_HEIGHT.wireName(), entity.eyeHeight());
     described.addProperty(EntityField.POSE.wireName(), entity.pose());
     described.addProperty(EntityField.INVISIBLE.wireName(), entity.invisible());
+    described.addProperty(EntityField.ON_FIRE.wireName(), entity.onFire());
+    described.addProperty(EntityField.VEHICLE.wireName(), entity.vehicle());
+    JsonArray passengers = new JsonArray();
+    entity.passengers().forEach(passengers::add);
+    described.add(EntityField.PASSENGERS.wireName(), passengers);
     described.addProperty(EntityField.DISTANCE.wireName(), entity.distance());
     return described;
   }

@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ChatMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
@@ -28,13 +29,19 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public sealed interface StateCondition {
 
@@ -126,6 +133,32 @@ public sealed interface StateCondition {
 
   record HealthAtLeast(float health) implements StateCondition {}
 
+  record PlayerOnFire(boolean onFire) implements StateCondition {}
+
+  record PlayerEffect(String effect, boolean present) implements StateCondition {
+
+    public PlayerEffect {
+      Objects.requireNonNull(effect, "effect");
+    }
+
+    public boolean matches(PlayerSnapshot player) {
+      return player.effects().stream().anyMatch(active -> active.id().equals(this.effect))
+          == this.present;
+    }
+  }
+
+  record PlayerShoulder(String type, boolean present) implements StateCondition {
+
+    public boolean matches(ShoulderEntitiesSnapshot shoulderEntities) {
+      return (this.carries(shoulderEntities.left()) || this.carries(shoulderEntities.right()))
+          == this.present;
+    }
+
+    private boolean carries(String shoulderEntity) {
+      return shoulderEntity != null && (this.type == null || this.type.equals(shoulderEntity));
+    }
+  }
+
   record WidgetPresent(WidgetTarget target, Boolean enabled) implements StateCondition {
 
     public WidgetPresent {
@@ -155,15 +188,57 @@ public sealed interface StateCondition {
     }
   }
 
-  record EventReceived(Set<EventName> events) implements StateCondition {
+  record EventReceived(Set<String> events) implements StateCondition {
 
     public EventReceived {
       events = Set.copyOf(Objects.requireNonNull(events, "events"));
     }
 
+    public static EventReceived of(Set<EventName> events) {
+      return new EventReceived(
+          events.stream().map(EventName::wireName).collect(Collectors.toUnmodifiableSet()));
+    }
+
     @Override
     public boolean requiresObservation() {
       return true;
+    }
+  }
+
+  record ChatMessageReceived(String contains, String pattern, Boolean overlay)
+      implements StateCondition {
+
+    public ChatMessageReceived {
+      if ((contains == null) == (pattern == null)) {
+        throw new IllegalArgumentException(
+            "A chat message condition needs either a text or a pattern.");
+      }
+    }
+
+    @Override
+    public boolean requiresObservation() {
+      return true;
+    }
+
+    public boolean matchesAny(List<ChatMessage> messages) {
+      Predicate<String> textMatches = this.textMatcher();
+
+      return messages.stream()
+          .filter(this::overlayMatches)
+          .map(ChatMessage::text)
+          .anyMatch(textMatches);
+    }
+
+    private Predicate<String> textMatcher() {
+      if (this.contains != null) {
+        return text -> text.contains(this.contains);
+      }
+
+      return Pattern.compile(this.pattern).asPredicate();
+    }
+
+    private boolean overlayMatches(ChatMessage message) {
+      return this.overlay == null || this.overlay == message.overlay();
     }
   }
 

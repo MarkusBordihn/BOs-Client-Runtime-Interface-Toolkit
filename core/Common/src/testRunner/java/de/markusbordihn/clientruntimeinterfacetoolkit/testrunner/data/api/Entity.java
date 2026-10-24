@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import java.util.List;
 import java.util.Optional;
 
 public record Entity(
@@ -29,10 +30,14 @@ public record Entity(
     boolean customNameVisible,
     Position position,
     Rotation rotation,
+    double headYaw,
     EntityBounds boundingBox,
     double eyeHeight,
     String pose,
     boolean invisible,
+    boolean onFire,
+    Optional<String> vehicle,
+    List<String> passengers,
     double distance) {
 
   public static Entity from(JsonValue value) {
@@ -43,10 +48,14 @@ public record Entity(
         value.flag("customNameVisible"),
         Position.from(value.get("position")),
         Rotation.from(value.get("rotation")),
+        value.number("headYaw"),
         EntityBounds.from(value.get("boundingBox")),
         value.number("eyeHeight"),
         value.string("pose"),
         value.flag("invisible"),
+        value.flag("onFire"),
+        value.optionalString("vehicle"),
+        value.list("passengers").stream().map(JsonValue::asString).toList(),
         value.number("distance"));
   }
 }

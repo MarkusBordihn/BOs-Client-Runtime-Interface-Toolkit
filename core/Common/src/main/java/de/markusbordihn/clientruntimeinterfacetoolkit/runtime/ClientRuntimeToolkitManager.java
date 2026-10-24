@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientChannel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.BrowserAccessNotice;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.PerformanceLimit;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.SoundLimit;
@@ -72,6 +73,8 @@ public final class ClientRuntimeToolkitManager {
   private static volatile PerformanceLimit performanceLimit = PerformanceLimit.NONE;
   private static volatile boolean skipFirstLaunchHints;
   private static volatile boolean confirmExperimentalWorldWarning;
+  private static volatile boolean showPointer;
+  private static volatile boolean showMinimizedWindowOnAttach;
 
   private ClientRuntimeToolkitManager() {}
 
@@ -103,6 +106,8 @@ public final class ClientRuntimeToolkitManager {
     performanceLimit = PerformanceLimit.of(config);
     skipFirstLaunchHints = config.skipFirstLaunchHints();
     confirmExperimentalWorldWarning = config.confirmExperimentalWorldWarning();
+    showPointer = config.showPointer();
+    showMinimizedWindowOnAttach = config.moveWindowToOtherDesktop();
     controlOverlayState.start(
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
 
@@ -213,6 +218,23 @@ public final class ClientRuntimeToolkitManager {
     return confirmExperimentalWorldWarning;
   }
 
+  public static boolean showPointer() {
+    return showPointer;
+  }
+
+  public static boolean showMinimizedWindowOnAttach() {
+    return showMinimizedWindowOnAttach;
+  }
+
+  public static PointerFrame pointerFrame() {
+    ToolkitServices runningServices = services;
+    if (runningServices == null) {
+      return PointerFrame.NONE;
+    }
+
+    return runningServices.pointerFrame();
+  }
+
   public static ControlOverlayFrame controlOverlayFrame(
       boolean toolkitDrivesClient, boolean toolkitHoldsMouse) {
     ToolkitServices runningServices = services;
@@ -247,6 +269,10 @@ public final class ClientRuntimeToolkitManager {
 
   public static void drainRenderFrame() {
     ifRunning(ToolkitServices::drainRenderFrame);
+  }
+
+  public static void chatMessageReceived(String text, boolean overlay) {
+    ifRunning(runningServices -> runningServices.chatMessageReceived(text, overlay));
   }
 
   public static synchronized void stop() {

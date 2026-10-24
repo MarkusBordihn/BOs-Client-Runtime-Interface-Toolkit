@@ -6,6 +6,7 @@
   "mixins": [],
   "client": [
     "ChatComponentMixin",
+    "EntityRendererMixin",
     "FogRendererMixin",
     "GameRendererMixin",
     "GuiMixin"

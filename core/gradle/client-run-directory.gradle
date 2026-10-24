@@ -71,10 +71,8 @@ def pinRuntimeProfile = { Map window, Map profileOverrides ->
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }
 
-// FML sizes its early loading window from fml.toml and never reads options.txt for it.
-def pinEarlyWindowSize = { Map window ->
-  def fmlConfigFile = new File(project.clientSmokeTestRunDirectory, 'config/fml.toml')
-  def pinned = [earlyWindowWidth: window.width, earlyWindowHeight: window.height]
+def pinFmlConfiguration = { File runDirectory, Map pinned ->
+  def fmlConfigFile = new File(runDirectory, 'config/fml.toml')
   def text = fmlConfigFile.isFile() ? fmlConfigFile.text : ''
 
   pinned.each { key, value ->
@@ -84,8 +82,22 @@ def pinEarlyWindowSize = { Map window ->
         : text + "${key} = ${value}" + System.lineSeparator()
   }
 
+  // NeoForge 21.1 and 21.11 report an fml.toml without this key as incorrect on every start,
+  // because their correction never adds the key back.
+  if (project.name.equalsIgnoreCase('NeoForge')
+      && !(text =~ /(?m)^\s*\[*dependencyOverrides\b/)) {
+    text += 'dependencyOverrides = {}' + System.lineSeparator()
+  }
+
   fmlConfigFile.parentFile.mkdirs()
   fmlConfigFile.text = text
+}
+
+// The version check only adds an OUTDATED line to the game test log, which reads like a failure.
+tasks.matching { task -> task.name == 'runGameTestServer' }.configureEach {
+  doFirst {
+    pinFmlConfiguration(project.file('run/gametestserver'), [versionCheck: false])
+  }
 }
 
 ext.prepareClientRunDirectory = {
@@ -97,6 +109,8 @@ ext.prepareClientRunDirectory = {
   pinRuntimeProfile(window, profileOverrides)
 
   if (project.name.equalsIgnoreCase('Forge') || project.name.equalsIgnoreCase('NeoForge')) {
-    pinEarlyWindowSize(window)
+    // FML sizes its early loading window from fml.toml and never reads options.txt for it.
+    pinFmlConfiguration(project.clientSmokeTestRunDirectory, [
+        earlyWindowWidth: window.width, earlyWindowHeight: window.height, versionCheck: false])
   }
 }

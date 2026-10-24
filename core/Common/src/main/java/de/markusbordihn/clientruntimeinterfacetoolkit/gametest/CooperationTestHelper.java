@@ -119,6 +119,10 @@ public final class CooperationTestHelper {
   private static final float SPAWN_YAW = 90.0f;
   private static final float SPAWN_PITCH = 20.0f;
   private static final String AIR_BLOCK_ID = "minecraft:air";
+  private static final String STONE_BLOCK_ID = "minecraft:stone";
+  private static final int UNLOADED_AREA_DISTANCE = 100_000;
+  private static final int UNLOADABLE_FILL_LENGTH =
+      (CoopProtocol.MAX_LOADED_CHUNKS_PER_REQUEST + 1) * 16;
   private static final String PLAYER_ENTITY_ID = "minecraft:player";
   private static final String UNKNOWN_ENTITY_ID = "minecraft:no_such_entity";
   private static final String GAMETEST_STRUCTURE_ID = Constants.MOD_ID_PREFIX + "gametest.3x3x3";
@@ -744,6 +748,53 @@ public final class CooperationTestHelper {
               "The placed box has the wrong size!",
               snapshotOf(origin.offset(2, 2, 2)),
               acknowledgement.to());
+        });
+
+    helper.succeed();
+  }
+
+  public static void unloadedAreaIsLoadedUpToTheChunkLimit(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          ServerLevel level = helper.getLevel();
+          BlockPos structureOrigin =
+              helper.absolutePos(BlockPos.ZERO).offset(UNLOADED_AREA_DISTANCE, 0, 0);
+          BlockPos fillPosition = structureOrigin.offset(0, 0, UNLOADED_AREA_DISTANCE);
+          BlockPos wideFillStart = fillPosition.offset(0, 0, UNLOADED_AREA_DISTANCE);
+          GameTestHelpers.assertFalse(
+              helper,
+              "The far away test area was loaded already!",
+              level.hasChunkAt(structureOrigin)
+                  || level.hasChunkAt(fillPosition)
+                  || level.hasChunkAt(wideFillStart));
+
+          assertResponse(
+              helper,
+              bridge.apply(
+                  guest.getUUID(), structure(GAMETEST_STRUCTURE_ID, snapshotOf(structureOrigin))),
+              CoopStructureAcknowledgement.class);
+          assertResponse(
+              helper,
+              bridge.apply(
+                  guest.getUUID(),
+                  new CoopFillRequest(
+                      snapshotOf(fillPosition), snapshotOf(fillPosition), STONE_BLOCK_ID)),
+              CoopAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper,
+              "The fill skipped the block in the unloaded area!",
+              Blocks.STONE,
+              level.getBlockState(fillPosition).getBlock());
+          assertRefusal(
+              helper,
+              bridge.apply(
+                  guest.getUUID(),
+                  new CoopFillRequest(
+                      snapshotOf(wideFillStart),
+                      snapshotOf(wideFillStart.offset(UNLOADABLE_FILL_LENGTH, 0, 0)),
+                      STONE_BLOCK_ID)),
+              ApiErrorCode.INVALID_PARAMS);
         });
 
     helper.succeed();

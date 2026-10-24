@@ -102,6 +102,53 @@ class RenderSettingsCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Set passes name tags and autosave indicator")
+  void setPassesNameTagsAndAutosaveIndicator() throws Exception {
+    JsonObject settings =
+        settingsOf(this.set("{\"nameTags\": false, \"autosaveIndicator\": false}"));
+
+    Assertions.assertEquals(
+        RenderSettings.EMPTY.withNameTags(false).withAutosaveIndicator(false),
+        this.controller.applied.get(0));
+    Assertions.assertFalse(settings.get("nameTags").getAsBoolean());
+    Assertions.assertFalse(settings.get("autosaveIndicator").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Set passes the action bar")
+  void setPassesActionBar() throws Exception {
+    JsonObject settings = settingsOf(this.set("{\"actionBar\": false}"));
+
+    Assertions.assertEquals(
+        RenderSettings.EMPTY.withActionBar(false), this.controller.applied.get(0));
+    Assertions.assertFalse(settings.get("actionBar").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Set passes brightness, distances, sound volume and the system cursor")
+  void setPassesClientOptions() throws Exception {
+    JsonObject settings =
+        settingsOf(
+            this.set(
+                "{\"brightness\": 0, \"renderDistance\": 2, \"simulationDistance\": 32,"
+                    + " \"soundVolume\": 100, \"systemCursor\": false}"));
+
+    Assertions.assertEquals(
+        RenderSettings.EMPTY
+            .withBrightness(0)
+            .withRenderDistance(2)
+            .withSimulationDistance(32)
+            .withSoundVolume(100)
+            .withSystemCursor(false),
+        this.controller.applied.get(0));
+    Assertions.assertEquals(0, settings.get("brightness").getAsInt());
+    Assertions.assertEquals(2, settings.get("renderDistance").getAsInt());
+    Assertions.assertEquals(32, settings.get("simulationDistance").getAsInt());
+    Assertions.assertEquals(100, settings.get("soundVolume").getAsInt());
+    Assertions.assertFalse(settings.get("systemCursor").getAsBoolean());
+  }
+
+  @Test
   @DisplayName("A second set keeps the settings of the first one")
   void secondSetKeepsFirstSettings() throws Exception {
     this.set("{\"chat\": false}");
@@ -113,7 +160,7 @@ class RenderSettingsCommandHandlerTest {
   }
 
   @Test
-  @DisplayName("Set refuses an empty call, unknown names, wrong values and fov")
+  @DisplayName("Set refuses an empty call, unknown names, wrong or out of range values and fov")
   void setRefusesInvalidParameters() {
     for (String json :
         List.of(
@@ -121,7 +168,13 @@ class RenderSettingsCommandHandlerTest {
             "{\"fov\": 70}",
             "{\"hud\": \"no\"}",
             "{\"clouds\": \"thick\"}",
-            "{\"dayTime\": 24000}")) {
+            "{\"dayTime\": 24000}",
+            "{\"brightness\": 101}",
+            "{\"soundVolume\": -1}",
+            "{\"renderDistance\": 1}",
+            "{\"renderDistance\": 33}",
+            "{\"simulationDistance\": 4}",
+            "{\"systemCursor\": \"hidden\"}")) {
       Assertions.assertEquals(
           ApiErrorCode.INVALID_PARAMS,
           errorCodeOf(CommandFixtures.handled(this.setHandler, params(json))),

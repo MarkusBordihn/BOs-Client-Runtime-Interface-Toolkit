@@ -25,6 +25,7 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
@@ -34,7 +35,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
@@ -215,6 +219,57 @@ class ActionParserTest {
             ActionParser.mouseMove(params("{\"mode\":\"relative\",\"x\":3,\"y\":-4}"));
 
     Assertions.assertEquals(withDeltaNames, withAxisNames);
+  }
+
+  @Test
+  @DisplayName("Jumps unless a mouse move asks to glide")
+  void jumpsUnlessAMouseMoveGlides() {
+    MouseMoveAction jump = (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":1,\"y\":2}"));
+    MouseMoveAction glide =
+        (MouseMoveAction)
+            ActionParser.mouseMove(
+                params("{\"x\":1,\"y\":2,\"durationTicks\":12,\"easing\":\"ease_in_out\"}"));
+
+    Assertions.assertEquals(CursorMotion.JUMP, jump.motion());
+    Assertions.assertEquals(new CursorMotion(12, Easing.EASE_IN_OUT), glide.motion());
+    Assertions.assertFalse(glide.batchable());
+  }
+
+  @Test
+  @DisplayName("Reads a drag from a widget to a free position")
+  void readsADragToAPosition() {
+    GuiDragAction action =
+        (GuiDragAction)
+            ActionParser.guiDrag(
+                params(
+                    "{\"from\":{\"id\":\"slider\"},\"to\":{\"x\":40,\"y\":12},"
+                        + "\"button\":\"right\"}"));
+
+    Assertions.assertEquals(new WidgetTarget.ById("slider"), action.from());
+    Assertions.assertEquals(new WidgetTarget.ByPosition(40.0d, 12.0d), action.to());
+    Assertions.assertEquals(MouseButton.RIGHT, action.button());
+    Assertions.assertEquals(CursorMotion.JUMP, action.motion());
+  }
+
+  @Test
+  @DisplayName("Refuses a drag without a destination")
+  void refusesADragWithoutADestination() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiDrag(params("{\"from\":{\"id\":\"slider\"}}")));
+  }
+
+  @Test
+  @DisplayName("Refuses a glide longer than its limit")
+  void refusesAGlideLongerThanItsLimit() {
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ActionParser.mouseMove(
+                params(
+                    "{\"x\":1,\"y\":2,\"durationTicks\":"
+                        + (CursorMotion.MAX_DURATION_TICKS + 1)
+                        + "}")));
   }
 
   @Test
@@ -503,6 +558,21 @@ class ActionParserTest {
         (GuiClickAction) ActionParser.guiClick(params("{\"text\":\"Reset\",\"index\":1}"));
 
     Assertions.assertEquals(new WidgetTarget.ByText("Reset", 1), action.target());
+  }
+
+  @Test
+  @DisplayName("Reads a role target with an index and refuses an unknown role")
+  void readsARoleTarget() {
+    GuiClickAction action =
+        (GuiClickAction) ActionParser.guiClick(params("{\"role\":\"checkbox\",\"index\":1}"));
+
+    Assertions.assertEquals(new WidgetTarget.ByRole(WidgetRole.CHECKBOX, 1), action.target());
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiClick(params("{\"role\":\"toggle\"}")));
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> ActionParser.guiClick(params("{\"role\":\"button\",\"text\":\"Done\"}")));
   }
 
   @Test
