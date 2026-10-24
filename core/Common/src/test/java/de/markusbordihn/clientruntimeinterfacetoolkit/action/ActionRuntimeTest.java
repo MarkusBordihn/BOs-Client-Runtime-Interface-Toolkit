@@ -27,6 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
@@ -40,12 +41,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
@@ -472,6 +476,31 @@ class ActionRuntimeTest {
   }
 
   @Test
+  @DisplayName("Drags while a screen mouse button is pressed and stops after its release")
+  void dragsUntilTheScreenButtonIsReleased() {
+    this.gateway.environment(InputFixtures.screen());
+    ActionRuntime runtime = this.runtime();
+    ClientAction moveRight = new MouseMoveAction(MoveMode.RELATIVE, 5.0d, 0.0d);
+    this.submit(runtime, new MouseButtonAction(MouseButton.LEFT, MouseAction.PRESS, null, null, 0));
+    runtime.drain();
+    this.submit(runtime, moveRight);
+    runtime.drain();
+    Assertions.assertTrue(
+        this.gateway.deliveries().stream().anyMatch(InputDelivery.ScreenMouseDrag.class::isInstance),
+        this.gateway.deliveries().toString());
+    this.gateway.deliveries().clear();
+
+    this.submit(
+        runtime, new MouseButtonAction(MouseButton.LEFT, MouseAction.RELEASE, null, null, 0));
+    runtime.drain();
+    this.submit(runtime, moveRight);
+    runtime.drain();
+    Assertions.assertFalse(
+        this.gateway.deliveries().stream().anyMatch(InputDelivery.ScreenMouseDrag.class::isInstance),
+        this.gateway.deliveries().toString());
+  }
+
+  @Test
   @DisplayName("Releases the holds of a session that closed")
   void releasesTheHoldsOfAClosedSession() {
     ActionRuntime runtime = this.runtime();
@@ -580,6 +609,55 @@ class ActionRuntimeTest {
     runtime.drain();
 
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("Glides the cursor over four ticks and answers on arrival")
+  void glidesTheCursorOverFourTicks() {
+    this.gateway.environment(InputFixtures.screen());
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(
+            this.submit(
+                runtime,
+                new MouseMoveAction(
+                    MoveMode.ABSOLUTE, 50.0d, 60.0d, new CursorMotion(4, Easing.LINEAR))));
+
+    for (long tick = 1L; tick <= 3L; tick++) {
+      runtime.drain();
+      runtime.completePublished(published(tick));
+      Assertions.assertFalse(answer.isDone());
+    }
+    runtime.drain();
+    runtime.completePublished(published(4L));
+
+    Assertions.assertInstanceOf(CommandResult.Ok.class, answer.join());
+    Assertions.assertEquals(4, this.gateway.deliveries().size());
+    Assertions.assertEquals(
+        new CursorSnapshot(50.0d, 60.0d, CoordinateSpace.GUI),
+        runtime.applyVirtualCursor(RuntimeSnapshot.EMPTY).cursor());
+  }
+
+  @Test
+  @DisplayName("Finishes a running glide before the next cursor action")
+  void finishesARunningGlideBeforeTheNextCursorAction() {
+    this.gateway.environment(InputFixtures.screen());
+    ActionRuntime runtime = this.runtime();
+    this.submit(
+        runtime,
+        new MouseMoveAction(MoveMode.ABSOLUTE, 50.0d, 60.0d, new CursorMotion(10, Easing.LINEAR)));
+    runtime.drain();
+    this.submit(runtime, new MouseButtonAction(MouseButton.LEFT, MouseAction.CLICK, null, null, 0));
+
+    runtime.drain();
+
+    List<InputDelivery> deliveries = this.gateway.deliveries();
+    int pressIndex =
+        deliveries.indexOf(
+            new InputDelivery.ScreenMouseButton(50.0d, 60.0d, MouseButton.LEFT.code(), true));
+    Assertions.assertEquals(3, pressIndex);
+    Assertions.assertEquals(
+        new InputDelivery.ScreenMouseMove(50.0d, 60.0d), deliveries.get(pressIndex - 1));
   }
 
   @Test

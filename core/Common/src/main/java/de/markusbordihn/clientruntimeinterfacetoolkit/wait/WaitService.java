@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionEvaluator;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
@@ -50,6 +51,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 public final class WaitService {
 
@@ -63,6 +65,7 @@ public final class WaitService {
   private final CaptureSchedule captureSchedule;
   private final ClientInspectors inspectors;
   private final ClientTaskExecutor clientTaskExecutor;
+  private final Predicate<String> declaredExtensionEvent;
   private final GuiQuery screenQuery;
   private final LongSupplier nanoTimeSource;
   private final int maxTimeoutMillis;
@@ -76,7 +79,8 @@ public final class WaitService {
       LocalProfileService localProfileService,
       CaptureSchedule captureSchedule,
       ClientInspectors inspectors,
-      ClientTaskExecutor clientTaskExecutor) {
+      ClientTaskExecutor clientTaskExecutor,
+      Predicate<String> declaredExtensionEvent) {
     this(
         config,
         runtimeStateService,
@@ -84,6 +88,7 @@ public final class WaitService {
         captureSchedule,
         inspectors,
         clientTaskExecutor,
+        declaredExtensionEvent,
         System::nanoTime);
   }
 
@@ -94,12 +99,14 @@ public final class WaitService {
       CaptureSchedule captureSchedule,
       ClientInspectors inspectors,
       ClientTaskExecutor clientTaskExecutor,
+      Predicate<String> declaredExtensionEvent,
       LongSupplier nanoTimeSource) {
     this.runtimeStateService = runtimeStateService;
     this.localProfileService = localProfileService;
     this.captureSchedule = captureSchedule;
     this.inspectors = inspectors;
     this.clientTaskExecutor = clientTaskExecutor;
+    this.declaredExtensionEvent = declaredExtensionEvent;
     this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
     this.maxTimeoutMillis = config.waitMaxTimeoutMillis();
     this.nanoTimeSource = nanoTimeSource;
@@ -135,7 +142,12 @@ public final class WaitService {
     for (PendingWait wait : this.pending) {
       for (StateCondition condition : wait.conditions().conditions()) {
         if (condition instanceof StateCondition.EventReceived eventReceived) {
-          awaited.addAll(eventReceived.events());
+          for (String name : eventReceived.events()) {
+            EventName event = WireNamed.fromWireName(EventName.class, name);
+            if (event != null) {
+              awaited.add(event);
+            }
+          }
         }
       }
     }
@@ -153,6 +165,11 @@ public final class WaitService {
       return CommandResult.failed(
           ApiError.capabilityUnavailable(
               "wait, no " + missingInspector.get() + " inspector is installed"));
+    }
+    Optional<String> undeclaredEvent = this.undeclaredEvent(conditions);
+    if (undeclaredEvent.isPresent()) {
+      return CommandResult.failed(
+          ApiError.invalidParams("No extension declares the event " + undeclaredEvent.get() + "."));
     }
     if (include.contains(StateSection.INVENTORY) || conditions.requiresInventory()) {
       this.captureSchedule.markInventoryRead();
@@ -184,6 +201,17 @@ public final class WaitService {
     return CommandResult.deferred(future);
   }
 
+  private Optional<String> undeclaredEvent(ConditionSet conditions) {
+    return conditions.conditions().stream()
+        .filter(StateCondition.EventReceived.class::isInstance)
+        .flatMap(condition -> ((StateCondition.EventReceived) condition).events().stream())
+        .filter(
+            name ->
+                WireNamed.fromWireName(EventName.class, name) == null
+                    && !this.declaredExtensionEvent.test(name))
+        .findFirst();
+  }
+
   public void evaluate(RuntimeSnapshot published, List<ToolkitEvent> events) {
     if (this.pending.isEmpty()) {
       return;
@@ -202,7 +230,11 @@ public final class WaitService {
         this.captureSchedule.markInventoryRead();
       }
       if (ConditionEvaluator.satisfied(
-          wait.conditions(), published, screen, wait.receivedEvents(), context)) {
+          wait.conditions(),
+          published,
+          screen,
+          wait.receivedEvents(),
+          context.withChatMessages(wait.chatMessages()))) {
         wait.complete(published, this.localProfileService.latest(), now);
         waits.remove();
       }

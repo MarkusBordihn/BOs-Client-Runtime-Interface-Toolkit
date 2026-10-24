@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionOu
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSet;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ChatMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
@@ -43,6 +44,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -207,6 +209,74 @@ class ConditionEvaluatorTest {
   }
 
   @Test
+  @DisplayName("A fire condition matches the fire state of the own player")
+  void playerOnFireMatchesFireState() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.PlayerOnFire(false)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.PlayerOnFire(true)));
+  }
+
+  @Test
+  @DisplayName("An effect condition matches an active or missing effect and lists the active ones")
+  void playerEffectMatchesActiveOrMissingEffect() {
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.PlayerEffect("minecraft:speed", true)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.PlayerEffect("minecraft:speed", false)));
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.PlayerEffect("minecraft:poison", false)));
+    ConditionOutcome outcome =
+        ConditionEvaluator.inspect(
+                this.all(new StateCondition.PlayerEffect("minecraft:poison", true)),
+                this.inWorld,
+                null,
+                Set.of(),
+                ConditionContext.EMPTY)
+            .get(0);
+    Assertions.assertEquals("minecraft:poison", outcome.expected());
+    Assertions.assertEquals("minecraft:speed", outcome.actual());
+  }
+
+  @Test
+  @DisplayName("A shoulder condition matches any or a named shoulder entity on either side")
+  void playerShoulderMatchesEitherSide() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.PlayerShoulder(null, true)));
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.PlayerShoulder("minecraft:parrot", true)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.PlayerShoulder("minecraft:cat", true)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.PlayerShoulder(null, false)));
+    ConditionOutcome outcome =
+        ConditionEvaluator.inspect(
+                this.all(new StateCondition.PlayerShoulder(null, false)),
+                this.inWorld,
+                null,
+                Set.of(),
+                ConditionContext.EMPTY)
+            .get(0);
+    Assertions.assertEquals("no shoulder entity", outcome.expected());
+    Assertions.assertEquals("left minecraft:parrot, right none", outcome.actual());
+  }
+
+  @Test
+  @DisplayName("Player fire, effect and shoulder conditions never match without a player")
+  void playerStateConditionsNeedAPlayer() {
+    List<StateCondition> conditions =
+        List.of(
+            new StateCondition.PlayerOnFire(false),
+            new StateCondition.PlayerEffect("minecraft:speed", false),
+            new StateCondition.PlayerShoulder(null, false));
+
+    for (StateCondition condition : conditions) {
+      ConditionOutcome outcome =
+          ConditionEvaluator.inspect(
+                  this.all(condition), this.atMenu, null, Set.of(), ConditionContext.EMPTY)
+              .get(0);
+      Assertions.assertFalse(outcome.matched());
+      Assertions.assertEquals(ConditionOutcome.UNKNOWN, outcome.actual());
+    }
+  }
+
+  @Test
   @DisplayName("A widget condition only matches a visible widget of the inspected screen")
   void widgetConditionMatchesVisibleWidget() {
     GuiSnapshot gui = GuiFixtures.screen();
@@ -339,43 +409,98 @@ class ConditionEvaluatorTest {
   @DisplayName("An event condition reads the events received since the wait started")
   void eventConditionReadsReceivedEvents() {
     ConditionSet conditions =
-        this.all(new StateCondition.EventReceived(EventName.of(EventFamily.HOTBAR)));
+        this.all(StateCondition.EventReceived.of(EventName.of(EventFamily.HOTBAR)));
 
     Assertions.assertTrue(
         ConditionEvaluator.satisfied(
             conditions,
             this.inWorld,
             null,
-            Set.of(EventName.HOTBAR_CHANGED, EventName.SCREEN_CHANGED),
+            Set.of(EventName.HOTBAR_CHANGED.wireName(), EventName.SCREEN_CHANGED.wireName()),
             ConditionContext.EMPTY));
     Assertions.assertFalse(
         ConditionEvaluator.satisfied(
             conditions,
             this.inWorld,
             null,
-            Set.of(EventName.SCREEN_CHANGED),
+            Set.of(EventName.SCREEN_CHANGED.wireName()),
             ConditionContext.EMPTY));
+  }
+
+  @Test
+  @DisplayName("A chat message condition matches text, pattern and overlay of received messages")
+  void chatMessageConditionMatchesReceivedMessages() {
+    ConditionContext received =
+        ConditionContext.EMPTY.withChatMessages(
+            List.of(new ChatMessage("<Dev> hello", false), new ChatMessage("Burning", true)));
+
+    Assertions.assertTrue(
+        this.chatSatisfied(
+            new StateCondition.ChatMessageReceived("hello", null, null), received));
+    Assertions.assertTrue(
+        this.chatSatisfied(
+            new StateCondition.ChatMessageReceived(null, "^<\\w+> hel+o$", false), received));
+    Assertions.assertTrue(
+        this.chatSatisfied(
+            new StateCondition.ChatMessageReceived("Burning", null, true), received));
+    Assertions.assertFalse(
+        this.chatSatisfied(
+            new StateCondition.ChatMessageReceived("Burning", null, false), received));
+    Assertions.assertFalse(
+        this.chatSatisfied(
+            new StateCondition.ChatMessageReceived("HELLO", null, null), received));
+  }
+
+  @Test
+  @DisplayName("A chat message outcome names the latest message or none")
+  void chatMessageOutcomeNamesLatestMessage() {
+    ConditionSet conditions =
+        this.all(new StateCondition.ChatMessageReceived("joined", null, null));
+
+    Assertions.assertEquals(
+        ConditionOutcome.NONE,
+        ConditionEvaluator.inspect(
+                conditions, this.inWorld, null, Set.of(), ConditionContext.EMPTY)
+            .get(0)
+            .actual());
+    Assertions.assertEquals(
+        "1 messages, latest \"a b\"",
+        ConditionEvaluator.inspect(
+                conditions,
+                this.inWorld,
+                null,
+                Set.of(),
+                ConditionContext.EMPTY.withChatMessages(
+                    List.of(new ChatMessage("a\nb", false))))
+            .get(0)
+            .actual());
+  }
+
+  private boolean chatSatisfied(
+      StateCondition.ChatMessageReceived condition, ConditionContext context) {
+    return ConditionEvaluator.satisfied(
+        this.all(condition), this.inWorld, null, Set.of(), context);
   }
 
   @Test
   @DisplayName("An event condition naming one event ignores its siblings")
   void eventConditionNamingOneEventIgnoresSiblings() {
     ConditionSet conditions =
-        this.all(new StateCondition.EventReceived(Set.of(EventName.WORLD_CHANGED)));
+        this.all(StateCondition.EventReceived.of(Set.of(EventName.WORLD_CHANGED)));
 
     Assertions.assertTrue(
         ConditionEvaluator.satisfied(
             conditions,
             this.inWorld,
             null,
-            Set.of(EventName.WORLD_CHANGED),
+            Set.of(EventName.WORLD_CHANGED.wireName()),
             ConditionContext.EMPTY));
     Assertions.assertFalse(
         ConditionEvaluator.satisfied(
             conditions,
             this.inWorld,
             null,
-            Set.of(EventName.WORLD_TIME_CHANGED),
+            Set.of(EventName.WORLD_TIME_CHANGED.wireName()),
             ConditionContext.EMPTY));
   }
 
@@ -551,6 +676,35 @@ class ConditionEvaluatorTest {
     Assertions.assertEquals(
         "minecraft:villager 00000000-0000-0000-0000-000000000001 3.5 blocks away",
         outcome.actual());
+  }
+
+  @Test
+  @DisplayName("An entity condition with fire and vehicle filters skips entities not matching")
+  void entityConditionFiltersByFireAndVehicle() {
+    String horse = "00000000-0000-0000-0000-0000000000a1";
+    List<EntitySnapshot> candidates =
+        List.of(
+            SnapshotFixtures.entity(
+                "00000000-0000-0000-0000-000000000001", "minecraft:zombie", 2.0d, false, horse),
+            SnapshotFixtures.entity(
+                "00000000-0000-0000-0000-000000000002", "minecraft:zombie", 4.0d, true, null),
+            SnapshotFixtures.entity(
+                "00000000-0000-0000-0000-000000000003", "minecraft:zombie", 6.0d, true, horse));
+
+    Assertions.assertEquals(
+        List.of("00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000003"),
+        EntityInspector.nearest(candidates, new EntityQuery(16, null, null, 8, true, null))
+            .entities()
+            .stream()
+            .map(EntitySnapshot::uuid)
+            .toList());
+    Assertions.assertEquals(
+        List.of("00000000-0000-0000-0000-000000000003"),
+        EntityInspector.nearest(candidates, new EntityQuery(16, null, null, 8, true, horse))
+            .entities()
+            .stream()
+            .map(EntitySnapshot::uuid)
+            .toList());
   }
 
   @Test

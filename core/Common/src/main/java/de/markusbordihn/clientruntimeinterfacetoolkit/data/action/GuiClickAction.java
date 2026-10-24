@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import java.util.List;
@@ -31,7 +32,8 @@ public record GuiClickAction(
     List<KeyModifier> modifiers,
     int waitTicks,
     String requiredScreen,
-    String expectedScreen)
+    String expectedScreen,
+    CursorMotion motion)
     implements GuiAction {
 
   public static final String COMMAND = "gui.click";
@@ -42,7 +44,18 @@ public record GuiClickAction(
     Objects.requireNonNull(button, "button");
     Objects.requireNonNull(requiredScreen, "requiredScreen");
     Objects.requireNonNull(expectedScreen, "expectedScreen");
+    Objects.requireNonNull(motion, "motion");
     modifiers = List.copyOf(modifiers);
+  }
+
+  public GuiClickAction(
+      WidgetTarget target,
+      MouseButton button,
+      List<KeyModifier> modifiers,
+      int waitTicks,
+      String requiredScreen,
+      String expectedScreen) {
+    this(target, button, modifiers, waitTicks, requiredScreen, expectedScreen, CursorMotion.JUMP);
   }
 
   public boolean expectsScreen() {

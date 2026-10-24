@@ -112,7 +112,7 @@ class LayoutInspectionTest {
         this.withText(this.button("w:0", BUTTON_BOUNDS), "gui.done", "gui.done");
     WidgetDescriptor literalKey =
         this.withText(this.button("w:1", BUTTON_BOUNDS), "screen.easy_npc.title", null);
-    WidgetDescriptor version = this.withText(this.button("w:2", BUTTON_BOUNDS), "1.20.1", null);
+    WidgetDescriptor version = this.withText(this.button("w:2", BUTTON_BOUNDS), "26.1.2", null);
     WidgetDescriptor translated =
         this.withText(this.button("w:3", BUTTON_BOUNDS), "Done", "gui.done");
     WidgetDescriptor address =

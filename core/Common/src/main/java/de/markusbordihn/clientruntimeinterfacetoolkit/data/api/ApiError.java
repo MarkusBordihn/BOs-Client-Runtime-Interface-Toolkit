@@ -63,6 +63,12 @@ public record ApiError(ApiErrorCode code, String message, JsonObject data) {
     return new ApiError(ApiErrorCode.CAPABILITY_UNAVAILABLE, command + " needs a loaded world.");
   }
 
+  public static ApiError gameWindowMinimized(String command) {
+    return new ApiError(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE,
+        command + " needs a game window that is not minimized, a minimized one stops updating.");
+  }
+
   public static ApiError payloadTooLarge(String detail) {
     return new ApiError(ApiErrorCode.PAYLOAD_TOO_LARGE, detail);
   }

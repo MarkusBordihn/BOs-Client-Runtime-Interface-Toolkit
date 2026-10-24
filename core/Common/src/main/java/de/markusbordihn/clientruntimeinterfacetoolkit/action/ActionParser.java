@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
@@ -41,7 +42,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
@@ -61,8 +65,9 @@ public final class ActionParser {
   public static final int MAX_HOLD_TICKS = 200;
 
   private static final String WIDGET_TARGET_PARAMETERS =
-      "id, text, translationKey, slot or x and y";
-  private static final String EDIT_BOX_TARGET_PARAMETERS = "id, translationKey, slot or x and y";
+      "id, text, translationKey, role, slot or x and y";
+  private static final String EDIT_BOX_TARGET_PARAMETERS =
+      "id, translationKey, role, slot or x and y";
 
   private ActionParser() {}
 
@@ -110,11 +115,15 @@ public final class ActionParser {
       return new MouseMoveAction(
           mode,
           axis(params, ActionParam.DELTA_X, ActionParam.X),
-          axis(params, ActionParam.DELTA_Y, ActionParam.Y));
+          axis(params, ActionParam.DELTA_Y, ActionParam.Y),
+          cursorMotion(params));
     }
 
     return new MouseMoveAction(
-        mode, requiredDouble(params, ActionParam.X), requiredDouble(params, ActionParam.Y));
+        mode,
+        requiredDouble(params, ActionParam.X),
+        requiredDouble(params, ActionParam.Y),
+        cursorMotion(params));
   }
 
   public static ClientAction mouseButton(JsonObject params) {
@@ -221,7 +230,8 @@ public final class ActionParser {
         modifiers(params),
         waitTicks(params),
         screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN),
-        screenOf(params, ActionParam.EXPECT_SCREEN, GuiClickAction.NO_EXPECTED_SCREEN));
+        screenOf(params, ActionParam.EXPECT_SCREEN, GuiClickAction.NO_EXPECTED_SCREEN),
+        cursorMotion(params));
   }
 
   private static String screenOf(JsonObject params, ActionParam param, String absentScreen) {
@@ -238,11 +248,22 @@ public final class ActionParser {
     return screen;
   }
 
+  public static ClientAction guiDrag(JsonObject params) {
+    return new GuiDragAction(
+        widgetTarget(objectParam(params, ActionParam.FROM)),
+        widgetTarget(objectParam(params, ActionParam.TO)),
+        enumParam(params, ActionParam.BUTTON, MouseButton.LEFT),
+        waitTicks(params),
+        screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN),
+        cursorMotion(params));
+  }
+
   public static ClientAction guiHover(JsonObject params) {
     return new GuiHoverAction(
         clickTarget(params),
         waitTicks(params),
-        screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN));
+        screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN),
+        cursorMotion(params));
   }
 
   public static ClientAction guiType(JsonObject params) {
@@ -273,7 +294,7 @@ public final class ActionParser {
               + ".");
     }
 
-    return widgetTarget(targetObject(params));
+    return widgetTarget(objectParam(params, ActionParam.TARGET));
   }
 
   private static WidgetTarget typeTarget(JsonObject params) {
@@ -290,14 +311,13 @@ public final class ActionParser {
               + ".");
     }
 
-    return widgetTarget(targetObject(params));
+    return widgetTarget(objectParam(params, ActionParam.TARGET));
   }
 
-  private static JsonObject targetObject(JsonObject params) {
-    JsonElement value = params.get(ActionParam.TARGET.wireName());
-    if (!value.isJsonObject()) {
-      throw new InvalidParameterException(
-          "Parameter " + ActionParam.TARGET + " must be an object.");
+  private static JsonObject objectParam(JsonObject params, ActionParam param) {
+    JsonElement value = params.get(param.wireName());
+    if (value == null || !value.isJsonObject()) {
+      throw new InvalidParameterException("Parameter " + param + " must be an object.");
     }
 
     return value.getAsJsonObject();
@@ -334,7 +354,8 @@ public final class ActionParser {
   private static WidgetTarget indexable(JsonObject params, WidgetTarget target) {
     if (isAbsent(params, ActionParam.INDEX)
         || target instanceof WidgetTarget.ByText
-        || target instanceof WidgetTarget.ByTranslationKey) {
+        || target instanceof WidgetTarget.ByTranslationKey
+        || target instanceof WidgetTarget.ByRole) {
       return target;
     }
 
@@ -343,8 +364,10 @@ public final class ActionParser {
             + ActionParam.INDEX
             + " is only allowed together with "
             + ActionParam.TEXT
-            + " or "
+            + ", "
             + ActionParam.TRANSLATION_KEY
+            + " or "
+            + ActionParam.ROLE
             + ".");
   }
 
@@ -363,6 +386,12 @@ public final class ActionParser {
           new WidgetTarget.ByTranslationKey(
               requiredString(params, ActionParam.TRANSLATION_KEY), targetIndex(params)));
     }
+    if (!isAbsent(params, ActionParam.ROLE)) {
+      targets.add(
+          new WidgetTarget.ByRole(
+              Parameters.requiredEnum(params, ActionParam.ROLE.wireName(), WidgetRole.class),
+              targetIndex(params)));
+    }
     if (!isAbsent(params, ActionParam.SLOT)) {
       targets.add(
           new WidgetTarget.BySlot(boundedInt(params, ActionParam.SLOT, 0, Integer.MAX_VALUE)));
@@ -379,6 +408,13 @@ public final class ActionParser {
   private static int waitTicks(JsonObject params) {
     return optionalBoundedInt(
         params, ActionParam.WAIT_TICKS, GuiAction.DEFAULT_WAIT_TICKS, 0, GuiAction.MAX_WAIT_TICKS);
+  }
+
+  private static CursorMotion cursorMotion(JsonObject params) {
+    return new CursorMotion(
+        optionalBoundedInt(
+            params, ActionParam.DURATION_TICKS, 0, 0, CursorMotion.MAX_DURATION_TICKS),
+        enumParam(params, ActionParam.EASING, Easing.LINEAR));
   }
 
   private static String optionalString(JsonObject params, ActionParam name) {

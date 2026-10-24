@@ -49,6 +49,7 @@ final class ObsToolkitScene {
   static final String REQUEST_GET_INPUT_KIND_LIST = "GetInputKindList";
   static final String REQUEST_CREATE_INPUT = "CreateInput";
   static final String REQUEST_SET_INPUT_SETTINGS = "SetInputSettings";
+  static final String REQUEST_SET_INPUT_MUTE = "SetInputMute";
   static final String FIELD_SCENES = "scenes";
   static final String FIELD_SCENE_NAME = "sceneName";
   static final String FIELD_INPUTS = "inputs";
@@ -57,6 +58,7 @@ final class ObsToolkitScene {
   static final String FIELD_INPUT_KINDS = "inputKinds";
   static final String FIELD_INPUT_SETTINGS = "inputSettings";
   static final String FIELD_OVERLAY = "overlay";
+  static final String FIELD_INPUT_MUTED = "inputMuted";
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
@@ -94,6 +96,7 @@ final class ObsToolkitScene {
         "window", windowSetting(GAME_WINDOW_TITLE, GAME_WINDOW_CLASS, executable));
     settings.addProperty("priority", WINDOW_PRIORITY_EXECUTABLE);
     settings.addProperty("hook_rate", HOOK_RATE_FASTEST);
+    settings.addProperty("capture_audio", true);
 
     return settings;
   }
@@ -183,8 +186,14 @@ final class ObsToolkitScene {
       request.addProperty(FIELD_INPUT_NAME, GAME_CAPTURE_INPUT_NAME);
       request.add(FIELD_INPUT_SETTINGS, settings);
       request.addProperty(FIELD_OVERLAY, true);
+      JsonObject unmuteRequest = new JsonObject();
+      unmuteRequest.addProperty(FIELD_INPUT_NAME, GAME_CAPTURE_INPUT_NAME);
+      unmuteRequest.addProperty(FIELD_INPUT_MUTED, false);
 
-      return this.sender.request(REQUEST_SET_INPUT_SETTINGS, request);
+      return this.sender
+          .request(REQUEST_SET_INPUT_SETTINGS, request)
+          .thenCompose(
+              settingsApplied -> this.sender.request(REQUEST_SET_INPUT_MUTE, unmuteRequest));
     }
 
     if (!inputKinds.contains(GAME_CAPTURE_INPUT_KIND)) {

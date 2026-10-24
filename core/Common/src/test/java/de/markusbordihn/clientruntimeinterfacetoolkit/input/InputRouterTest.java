@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
@@ -38,6 +39,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorGlide;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
@@ -107,6 +111,15 @@ class InputRouterTest {
   private static InputPlan route(ClientAction action, InputEnvironment environment) {
     return InputRouter.route(
         action, new InputContext(environment, environment.mouseCursor(), Set.of()));
+  }
+
+  private static InputPlan routeWithPressedButton(ClientAction action, MouseButton pressedButton) {
+    InputEnvironment environment = InputFixtures.screen();
+
+    return InputRouter.route(
+        action,
+        new InputContext(
+            environment, environment.mouseCursor(), Set.of(), null, pressedButton.code()));
   }
 
   private static InputPlan routeGui(ClientAction action, GuiSnapshot gui) {
@@ -357,6 +370,31 @@ class InputRouterTest {
   }
 
   @Test
+  @DisplayName("Plans a glide instead of moving at once when the move has a duration")
+  void plansAGlideForAMoveWithADuration() {
+    CursorMotion motion = new CursorMotion(10, Easing.LINEAR);
+    InputPlan plan =
+        route(
+            new MouseMoveAction(MoveMode.ABSOLUTE, 120.0d, 60.0d, motion), InputFixtures.screen());
+
+    Assertions.assertEquals(List.of(), plan.deliveries());
+    Assertions.assertEquals(
+        new CursorGlide(new CursorSnapshot(120.0d, 60.0d, CoordinateSpace.GUI), motion, List.of()),
+        plan.glide());
+  }
+
+  @Test
+  @DisplayName("Refuses a gliding relative move in the world")
+  void refusesAGlidingRelativeMoveInTheWorld() {
+    InputPlan plan =
+        route(
+            new MouseMoveAction(
+                MoveMode.RELATIVE, 10.0d, 4.0d, new CursorMotion(10, Easing.LINEAR)),
+            InputFixtures.world());
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
+  }
+
+  @Test
   @DisplayName("Clamps an absolute position to the scaled screen")
   void clampsAnAbsolutePositionToTheScreen() {
     InputPlan plan =
@@ -372,6 +410,34 @@ class InputRouterTest {
     InputPlan plan =
         route(new MouseMoveAction(MoveMode.RELATIVE, 5.0d, -4.0d), InputFixtures.screen());
     Assertions.assertEquals(new CursorSnapshot(15.0d, 16.0d, CoordinateSpace.GUI), plan.cursor());
+  }
+
+  @Test
+  @DisplayName("Drags with the pressed screen button while the cursor moves")
+  void dragsWithThePressedScreenButton() {
+    InputPlan plan =
+        routeWithPressedButton(
+            new MouseMoveAction(MoveMode.RELATIVE, 5.0d, -4.0d), MouseButton.LEFT);
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenMouseMove(15.0d, 16.0d),
+            new InputDelivery.ScreenMouseDrag(15.0d, 16.0d, MouseButton.LEFT.code(), 5.0d, -4.0d)),
+        plan.deliveries());
+  }
+
+  @Test
+  @DisplayName("Drags to the given position before releasing the pressed screen button there")
+  void dragsBeforeReleasingAtAPosition() {
+    InputPlan plan =
+        routeWithPressedButton(
+            new MouseButtonAction(MouseButton.LEFT, MouseAction.RELEASE, 30.0d, 40.0d, 0),
+            MouseButton.LEFT);
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenMouseMove(30.0d, 40.0d),
+            new InputDelivery.ScreenMouseDrag(30.0d, 40.0d, MouseButton.LEFT.code(), 20.0d, 20.0d),
+            new InputDelivery.ScreenMouseButton(30.0d, 40.0d, MouseButton.LEFT.code(), false)),
+        plan.deliveries());
   }
 
   @Test
@@ -693,6 +759,95 @@ class InputRouterTest {
   }
 
   @Test
+  @DisplayName("Glides to a widget and clicks it only on arrival")
+  void glidesToAWidgetBeforeClicking() {
+    CursorMotion motion = new CursorMotion(8, Easing.EASE_IN_OUT);
+    InputPlan plan =
+        routeGui(
+            new GuiClickAction(
+                DONE_BUTTON,
+                MouseButton.LEFT,
+                List.of(),
+                0,
+                GuiAction.ANY_SCREEN,
+                GuiClickAction.NO_EXPECTED_SCREEN,
+                motion),
+            GuiFixtures.screen());
+
+    Assertions.assertEquals(List.of(), plan.deliveries());
+    Assertions.assertEquals(GuiFixtures.BUTTON_ID, plan.target().id());
+    Assertions.assertEquals(
+        new CursorGlide(
+            new CursorSnapshot(BUTTON_CENTER_X, BUTTON_CENTER_Y, CoordinateSpace.GUI),
+            motion,
+            List.of(
+                new InputDelivery.ScreenMouseButton(
+                    BUTTON_CENTER_X, BUTTON_CENTER_Y, MouseButton.LEFT.code(), true),
+                new InputDelivery.ScreenMouseButton(
+                    BUTTON_CENTER_X, BUTTON_CENTER_Y, MouseButton.LEFT.code(), false))),
+        plan.glide());
+  }
+
+  @Test
+  @DisplayName("Drags from a widget to a position and releases there")
+  void dragsFromAWidgetToAPosition() {
+    InputPlan plan =
+        routeGui(
+            new GuiDragAction(
+                DONE_BUTTON,
+                new WidgetTarget.ByPosition(10.0d, 12.0d),
+                MouseButton.LEFT,
+                0,
+                GuiAction.ANY_SCREEN,
+                CursorMotion.JUMP),
+            GuiFixtures.screen());
+
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.ScreenMouseMove(BUTTON_CENTER_X, BUTTON_CENTER_Y),
+            new InputDelivery.ScreenMouseButton(
+                BUTTON_CENTER_X, BUTTON_CENTER_Y, MouseButton.LEFT.code(), true),
+            new InputDelivery.ScreenMouseMove(10.0d, 12.0d),
+            new InputDelivery.ScreenMouseDrag(
+                10.0d,
+                12.0d,
+                MouseButton.LEFT.code(),
+                10.0d - BUTTON_CENTER_X,
+                12.0d - BUTTON_CENTER_Y),
+            new InputDelivery.ScreenMouseButton(10.0d, 12.0d, MouseButton.LEFT.code(), false)),
+        plan.deliveries());
+    Assertions.assertEquals(new CursorSnapshot(10.0d, 12.0d, CoordinateSpace.GUI), plan.cursor());
+  }
+
+  @Test
+  @DisplayName("Presses at once and glides to the release when the drag has a duration")
+  void glidesADragToItsRelease() {
+    CursorMotion motion = new CursorMotion(6, Easing.LINEAR);
+    InputPlan plan =
+        routeGui(
+            new GuiDragAction(
+                DONE_BUTTON,
+                new WidgetTarget.ByPosition(10.0d, 12.0d),
+                MouseButton.LEFT,
+                0,
+                GuiAction.ANY_SCREEN,
+                motion),
+            GuiFixtures.screen());
+
+    Assertions.assertEquals(
+        new InputDelivery.ScreenMouseButton(
+            BUTTON_CENTER_X, BUTTON_CENTER_Y, MouseButton.LEFT.code(), true),
+        plan.deliveries().get(1));
+    Assertions.assertEquals(
+        new CursorGlide(
+            new CursorSnapshot(10.0d, 12.0d, CoordinateSpace.GUI),
+            motion,
+            List.of(
+                new InputDelivery.ScreenMouseButton(10.0d, 12.0d, MouseButton.LEFT.code(), false))),
+        plan.glide());
+  }
+
+  @Test
   @DisplayName("Holds the modifier keys down around a widget click")
   void holdsTheModifiersAroundAWidgetClick() {
     InputPlan plan = routeGui(click(DONE_BUTTON, List.of(KeyModifier.SHIFT)), GuiFixtures.screen());
@@ -723,6 +878,12 @@ class InputRouterTest {
             new InputDelivery.ContainerSlotClick(
                 GuiFixtures.FILLED_SLOT, MouseButton.LEFT.containerButton(), false)),
         plan.deliveries());
+    Assertions.assertEquals(
+        new CursorSnapshot(
+            GuiFixtures.FILLED_SLOT_BOUNDS.centerX(),
+            GuiFixtures.FILLED_SLOT_BOUNDS.centerY(),
+            CoordinateSpace.GUI),
+        plan.cursor());
   }
 
   @Test

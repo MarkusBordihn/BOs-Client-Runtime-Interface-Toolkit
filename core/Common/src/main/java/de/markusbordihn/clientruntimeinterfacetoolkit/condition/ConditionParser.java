@@ -31,12 +31,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutCheck
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitAreaField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitBlockStateField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitChatMessageField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitDayTimeField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitEntityField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemCountField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlotField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitLayoutField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerEffectField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerShoulderField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitTargetBlockField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
@@ -47,6 +50,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionEventName;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -55,6 +59,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 public final class ConditionParser {
 
@@ -76,8 +82,19 @@ public final class ConditionParser {
   private static final String FIELD_ENTITY_TYPE = WaitEntityField.TYPE.wireName();
   private static final String FIELD_ENTITY_UUID = WaitEntityField.UUID.wireName();
   private static final String FIELD_ENTITY_RADIUS = WaitEntityField.RADIUS.wireName();
+  private static final String FIELD_ENTITY_ON_FIRE = WaitEntityField.ON_FIRE.wireName();
+  private static final String FIELD_ENTITY_VEHICLE = WaitEntityField.VEHICLE.wireName();
   private static final String FIELD_ENTITY_PRESENT = WaitEntityField.PRESENT.wireName();
   private static final int NEAREST_ENTITY_ONLY = 1;
+  private static final String FIELD_CHAT_CONTAINS = WaitChatMessageField.CONTAINS.wireName();
+  private static final String FIELD_CHAT_PATTERN = WaitChatMessageField.PATTERN.wireName();
+  private static final String FIELD_CHAT_OVERLAY = WaitChatMessageField.OVERLAY.wireName();
+  private static final int MAX_CHAT_PATTERN_LENGTH = 256;
+  private static final String FIELD_EFFECT = WaitPlayerEffectField.EFFECT.wireName();
+  private static final String FIELD_EFFECT_PRESENT = WaitPlayerEffectField.PRESENT.wireName();
+  private static final String FIELD_SHOULDER_TYPE = WaitPlayerShoulderField.TYPE.wireName();
+  private static final String FIELD_SHOULDER_PRESENT =
+      WaitPlayerShoulderField.PRESENT.wireName();
   private static final String FIELD_TICKS = WaitSettleField.TICKS.wireName();
   private static final String FIELD_CHECKS = WaitLayoutField.CHECKS.wireName();
   private static final String FIELD_IGNORE = WaitLayoutField.IGNORE.wireName();
@@ -141,9 +158,13 @@ public final class ConditionParser {
       case POSITION_WITHIN -> positionWithin(subject, value);
       case HEALTH_AT_LEAST ->
           new StateCondition.HealthAtLeast((float) Parameters.numberOf(subject, value));
+      case PLAYER_ON_FIRE -> new StateCondition.PlayerOnFire(Parameters.flagOf(subject, value));
+      case PLAYER_EFFECT -> playerEffect(subject, value);
+      case PLAYER_SHOULDER -> playerShoulder(subject, value);
       case WIDGET_PRESENT -> widgetPresent(subject, value);
       case LAYOUT_CLEAN -> layoutClean(subject, value);
       case EVENT_RECEIVED -> eventReceived(subject, value);
+      case CHAT_MESSAGE -> chatMessage(subject, value);
       case DIMENSION -> new StateCondition.DimensionIs(Parameters.stringOf(subject, value));
       case HOTBAR_SLOT -> hotbarSlot(subject, value);
       case TARGET_BLOCK -> targetBlock(subject, value);
@@ -242,21 +263,62 @@ public final class ConditionParser {
     String wireName = Parameters.stringOf(subject, value);
     EventFamily family = WireNamed.fromWireName(EventFamily.class, wireName);
     if (family != null) {
-      return new StateCondition.EventReceived(EventName.of(family));
+      return StateCondition.EventReceived.of(EventName.of(family));
     }
 
     EventName event = WireNamed.fromWireName(EventName.class, wireName);
-    if (event == null) {
+    if (event != null) {
+      return StateCondition.EventReceived.of(Set.of(event));
+    }
+
+    if (!ExtensionEventName.isWellFormed(wireName)) {
       throw new InvalidParameterException(
           subject
               + " must name one of "
               + WireNamed.wireNames(EventFamily.class)
-              + " or one of "
+              + ", one of "
               + WireNamed.wireNames(EventName.class)
-              + ".");
+              + " or an event an extension declares.");
     }
 
-    return new StateCondition.EventReceived(Set.of(event));
+    return new StateCondition.EventReceived(Set.of(wireName));
+  }
+
+  private static StateCondition chatMessage(String subject, JsonElement value) {
+    JsonObject message = Parameters.objectOf(subject, value);
+    String contains = Parameters.optionalStringField(subject, message, FIELD_CHAT_CONTAINS);
+    String pattern = Parameters.optionalStringField(subject, message, FIELD_CHAT_PATTERN);
+    if ((contains == null) == (pattern == null)) {
+      throw new InvalidParameterException(
+          subject
+              + " needs exactly one of "
+              + FIELD_CHAT_CONTAINS
+              + " and "
+              + FIELD_CHAT_PATTERN
+              + ".");
+    }
+    if (contains != null && contains.isBlank()) {
+      throw new InvalidParameterException(
+          subject + "." + FIELD_CHAT_CONTAINS + " must not be blank.");
+    }
+    if (pattern != null) {
+      requireValidPattern(subject + "." + FIELD_CHAT_PATTERN, pattern);
+    }
+    return new StateCondition.ChatMessageReceived(
+        contains, pattern, optionalFlagField(subject, message, FIELD_CHAT_OVERLAY));
+  }
+
+  private static void requireValidPattern(String subject, String pattern) {
+    if (pattern.isEmpty() || pattern.length() > MAX_CHAT_PATTERN_LENGTH) {
+      throw new InvalidParameterException(
+          subject + " must have 1 to " + MAX_CHAT_PATTERN_LENGTH + " characters.");
+    }
+    try {
+      Pattern.compile(pattern);
+    } catch (PatternSyntaxException e) {
+      throw new InvalidParameterException(
+          subject + " is no valid regular expression: " + e.getDescription() + ".");
+    }
   }
 
   private static StateCondition hotbarSlot(String subject, JsonElement value) {
@@ -371,11 +433,6 @@ public final class ConditionParser {
 
   private static StateCondition entityPresent(String subject, JsonElement value) {
     JsonObject target = Parameters.objectOf(subject, value);
-    String type = Parameters.optionalStringField(subject, target, FIELD_ENTITY_TYPE);
-    if (type != null && type.isBlank()) {
-      throw new InvalidParameterException(
-          subject + "." + FIELD_ENTITY_TYPE + " must not be blank.");
-    }
     EntityQuery query =
         new EntityQuery(
             Parameters.optionalBoundedIntField(
@@ -385,17 +442,55 @@ public final class ConditionParser {
                 EntityQuery.DEFAULT_RADIUS,
                 1,
                 EntityQuery.MAXIMUM_RADIUS),
-            type,
+            optionalNonBlankStringField(subject, target, FIELD_ENTITY_TYPE),
             Objects.toString(
                 Parameters.optionalUuidField(subject, target, FIELD_ENTITY_UUID), null),
-            NEAREST_ENTITY_ONLY);
-    boolean present = true;
-    if (!Parameters.isAbsent(target, FIELD_ENTITY_PRESENT)) {
-      present =
-          Parameters.flagOf(subject + "." + FIELD_ENTITY_PRESENT, target.get(FIELD_ENTITY_PRESENT));
+            NEAREST_ENTITY_ONLY,
+            optionalFlagField(subject, target, FIELD_ENTITY_ON_FIRE),
+            Objects.toString(
+                Parameters.optionalUuidField(subject, target, FIELD_ENTITY_VEHICLE), null));
+
+    return new StateCondition.EntityPresent(
+        query, presentFlag(subject, target, FIELD_ENTITY_PRESENT));
+  }
+
+  private static StateCondition playerEffect(String subject, JsonElement value) {
+    JsonObject target = Parameters.objectOf(subject, value);
+
+    return new StateCondition.PlayerEffect(
+        nonBlankString(
+            subject + "." + FIELD_EFFECT, Parameters.requiredField(subject, target, FIELD_EFFECT)),
+        presentFlag(subject, target, FIELD_EFFECT_PRESENT));
+  }
+
+  private static StateCondition playerShoulder(String subject, JsonElement value) {
+    JsonObject target = Parameters.objectOf(subject, value);
+
+    return new StateCondition.PlayerShoulder(
+        optionalNonBlankStringField(subject, target, FIELD_SHOULDER_TYPE),
+        presentFlag(subject, target, FIELD_SHOULDER_PRESENT));
+  }
+
+  private static String optionalNonBlankStringField(
+      String subject, JsonObject target, String field) {
+    String text = Parameters.optionalStringField(subject, target, field);
+    if (text != null && text.isBlank()) {
+      throw new InvalidParameterException(subject + "." + field + " must not be blank.");
     }
 
-    return new StateCondition.EntityPresent(query, present);
+    return text;
+  }
+
+  private static Boolean optionalFlagField(String subject, JsonObject target, String field) {
+    if (Parameters.isAbsent(target, field)) {
+      return null;
+    }
+
+    return Parameters.flagOf(subject + "." + field, target.get(field));
+  }
+
+  private static boolean presentFlag(String subject, JsonObject target, String field) {
+    return !Boolean.FALSE.equals(optionalFlagField(subject, target, field));
   }
 
   private static StateCondition settled(String subject, JsonElement value) {

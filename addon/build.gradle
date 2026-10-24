@@ -37,8 +37,10 @@ clientRuntimeTest {
       scenario = 'input'
     }
     clientObsTest {
-      description = 'Starts the client with the add-on, records through the OBS set up in' +
-          ' ~/.client_runtime_interface_toolkit/obs-client-test.properties and stops it again.'
+      description = 'Starts the client with the add-on, lets it create a world, records through' +
+          ' the OBS set up in ~/.client_runtime_interface_toolkit/obs-client-test.properties' +
+          ' and stops it again.'
+      scenario = 'input'
       systemProperty 'clientruntime.obs', 'reachable'
       inAllClientTests = false
       // All loaders share one OBS, which refuses to switch profiles while another one records.

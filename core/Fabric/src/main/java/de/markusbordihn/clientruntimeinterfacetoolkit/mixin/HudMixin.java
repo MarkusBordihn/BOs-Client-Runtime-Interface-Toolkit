@@ -60,6 +60,22 @@ public class HudMixin {
     this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
   }
 
+  @Inject(method = "extractSavingIndicator", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderSavingIndicator(
+      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipAutosaveIndicatorRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "extractOverlayMessage", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderOverlayMessage(
+      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipActionBarRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
   private void clientruntimeinterfacetoolkit$skipHud(CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipHudRender()) {
       callbackInfo.cancel();

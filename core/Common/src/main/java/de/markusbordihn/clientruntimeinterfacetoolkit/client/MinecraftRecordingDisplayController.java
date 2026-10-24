@@ -22,8 +22,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingDisplayController;
+import net.minecraft.client.Minecraft;
 
 public final class MinecraftRecordingDisplayController implements RecordingDisplayController {
+
+  @Override
+  public boolean isGameWindowMinimized() {
+    return WindowVisibility.isMinimized(Minecraft.getInstance());
+  }
 
   @Override
   public RecordingDisplayMode takeOver(

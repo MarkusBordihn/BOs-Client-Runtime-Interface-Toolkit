@@ -30,6 +30,8 @@ public enum WaitEntityField implements ShapeField {
   TYPE(of(STRING).optional()),
   UUID(of(STRING).optional()),
   RADIUS(of(INTEGER).optional().noting("Blocks around the player, 1 to 32, 16 when left out.")),
+  ON_FIRE(of(BOOLEAN).optional()),
+  VEHICLE(of(STRING).optional().noting("Matches only entities riding the entity with this uuid.")),
   PRESENT(of(BOOLEAN).optional().noting("False waits until no matching entity is left."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WAIT_ENTITY, values());

@@ -39,12 +39,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.Metrics;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.ChatMessageQueue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.SnapshotDiffer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionHost;
@@ -68,6 +70,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.Evid
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.LogExcerptCollector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.window.GameWindowService;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -88,6 +92,7 @@ public record ToolkitServices(
     WaitService waitService,
     RenderSettingsService renderSettingsService,
     ResourcePackService resourcePackService,
+    GameWindowService gameWindowService,
     Optional<ActionRuntime> actionRuntime,
     Metrics metrics,
     ContractCatalog contractCatalog,
@@ -97,7 +102,8 @@ public record ToolkitServices(
     RecordingRegistry recordingRegistry,
     RecordingDisplayService recordingDisplayService,
     CoopClientSession coopClientSession,
-    ExtensionHost extensionHost) {
+    ExtensionHost extensionHost,
+    ChatMessageQueue chatMessageQueue) {
 
   private static final String LOG_FILE = "logs/latest.log";
 
@@ -175,7 +181,8 @@ public record ToolkitServices(
             captureSchedule,
             new ClientInspectors(
                 platform.screenInspector(), platform.blockInspector(), platform.entityInspector()),
-            clientTaskExecutor);
+            clientTaskExecutor,
+            extensionHost::isDeclaredEvent);
 
     EvidenceScreenshotSource screenshotSource =
         screenshotService.hasFrameSource() ? screenshotService::captureEvidenceImage : null;
@@ -202,7 +209,9 @@ public record ToolkitServices(
     AccessPolicy accessPolicy = new AccessPolicy(capabilityRegistry);
     CommandDispatcher commandDispatcher =
         new CommandDispatcher(accessPolicy, new RunActionRecorder(runService));
-    ContractCatalog contractCatalog = new ContractCatalog(commandDispatcher, capabilityRegistry);
+    ContractCatalog contractCatalog =
+        new ContractCatalog(
+            commandDispatcher, capabilityRegistry, extensionHost.declaredEvents());
     SessionSecretService sessionSecretService = new SessionSecretService();
     SessionLabelService sessionLabelService = new SessionLabelService();
     Optional<ActionRuntime> actionRuntime =
@@ -212,6 +221,8 @@ public record ToolkitServices(
     ResourcePackService resourcePackService =
         new ResourcePackService(
             config, clientTaskExecutor, platform.resourcePackController(), coopControlGranted);
+    GameWindowService gameWindowService =
+        new GameWindowService(clientTaskExecutor, platform.gameWindowController());
     Metrics metrics = new Metrics();
     ToolkitServices services =
         new ToolkitServices(
@@ -230,6 +241,7 @@ public record ToolkitServices(
             waitService,
             renderSettingsService,
             resourcePackService,
+            gameWindowService,
             actionRuntime,
             metrics,
             contractCatalog,
@@ -239,10 +251,12 @@ public record ToolkitServices(
             recordingRegistry,
             recordingDisplayService,
             coopClientSession,
-            extensionHost);
+            extensionHost,
+            new ChatMessageQueue());
     new ToolkitCommands(services, config, platform, accessPolicy).register();
     extensionHost.connect(commandDispatcher, runService::addNote);
     extensionHost.installCommands(commandDispatcher, capabilityRegistry);
+    extensionHost.connectEvents(services::listening);
 
     return services;
   }
@@ -282,6 +296,10 @@ public record ToolkitServices(
             this.eventDispatcher.selectedEvents(), this.waitService.awaitedEvents()));
   }
 
+  public PointerFrame pointerFrame() {
+    return this.actionRuntime.map(ActionRuntime::pointerFrame).orElse(PointerFrame.NONE);
+  }
+
   private boolean captureDue(int connectedSessions) {
     return this.actionRuntime.map(ActionRuntime::awaitsPublication).orElse(false)
         || this.eventDispatcher.hasSubscribers()
@@ -314,6 +332,7 @@ public record ToolkitServices(
     this.actionRuntime.ifPresent(runtime -> runtime.sessionClosed(sessionId));
     this.renderSettingsService.sessionClosed(sessionId);
     this.resourcePackService.sessionClosed(remainingSessions);
+    this.gameWindowService.sessionClosed(sessionId);
     this.companionFeedService.sessionClosed(sessionId);
     this.eventDispatcher.sessionClosed(sessionId);
     this.waitService.sessionClosed(sessionId);
@@ -353,6 +372,7 @@ public record ToolkitServices(
     this.actionRuntime.ifPresent(ActionRuntime::stop);
     this.renderSettingsService.stop();
     this.resourcePackService.stop();
+    this.gameWindowService.stop();
     this.waitService.stop();
     this.runService.stop();
     this.runtimeStateService.stop();
@@ -366,13 +386,35 @@ public record ToolkitServices(
     this.recordingRegistry.close();
   }
 
+  public void chatMessageReceived(String text, boolean overlay) {
+    if (this.listening()) {
+      this.chatMessageQueue.offer(text, overlay);
+    }
+  }
+
+  public boolean listening() {
+    return this.eventDispatcher.hasSubscribers()
+        || this.waitService.hasPending()
+        || this.runService.hasActiveRun();
+  }
+
   private List<ToolkitEvent> observedEvents(RuntimeSnapshot previous, RuntimeSnapshot published) {
-    if (!this.eventDispatcher.hasSubscribers()
-        && !this.waitService.hasPending()
-        && !this.runService.hasActiveRun()) {
+    List<ToolkitEvent> extensionEvents =
+        this.extensionHost.drainEvents(published.sequence(), published.gameTick());
+    List<ToolkitEvent> chatEvents =
+        this.chatMessageQueue.drain(published.sequence(), published.gameTick());
+    if (!this.listening()) {
       return List.of();
     }
 
-    return SnapshotDiffer.diff(previous, published);
+    List<ToolkitEvent> snapshotEvents = SnapshotDiffer.diff(previous, published);
+    if (extensionEvents.isEmpty() && chatEvents.isEmpty()) {
+      return snapshotEvents;
+    }
+
+    List<ToolkitEvent> events = new ArrayList<>(snapshotEvents);
+    events.addAll(chatEvents);
+    events.addAll(extensionEvents);
+    return events;
   }
 }

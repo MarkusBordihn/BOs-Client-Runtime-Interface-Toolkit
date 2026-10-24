@@ -36,6 +36,7 @@ public enum RenderSettingsField implements ShapeField {
   CROSSHAIR(of(BOOLEAN).orNull()),
   HAND(of(BOOLEAN).orNull()),
   CHAT(of(BOOLEAN).orNull()),
+  NAME_TAGS(of(BOOLEAN).orNull()),
   DAY_TIME(of(INTEGER).orNull()),
   DAYLIGHT_CYCLE(of(BOOLEAN).orNull()),
   WEATHER(of(STRING).orNull().allowing(WeatherKind.class)),
@@ -43,8 +44,16 @@ public enum RenderSettingsField implements ShapeField {
   PARTICLES(of(STRING).orNull().allowing(ParticleLevel.class)),
   CLOUDS(of(STRING).orNull().allowing(CloudMode.class)),
   TOASTS(of(BOOLEAN).orNull()),
+  AUTOSAVE_INDICATOR(of(BOOLEAN).orNull()),
   FOG(of(BOOLEAN).orNull()),
-  PERSPECTIVE(of(STRING).orNull().allowing(CameraPerspective.class));
+  PERSPECTIVE(of(STRING).orNull().allowing(CameraPerspective.class)),
+  POINTER(of(BOOLEAN).orNull()),
+  ACTION_BAR(of(BOOLEAN).orNull()),
+  BRIGHTNESS(of(INTEGER).orNull()),
+  RENDER_DISTANCE(of(INTEGER).orNull()),
+  SIMULATION_DISTANCE(of(INTEGER).orNull()),
+  SOUND_VOLUME(of(INTEGER).orNull()),
+  SYSTEM_CURSOR(of(BOOLEAN).orNull());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.RENDER_SETTINGS, values());
 

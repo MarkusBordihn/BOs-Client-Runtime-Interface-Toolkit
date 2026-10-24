@@ -48,6 +48,12 @@ public final class EventContracts {
           Map.entry(
               EventName.RECORDING_STATE_CHANGED,
               "A recorder became active, idle or unavailable, also without a request."),
+          Map.entry(
+              EventName.CHAT_MESSAGE_RECEIVED,
+              "A chat line or action bar message arrived, as plain text."),
+          Map.entry(
+              EventName.EXTENSION_EVENT,
+              "An event an extension declares; the contract lists their names."),
           Map.entry(EventName.COMPANION_STATE, "The state feed of an active companion.subscribe."));
 
   private EventContracts() {}

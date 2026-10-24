@@ -26,17 +26,16 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCo
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.ARRAY;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.INTEGER;
-import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.OBJECT;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ToolkitAddonExtension;
-import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEasing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathStatus;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
@@ -45,6 +44,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContex
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
@@ -57,7 +57,6 @@ public final class CameraPlayCommandHandler implements CommandHandler {
   public static final String COMMAND = ToolkitAddonExtension.COMMAND_PREFIX + ".camera.play";
 
   static final String PARAM_KEYFRAMES = "keyframes";
-  static final String PARAM_LOOK_AT = "lookAt";
   static final String PARAM_DURATION_TICKS = "durationTicks";
   static final String PARAM_HOLD_BEFORE_TICKS = "holdBeforeTicks";
   static final String PARAM_HOLD_AFTER_TICKS = "holdAfterTicks";
@@ -78,11 +77,7 @@ public final class CameraPlayCommandHandler implements CommandHandler {
                           + " without lookAt, yaw and pitch. "
                           + CameraKeyframeCaptureCommandHandler.COMMAND
                           + " answers in this shape."),
-              of(PARAM_LOOK_AT, OBJECT)
-                  .optional()
-                  .noting(
-                      "A point as x, y and z the view keeps facing, overriding the keyframes'"
-                          + " yaw and pitch."),
+              CameraResponses.LOOK_AT_PARAM,
               of(PARAM_DURATION_TICKS, INTEGER)
                   .noting(
                       "Ticks from the first to the last keyframe, 1 to "
@@ -100,7 +95,7 @@ public final class CameraPlayCommandHandler implements CommandHandler {
                           + "."),
               of(PARAM_EASING, STRING)
                   .optional()
-                  .allowing(CameraEasing.class)
+                  .allowing(Easing.class)
                   .noting("Defaults to linear."),
               CameraResponses.SHOW_PLAYER_PARAM)
           .withResult(CameraResponses.STATE_FIELDS)
@@ -124,10 +119,7 @@ public final class CameraPlayCommandHandler implements CommandHandler {
     }
 
     List<CameraKeyframe> keyframes = keyframesOf(params);
-    PositionSnapshot lookAt =
-        Parameters.isAbsent(params, PARAM_LOOK_AT)
-            ? null
-            : Parameters.positionOf("Parameter " + PARAM_LOOK_AT, params.get(PARAM_LOOK_AT));
+    CameraTarget lookAt = CameraResponses.lookAtOf(params);
     int durationTicks =
         Parameters.requiredBoundedInt(params, PARAM_DURATION_TICKS, 1, CameraPath.MAXIMUM_TICKS);
     int holdBeforeTicks =
@@ -136,7 +128,7 @@ public final class CameraPlayCommandHandler implements CommandHandler {
     int holdAfterTicks =
         Parameters.optionalBoundedInt(
             params, PARAM_HOLD_AFTER_TICKS, 0, 0, CameraPath.MAXIMUM_TICKS);
-    CameraEasing easing = Parameters.optionalEnum(params, PARAM_EASING, CameraEasing.LINEAR);
+    Easing easing = Parameters.optionalEnum(params, PARAM_EASING, Easing.LINEAR);
 
     return InvalidParameterException.rejecting(
         () ->

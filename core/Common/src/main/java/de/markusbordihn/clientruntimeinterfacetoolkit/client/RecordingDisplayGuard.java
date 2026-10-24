@@ -49,12 +49,7 @@ public final class RecordingDisplayGuard {
   private static boolean wasFullscreen;
   private static boolean wasExclusiveFullscreen;
   private static Optional<VideoMode> fullscreenVideoModePreference;
-  private static boolean wasDecorated;
-  private static boolean wasMaximized;
-  private static int windowX;
-  private static int windowY;
-  private static int windowWidth;
-  private static int windowHeight;
+  private static WindowPlacement windowPlacement;
   private static int monitorX;
   private static int monitorY;
   private static int monitorWidth;
@@ -112,6 +107,10 @@ public final class RecordingDisplayGuard {
         preset.height(),
         minecraft.options.framerateLimit().get());
     return mode;
+  }
+
+  public static boolean ownsWindow() {
+    return appliedMode != null;
   }
 
   public static void tick() {
@@ -189,7 +188,7 @@ public final class RecordingDisplayGuard {
       return;
     }
 
-    rememberWindow(window);
+    windowPlacement = WindowPlacement.of(window.handle());
     applyFullscreen(options, window, true);
   }
 
@@ -200,9 +199,9 @@ public final class RecordingDisplayGuard {
 
   private static void place(Window window) {
     long handle = window.handle();
-    rememberWindow(window);
+    windowPlacement = WindowPlacement.of(handle);
     placed = true;
-    if (wasMaximized) {
+    if (windowPlacement.maximized()) {
       SDLVideo.SDL_RestoreWindow(handle);
     }
     if (appliedMode == RecordingDisplayMode.BORDERLESS) {
@@ -222,49 +221,33 @@ public final class RecordingDisplayGuard {
       SDLVideo.SDL_SetWindowPosition(
           handle,
           clamp(
-              windowX,
+              windowPlacement.x(),
               monitorX + left.get(0),
               monitorX + monitorWidth - right.get(0) - appliedPreset.width()),
           clamp(
-              windowY,
+              windowPlacement.y(),
               monitorY + top.get(0),
               monitorY + monitorHeight - bottom.get(0) - appliedPreset.height()));
     }
   }
 
-  private static void rememberWindow(Window window) {
-    long windowFlags = SDLVideo.SDL_GetWindowFlags(window.handle());
-    wasDecorated = (windowFlags & SDLVideo.SDL_WINDOW_BORDERLESS) == 0;
-    wasMaximized = (windowFlags & SDLVideo.SDL_WINDOW_MAXIMIZED) != 0;
-    windowX = window.getX();
-    windowY = window.getY();
-    windowWidth = window.getScreenWidth();
-    windowHeight = window.getScreenHeight();
-  }
-
   private static void restoreFromFullscreen(Options options, Window window) {
     window.setPreferredFullscreenVideoMode(fullscreenVideoModePreference);
     if (!wasFullscreen) {
-      window.setWindowed(windowWidth, windowHeight);
-      if (wasMaximized) {
+      window.setWindowed(windowPlacement.width(), windowPlacement.height());
+      if (windowPlacement.maximized()) {
         SDLVideo.SDL_MaximizeWindow(window.handle());
       }
     }
     options.exclusiveFullscreen().set(wasExclusiveFullscreen);
     window.changeFullscreenVideoMode();
-    options.save();
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, true);
   }
 
   private static void restoreFromWindow(Window window) {
-    long handle = window.handle();
     if (placed) {
       placed = false;
-      SDLVideo.SDL_SetWindowBordered(handle, wasDecorated);
-      SDLVideo.SDL_SetWindowPosition(handle, windowX, windowY);
-      SDLVideo.SDL_SetWindowSize(handle, windowWidth, windowHeight);
-      if (wasMaximized) {
-        SDLVideo.SDL_MaximizeWindow(handle);
-      }
+      windowPlacement.restore(window.handle());
     }
     fullscreenReentryPending = wasFullscreen;
   }
@@ -272,7 +255,7 @@ public final class RecordingDisplayGuard {
   private static void reenterFullscreen(Options options, Window window) {
     fullscreenReentryPending = false;
     applyFullscreen(options, window, true);
-    options.save();
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, true);
   }
 
   private static void lowerFrameRate(Options options, int frameRateLimit) {
@@ -292,11 +275,16 @@ public final class RecordingDisplayGuard {
     }
 
     OptionInstance<Integer> frameRate = options.framerateLimit();
-    if (frameRate.get() == appliedFrameRateLimit) {
+    boolean unchangedMeanwhile = frameRate.get() == appliedFrameRateLimit;
+    if (unchangedMeanwhile) {
       frameRate.set(frameRatePreference);
-      options.save();
     }
     frameRatePreference = null;
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, unchangedMeanwhile);
+  }
+
+  static boolean holdsOptions() {
+    return frameRatePreference != null || guiScalePreference != null;
   }
 
   private static void scheduleGuiScale(Options options, RecordingPreset preset) {
@@ -340,11 +328,12 @@ public final class RecordingDisplayGuard {
     }
 
     OptionInstance<Integer> guiScale = options.guiScale();
-    if (guiScale.get() == appliedGuiScale) {
+    boolean unchangedMeanwhile = guiScale.get() == appliedGuiScale;
+    if (unchangedMeanwhile) {
       guiScale.set(guiScalePreference);
-      options.save();
     }
     guiScalePreference = null;
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, unchangedMeanwhile);
   }
 
   private static int clamp(int value, int minimum, int maximum) {

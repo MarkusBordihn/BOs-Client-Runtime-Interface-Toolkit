@@ -29,6 +29,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContex
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ExtensionEventDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.message.RequestMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunCheckpoint;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
@@ -40,15 +43,21 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -56,6 +65,9 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 public final class ExtensionHost implements RunLifecycleListener {
+
+  public static final int MAX_EVENT_DATA_LENGTH = 4096;
+  public static final int MAX_QUEUED_EVENTS = 64;
 
   static final String OBS_WEBSOCKET_URL = "obs_websocket_url";
 
@@ -69,9 +81,13 @@ public final class ExtensionHost implements RunLifecycleListener {
   private final List<Contribution<ToolkitLifecycleListener>> toolkitLifecycleListeners;
   private final List<Contribution<ClientTickHook>> clientTickHooks;
   private final List<Contribution<RenderFrameHook>> renderFrameHooks;
+  private final Map<String, String> eventOwners;
+  private final BlockingQueue<QueuedEvent> queuedEvents =
+      new ArrayBlockingQueue<>(MAX_QUEUED_EVENTS);
 
   private volatile CommandDispatcher commandDispatcher;
   private volatile BiPredicate<RunDescriptor, RunNote> runNoteSink = (run, note) -> false;
+  private volatile BooleanSupplier listening = () -> false;
 
   public ExtensionHost(
       List<ToolkitExtension> extensions,
@@ -79,8 +95,15 @@ public final class ExtensionHost implements RunLifecycleListener {
       ClientTaskExecutor clientTaskExecutor,
       Path configDirectory) {
     this.extensions = List.copyOf(extensions);
+    Map<String, String> eventPrefixes = new HashMap<>();
+    Map<String, String> eventOwners = new LinkedHashMap<>();
+    for (ToolkitExtension extension : this.extensions) {
+      declareEvents(extension, eventPrefixes, eventOwners);
+    }
+    this.eventOwners = Collections.unmodifiableMap(eventOwners);
     for (ToolkitExtension extension : this.extensions) {
       String modId = extension.modId();
+      String eventPrefix = eventPrefixes.get(modId);
       this.contexts.put(
           extension,
           new ExtensionContext(
@@ -88,7 +111,10 @@ public final class ExtensionHost implements RunLifecycleListener {
               clientTaskExecutor,
               configDirectory,
               this::runCommand,
-              (run, name, data) -> this.addRunNote(modId, run, name, data)));
+              (run, name, data) -> this.addRunNote(modId, run, name, data),
+              (localName, data) ->
+                  eventPrefix != null
+                      && this.publishEvent(modId, eventPrefix + "." + localName, data)));
     }
     this.runLifecycleListeners =
         this.contributions(
@@ -122,6 +148,40 @@ public final class ExtensionHost implements RunLifecycleListener {
   private static String namespaceOf(String command) {
     int separator = command.indexOf('.');
     return separator < 0 ? command : command.substring(0, separator);
+  }
+
+  private static void declareEvents(
+      ToolkitExtension extension,
+      Map<String, String> eventPrefixes,
+      Map<String, String> eventOwners) {
+    String modId = extension.modId();
+    Set<String> localNames =
+        contribution(modId, "events", () -> Set.copyOf(extension.events()), Set.of());
+    if (localNames.isEmpty()) {
+      return;
+    }
+
+    String prefix = contribution(modId, "a command prefix", extension::commandPrefix, "");
+    if (!COMMAND_PREFIX.matcher(prefix).matches()
+        || ExtensionEventName.isCoreNamespace(prefix)
+        || eventPrefixes.containsValue(prefix)) {
+      log.warn("Ignored the events of {}, the prefix '{}' is invalid or taken.", modId, prefix);
+      return;
+    }
+
+    eventPrefixes.put(modId, prefix);
+    for (String localName : localNames.stream().sorted().toList()) {
+      String name = prefix + "." + localName;
+      if (ExtensionEventName.isLocalName(localName) && ExtensionEventName.isWellFormed(name)) {
+        eventOwners.put(name, modId);
+      } else {
+        log.warn(
+            "Ignored event {} of {}, it must be lower case and at most {} characters long.",
+            name,
+            modId,
+            ExtensionEventName.MAX_LENGTH);
+      }
+    }
   }
 
   private static <T> void notifyListeners(
@@ -171,6 +231,49 @@ public final class ExtensionHost implements RunLifecycleListener {
         context,
         new RequestMessage(
             context.requestId(), command, params == null ? new JsonObject() : params));
+  }
+
+  public void connectEvents(BooleanSupplier listening) {
+    this.listening = Objects.requireNonNull(listening, "listening");
+  }
+
+  public boolean isDeclaredEvent(String name) {
+    return this.eventOwners.containsKey(name);
+  }
+
+  public List<ExtensionEventDescriptor> declaredEvents() {
+    return this.eventOwners.entrySet().stream()
+        .map(
+            declared ->
+                new ExtensionEventDescriptor(
+                    declared.getKey(), Contributor.extension(declared.getValue())))
+        .toList();
+  }
+
+  private boolean publishEvent(String modId, String name, JsonObject data) {
+    if (!modId.equals(this.eventOwners.get(name))
+        || data == null
+        || data.toString().length() > MAX_EVENT_DATA_LENGTH
+        || !this.listening.getAsBoolean()) {
+      return false;
+    }
+
+    return this.queuedEvents.offer(new QueuedEvent(name, data.deepCopy()));
+  }
+
+  public List<ToolkitEvent> drainEvents(long sequence, Long gameTick) {
+    if (this.queuedEvents.isEmpty()) {
+      return List.of();
+    }
+
+    List<QueuedEvent> drained = new ArrayList<>();
+    this.queuedEvents.drainTo(drained);
+    return drained.stream()
+        .map(
+            queued ->
+                new ToolkitEvent(
+                    EventName.EXTENSION_EVENT, queued.name(), sequence, gameTick, queued.data(), false))
+        .toList();
   }
 
   private boolean addRunNote(String modId, RunDescriptor run, String name, JsonObject data) {
@@ -366,4 +469,6 @@ public final class ExtensionHost implements RunLifecycleListener {
   }
 
   private record Contribution<T>(String modId, T value) {}
+
+  private record QueuedEvent(String name, JsonObject data) {}
 }

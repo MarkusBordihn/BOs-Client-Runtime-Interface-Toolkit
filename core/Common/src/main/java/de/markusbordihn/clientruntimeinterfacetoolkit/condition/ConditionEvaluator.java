@@ -25,13 +25,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSe
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.LayoutIssue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ChatMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EffectSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
@@ -40,6 +41,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapsh
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import java.util.ArrayList;
@@ -47,6 +49,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -60,7 +63,7 @@ public final class ConditionEvaluator {
       ConditionSet conditions,
       RuntimeSnapshot snapshot,
       GuiSnapshot gui,
-      Set<EventName> receivedEvents,
+      Set<String> receivedEvents,
       ConditionContext context) {
     for (StateCondition condition : conditions.conditions()) {
       boolean matched = outcome(condition, snapshot, gui, receivedEvents, context).matched();
@@ -76,7 +79,7 @@ public final class ConditionEvaluator {
       ConditionSet conditions,
       RuntimeSnapshot snapshot,
       GuiSnapshot gui,
-      Set<EventName> receivedEvents,
+      Set<String> receivedEvents,
       ConditionContext context) {
     List<ConditionOutcome> outcomes = new ArrayList<>(conditions.conditions().size());
     for (StateCondition condition : conditions.conditions()) {
@@ -90,7 +93,7 @@ public final class ConditionEvaluator {
       StateCondition condition,
       RuntimeSnapshot snapshot,
       GuiSnapshot gui,
-      Set<EventName> receivedEvents,
+      Set<String> receivedEvents,
       ConditionContext context) {
     if (condition instanceof StateCondition.SequenceAbove sequenceAbove) {
       return outcome(
@@ -160,6 +163,32 @@ public final class ConditionEvaluator {
           available ? describeHealth(health) : ConditionOutcome.UNKNOWN,
           available && health >= healthAtLeast.health());
     }
+    if (condition instanceof StateCondition.PlayerOnFire playerOnFire) {
+      boolean available = snapshot.playerAvailable();
+      return outcome(
+          WaitConditionField.PLAYER_ON_FIRE,
+          Boolean.toString(playerOnFire.onFire()),
+          available ? Boolean.toString(snapshot.player().onFire()) : ConditionOutcome.UNKNOWN,
+          available && snapshot.player().onFire() == playerOnFire.onFire());
+    }
+    if (condition instanceof StateCondition.PlayerEffect playerEffect) {
+      boolean available = snapshot.playerAvailable();
+      return outcome(
+          WaitConditionField.PLAYER_EFFECT,
+          (playerEffect.present() ? "" : "no ") + playerEffect.effect(),
+          available ? describeEffects(snapshot.player().effects()) : ConditionOutcome.UNKNOWN,
+          available && playerEffect.matches(snapshot.player()));
+    }
+    if (condition instanceof StateCondition.PlayerShoulder playerShoulder) {
+      boolean available = snapshot.playerAvailable();
+      return outcome(
+          WaitConditionField.PLAYER_SHOULDER,
+          describeExpectedShoulder(playerShoulder),
+          available
+              ? describeShoulderEntities(snapshot.player().shoulderEntities())
+              : ConditionOutcome.UNKNOWN,
+          available && playerShoulder.matches(snapshot.player().shoulderEntities()));
+    }
     if (condition instanceof StateCondition.WidgetPresent widgetPresent) {
       boolean matched = widgetMatches(widgetPresent, gui);
       return outcome(
@@ -190,6 +219,13 @@ public final class ConditionEvaluator {
           describeEvents(eventReceived.events()),
           describeEvents(receivedEvents),
           !Collections.disjoint(receivedEvents, eventReceived.events()));
+    }
+    if (condition instanceof StateCondition.ChatMessageReceived chatMessageReceived) {
+      return outcome(
+          WaitConditionField.CHAT_MESSAGE,
+          describeExpectedChatMessage(chatMessageReceived),
+          describeChatMessages(context.chatMessages()),
+          chatMessageReceived.matchesAny(context.chatMessages()));
     }
     if (condition instanceof StateCondition.DimensionIs dimensionIs) {
       WorldSnapshot world = snapshot.world();
@@ -307,6 +343,10 @@ public final class ConditionEvaluator {
       return "translationKey " + byTranslationKey.translationKey() + describeIndex(target);
     }
 
+    if (target instanceof WidgetTarget.ByRole byRole) {
+      return "role " + byRole.role().wireName() + describeIndex(target);
+    }
+
     if (target instanceof WidgetTarget.BySlot bySlot) {
       return "slot " + bySlot.slot();
     }
@@ -416,12 +456,38 @@ public final class ConditionEvaluator {
         Math.max(className.lastIndexOf('.'), className.lastIndexOf('$')) + 1);
   }
 
-  private static String describeEvents(Set<EventName> events) {
+  private static String describeEvents(Set<String> events) {
     if (events.isEmpty()) {
       return ConditionOutcome.NONE;
     }
 
-    return events.stream().map(EventName::wireName).sorted().collect(Collectors.joining(", "));
+    return events.stream().sorted().collect(Collectors.joining(", "));
+  }
+
+  private static String describeExpectedChatMessage(
+      StateCondition.ChatMessageReceived chatMessageReceived) {
+    String described =
+        chatMessageReceived.contains() == null
+            ? "matching " + chatMessageReceived.pattern()
+            : "containing " + chatMessageReceived.contains();
+    if (chatMessageReceived.overlay() == null) {
+      return described;
+    }
+
+    return described + (chatMessageReceived.overlay() ? " in the action bar" : " in the chat");
+  }
+
+  private static String describeChatMessages(List<ChatMessage> messages) {
+    if (messages.isEmpty()) {
+      return ConditionOutcome.NONE;
+    }
+
+    ChatMessage latest = messages.get(messages.size() - 1);
+
+    return messages.size()
+        + " messages, latest \""
+        + latest.text().replaceAll("\\p{Cntrl}", " ")
+        + "\"";
   }
 
   // The snapshot before the first capture claims no loading overlay while the client still loads.
@@ -499,6 +565,28 @@ public final class ConditionEvaluator {
     return (block.isEmpty() ? "loaded" : block)
         + " at "
         + describeBlockPosition(blockStateIs.position());
+  }
+
+  private static String describeEffects(List<EffectSnapshot> effects) {
+    if (effects.isEmpty()) {
+      return ConditionOutcome.NONE;
+    }
+
+    return effects.stream().map(EffectSnapshot::id).collect(Collectors.joining(", "));
+  }
+
+  private static String describeExpectedShoulder(StateCondition.PlayerShoulder playerShoulder) {
+    String entity =
+        playerShoulder.type() == null ? "shoulder entity" : playerShoulder.type() + " on a shoulder";
+
+    return (playerShoulder.present() ? "" : "no ") + entity;
+  }
+
+  private static String describeShoulderEntities(ShoulderEntitiesSnapshot shoulderEntities) {
+    return "left "
+        + Objects.toString(shoulderEntities.left(), ConditionOutcome.NONE)
+        + ", right "
+        + Objects.toString(shoulderEntities.right(), ConditionOutcome.NONE);
   }
 
   private static String describeExpectedEntity(StateCondition.EntityPresent entityPresent) {
