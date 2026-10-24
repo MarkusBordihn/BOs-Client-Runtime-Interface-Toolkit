@@ -28,6 +28,7 @@ public record RenderSettings(
     Optional<Boolean> crosshair,
     Optional<Boolean> hand,
     Optional<Boolean> chat,
+    Optional<Boolean> nameTags,
     Optional<Long> dayTime,
     Optional<Boolean> daylightCycle,
     Optional<String> weather,
@@ -35,8 +36,16 @@ public record RenderSettings(
     Optional<String> particles,
     Optional<String> clouds,
     Optional<Boolean> toasts,
+    Optional<Boolean> autosaveIndicator,
     Optional<Boolean> fog,
-    Optional<String> perspective) {
+    Optional<String> perspective,
+    Optional<Boolean> pointer,
+    Optional<Boolean> actionBar,
+    Optional<Long> brightness,
+    Optional<Long> renderDistance,
+    Optional<Long> simulationDistance,
+    Optional<Long> soundVolume,
+    Optional<Boolean> systemCursor) {
 
   public static RenderSettings from(JsonValue value) {
     return new RenderSettings(
@@ -45,6 +54,7 @@ public record RenderSettings(
         value.find("crosshair").map(JsonValue::asBoolean),
         value.find("hand").map(JsonValue::asBoolean),
         value.find("chat").map(JsonValue::asBoolean),
+        value.find("nameTags").map(JsonValue::asBoolean),
         value.find("dayTime").map(JsonValue::asLong),
         value.find("daylightCycle").map(JsonValue::asBoolean),
         value.optionalString("weather"),
@@ -52,7 +62,15 @@ public record RenderSettings(
         value.optionalString("particles"),
         value.optionalString("clouds"),
         value.find("toasts").map(JsonValue::asBoolean),
+        value.find("autosaveIndicator").map(JsonValue::asBoolean),
         value.find("fog").map(JsonValue::asBoolean),
-        value.optionalString("perspective"));
+        value.optionalString("perspective"),
+        value.find("pointer").map(JsonValue::asBoolean),
+        value.find("actionBar").map(JsonValue::asBoolean),
+        value.find("brightness").map(JsonValue::asLong),
+        value.find("renderDistance").map(JsonValue::asLong),
+        value.find("simulationDistance").map(JsonValue::asLong),
+        value.find("soundVolume").map(JsonValue::asLong),
+        value.find("systemCursor").map(JsonValue::asBoolean));
   }
 }

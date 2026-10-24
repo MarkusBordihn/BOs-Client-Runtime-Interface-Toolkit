@@ -68,6 +68,10 @@ public final class RecordingStartCommandHandler implements CommandHandler {
       return CommandResult.failed(ApiError.invalidParams(cause.getMessage()));
     }
 
+    if (cause instanceof GameWindowMinimizedException) {
+      return CommandResult.failed(ApiError.gameWindowMinimized(COMMAND));
+    }
+
     return CommandResult.failed(
         ClientTaskFailures.apiErrorOf(
             cause,
@@ -109,7 +113,7 @@ public final class RecordingStartCommandHandler implements CommandHandler {
 
     return CommandResult.deferred(
         this.recordingDisplayService
-            .takeOver(preset)
+            .takeOver(preset, recordsGameWindow)
             .thenCompose(
                 display ->
                     this.recordingRegistry

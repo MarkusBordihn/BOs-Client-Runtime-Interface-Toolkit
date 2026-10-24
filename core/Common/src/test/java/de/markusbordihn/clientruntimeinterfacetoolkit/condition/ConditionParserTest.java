@@ -73,7 +73,7 @@ class ConditionParserTest {
             new WidgetTarget.ByTranslationKey("gui.done", WidgetTarget.NO_INDEX), null),
         conditions.conditions().get(6));
     Assertions.assertEquals(
-        new StateCondition.EventReceived(EventName.of(EventFamily.PLAYER_HEALTH)),
+        StateCondition.EventReceived.of(EventName.of(EventFamily.PLAYER_HEALTH)),
         conditions.conditions().get(7));
     Assertions.assertEquals(
         new StateCondition.DimensionIs("minecraft:the_end"), conditions.conditions().get(8));
@@ -168,6 +168,61 @@ class ConditionParserTest {
     this.assertRefused("{\"all\":[{\"entityPresent\":{\"radius\":33}}]}");
     this.assertRefused("{\"all\":[{\"entityPresent\":{\"type\":\" \"}}]}");
     this.assertRefused("{\"all\":[{\"entityPresent\":{\"uuid\":\"not-a-uuid\"}}]}");
+    this.assertRefused("{\"all\":[{\"entityPresent\":{\"onFire\":\"yes\"}}]}");
+    this.assertRefused("{\"all\":[{\"entityPresent\":{\"vehicle\":\"horse\"}}]}");
+  }
+
+  @Test
+  @DisplayName("An entity condition filters by fire state and by the uuid of its vehicle")
+  void entityPresentFiltersByFireAndVehicle() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":[{\"entityPresent\":{\"onFire\":true,"
+                + "\"vehicle\":\"0A1B2C3D-0000-0000-0000-00000000E0C1\"}}]}");
+
+    Assertions.assertEquals(
+        new StateCondition.EntityPresent(
+            new EntityQuery(
+                EntityQuery.DEFAULT_RADIUS,
+                null,
+                null,
+                1,
+                true,
+                "0a1b2c3d-0000-0000-0000-00000000e0c1"),
+            true),
+        conditions.conditions().get(0));
+  }
+
+  @Test
+  @DisplayName("Player fire, effect and shoulder conditions are parsed with defaults")
+  void playerFireEffectAndShoulderConditionsAreParsed() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":["
+                + "{\"playerOnFire\":true},"
+                + "{\"playerEffect\":{\"effect\":\"minecraft:speed\"}},"
+                + "{\"playerEffect\":{\"effect\":\"minecraft:poison\",\"present\":false}},"
+                + "{\"playerShoulder\":{\"type\":\"minecraft:parrot\"}},"
+                + "{\"playerShoulder\":{\"present\":false}}]}");
+
+    Assertions.assertEquals(
+        List.of(
+            new StateCondition.PlayerOnFire(true),
+            new StateCondition.PlayerEffect("minecraft:speed", true),
+            new StateCondition.PlayerEffect("minecraft:poison", false),
+            new StateCondition.PlayerShoulder("minecraft:parrot", true),
+            new StateCondition.PlayerShoulder(null, false)),
+        conditions.conditions());
+  }
+
+  @Test
+  @DisplayName("Player conditions refuse a missing or blank effect, a blank type and a non-flag")
+  void playerConditionsRefuseInvalidValues() {
+    this.assertRefused("{\"all\":[{\"playerOnFire\":\"yes\"}]}");
+    this.assertRefused("{\"all\":[{\"playerEffect\":{}}]}");
+    this.assertRefused("{\"all\":[{\"playerEffect\":{\"effect\":\" \"}}]}");
+    this.assertRefused("{\"all\":[{\"playerShoulder\":{\"type\":\"\"}}]}");
+    this.assertRefused("{\"all\":[{\"playerShoulder\":{\"present\":1}}]}");
   }
 
   @Test
@@ -199,8 +254,51 @@ class ConditionParserTest {
   @DisplayName("An event condition takes a single name next to a family")
   void eventConditionTakesSingleName() {
     Assertions.assertEquals(
-        new StateCondition.EventReceived(Set.of(EventName.WORLD_CHANGED)),
+        StateCondition.EventReceived.of(Set.of(EventName.WORLD_CHANGED)),
         this.parse("{\"all\":[{\"eventReceived\":\"world.changed\"}]}").conditions().get(0));
+  }
+
+  @Test
+  @DisplayName("An event condition takes an extension event name outside the core namespaces")
+  void eventConditionTakesExtensionEventName() {
+    Assertions.assertEquals(
+        new StateCondition.EventReceived(Set.of("sample_addon.bone_hand.pointed")),
+        this.parse("{\"all\":[{\"eventReceived\":\"sample_addon.bone_hand.pointed\"}]}")
+            .conditions()
+            .get(0));
+    this.assertRefused("{\"all\":[{\"eventReceived\":\"sample_addon\"}]}");
+    this.assertRefused("{\"all\":[{\"eventReceived\":\"Sample.Event\"}]}");
+  }
+
+  @Test
+  @DisplayName("A chat message condition takes a text or a pattern and an optional overlay")
+  void chatMessageConditionTakesTextOrPattern() {
+    Assertions.assertEquals(
+        new StateCondition.ChatMessageReceived("joined", null, null),
+        this.parse("{\"all\":[{\"chatMessage\":{\"contains\":\"joined\"}}]}")
+            .conditions()
+            .get(0));
+    Assertions.assertEquals(
+        new StateCondition.ChatMessageReceived(null, "^<\\w+> hi$", true),
+        this.parse(
+                "{\"all\":[{\"chatMessage\":{\"pattern\":\"^<\\\\w+> hi$\",\"overlay\":true}}]}")
+            .conditions()
+            .get(0));
+    Assertions.assertTrue(
+        this.parse("{\"all\":[{\"chatMessage\":{\"contains\":\"a\"}}]}")
+            .requiresObservation());
+  }
+
+  @Test
+  @DisplayName("A chat message condition refuses both, neither, blank text or a broken pattern")
+  void chatMessageConditionRefusesInvalidFields() {
+    this.assertRefused("{\"all\":[{\"chatMessage\":{}}]}");
+    this.assertRefused("{\"all\":[{\"chatMessage\":{\"contains\":\"a\",\"pattern\":\"a\"}}]}");
+    this.assertRefused("{\"all\":[{\"chatMessage\":{\"contains\":\" \"}}]}");
+    this.assertRefused("{\"all\":[{\"chatMessage\":{\"pattern\":\"(\"}}]}");
+    this.assertRefused("{\"all\":[{\"chatMessage\":{\"pattern\":\"\"}}]}");
+    this.assertRefused(
+        "{\"all\":[{\"chatMessage\":{\"pattern\":\"" + "a".repeat(257) + "\"}}]}");
   }
 
   @Test

@@ -47,7 +47,7 @@ public final class EventResponses {
   public static String frame(ToolkitEvent event) {
     return MessageCodec.encode(
         new EventMessage(
-            event.name().wireName(), event.sequence(), event.gameTick(), event.data()));
+            event.wireName(), event.sequence(), event.gameTick(), event.data()));
   }
 
   public static String droppedFrame(Subscription.DropReport report) {

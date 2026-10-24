@@ -118,15 +118,16 @@ class AssertionServiceTest {
         List.<StateCondition>of(
             new StateCondition.Settled(5L),
             new StateCondition.TicksElapsed(5L),
-            new StateCondition.EventReceived(Set.of(EventName.SCREEN_CHANGED)))) {
+            StateCondition.EventReceived.of(Set.of(EventName.SCREEN_CHANGED)),
+            new StateCondition.ChatMessageReceived("joined", null, null))) {
       CommandResult result = this.assertionService.evaluate(this.context, this.all(condition));
 
       Assertions.assertInstanceOf(CommandResult.Failed.class, result);
       Assertions.assertEquals(
           ApiErrorCode.INVALID_PARAMS, ((CommandResult.Failed) result).error().code());
       Assertions.assertEquals(
-          "assert.state reads the current state only, eventReceived, ticksElapsed and settled need"
-              + " wait.until.",
+          "assert.state reads the current state only, eventReceived, chatMessage, ticksElapsed"
+              + " and settled need wait.until.",
           ((CommandResult.Failed) result).error().message());
     }
   }

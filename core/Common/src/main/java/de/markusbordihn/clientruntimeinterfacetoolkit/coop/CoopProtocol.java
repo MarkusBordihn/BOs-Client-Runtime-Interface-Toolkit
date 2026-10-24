@@ -36,6 +36,7 @@ public final class CoopProtocol {
 
   // The block limit of the vanilla /fill command.
   public static final int MAX_BLOCKS_PER_REQUEST = 32768;
+  public static final int MAX_LOADED_CHUNKS_PER_REQUEST = 16;
 
   private CoopProtocol() {}
 }

@@ -32,6 +32,7 @@ public sealed interface By {
   String FIELD_ID = "id";
   String FIELD_TEXT = "text";
   String FIELD_TRANSLATION_KEY = "translationKey";
+  String FIELD_ROLE = "role";
   String FIELD_TOOLTIP = "tooltip";
   String FIELD_TOOLTIP_TRANSLATION_KEY = "tooltipTranslationKey";
   String FIELD_SLOT = "slot";
@@ -61,6 +62,14 @@ public sealed interface By {
 
   static By translationKey(String translationKey, int index) {
     return new ByTranslationKey(translationKey, index);
+  }
+
+  static By role(String role) {
+    return new ByRole(role, NO_INDEX);
+  }
+
+  static By role(String role, int index) {
+    return new ByRole(role, index);
   }
 
   static By tooltip(String tooltip) {
@@ -216,6 +225,30 @@ public sealed interface By {
     @Override
     public By withIndex(int index) {
       return new ByTranslationKey(this.translationKey, index);
+    }
+  }
+
+  record ByRole(String role, int index) implements By {
+
+    public ByRole {
+      Objects.requireNonNull(role, "role");
+    }
+
+    @Override
+    public Parameters asTarget() {
+      Parameters target = Parameters.of(FIELD_ROLE, this.role);
+
+      return this.index == NO_INDEX ? target : target.with(FIELD_INDEX, this.index);
+    }
+
+    @Override
+    public boolean matches(JsonValue candidate) {
+      return fieldEquals(candidate, FIELD_ROLE, this.role);
+    }
+
+    @Override
+    public By withIndex(int index) {
+      return new ByRole(this.role, index);
     }
   }
 

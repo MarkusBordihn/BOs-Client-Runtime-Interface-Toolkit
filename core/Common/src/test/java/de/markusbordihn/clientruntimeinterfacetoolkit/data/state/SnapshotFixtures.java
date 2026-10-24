@@ -105,7 +105,10 @@ public final class SnapshotFixtures {
         vitals,
         movement,
         "minecraft:overworld",
-        GameMode.SURVIVAL);
+        GameMode.SURVIVAL,
+        false,
+        List.of(),
+        ShoulderEntitiesSnapshot.EMPTY);
   }
 
   public static ScreenSnapshot containerScreen() {
@@ -152,7 +155,10 @@ public final class SnapshotFixtures {
         new VitalsSnapshot(18.0f, 20.0f, 0.0f, 17, 4),
         new MovementSnapshot(true, false, false, false, true, false, PlayerPose.STANDING),
         "minecraft:overworld",
-        GameMode.SURVIVAL);
+        GameMode.SURVIVAL,
+        false,
+        List.of(new EffectSnapshot("minecraft:speed", 1, 600)),
+        new ShoulderEntitiesSnapshot("minecraft:parrot", null));
   }
 
   public static HotbarSnapshot hotbar() {
@@ -214,6 +220,11 @@ public final class SnapshotFixtures {
   }
 
   public static EntitySnapshot entity(String uuid, String type, double distance) {
+    return entity(uuid, type, distance, false, null);
+  }
+
+  public static EntitySnapshot entity(
+      String uuid, String type, double distance, boolean onFire, String vehicle) {
     return new EntitySnapshot(
         uuid,
         type,
@@ -221,12 +232,16 @@ public final class SnapshotFixtures {
         false,
         new PositionSnapshot(distance, 64.0d, 0.0d),
         new RotationSnapshot(90.0f, 0.0f),
+        45.0f,
         new EntityBoundsSnapshot(
             new PositionSnapshot(distance - 0.3d, 64.0d, -0.3d),
             new PositionSnapshot(distance + 0.3d, 65.95d, 0.3d)),
         1.62d,
         "standing",
         false,
+        onFire,
+        vehicle,
+        List.of(),
         distance);
   }
 

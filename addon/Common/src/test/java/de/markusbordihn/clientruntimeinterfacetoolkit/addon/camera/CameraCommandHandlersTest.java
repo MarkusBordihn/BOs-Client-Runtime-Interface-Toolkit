@@ -22,15 +22,20 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +47,10 @@ class CameraCommandHandlersTest {
   private static final String KEYFRAMES =
       "[{\"position\":{\"x\":0,\"y\":64,\"z\":0},\"yaw\":0,\"pitch\":0},"
           + "{\"position\":{\"x\":8,\"y\":66,\"z\":0},\"yaw\":90,\"pitch\":10}]";
+  private static final UUID ENTITY = UUID.fromString("6f1c2b4e-0000-4000-8000-00000000000a");
+  private static final String ORIGIN_FACING_ENTITY =
+      "{\"position\":{\"x\":0,\"y\":64,\"z\":0},\"lookAt\":{\"entity\":\"" + ENTITY + "\"}}";
+  private static final String FOLLOW_OFFSET = "\"offset\":{\"x\":0,\"y\":2,\"z\":-4}";
 
   private final FakeCameraView view = new FakeCameraView();
   private final CameraService service = new CameraService(this.view);
@@ -93,6 +102,23 @@ class CameraCommandHandlersTest {
     this.executor.drain(ThreadAffinity.CLIENT_TICK);
 
     return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join();
+  }
+
+  private CommandResult check(String json) {
+    CommandResult result =
+        new CameraCheckCommandHandler(this.service, this.executor)
+            .handle(contextOf("s1"), paramsOf(json));
+    this.executor.drain(ThreadAffinity.CLIENT_TICK);
+
+    return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join();
+  }
+
+  private void assertDetachRejected(String json) {
+    CameraDetachCommandHandler handler =
+        new CameraDetachCommandHandler(this.service, this.executor);
+
+    Assertions.assertThrows(
+        InvalidParameterException.class, () -> handler.handle(contextOf("s1"), paramsOf(json)));
   }
 
   private void assertPlayRejected(String json, String messagePart) {
@@ -316,6 +342,120 @@ class CameraCommandHandlersTest {
 
     Assertions.assertThrows(
         InvalidParameterException.class, () -> handler.handle(contextOf("s1"), params));
+  }
+
+  @Test
+  @DisplayName("Detach facing an entity turns to it and holds its last position once it is gone")
+  void detachFacingAnEntityTurnsToIt() {
+    this.view.placeEntity(ENTITY, new PositionSnapshot(5.0, 64.0, 0.0));
+
+    JsonObject state = resultOf(this.detach(ORIGIN_FACING_ENTITY));
+    this.view.removeEntity(ENTITY);
+    this.view.shot().placementAt(1.0f, this.view);
+    JsonObject lost = CameraResponses.state(this.service.shot(), null);
+
+    Assertions.assertEquals(-90.0f, state.get("yaw").getAsFloat(), 1.0e-4f);
+    Assertions.assertFalse(state.get("targetLost").getAsBoolean());
+    Assertions.assertTrue(lost.get("targetLost").getAsBoolean());
+    Assertions.assertEquals(-90.0f, lost.get("yaw").getAsFloat(), 1.0e-4f);
+  }
+
+  @Test
+  @DisplayName("Facing an entity that is not loaded answers with invalid parameters")
+  void facingAnUnloadedEntityIsInvalid() {
+    CommandResult result = this.detach(ORIGIN_FACING_ENTITY);
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+    Assertions.assertNull(this.view.shot());
+  }
+
+  @Test
+  @DisplayName("Follow keeps its offset from the entity and trails it by the smoothing ticks")
+  void followKeepsItsOffsetAndTrails() {
+    this.view.placeEntity(ENTITY, new PositionSnapshot(0.0, 64.0, 0.0));
+
+    JsonObject state =
+        resultOf(
+            this.detach(
+                "{\"mode\":\"follow\",\"entity\":\""
+                    + ENTITY
+                    + "\","
+                    + FOLLOW_OFFSET
+                    + ",\"smoothingTicks\":1}"));
+    Assertions.assertEquals("follow", state.get("mode").getAsString());
+    Assertions.assertEquals(-4.0, this.view.placement().eyeZ(), 1.0e-9);
+    Assertions.assertEquals(66.0, this.view.placement().eyeY(), 1.0e-9);
+
+    this.view.placeEntity(ENTITY, new PositionSnapshot(0.0, 64.0, 4.0));
+    this.service.clientTick();
+    Assertions.assertEquals(-2.0, this.view.placement().eyeZ(), 1.0e-9);
+    this.service.clientTick();
+    Assertions.assertEquals(-1.0, this.view.placement().eyeZ(), 1.0e-9);
+  }
+
+  @Test
+  @DisplayName("Follow refuses a missing entity, a missing offset or too much smoothing")
+  void followRefusesMissingParameters() {
+    this.assertDetachRejected("{\"mode\":\"follow\"," + FOLLOW_OFFSET + "}");
+    this.assertDetachRejected("{\"mode\":\"follow\",\"entity\":\"" + ENTITY + "\"}");
+    this.assertDetachRejected(
+        "{\"mode\":\"follow\",\"entity\":\""
+            + ENTITY
+            + "\","
+            + FOLLOW_OFFSET
+            + ",\"smoothingTicks\":201}");
+  }
+
+  @Test
+  @DisplayName("Check lists the blocks of evenly spaced samples without moving the view")
+  void checkListsTheBlocksOfEachSample() {
+    this.view.blockingSightWith(
+        List.of(
+            new CameraSightBlock(new BlockPositionSnapshot(4, 64, 2), "minecraft:stone"),
+            new CameraSightBlock(new BlockPositionSnapshot(4, 64, 3), "minecraft:cobweb")));
+
+    JsonObject check =
+        resultOf(
+            this.check(
+                "{\"keyframes\":"
+                    + KEYFRAMES
+                    + ",\"lookAt\":{\"x\":4,\"y\":64,\"z\":5},\"durationTicks\":20,"
+                    + "\"samples\":3}"));
+
+    JsonArray samples = check.getAsJsonArray("samples");
+    Assertions.assertEquals(3, check.get("blockedSamples").getAsInt());
+    Assertions.assertEquals(3, samples.size());
+    Assertions.assertEquals(10.0, samples.get(1).getAsJsonObject().get("tick").getAsDouble());
+    Assertions.assertEquals(
+        8.0,
+        samples.get(2).getAsJsonObject().getAsJsonObject("position").get("x").getAsDouble(),
+        1.0e-9);
+    JsonArray blocks = samples.get(0).getAsJsonObject().getAsJsonArray("blocks");
+    Assertions.assertEquals(2, blocks.size());
+    Assertions.assertEquals(
+        "minecraft:cobweb", blocks.get(1).getAsJsonObject().get("block").getAsString());
+    Assertions.assertEquals(3, blocks.get(1).getAsJsonObject().get("z").getAsInt());
+    Assertions.assertNull(this.view.shot());
+  }
+
+  @Test
+  @DisplayName("Check refuses a path without a look-at target or with a single sample")
+  void checkRefusesMissingTargetOrSingleSample() {
+    CameraCheckCommandHandler handler = new CameraCheckCommandHandler(this.service, this.executor);
+    String withoutTarget = "{\"keyframes\":" + KEYFRAMES + ",\"durationTicks\":20}";
+    String singleSample =
+        "{\"keyframes\":"
+            + KEYFRAMES
+            + ",\"lookAt\":{\"x\":4,\"y\":64,\"z\":5},\"durationTicks\":20,\"samples\":1}";
+
+    Assertions.assertThrows(
+        InvalidParameterException.class,
+        () -> handler.handle(contextOf("s1"), paramsOf(withoutTarget)));
+    Assertions.assertThrows(
+        InvalidParameterException.class,
+        () -> handler.handle(contextOf("s1"), paramsOf(singleSample)));
   }
 
   @Test

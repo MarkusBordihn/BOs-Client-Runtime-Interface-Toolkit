@@ -55,6 +55,12 @@ public enum WaitConditionField implements ShapeField {
   PLAYER_AVAILABLE(of(BOOLEAN).optional()),
   POSITION_WITHIN(object(ShapeName.WAIT_AREA).optional()),
   HEALTH_AT_LEAST(of(NUMBER).optional()),
+  PLAYER_ON_FIRE(of(BOOLEAN).optional()),
+  PLAYER_EFFECT(
+      object(ShapeName.WAIT_PLAYER_EFFECT)
+          .optional()
+          .noting("Reads only the own player, the server sends no effects of other entities.")),
+  PLAYER_SHOULDER(object(ShapeName.WAIT_PLAYER_SHOULDER).optional()),
   WIDGET_PRESENT(object(ShapeName.WAIT_WIDGET).optional()),
   LAYOUT_CLEAN(
       object(ShapeName.WAIT_LAYOUT)
@@ -63,6 +69,12 @@ public enum WaitConditionField implements ShapeField {
               "Checks the widgets gui.inspect reports; text drawn without a widget and the"
                   + " background of a container screen are not seen.")),
   EVENT_RECEIVED(eventReceived()),
+  CHAT_MESSAGE(
+      object(ShapeName.WAIT_CHAT_MESSAGE)
+          .optional()
+          .noting(
+              "Matches chat lines and action bar messages arriving after the request; /title"
+                  + " actionbar is not seen. Rejected by assert.state.")),
   DIMENSION(of(STRING).optional()),
   HOTBAR_SLOT(of(INTEGER).optional()),
   TARGET_BLOCK(object(ShapeName.WAIT_TARGET_BLOCK).optional()),

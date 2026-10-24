@@ -124,6 +124,7 @@ tasks.withType(Test).configureEach {
 
 processResources {
   from project(":Common").sourceSets.main.resources
+  from(rootProject.file('../LICENSE.md')) { into 'META-INF' }
 }
 
 apply from: rootProject.file('gradle/client-test-runs.gradle')

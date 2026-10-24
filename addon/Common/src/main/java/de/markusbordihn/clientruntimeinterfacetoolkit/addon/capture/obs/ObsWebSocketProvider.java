@@ -392,7 +392,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
                         }))
         .thenCompose(
             outputPath ->
-                this.restoreObsAfter(outputStopped)
+                this.awaitOutputStoppedThenRestoreObs(outputStopped)
                     .thenApply(restored -> this.status().withOutputPath(outputPath)));
   }
 
@@ -402,24 +402,27 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     this.sender.close();
   }
 
-  private CompletableFuture<Void> restoreObsAfter(CompletableFuture<Void> outputStopped) {
-    if (!this.hasObsStateToRestore()) {
-      this.stopConfirmation = null;
-      return CompletableFuture.completedFuture(null);
-    }
-
+  private CompletableFuture<Void> awaitOutputStoppedThenRestoreObs(
+      CompletableFuture<Void> outputStopped) {
     return outputStopped
         .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
         .handle(
             (stopped, throwable) -> {
               this.stopConfirmation = null;
               if (throwable != null) {
-                log.warn("OBS did not report the end of the recording, OBS switches back anyway.");
+                log.warn("OBS did not report the end of the recording.");
               }
 
               return null;
             })
-        .thenCompose(stopped -> this.restoreObs());
+        .thenCompose(
+            stopped -> {
+              if (!this.hasObsStateToRestore()) {
+                return CompletableFuture.completedFuture(null);
+              }
+
+              return this.restoreObs();
+            });
   }
 
   private boolean hasObsStateToRestore() {
@@ -516,7 +519,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
                   + action
                   + " of the recording within "
                   + this.requestTimeoutMillis
-                  + " ms."));
+                  + " ms. An open OBS dialog, such as its restart question, holds every request."));
     }
 
     return new CompletionException(cause);

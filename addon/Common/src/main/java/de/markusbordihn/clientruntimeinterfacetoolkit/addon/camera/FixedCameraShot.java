@@ -21,9 +21,11 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Objects;
 
-public record FixedCameraShot(CameraPlacement placement, boolean showsPlayer)
+public record FixedCameraShot(
+    CameraPlacement placement, CameraTargetTracker lookAt, boolean showsPlayer)
     implements CameraShot {
 
   public FixedCameraShot {
@@ -36,10 +38,34 @@ public record FixedCameraShot(CameraPlacement placement, boolean showsPlayer)
   }
 
   @Override
-  public CameraPlacement placementAt(float partialTick) {
-    return this.placement;
+  public CameraPlacement placementAt(float partialTick, EntityLocator locator) {
+    if (this.lookAt == null) {
+      return this.placement;
+    }
+
+    return this.facing(this.lookAt.positionAt(partialTick, locator));
+  }
+
+  @Override
+  public CameraPlacement lastKnownPlacement() {
+    if (this.lookAt == null) {
+      return this.placement;
+    }
+
+    return this.facing(this.lookAt.lastKnownPosition());
+  }
+
+  @Override
+  public boolean targetLost() {
+    return this.lookAt != null && this.lookAt.isLost();
   }
 
   @Override
   public void lost(String reason) {}
+
+  private CameraPlacement facing(PositionSnapshot point) {
+    return CameraPathSampler.placementFacing(
+        new PositionSnapshot(this.placement.eyeX(), this.placement.eyeY(), this.placement.eyeZ()),
+        point);
+  }
 }

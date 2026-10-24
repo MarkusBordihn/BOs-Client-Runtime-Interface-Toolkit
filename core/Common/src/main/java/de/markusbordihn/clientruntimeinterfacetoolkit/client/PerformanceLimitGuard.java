@@ -79,7 +79,6 @@ public final class PerformanceLimitGuard {
     if (graphicsPresetPreference != GraphicsPreset.CUSTOM) {
       restorePreference(options.graphicsPreset(), graphicsPresetPreference);
     }
-    options.save();
     log.info(
         "Restored frame rate {}, render distance {}, simulation distance {} and graphics {}.",
         options.framerateLimit().get(),
@@ -94,6 +93,11 @@ public final class PerformanceLimitGuard {
     cutoutLeavesPreference = null;
     cloudStatusPreference = null;
     entityShadowsPreference = null;
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, true);
+  }
+
+  static boolean holdsOptions() {
+    return limiting && remembersAnyPreference();
   }
 
   private static void limit(PerformanceLimit performanceLimit) {

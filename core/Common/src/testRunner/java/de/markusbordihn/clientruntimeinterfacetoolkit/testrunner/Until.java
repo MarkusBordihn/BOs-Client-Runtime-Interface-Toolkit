@@ -36,9 +36,13 @@ public record Until(Parameters condition) {
   private static final String PLAYER_AVAILABLE = "playerAvailable";
   private static final String POSITION_WITHIN = "positionWithin";
   private static final String HEALTH_AT_LEAST = "healthAtLeast";
+  private static final String PLAYER_ON_FIRE = "playerOnFire";
+  private static final String PLAYER_EFFECT = "playerEffect";
+  private static final String PLAYER_SHOULDER = "playerShoulder";
   private static final String WIDGET_PRESENT = "widgetPresent";
   private static final String LAYOUT_CLEAN = "layoutClean";
   private static final String EVENT_RECEIVED = "eventReceived";
+  private static final String CHAT_MESSAGE = "chatMessage";
   private static final String DIMENSION = "dimension";
   private static final String HOTBAR_SLOT = "hotbarSlot";
   private static final String TARGET_BLOCK = "targetBlock";
@@ -103,6 +107,28 @@ public record Until(Parameters condition) {
     return new Until(Parameters.of().with(HEALTH_AT_LEAST, health));
   }
 
+  public static Until playerOnFire(boolean onFire) {
+    return new Until(Parameters.of().with(PLAYER_ON_FIRE, onFire));
+  }
+
+  public static Until playerEffect(String effect) {
+    return new Until(Parameters.of().with(PLAYER_EFFECT, Parameters.of("effect", effect)));
+  }
+
+  public static Until playerEffectAbsent(String effect) {
+    return new Until(
+        Parameters.of()
+            .with(PLAYER_EFFECT, Parameters.of("effect", effect).with("present", false)));
+  }
+
+  public static Until playerShoulder(String type) {
+    return new Until(Parameters.of().with(PLAYER_SHOULDER, Parameters.of("type", type)));
+  }
+
+  public static Until playerShoulderEmpty() {
+    return new Until(Parameters.of().with(PLAYER_SHOULDER, Parameters.of().with("present", false)));
+  }
+
   public static Until widgetPresent(By locator) {
     return new Until(Parameters.of().with(WIDGET_PRESENT, locator.asTarget()));
   }
@@ -133,6 +159,14 @@ public record Until(Parameters condition) {
 
   public static Until eventReceived(String event) {
     return new Until(Parameters.of(EVENT_RECEIVED, event));
+  }
+
+  public static Until chatMessage(String contains) {
+    return new Until(Parameters.of().with(CHAT_MESSAGE, Parameters.of("contains", contains)));
+  }
+
+  public static Until chatMessageMatching(String pattern) {
+    return new Until(Parameters.of().with(CHAT_MESSAGE, Parameters.of("pattern", pattern)));
   }
 
   public static Until dimension(String dimensionId) {
@@ -223,7 +257,9 @@ public record Until(Parameters condition) {
   }
 
   public boolean countsFromTheRequest() {
-    return EVENT_RECEIVED.equals(this.name()) || TICKS_ELAPSED.equals(this.name());
+    return EVENT_RECEIVED.equals(this.name())
+        || CHAT_MESSAGE.equals(this.name())
+        || TICKS_ELAPSED.equals(this.name());
   }
 
   public boolean isWaitOnly() {

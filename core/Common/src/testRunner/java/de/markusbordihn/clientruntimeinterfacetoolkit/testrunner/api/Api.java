@@ -57,6 +57,7 @@ public final class Api {
           "events.unsubscribe",
           "gui.click",
           "gui.close",
+          "gui.drag",
           "gui.hover",
           "gui.type",
           "input.key",
@@ -96,6 +97,8 @@ public final class Api {
           "state.world.get",
           "status.get",
           "wait.until",
+          "window.reset",
+          "window.set",
           "world.create",
           "world.leave");
 
@@ -120,6 +123,7 @@ public final class Api {
   private final StateApi state;
   private final StatusApi status;
   private final WaitApi waits;
+  private final WindowApi window;
   private final WorldApi world;
 
   public Api(GameClient gameClient) {
@@ -144,6 +148,7 @@ public final class Api {
     this.state = new StateApi(gameClient);
     this.status = new StatusApi(gameClient);
     this.waits = new WaitApi(gameClient);
+    this.window = new WindowApi(gameClient);
     this.world = new WorldApi(gameClient);
   }
 
@@ -229,6 +234,10 @@ public final class Api {
 
   public WaitApi waits() {
     return this.waits;
+  }
+
+  public WindowApi window() {
+    return this.window;
   }
 
   public WorldApi world() {

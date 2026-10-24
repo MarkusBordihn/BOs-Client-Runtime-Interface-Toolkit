@@ -19,10 +19,11 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEasing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPointTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
@@ -37,7 +38,14 @@ class CameraPathSamplerTest {
     return new CameraKeyframe(new PositionSnapshot(x, 64.0, 0.0), yaw, pitch);
   }
 
-  private static CameraPath straightPath(CameraEasing easing) {
+  private static CameraPlacement sample(CameraPath path, double elapsedTicks) {
+    PositionSnapshot lookAtPosition =
+        path.lookAt() instanceof CameraPointTarget pointTarget ? pointTarget.position() : null;
+
+    return CameraPathSampler.sample(path, elapsedTicks, lookAtPosition);
+  }
+
+  private static CameraPath straightPath(Easing easing) {
     return new CameraPath(
         List.of(keyframeAt(0.0, 0.0f, -10.0f), keyframeAt(10.0, 90.0f, 30.0f)),
         null,
@@ -50,10 +58,10 @@ class CameraPathSamplerTest {
   @Test
   @DisplayName("The first hold stays on the first keyframe")
   void theFirstHoldStaysOnTheFirstKeyframe() {
-    CameraPath path = straightPath(CameraEasing.LINEAR);
+    CameraPath path = straightPath(Easing.LINEAR);
 
     for (double elapsedTicks : new double[] {0.0, 2.5, 5.0}) {
-      CameraPlacement placement = CameraPathSampler.sample(path, elapsedTicks);
+      CameraPlacement placement = sample(path, elapsedTicks);
 
       Assertions.assertEquals(0.0, placement.eyeX(), TOLERANCE);
       Assertions.assertEquals(-10.0f, placement.pitchDegrees(), TOLERANCE);
@@ -63,7 +71,7 @@ class CameraPathSamplerTest {
   @Test
   @DisplayName("Halfway along two keyframes the view is in the middle")
   void halfwayTheViewIsInTheMiddle() {
-    CameraPlacement placement = CameraPathSampler.sample(straightPath(CameraEasing.LINEAR), 10.0);
+    CameraPlacement placement = sample(straightPath(Easing.LINEAR), 10.0);
 
     Assertions.assertEquals(5.0, placement.eyeX(), TOLERANCE);
     Assertions.assertEquals(64.0, placement.eyeY(), TOLERANCE);
@@ -74,10 +82,10 @@ class CameraPathSamplerTest {
   @Test
   @DisplayName("The last hold and anything after it stay on the last keyframe")
   void theLastHoldStaysOnTheLastKeyframe() {
-    CameraPath path = straightPath(CameraEasing.LINEAR);
+    CameraPath path = straightPath(Easing.LINEAR);
 
     for (double elapsedTicks : new double[] {15.0, 18.0, 500.0}) {
-      CameraPlacement placement = CameraPathSampler.sample(path, elapsedTicks);
+      CameraPlacement placement = sample(path, elapsedTicks);
 
       Assertions.assertEquals(10.0, placement.eyeX(), TOLERANCE);
       Assertions.assertEquals(90.0f, placement.yawDegrees(), TOLERANCE);
@@ -87,12 +95,12 @@ class CameraPathSamplerTest {
   @Test
   @DisplayName("Ease in and out starts slower than linear and meets it halfway")
   void easeInOutStartsSlower() {
-    CameraPath linear = straightPath(CameraEasing.LINEAR);
-    CameraPath eased = straightPath(CameraEasing.EASE_IN_OUT);
+    CameraPath linear = straightPath(Easing.LINEAR);
+    CameraPath eased = straightPath(Easing.EASE_IN_OUT);
 
     Assertions.assertTrue(
-        CameraPathSampler.sample(eased, 7.0).eyeX() < CameraPathSampler.sample(linear, 7.0).eyeX());
-    Assertions.assertEquals(5.0, CameraPathSampler.sample(eased, 10.0).eyeX(), TOLERANCE);
+        sample(eased, 7.0).eyeX() < sample(linear, 7.0).eyeX());
+    Assertions.assertEquals(5.0, sample(eased, 10.0).eyeX(), TOLERANCE);
   }
 
   @Test
@@ -108,9 +116,9 @@ class CameraPathSamplerTest {
             20,
             0,
             0,
-            CameraEasing.LINEAR);
+            Easing.LINEAR);
 
-    CameraPlacement middle = CameraPathSampler.sample(path, 10.0);
+    CameraPlacement middle = sample(path, 10.0);
 
     Assertions.assertEquals(4.0, middle.eyeX(), TOLERANCE);
     Assertions.assertEquals(70.0, middle.eyeY(), TOLERANCE);
@@ -127,9 +135,9 @@ class CameraPathSamplerTest {
             10,
             0,
             0,
-            CameraEasing.LINEAR);
+            Easing.LINEAR);
 
-    float halfwayYaw = CameraPathSampler.sample(path, 5.0).yawDegrees();
+    float halfwayYaw = sample(path, 5.0).yawDegrees();
 
     Assertions.assertEquals(180.0, Math.abs(halfwayYaw), TOLERANCE);
   }
@@ -142,14 +150,14 @@ class CameraPathSamplerTest {
             List.of(
                 new CameraKeyframe(new PositionSnapshot(0.0, 64.0, 0.0), null, null),
                 new CameraKeyframe(new PositionSnapshot(10.0, 64.0, 0.0), null, null)),
-            new PositionSnapshot(5.0, 64.0, 5.0),
+            new CameraPointTarget(new PositionSnapshot(5.0, 64.0, 5.0)),
             10,
             0,
             0,
-            CameraEasing.LINEAR);
+            Easing.LINEAR);
 
-    Assertions.assertEquals(-45.0f, CameraPathSampler.sample(path, 0.0).yawDegrees(), 1.0e-4);
-    Assertions.assertEquals(0.0f, CameraPathSampler.sample(path, 5.0).yawDegrees(), 1.0e-4);
-    Assertions.assertEquals(45.0f, CameraPathSampler.sample(path, 10.0).yawDegrees(), 1.0e-4);
+    Assertions.assertEquals(-45.0f, sample(path, 0.0).yawDegrees(), 1.0e-4);
+    Assertions.assertEquals(0.0f, sample(path, 5.0).yawDegrees(), 1.0e-4);
+    Assertions.assertEquals(45.0f, sample(path, 10.0).yawDegrees(), 1.0e-4);
   }
 }

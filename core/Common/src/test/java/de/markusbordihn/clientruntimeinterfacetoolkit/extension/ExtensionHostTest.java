@@ -38,6 +38,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDe
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ExtensionEventDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ToolkitEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunNote;
@@ -468,6 +471,91 @@ class ExtensionHostTest {
     return Assertions.fail("The contract does not describe " + command);
   }
 
+  @Test
+  @DisplayName("A declared event is published under the prefix while something listens")
+  void declaredEventIsPublishedWhileListening() {
+    EventExtension extension = new EventExtension(MOD_ID, MOD_ID, "done");
+    ExtensionHost host = host(extension);
+    JsonObject data = new JsonObject();
+    data.addProperty("hand", "bone");
+
+    Assertions.assertFalse(extension.publisher().publish("done", data));
+    host.connectEvents(() -> true);
+    Assertions.assertTrue(extension.publisher().publish("done", data));
+    Assertions.assertFalse(extension.publisher().publish("unknown", data));
+    data.addProperty("hand", "drowned");
+
+    List<ToolkitEvent> events = host.drainEvents(7L, 42L);
+    Assertions.assertEquals(1, events.size());
+    Assertions.assertEquals(EventName.EXTENSION_EVENT, events.get(0).name());
+    Assertions.assertEquals("sample_addon.done", events.get(0).wireName());
+    Assertions.assertEquals(7L, events.get(0).sequence());
+    Assertions.assertEquals("bone", events.get(0).data().get("hand").getAsString());
+    Assertions.assertTrue(host.drainEvents(8L, 43L).isEmpty());
+  }
+
+  @Test
+  @DisplayName("An event with too much data or beyond the queue limit is dropped")
+  void oversizedOrOverflowingEventIsDropped() {
+    EventExtension extension = new EventExtension(MOD_ID, MOD_ID, "done");
+    ExtensionHost host = host(extension);
+    host.connectEvents(() -> true);
+    JsonObject oversized = new JsonObject();
+    oversized.addProperty("text", "x".repeat(ExtensionHost.MAX_EVENT_DATA_LENGTH));
+
+    Assertions.assertFalse(extension.publisher().publish("done", oversized));
+    for (int i = 0; i < ExtensionHost.MAX_QUEUED_EVENTS; i++) {
+      Assertions.assertTrue(extension.publisher().publish("done", new JsonObject()));
+    }
+    Assertions.assertFalse(extension.publisher().publish("done", new JsonObject()));
+    Assertions.assertEquals(ExtensionHost.MAX_QUEUED_EVENTS, host.drainEvents(1L, null).size());
+  }
+
+  @Test
+  @DisplayName("Events with an invalid name, a core prefix or a taken prefix are ignored")
+  void invalidEventDeclarationsAreIgnored() {
+    EventExtension valid = new EventExtension(MOD_ID, MOD_ID, "done", "Bad Name", "hand.pointed");
+    EventExtension corePrefix = new EventExtension("other_addon", "player", "mood");
+    EventExtension takenPrefix = new EventExtension("third_addon", MOD_ID, "taken");
+
+    ExtensionHost host = host(valid, corePrefix, takenPrefix);
+
+    Assertions.assertEquals(
+        List.of(
+            new ExtensionEventDescriptor("sample_addon.done", Contributor.extension(MOD_ID)),
+            new ExtensionEventDescriptor(
+                "sample_addon.hand.pointed", Contributor.extension(MOD_ID))),
+        host.declaredEvents());
+    Assertions.assertTrue(host.isDeclaredEvent("sample_addon.hand.pointed"));
+    Assertions.assertFalse(host.isDeclaredEvent("player.mood"));
+    Assertions.assertFalse(host.isDeclaredEvent("sample_addon.taken"));
+    host.connectEvents(() -> true);
+    Assertions.assertFalse(takenPrefix.publisher().publish("taken", new JsonObject()));
+  }
+
+  @Test
+  @DisplayName("The contract lists a declared event with its contributor")
+  void contractListsDeclaredEvents() {
+    ExtensionHost host = host(new EventExtension(MOD_ID, MOD_ID, "done"));
+
+    JsonObject contract =
+        ContractResponses.contract(
+            this.commandDispatcher.describe(),
+            this.capabilityRegistry.describe(),
+            host.declaredEvents());
+
+    JsonObject described = null;
+    for (JsonElement event : contract.getAsJsonArray("events")) {
+      if (event.getAsJsonObject().get("name").getAsString().equals("sample_addon.done")) {
+        described = event.getAsJsonObject();
+      }
+    }
+    Assertions.assertNotNull(described);
+    Assertions.assertEquals("extension", described.get("family").getAsString());
+    Assertions.assertEquals(
+        Contributor.extension(MOD_ID).wireName(), described.get("contributedBy").getAsString());
+  }
+
   private void install(ToolkitExtension... extensions) {
     host(extensions).installCommands(this.commandDispatcher, this.capabilityRegistry);
   }
@@ -521,6 +609,39 @@ class ExtensionHostTest {
     @Override
     public List<ExtensionCommand> commands(ExtensionContext context) {
       return this.commandIds.stream().map(ExtensionHostTest::command).toList();
+    }
+  }
+
+  private static final class EventExtension extends SampleExtension {
+
+    private final String commandPrefix;
+    private final Set<String> events;
+    private final AtomicReference<ExtensionContext> captured = new AtomicReference<>();
+
+    EventExtension(String modId, String commandPrefix, String... events) {
+      super(modId);
+      this.commandPrefix = commandPrefix;
+      this.events = Set.of(events);
+    }
+
+    EventPublisher publisher() {
+      return this.captured.get().eventPublisher();
+    }
+
+    @Override
+    public String commandPrefix() {
+      return this.commandPrefix;
+    }
+
+    @Override
+    public Set<String> events() {
+      return this.events;
+    }
+
+    @Override
+    public ClientTickHook clientTickHook(ExtensionContext context) {
+      this.captured.set(context);
+      return ClientTickHook.NONE;
     }
   }
 }

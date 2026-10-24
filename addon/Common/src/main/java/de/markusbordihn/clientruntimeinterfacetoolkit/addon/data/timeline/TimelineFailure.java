@@ -17,19 +17,16 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera;
+package de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.timeline;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
-import java.util.Locale;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import java.util.Objects;
 
-public enum CameraEasing implements WireNamed {
-  LINEAR,
-  EASE_IN_OUT;
+public record TimelineFailure(
+    String trackId, Integer entryIndex, String command, ApiErrorCode code, String message) {
 
-  private final String wireName = this.name().toLowerCase(Locale.ROOT);
-
-  @Override
-  public String wireName() {
-    return this.wireName;
+  public TimelineFailure {
+    Objects.requireNonNull(code, "code");
+    Objects.requireNonNull(message, "message");
   }
 }

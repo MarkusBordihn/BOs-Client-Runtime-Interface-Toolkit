@@ -172,6 +172,39 @@ class RecordingCommandHandlersTest {
   }
 
   @Test
+  @DisplayName("A minimized game window starts no recording, even with an unchanged preset")
+  void minimizedGameWindowStartsNoRecording() {
+    this.other.recordsGameWindow = true;
+    this.displayController.minimized = true;
+    this.beginRun();
+
+    CommandResult result =
+        CommandFixtures.handled(
+            this.startHandler,
+            this.context,
+            CommandFixtures.params("{\"provider\": \"other\", \"preset\": \"unchanged\"}"));
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE,
+        CommandFixtures.errorCodeOf(
+            Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join()));
+    Assertions.assertFalse(this.registry.isRecording());
+    Assertions.assertNull(this.displayController.takenPreset);
+  }
+
+  @Test
+  @DisplayName("A minimized game window does not block a provider that only records frames")
+  void minimizedGameWindowDoesNotBlockAFramesOnlyProvider() {
+    this.displayController.minimized = true;
+    this.beginRun();
+
+    completed(CommandFixtures.handled(this.startHandler, this.context, new JsonObject()));
+
+    Assertions.assertTrue(this.registry.isRecording());
+  }
+
+  @Test
   @DisplayName("Starting needs an active run of the session")
   void startingNeedsAnActiveRun() {
     Assertions.assertEquals(

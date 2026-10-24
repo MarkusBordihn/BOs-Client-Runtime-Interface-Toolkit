@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPr
 
 public interface RecordingDisplayController {
 
+  boolean isGameWindowMinimized();
+
   RecordingDisplayMode takeOver(RecordingPreset preset, RecordingDisplayMode monitorFillingMode);
 
   void release();

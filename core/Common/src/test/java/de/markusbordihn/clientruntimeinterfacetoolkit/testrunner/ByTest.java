@@ -140,6 +140,8 @@ class ByTest {
         "{\"text\":\"Done\",\"index\":1}", By.text("Done", 1).asTarget().toJson());
     Assertions.assertEquals(
         "{\"translationKey\":\"gui.done\"}", By.translationKey("gui.done").asTarget().toJson());
+    Assertions.assertEquals(
+        "{\"role\":\"checkbox\",\"index\":1}", By.role("checkbox", 1).asTarget().toJson());
     Assertions.assertEquals("{\"slot\":4}", By.slot(4).asTarget().toJson());
     Assertions.assertEquals("{\"x\":1.5,\"y\":2.5}", By.position(1.5, 2.5).asTarget().toJson());
   }

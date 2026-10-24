@@ -119,6 +119,18 @@ class WidgetResolverTest {
   }
 
   @Test
+  @DisplayName("Picks one of several widgets with the same role by index")
+  void picksARoleByIndex() {
+    WidgetMatch ambiguous =
+        resolve(new WidgetTarget.ByRole(WidgetRole.EDIT_BOX, WidgetTarget.NO_INDEX), true);
+    WidgetMatch second = resolve(new WidgetTarget.ByRole(WidgetRole.EDIT_BOX, 1), true);
+
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, ambiguous.refusal().code());
+    Assertions.assertTrue(ambiguous.refusal().message().contains("role editbox"));
+    Assertions.assertEquals(GuiFixtures.EDIT_BOX_ID, second.target().id());
+  }
+
+  @Test
   @DisplayName("Resolves a container slot by its index")
   void resolvesBySlot() {
     WidgetMatch match =

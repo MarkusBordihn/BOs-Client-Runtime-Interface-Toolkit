@@ -27,6 +27,7 @@ public enum RenderSettingKey implements WireNamed {
   CROSSHAIR(false),
   HAND(false),
   CHAT(false),
+  NAME_TAGS(false),
   DAY_TIME(true),
   DAYLIGHT_CYCLE(true),
   WEATHER(true),
@@ -34,8 +35,16 @@ public enum RenderSettingKey implements WireNamed {
   PARTICLES(false),
   CLOUDS(false),
   TOASTS(false),
+  AUTOSAVE_INDICATOR(false),
   FOG(false),
-  PERSPECTIVE(false);
+  PERSPECTIVE(false),
+  POINTER(false),
+  ACTION_BAR(false),
+  BRIGHTNESS(false),
+  RENDER_DISTANCE(false),
+  SIMULATION_DISTANCE(false),
+  SOUND_VOLUME(false),
+  SYSTEM_CURSOR(false);
 
   private final String wireName = WireNamed.camelCaseOf(this.name());
   private final boolean world;

@@ -22,11 +22,18 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.client;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraShot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraView;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.SightLine;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraAnchor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -34,10 +41,15 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
@@ -50,6 +62,7 @@ public final class MinecraftCameraView implements CameraView {
   private final AtomicReference<CameraShot> shot = new AtomicReference<>();
   private final boolean loaderExtractsLocalPlayer;
   private Marker viewpoint;
+  private Entity lastLocatedEntity;
   private Entity replacedCameraEntity;
   private CameraType replacedCameraType;
   private EntityRenderState playerStateInView;
@@ -84,6 +97,23 @@ public final class MinecraftCameraView implements CameraView {
     return null;
   }
 
+  private static void requireLoaded(ClientLevel level, PositionSnapshot position) {
+    if (!isLoaded(level, position.x(), position.z())) {
+      throw new InvalidParameterException(
+          "The position "
+              + position.x()
+              + ", "
+              + position.y()
+              + ", "
+              + position.z()
+              + " is outside the loaded chunks.");
+    }
+  }
+
+  private static Vec3 vectorOf(PositionSnapshot position) {
+    return new Vec3(position.x(), position.y(), position.z());
+  }
+
   @Override
   public void showOnClientThread(CameraShot shot, List<PositionSnapshot> requiredPositions) {
     Minecraft minecraft = Minecraft.getInstance();
@@ -92,16 +122,7 @@ public final class MinecraftCameraView implements CameraView {
     }
 
     for (PositionSnapshot position : requiredPositions) {
-      if (!isLoaded(minecraft.level, position.x(), position.z())) {
-        throw new InvalidParameterException(
-            "The position "
-                + position.x()
-                + ", "
-                + position.y()
-                + ", "
-                + position.z()
-                + " is outside the loaded chunks.");
-      }
+      requireLoaded(minecraft.level, position);
     }
 
     this.shot.set(shot);
@@ -142,6 +163,57 @@ public final class MinecraftCameraView implements CameraView {
   }
 
   @Override
+  public List<CameraSightBlock> blocksBetweenOnClientThread(
+      PositionSnapshot eye, PositionSnapshot target) {
+    Minecraft minecraft = Minecraft.getInstance();
+    ClientLevel level = minecraft.level;
+    if (level == null || minecraft.player == null) {
+      throw new IllegalStateException("No world is loaded.");
+    }
+
+    requireLoaded(level, eye);
+    requireLoaded(level, target);
+    Vec3 start = vectorOf(eye);
+    Vec3 end = vectorOf(target);
+    ClipContext clipContext =
+        new ClipContext(
+            start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, minecraft.player);
+    List<CameraSightBlock> blocks = new ArrayList<>();
+    for (BlockPositionSnapshot position : SightLine.blocksBeforeTargetBlock(eye, target)) {
+      BlockPos blockPos = new BlockPos(position.x(), position.y(), position.z());
+      BlockState state = level.getBlockState(blockPos);
+      if (!state.isAir()
+          && clipContext.getBlockShape(state, level, blockPos).clip(start, end, blockPos) != null) {
+        String block = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        blocks.add(new CameraSightBlock(position, block));
+      }
+    }
+
+    return blocks;
+  }
+
+  @Override
+  public Optional<PositionSnapshot> locate(CameraEntityTarget target, float partialTick) {
+    ClientLevel level = Minecraft.getInstance().level;
+    if (level == null) {
+      return Optional.empty();
+    }
+
+    Entity entity = this.entityIn(level, target);
+    if (entity == null) {
+      return Optional.empty();
+    }
+
+    double height =
+        target.anchor() == CameraAnchor.EYES ? entity.getEyeHeight() : entity.getBbHeight() / 2.0d;
+    return Optional.of(
+        new PositionSnapshot(
+            Mth.lerp(partialTick, entity.xOld, entity.getX()),
+            Mth.lerp(partialTick, entity.yOld, entity.getY()) + height,
+            Mth.lerp(partialTick, entity.zOld, entity.getZ())));
+  }
+
+  @Override
   public void renderFrameStarting(float partialTick) {
     CameraShot current = this.shot.get();
     if (current == null) {
@@ -149,7 +221,7 @@ public final class MinecraftCameraView implements CameraView {
     }
 
     Minecraft minecraft = Minecraft.getInstance();
-    CameraPlacement placement = current.placementAt(partialTick);
+    CameraPlacement placement = current.placementAt(partialTick, this);
     String loss = lossOf(minecraft, placement);
     if (loss != null) {
       if (this.shot.compareAndSet(current, null)) {
@@ -246,6 +318,26 @@ public final class MinecraftCameraView implements CameraView {
     }
     minecraft.gameRenderer.gameRenderState().levelRenderState.entityRenderStates.add(state);
     this.playerStateInView = state;
+  }
+
+  private Entity entityIn(ClientLevel level, CameraEntityTarget target) {
+    Entity cached = this.lastLocatedEntity;
+    if (cached != null
+        && !cached.isRemoved()
+        && cached.level() == level
+        && cached.getUUID().equals(target.entity())) {
+      return cached;
+    }
+
+    this.lastLocatedEntity = null;
+    for (Entity entity : level.entitiesForRendering()) {
+      if (!entity.isRemoved() && entity.getUUID().equals(target.entity())) {
+        this.lastLocatedEntity = entity;
+        return entity;
+      }
+    }
+
+    return null;
   }
 
   private Marker viewpointIn(ClientLevel level) {

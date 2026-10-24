@@ -20,11 +20,15 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ToolkitAddonExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraFollow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPointTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightSample;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilityStability;
@@ -53,6 +57,7 @@ public final class CameraService
           CapabilitySource.CLIENT);
 
   static final String REPLACED_BY_FIXED_VIEW = "A fixed view replaced the path.";
+  static final String REPLACED_BY_FOLLOWING_VIEW = "A following view replaced the path.";
   static final String REPLACED_BY_PATH = "Another path replaced it.";
   static final String RELEASED = "The view was returned to the player.";
 
@@ -68,11 +73,27 @@ public final class CameraService
   private static List<PositionSnapshot> positionsOf(CameraPath path) {
     List<PositionSnapshot> positions = new ArrayList<>();
     path.keyframes().forEach(keyframe -> positions.add(keyframe.position()));
-    if (path.lookAt() != null) {
-      positions.add(path.lookAt());
-    }
+    addPointOf(path.lookAt(), positions);
 
     return positions;
+  }
+
+  private static List<PositionSnapshot> positionsOf(CameraPlacement placement, CameraTarget lookAt) {
+    List<PositionSnapshot> positions = new ArrayList<>();
+    positions.add(eyeOf(placement));
+    addPointOf(lookAt, positions);
+
+    return positions;
+  }
+
+  private static void addPointOf(CameraTarget target, List<PositionSnapshot> positions) {
+    if (target instanceof CameraPointTarget pointTarget) {
+      positions.add(pointTarget.position());
+    }
+  }
+
+  private static PositionSnapshot eyeOf(CameraPlacement placement) {
+    return new PositionSnapshot(placement.eyeX(), placement.eyeY(), placement.eyeZ());
   }
 
   public CameraView view() {
@@ -88,17 +109,30 @@ public final class CameraService
   }
 
   public synchronized void detachOnClientThread(
-      String sessionId, CameraPlacement placement, boolean showsPlayer) {
+      String sessionId, CameraPlacement placement, CameraTarget lookAt, boolean showsPlayer) {
     this.view.showOnClientThread(
-        new FixedCameraShot(placement, showsPlayer),
-        List.of(new PositionSnapshot(placement.eyeX(), placement.eyeY(), placement.eyeZ())));
+        new FixedCameraShot(placement, this.trackerOf(lookAt), showsPlayer),
+        positionsOf(placement, lookAt));
     this.cancelPath(REPLACED_BY_FIXED_VIEW);
+    this.ownerSessionId = sessionId;
+  }
+
+  public synchronized void followOnClientThread(
+      String sessionId, CameraFollow follow, CameraTarget lookAt, boolean showsPlayer) {
+    CameraTargetTracker followed = CameraTargetTracker.of(follow.target(), this.view);
+    FollowCameraShot shot =
+        new FollowCameraShot(
+            follow, followed, lookAt == null ? followed : this.trackerOf(lookAt), showsPlayer);
+    this.view.showOnClientThread(shot, positionsOf(shot.lastKnownPlacement(), lookAt));
+    this.cancelPath(REPLACED_BY_FOLLOWING_VIEW);
     this.ownerSessionId = sessionId;
   }
 
   public synchronized CameraPathStatus playOnClientThread(
       String sessionId, CameraPath path, boolean showsPlayer) {
-    CameraPathPlayback started = new CameraPathPlayback(this.lastPathId + 1, path, showsPlayer);
+    CameraPathPlayback started =
+        new CameraPathPlayback(
+            this.lastPathId + 1, path, this.trackerOf(path.lookAt()), showsPlayer);
     this.view.showOnClientThread(started, positionsOf(path));
     this.cancelPath(REPLACED_BY_PATH);
     this.lastPathId = started.pathId();
@@ -106,6 +140,19 @@ public final class CameraService
     this.ownerSessionId = sessionId;
 
     return started.status();
+  }
+
+  public List<CameraSightSample> checkOnClientThread(CameraPath path, int samples) {
+    PositionSnapshot target = CameraTargetTracker.positionOf(path.lookAt(), this.view);
+    List<CameraSightSample> sightSamples = new ArrayList<>(samples);
+    for (int i = 0; i < samples; i++) {
+      double tick = path.holdBeforeTicks() + (double) path.durationTicks() * i / (samples - 1);
+      PositionSnapshot eye = eyeOf(CameraPathSampler.sample(path, tick, target));
+      sightSamples.add(
+          new CameraSightSample(tick, eye, this.view.blocksBetweenOnClientThread(eye, target)));
+    }
+
+    return sightSamples;
   }
 
   public CameraKeyframe captureOnClientThread() {
@@ -123,8 +170,16 @@ public final class CameraService
 
   @Override
   public synchronized void clientTick() {
-    if (this.playback != null && this.playback.isRunning() && this.view.isWorldTicking()) {
+    if (!this.view.isWorldTicking()) {
+      return;
+    }
+
+    if (this.playback != null && this.playback.isRunning()) {
       this.playback.advance();
+    }
+    CameraShot shot = this.view.shot();
+    if (shot != null) {
+      shot.tick(this.view);
     }
   }
 
@@ -145,6 +200,10 @@ public final class CameraService
     if (status != RunStatus.PASS && descriptor.sessionId().equals(this.ownerSessionId)) {
       this.release();
     }
+  }
+
+  private CameraTargetTracker trackerOf(CameraTarget target) {
+    return target == null ? null : CameraTargetTracker.of(target, this.view);
   }
 
   private void cancelPath(String reason) {

@@ -19,36 +19,57 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ChatMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
+import java.util.List;
 import java.util.Map;
 
 public record ConditionContext(
     long screenStableSince,
     int clientQueueDepth,
     Map<BlockPositionSnapshot, BlockStateSnapshot> blocks,
-    Map<EntityQuery, EntityListSnapshot> entities) {
+    Map<EntityQuery, EntityListSnapshot> entities,
+    List<ChatMessage> chatMessages) {
 
   public static final ConditionContext EMPTY = new ConditionContext(0L, 0);
 
   public ConditionContext {
     blocks = Map.copyOf(blocks);
     entities = Map.copyOf(entities);
+    chatMessages = List.copyOf(chatMessages);
   }
 
   public ConditionContext(long screenStableSince, int clientQueueDepth) {
-    this(screenStableSince, clientQueueDepth, Map.of(), Map.of());
+    this(screenStableSince, clientQueueDepth, Map.of(), Map.of(), List.of());
   }
 
   public ConditionContext withBlocks(Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {
     return new ConditionContext(
-        this.screenStableSince, this.clientQueueDepth, blocks, this.entities);
+        this.screenStableSince,
+        this.clientQueueDepth,
+        blocks,
+        this.entities,
+        this.chatMessages);
   }
 
   public ConditionContext withEntities(Map<EntityQuery, EntityListSnapshot> entities) {
     return new ConditionContext(
-        this.screenStableSince, this.clientQueueDepth, this.blocks, entities);
+        this.screenStableSince,
+        this.clientQueueDepth,
+        this.blocks,
+        entities,
+        this.chatMessages);
+  }
+
+  public ConditionContext withChatMessages(List<ChatMessage> chatMessages) {
+    return new ConditionContext(
+        this.screenStableSince,
+        this.clientQueueDepth,
+        this.blocks,
+        this.entities,
+        chatMessages);
   }
 }

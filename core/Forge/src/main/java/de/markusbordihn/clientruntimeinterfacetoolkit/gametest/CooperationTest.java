@@ -124,6 +124,10 @@ public class CooperationTest {
     CooperationTestHelper.structureIsPlacedByIdAndUnknownOnesAreRefused(helper);
   }
 
+  public void testUnloadedAreaIsLoadedUpToTheChunkLimit(GameTestHelper helper) {
+    CooperationTestHelper.unloadedAreaIsLoadedUpToTheChunkLimit(helper);
+  }
+
   public void testFillRemovesTheCropsItDropped(GameTestHelper helper) {
     CooperationTestHelper.fillRemovesTheCropsItDropped(helper);
   }

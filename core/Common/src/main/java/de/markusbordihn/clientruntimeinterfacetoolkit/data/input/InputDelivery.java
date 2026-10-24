@@ -31,6 +31,9 @@ public sealed interface InputDelivery {
   record ScreenMouseButton(double guiX, double guiY, int button, boolean pressed)
       implements InputDelivery {}
 
+  record ScreenMouseDrag(double guiX, double guiY, int button, double dragX, double dragY)
+      implements InputDelivery {}
+
   record ScreenMouseScroll(double guiX, double guiY, double delta) implements InputDelivery {}
 
   record ContainerSlotClick(int slotIndex, int button, boolean quickMove)

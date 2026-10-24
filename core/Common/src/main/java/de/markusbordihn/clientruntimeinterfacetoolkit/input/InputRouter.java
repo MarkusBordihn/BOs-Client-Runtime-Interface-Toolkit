@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
@@ -41,6 +42,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetMatch;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraTurnSchedule;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorGlide;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
@@ -265,12 +268,21 @@ public final class InputRouter {
                     + " around."));
       }
 
-      return cursorMovePlan(action.x(), action.y(), environment);
+      return cursorMovePlan(action.x(), action.y(), action.motion(), context);
     }
 
     if (environment.screenOpen()) {
       return cursorMovePlan(
-          context.cursor().x() + action.x(), context.cursor().y() + action.y(), environment);
+          context.cursor().x() + action.x(),
+          context.cursor().y() + action.y(),
+          action.motion(),
+          context);
+    }
+    if (action.motion().glides()) {
+      return InputPlan.refusedWith(
+          ApiError.invalidParams(
+              "A gliding mouse movement needs an open screen, use camera.look with ticks to turn"
+                  + " smoothly."));
     }
     if (!environment.playerAvailable()) {
       return InputPlan.refusedWith(ApiError.playerUnavailable());
@@ -284,12 +296,35 @@ public final class InputRouter {
             CameraTurn.turnUnitsForMouseDelta(action.y(), sensitivity)));
   }
 
-  private static InputPlan cursorMovePlan(double x, double y, InputEnvironment environment) {
+  private static InputPlan cursorMovePlan(
+      double x, double y, CursorMotion motion, InputContext context) {
+    InputEnvironment environment = context.environment();
     double clampedX = clampedToGui(x, environment.guiWidth());
     double clampedY = clampedToGui(y, environment.guiHeight());
+    CursorSnapshot cursor = new CursorSnapshot(clampedX, clampedY, CoordinateSpace.GUI);
+    if (motion.glides()) {
+      return InputPlan.EMPTY.withGlide(new CursorGlide(cursor, motion, List.of()));
+    }
 
-    return InputPlan.of(new InputDelivery.ScreenMouseMove(clampedX, clampedY))
-        .withCursor(new CursorSnapshot(clampedX, clampedY, CoordinateSpace.GUI));
+    List<InputDelivery> deliveries = new ArrayList<>();
+    addScreenCursorMove(deliveries, clampedX, clampedY, context);
+
+    return InputPlan.of(deliveries).withCursor(cursor);
+  }
+
+  // Mirrors MouseHandler.onMove: mouseMoved first, then mouseDragged for the last pressed button.
+  private static void addScreenCursorMove(
+      List<InputDelivery> deliveries, double x, double y, InputContext context) {
+    deliveries.add(new InputDelivery.ScreenMouseMove(x, y));
+    if (context.dragsOnScreen()) {
+      deliveries.add(
+          new InputDelivery.ScreenMouseDrag(
+              x,
+              y,
+              context.pressedScreenButton(),
+              x - context.cursor().x(),
+              y - context.cursor().y()));
+    }
   }
 
   private static double clampedToGui(double value, int guiSize) {
@@ -323,7 +358,7 @@ public final class InputRouter {
     if (action.hasPosition()) {
       x = clampedToGui(action.x(), environment.guiWidth());
       y = clampedToGui(action.y(), environment.guiHeight());
-      deliveries.add(new InputDelivery.ScreenMouseMove(x, y));
+      addScreenCursorMove(deliveries, x, y, context);
       cursor = new CursorSnapshot(x, y, CoordinateSpace.GUI);
     }
     int button = action.button().code();
@@ -494,7 +529,11 @@ public final class InputRouter {
     }
 
     if (action instanceof GuiHoverAction guiHover) {
-      return routeGuiHover(guiHover, gui, context.environment());
+      return routeGuiHover(guiHover, gui, context);
+    }
+
+    if (action instanceof GuiDragAction guiDrag) {
+      return routeGuiDrag(guiDrag, gui, context.environment());
     }
 
     if (action instanceof GuiTypeAction guiType) {
@@ -518,48 +557,70 @@ public final class InputRouter {
 
     GuiTarget target = match.target();
     if (target.isSlot()) {
-      return routeSlotClick(action, target);
+      return routeSlotClick(action, target, environment);
     }
 
-    double x = clampedToGui(target.bounds().centerX(), environment.guiWidth());
-    double y = clampedToGui(target.bounds().centerY(), environment.guiHeight());
+    CursorSnapshot cursor = targetCenter(target, environment);
+    double x = cursor.x();
+    double y = cursor.y();
     int modifiers = action.glfwModifiers();
-    List<InputDelivery> deliveries = new ArrayList<>();
-    deliveries.add(new InputDelivery.ScreenMouseMove(x, y));
+    List<InputDelivery> clickDeliveries = new ArrayList<>();
     for (KeyModifier modifier : action.modifiers()) {
-      deliveries.add(
+      clickDeliveries.add(
           new InputDelivery.ScreenKey(
               KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, modifiers, true));
     }
-    deliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), true));
-    deliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), false));
+    clickDeliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), true));
+    clickDeliveries.add(new InputDelivery.ScreenMouseButton(x, y, action.button().code(), false));
     for (KeyModifier modifier : action.modifiers()) {
-      deliveries.add(
+      clickDeliveries.add(
           new InputDelivery.ScreenKey(
               KeyNames.glfwCodeOf(modifier), NO_SCAN_CODE, modifiers, false));
     }
+    if (action.motion().glides()) {
+      return InputPlan.EMPTY
+          .withGlide(new CursorGlide(cursor, action.motion(), clickDeliveries))
+          .withTarget(target);
+    }
 
-    return InputPlan.of(deliveries)
-        .withCursor(new CursorSnapshot(x, y, CoordinateSpace.GUI))
-        .withTarget(target);
+    List<InputDelivery> deliveries = new ArrayList<>();
+    deliveries.add(new InputDelivery.ScreenMouseMove(x, y));
+    deliveries.addAll(clickDeliveries);
+
+    return InputPlan.of(deliveries).withCursor(cursor).withTarget(target);
   }
 
-  private static InputPlan routeSlotClick(GuiClickAction action, GuiTarget target) {
+  private static InputPlan routeSlotClick(
+      GuiClickAction action, GuiTarget target, InputEnvironment environment) {
     if (!SLOT_MODIFIERS.containsAll(action.modifiers())) {
       return InputPlan.refusedWith(
           ApiError.invalidParams("A container slot click only accepts the shift modifier."));
     }
 
-    return InputPlan.of(
-            new InputDelivery.ContainerSlotClick(
-                target.slotIndex(),
-                action.button().code(),
-                action.modifiers().contains(KeyModifier.SHIFT)))
-        .withTarget(target);
+    InputDelivery slotClick =
+        new InputDelivery.ContainerSlotClick(
+            target.slotIndex(),
+            action.button().code(),
+            action.modifiers().contains(KeyModifier.SHIFT));
+    CursorSnapshot slotCenter = targetCenter(target, environment);
+    if (action.motion().glides()) {
+      return InputPlan.EMPTY
+          .withGlide(new CursorGlide(slotCenter, action.motion(), List.of(slotClick)))
+          .withTarget(target);
+    }
+
+    return InputPlan.of(slotClick).withCursor(slotCenter).withTarget(target);
+  }
+
+  private static CursorSnapshot targetCenter(GuiTarget target, InputEnvironment environment) {
+    return new CursorSnapshot(
+        clampedToGui(target.bounds().centerX(), environment.guiWidth()),
+        clampedToGui(target.bounds().centerY(), environment.guiHeight()),
+        CoordinateSpace.GUI);
   }
 
   private static InputPlan routeGuiHover(
-      GuiHoverAction action, GuiSnapshot gui, InputEnvironment environment) {
+      GuiHoverAction action, GuiSnapshot gui, InputContext context) {
     WidgetMatch match = WidgetResolver.resolve(gui, action.target(), false);
     if (match.isRefused()) {
       return InputPlan.refusedWith(match.refusal());
@@ -571,8 +632,47 @@ public final class InputRouter {
           ApiError.invalidParams("An inactive container slot is not drawn and cannot be hovered."));
     }
 
-    return cursorMovePlan(target.bounds().centerX(), target.bounds().centerY(), environment)
+    return cursorMovePlan(
+            target.bounds().centerX(), target.bounds().centerY(), action.motion(), context)
         .withTarget(target);
+  }
+
+  // Screen events over slots too: AbstractContainerScreen.mouseDragged spreads the carried stack.
+  private static InputPlan routeGuiDrag(
+      GuiDragAction action, GuiSnapshot gui, InputEnvironment environment) {
+    WidgetMatch fromMatch = WidgetResolver.resolve(gui, action.from(), true);
+    if (fromMatch.isRefused()) {
+      return InputPlan.refusedWith(fromMatch.refusal());
+    }
+    WidgetMatch toMatch = WidgetResolver.resolve(gui, action.to(), false);
+    if (toMatch.isRefused()) {
+      return InputPlan.refusedWith(toMatch.refusal());
+    }
+
+    GuiTarget target = fromMatch.target();
+    CursorSnapshot from = targetCenter(target, environment);
+    CursorSnapshot to = targetCenter(toMatch.target(), environment);
+    int button = action.button().code();
+    InputDelivery release = new InputDelivery.ScreenMouseButton(to.x(), to.y(), button, false);
+    List<InputDelivery> grab =
+        List.of(
+            new InputDelivery.ScreenMouseMove(from.x(), from.y()),
+            new InputDelivery.ScreenMouseButton(from.x(), from.y(), button, true));
+    if (action.motion().glides()) {
+      return InputPlan.of(grab)
+          .withCursor(from)
+          .withGlide(new CursorGlide(to, action.motion(), List.of(release)))
+          .withTarget(target);
+    }
+
+    List<InputDelivery> deliveries = new ArrayList<>(grab);
+    deliveries.add(new InputDelivery.ScreenMouseMove(to.x(), to.y()));
+    deliveries.add(
+        new InputDelivery.ScreenMouseDrag(
+            to.x(), to.y(), button, to.x() - from.x(), to.y() - from.y()));
+    deliveries.add(release);
+
+    return InputPlan.of(deliveries).withCursor(to).withTarget(target);
   }
 
   private static InputPlan routeGuiType(

@@ -36,6 +36,10 @@ public interface ToolkitExtension {
     return Set.of();
   }
 
+  default Set<String> events() {
+    return Set.of();
+  }
+
   default List<Capability> capabilities(ExtensionContext context) {
     return List.of();
   }

@@ -24,7 +24,8 @@ import java.util.Locale;
 
 public enum CameraMode implements WireNamed {
   FIXED,
-  PATH;
+  PATH,
+  FOLLOW;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT);
 
