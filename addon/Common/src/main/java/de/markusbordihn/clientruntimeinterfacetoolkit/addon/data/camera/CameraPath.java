@@ -19,17 +19,17 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import java.util.List;
 import java.util.Objects;
 
 public record CameraPath(
     List<CameraKeyframe> keyframes,
-    PositionSnapshot lookAt,
+    CameraTarget lookAt,
     int durationTicks,
     int holdBeforeTicks,
     int holdAfterTicks,
-    CameraEasing easing) {
+    Easing easing) {
 
   public static final int MINIMUM_KEYFRAMES = 2;
   public static final int MAXIMUM_KEYFRAMES = 64;

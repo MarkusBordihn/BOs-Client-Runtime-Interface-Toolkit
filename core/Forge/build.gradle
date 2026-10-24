@@ -168,6 +168,9 @@ tasks.withType(JavaCompile).configureEach {
 
 processResources {
   from project(":Common").sourceSets.main.resources
+  from(rootProject.file('../LICENSE.md')) { into 'META-INF' }
+  // Apache 2.0 section 4 requires the license and notices of the embedded netty-codec-http.
+  from(rootProject.file('licenses')) { into 'META-INF/licenses' }
 }
 
 ext.clientManualRunDirectory = file('run/client')

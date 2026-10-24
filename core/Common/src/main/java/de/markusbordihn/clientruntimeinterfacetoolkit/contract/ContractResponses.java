@@ -29,8 +29,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvail
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ExtensionEventDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ObjectShape;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import java.util.Collection;
@@ -56,13 +58,20 @@ public final class ContractResponses {
 
   public static JsonObject contract(
       List<CommandDescriptor> commands, List<CapabilityDescriptor> capabilities) {
+    return contract(commands, capabilities, List.of());
+  }
+
+  public static JsonObject contract(
+      List<CommandDescriptor> commands,
+      List<CapabilityDescriptor> capabilities,
+      List<ExtensionEventDescriptor> extensionEvents) {
     JsonObject contract = new JsonObject();
     contract.addProperty("apiVersion", ApiVersion.CURRENT);
     contract.addProperty("stability", ApiVersion.DOCUMENT_STABILITY.wireName());
     contract.add("conventions", describeConventions());
     contract.add("commonErrors", describeCodes(COMMON_ERRORS));
     contract.add("commands", describeCommands(commands));
-    contract.add("events", describeEvents());
+    contract.add("events", describeEvents(extensionEvents));
     contract.add("errors", describeErrors());
     contract.add("capabilities", describeCapabilities(capabilities));
     contract.add("shapes", describeShapes());
@@ -191,13 +200,20 @@ public final class ContractResponses {
     return described;
   }
 
-  private static JsonArray describeEvents() {
+  private static JsonArray describeEvents(List<ExtensionEventDescriptor> extensionEvents) {
     JsonArray described = new JsonArray();
     for (EventName event : EventName.values()) {
       JsonObject entry = new JsonObject();
       entry.addProperty("name", event.wireName());
       entry.addProperty("summary", EventContracts.summary(event));
       entry.addProperty("family", event.family().wireName());
+      described.add(entry);
+    }
+    for (ExtensionEventDescriptor extensionEvent : extensionEvents) {
+      JsonObject entry = new JsonObject();
+      entry.addProperty("name", extensionEvent.name());
+      entry.addProperty("family", EventFamily.EXTENSION.wireName());
+      addContributor(entry, extensionEvent.contributor());
       described.add(entry);
     }
 

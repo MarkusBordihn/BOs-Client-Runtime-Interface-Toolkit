@@ -25,6 +25,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -38,10 +41,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
@@ -72,6 +77,7 @@ public final class ActionRuntime {
   private final HeldInputTracker heldInputs = new HeldInputTracker();
   private final CameraTurnTracker cameraTurns = new CameraTurnTracker();
   private final VirtualCursor virtualCursor = new VirtualCursor();
+  private final CursorGlideTracker cursorGlides = new CursorGlideTracker(this.virtualCursor);
   private final Set<String> closedSessions = ConcurrentHashMap.newKeySet();
   private final List<ExecutedAction> awaitingPublication = new ArrayList<>();
   private final AtomicLong actionCounter = new AtomicLong();
@@ -114,16 +120,24 @@ public final class ActionRuntime {
     return KeyNames.nameOf(keyInput.keyCode());
   }
 
-  private static int waitTicks(ClientAction action) {
+  private static int waitTicks(ClientAction action, InputPlan plan) {
+    int glideTicks = plan.glide() == null ? 0 : plan.glide().motion().durationTicks() - 1;
     if (action instanceof GuiAction guiAction) {
-      return guiAction.waitTicks();
+      return glideTicks + guiAction.waitTicks();
     }
 
     if (action instanceof CameraLookAction cameraLook) {
       return cameraLook.ticks() - 1;
     }
 
-    return 0;
+    return glideTicks;
+  }
+
+  private static boolean movesCursor(ClientAction action) {
+    return action instanceof MouseMoveAction
+        || action instanceof MouseButtonAction
+        || action instanceof MouseScrollAction
+        || action instanceof GuiAction;
   }
 
   private static String expectedScreen(ClientAction action) {
@@ -252,10 +266,12 @@ public final class ActionRuntime {
       return;
     }
 
+    this.virtualCursor.beginTick();
     this.releaseClosedSessions();
     this.releaseOnConnectionModeChange(this.gateway.environment());
-    this.heldInputs.releaseExpired(this.toolkitTick, this.gateway::deliver);
-    this.cameraTurns.advance(this.gateway::deliver);
+    this.heldInputs.releaseExpired(this.toolkitTick, this::deliver);
+    this.cameraTurns.advance(this::deliver);
+    this.cursorGlides.advance(this::deliver);
     for (PendingAction overdue : this.queue.removeOverdue(this.nanoTimeSource.getAsLong())) {
       overdue.fail(ApiError.timeout("The action was not executed before its deadline."));
     }
@@ -285,6 +301,10 @@ public final class ActionRuntime {
     return snapshot.withCursor(cursor);
   }
 
+  public PointerFrame pointerFrame() {
+    return this.virtualCursor.pointerFrame();
+  }
+
   public void completePublished(RuntimeSnapshot published) {
     Iterator<ExecutedAction> executedActions = this.awaitingPublication.iterator();
     while (executedActions.hasNext()) {
@@ -306,9 +326,10 @@ public final class ActionRuntime {
 
   public void stop() {
     if (this.gateway != null) {
-      this.heldInputs.releaseAll(this.gateway::deliver);
+      this.heldInputs.releaseAll(this::deliver);
     }
     this.cameraTurns.cancelAll();
+    this.cursorGlides.cancelAll();
     this.virtualCursor.reset();
     this.failPending(ApiError.capabilityUnavailable("input, the toolkit is stopping"));
   }
@@ -331,6 +352,9 @@ public final class ActionRuntime {
       return;
     }
 
+    if (movesCursor(action)) {
+      this.cursorGlides.finish(this::deliver);
+    }
     InputPlan plan =
         InputRouter.route(
             action,
@@ -338,30 +362,39 @@ public final class ActionRuntime {
                 environment,
                 this.virtualCursor.resolve(environment),
                 this.heldInputs.heldKeys(),
-                gui));
+                gui,
+                this.virtualCursor.pressedScreenButton()));
     if (plan.isRefused()) {
       pending.fail(plan.refusal());
       return;
     }
 
     if (action instanceof ReleaseAllAction) {
-      this.heldInputs.releaseAll(this.gateway::deliver);
+      this.heldInputs.releaseAll(this::deliver);
       this.cameraTurns.cancelAll();
+      this.cursorGlides.cancelAll();
       this.virtualCursor.reset();
-    }
-    plan.deliveries().forEach(this.gateway::deliver);
-    plan.holds().forEach(hold -> this.heldInputs.hold(pending.sessionId(), this.toolkitTick, hold));
-    if (plan.turn() != null) {
-      this.cameraTurns.schedule(pending.sessionId(), plan.turn(), this.gateway::deliver);
     }
     if (plan.cursor() != null) {
       this.virtualCursor.moveTo(plan.cursor());
+    }
+    plan.deliveries().forEach(this::deliver);
+    plan.holds().forEach(hold -> this.heldInputs.hold(pending.sessionId(), this.toolkitTick, hold));
+    if (plan.turn() != null) {
+      this.cameraTurns.schedule(pending.sessionId(), plan.turn(), this::deliver);
+    }
+    if (plan.glide() != null) {
+      this.cursorGlides.schedule(
+          pending.sessionId(),
+          this.virtualCursor.resolve(environment),
+          plan.glide(),
+          this::deliver);
     }
     this.awaitingPublication.add(
         new ExecutedAction(
             pending.actionId(),
             environment.gameTick(),
-            this.toolkitTick + waitTicks(action),
+            this.toolkitTick + waitTicks(action, plan),
             action instanceof GuiAction,
             plan.target(),
             resolvedKeyName(action),
@@ -395,8 +428,9 @@ public final class ActionRuntime {
 
     for (String sessionId : List.copyOf(this.closedSessions)) {
       this.closedSessions.remove(sessionId);
-      this.heldInputs.releaseSession(sessionId, this.gateway::deliver);
+      this.heldInputs.releaseSession(sessionId, this::deliver);
       this.cameraTurns.cancelSession(sessionId);
+      this.cursorGlides.cancelSession(sessionId);
     }
   }
 
@@ -406,9 +440,19 @@ public final class ActionRuntime {
     }
 
     this.lastConnectionMode = environment.connectionMode();
-    this.heldInputs.releaseAll(this.gateway::deliver);
+    this.heldInputs.releaseAll(this::deliver);
     this.cameraTurns.cancelAll();
+    this.cursorGlides.cancelAll();
     this.virtualCursor.reset();
+  }
+
+  private void deliver(InputDelivery delivery) {
+    if (delivery instanceof InputDelivery.ScreenMouseButton screenMouseButton) {
+      this.virtualCursor.trackScreenButton(screenMouseButton);
+    } else if (delivery instanceof InputDelivery.ContainerSlotClick) {
+      this.virtualCursor.pulseAtPosition();
+    }
+    this.gateway.deliver(delivery);
   }
 
   private void failPending(ApiError error) {

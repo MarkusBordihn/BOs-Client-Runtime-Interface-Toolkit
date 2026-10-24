@@ -72,7 +72,6 @@ public final class PerformanceLimitGuard {
     restorePreference(options.graphicsMode(), graphicsModePreference);
     restorePreference(options.cloudStatus(), cloudStatusPreference);
     restorePreference(options.entityShadows(), entityShadowsPreference);
-    options.save();
     log.info(
         "Restored frame rate {}, render distance {}, simulation distance {} and graphics {}.",
         options.framerateLimit().get(),
@@ -85,6 +84,11 @@ public final class PerformanceLimitGuard {
     graphicsModePreference = null;
     cloudStatusPreference = null;
     entityShadowsPreference = null;
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, true);
+  }
+
+  static boolean holdsOptions() {
+    return limiting && remembersAnyPreference();
   }
 
   private static void limit(PerformanceLimit performanceLimit) {

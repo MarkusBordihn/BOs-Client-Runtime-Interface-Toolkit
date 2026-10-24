@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import java.util.List;
 
 public record Player(
     Position position,
@@ -27,7 +28,10 @@ public record Player(
     Vitals vitals,
     Movement movement,
     String dimension,
-    String gameMode) {
+    String gameMode,
+    boolean onFire,
+    List<Effect> effects,
+    ShoulderEntities shoulderEntities) {
 
   public static Player from(JsonValue value) {
     return new Player(
@@ -36,6 +40,9 @@ public record Player(
         Vitals.from(value.get("vitals")),
         Movement.from(value.get("movement")),
         value.string("dimension"),
-        value.string("gameMode"));
+        value.string("gameMode"),
+        value.flag("onFire"),
+        value.list("effects").stream().map(Effect::from).toList(),
+        ShoulderEntities.from(value.get("shoulderEntities")));
   }
 }

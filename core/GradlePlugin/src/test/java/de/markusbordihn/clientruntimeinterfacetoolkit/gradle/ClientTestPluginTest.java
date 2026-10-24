@@ -367,20 +367,27 @@ class ClientTestPluginTest {
   }
 
   @Test
-  @DisplayName("Empties the game directory before a run but keeps the Fabric remap cache")
+  @DisplayName("Empties the game directory but keeps the Fabric cache and loader configs")
   void preparesFreshGameDirectory() throws IOException {
     this.writeBuild("");
     this.installToolkitJars();
     write(this.gameDirectory().resolve("saves/World/level.dat"), "");
     write(this.gameDirectory().resolve("options.txt"), "guiScale:2\n");
     write(this.gameDirectory().resolve(".fabric/processedMods/mod.jar"), "");
+    write(this.gameDirectory().resolve("config/fml.toml"), "versionCheck = false\n");
+    write(this.gameDirectory().resolve("config/forge-client.toml"), "");
+    write(this.gameDirectory().resolve("config/example-common.toml"), "");
 
     this.runner(":Fabric:prepareClientTest").build();
 
     Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("saves")));
     Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("options.txt")));
+    Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("config/example-common.toml")));
     Assertions.assertTrue(
         Files.isRegularFile(this.gameDirectory().resolve(".fabric/processedMods/mod.jar")));
+    Assertions.assertTrue(Files.isRegularFile(this.gameDirectory().resolve("config/fml.toml")));
+    Assertions.assertTrue(
+        Files.isRegularFile(this.gameDirectory().resolve("config/forge-client.toml")));
   }
 
   @Test

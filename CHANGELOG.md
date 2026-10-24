@@ -3,6 +3,23 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 2.1.0 (beta)
+
+- Fixed minimized game windows not being reported and temporary options saved to `options.txt`.
+- Fixed OBS failing to start right after a stop and `ensureWorld` leaving command feedback in chat.
+- Changed `recording.start` to refuse a minimized game window; client tests restore it on attach.
+- Changed `ensureWorld` to recreate a loaded world whose difficulty, type or seed differs.
+- Changed toolkit OBS profiles to HEVC "Indistinguishable Quality", 48 kHz stereo and game sound.
+  Remove other game audio sources from the toolkit collection, or the sound plays twice.
+- Removed the ReplayMod recorder from the add-on; record with OBS and the add-on camera instead.
+- Added `addon.timeline` with parallel tracks, pause, resume, `await` and a tick 0 recording marker.
+- Added a screen pointer with a click pulse (`show_pointer`, `pointer`), on in the `movie` profile.
+- Added `gui.drag`, gliding cursor moves and `role` targets such as the second checkbox.
+- Added `window.set`, `window.reset`, `withWindow` and more `render.settings` options.
+  `autosaveIndicator` has no effect on Forge, and the "Saving world" screen stays visible.
+- Added the `chatMessage` wait, chat and extension events, and more player and entity state.
+- Added entity targets, a `follow` mode and `addon.camera.check` to the add-on camera.
+
 ### 2.0.0 (beta)
 
 - Fixed `gui_scale` ending a step lower on Fabric when the window grows at startup.

@@ -35,6 +35,8 @@ public enum EventFamily implements WireNamed {
   WORLD,
   COOPERATION,
   RECORDING,
+  CHAT,
+  EXTENSION,
   COMPANION;
 
   public static final List<EventFamily> SUBSCRIBABLE =

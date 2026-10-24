@@ -93,7 +93,7 @@ tests.
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '2.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '2.1.0'
 ```
 
 - `GameClient` launches a prepared client or attaches to a running one, speaks the API and needs no

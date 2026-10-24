@@ -64,10 +64,8 @@ def pinRuntimeProfile = { Map profileOverrides ->
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }
 }
 
-// Forge sizes its early loading window from fml.toml and never reads options.txt for it.
-def pinEarlyWindowSize = { Map window ->
-  def fmlConfigFile = new File(project.clientSmokeTestRunDirectory, 'config/fml.toml')
-  def pinned = [earlyWindowWidth: window.width, earlyWindowHeight: window.height]
+def pinFmlConfiguration = { File runDirectory, Map pinned ->
+  def fmlConfigFile = new File(runDirectory, 'config/fml.toml')
   def text = fmlConfigFile.isFile() ? fmlConfigFile.text : ''
 
   pinned.each { key, value ->
@@ -81,6 +79,13 @@ def pinEarlyWindowSize = { Map window ->
   fmlConfigFile.text = text
 }
 
+// The version check only adds an OUTDATED line to the game test log, which reads like a failure.
+tasks.matching { task -> task.name == 'runGameTestServer' }.configureEach {
+  doFirst {
+    pinFmlConfiguration(project.file('run/gametestserver'), [versionCheck: false])
+  }
+}
+
 ext.prepareClientRunDirectory = {
     Map window, Map profileOverrides = [:], Map optionOverrides = [:] ->
   project.clientSmokeTestRunDirectory.mkdirs()
@@ -90,6 +95,8 @@ ext.prepareClientRunDirectory = {
   pinRuntimeProfile(profileOverrides)
 
   if (project.name.equalsIgnoreCase('Forge')) {
-    pinEarlyWindowSize(window)
+    // Forge sizes its early loading window from fml.toml and never reads options.txt for it.
+    pinFmlConfiguration(project.clientSmokeTestRunDirectory, [
+        earlyWindowWidth: window.width, earlyWindowHeight: window.height, versionCheck: false])
   }
 }

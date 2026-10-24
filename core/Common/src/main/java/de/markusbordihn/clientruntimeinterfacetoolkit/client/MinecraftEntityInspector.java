@@ -73,6 +73,11 @@ public final class MinecraftEntityInspector {
         new PositionSnapshot(box.maxX, box.maxY, box.maxZ));
   }
 
+  private static String vehicleOf(Entity entity) {
+    Entity vehicle = entity.getVehicle();
+    return vehicle == null ? null : vehicle.getUUID().toString();
+  }
+
   private static EntitySnapshot describe(Entity entity, LocalPlayer player) {
     return new EntitySnapshot(
         entity.getUUID().toString(),
@@ -81,10 +86,14 @@ public final class MinecraftEntityInspector {
         entity.isCustomNameVisible(),
         new PositionSnapshot(entity.getX(), entity.getY(), entity.getZ()),
         new RotationSnapshot(entity.getYRot(), entity.getXRot()),
+        entity.getYHeadRot(),
         boundsOf(entity.getBoundingBox()),
         entity.getEyeHeight(),
         entity.getPose().name().toLowerCase(Locale.ROOT),
         entity.isInvisible(),
+        entity.isOnFire(),
+        vehicleOf(entity),
+        entity.getPassengers().stream().map(passenger -> passenger.getUUID().toString()).toList(),
         Math.round(entity.distanceTo(player) * DISTANCE_PRECISION) / DISTANCE_PRECISION);
   }
 }

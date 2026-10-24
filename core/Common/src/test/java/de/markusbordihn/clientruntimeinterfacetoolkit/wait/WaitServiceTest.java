@@ -45,6 +45,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.event.ChatMessageQueue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.ScreenInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
@@ -66,6 +67,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class WaitServiceTest {
+
+  private static final String DECLARED_EXTENSION_EVENT = "sample_addon.done";
 
   private static final int TIMEOUT_MILLIS = 1000;
 
@@ -210,7 +213,7 @@ class WaitServiceTest {
     CompletableFuture<CommandResult> future =
         this.deferred(
             this.submit(
-                new StateCondition.EventReceived(EventName.of(EventFamily.HOTBAR)),
+                StateCondition.EventReceived.of(EventName.of(EventFamily.HOTBAR)),
                 TIMEOUT_MILLIS));
 
     this.evaluate(List.of(EventFixtures.screenChanged(2L)));
@@ -222,12 +225,32 @@ class WaitServiceTest {
   }
 
   @Test
+  @DisplayName("A chat message condition only counts the messages arriving after the request")
+  void chatMessageConditionCountsMessagesSinceTheWaitStarted() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(
+            this.submit(
+                new StateCondition.ChatMessageReceived("joined", null, false), TIMEOUT_MILLIS));
+    ChatMessageQueue chatMessageQueue = new ChatMessageQueue();
+
+    chatMessageQueue.offer("Dev joined", true);
+    chatMessageQueue.offer("Dev left", false);
+    this.evaluate(chatMessageQueue.drain(2L, SnapshotFixtures.GAME_TICK));
+    Assertions.assertNull(future.getNow(null));
+
+    chatMessageQueue.offer("Dev joined the game", false);
+    this.evaluate(chatMessageQueue.drain(3L, SnapshotFixtures.GAME_TICK));
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
   @DisplayName("An event condition naming one event is not satisfied by a sibling")
   void eventConditionNamingOneEventIsNotSatisfiedBySibling() {
     CompletableFuture<CommandResult> future =
         this.deferred(
             this.submit(
-                new StateCondition.EventReceived(Set.of(EventName.WORLD_CHANGED)), TIMEOUT_MILLIS));
+                StateCondition.EventReceived.of(Set.of(EventName.WORLD_CHANGED)), TIMEOUT_MILLIS));
 
     this.evaluate(List.of(EventFixtures.event(EventName.WORLD_TIME_CHANGED, 2L)));
     Assertions.assertNull(future.getNow(null));
@@ -329,6 +352,7 @@ class WaitServiceTest {
         new CaptureSchedule(),
         new ClientInspectors(screenInspector, blockInspector, entityInspector),
         new ClientTaskExecutor(),
+        DECLARED_EXTENSION_EVENT::equals,
         this.clock::get);
   }
 
@@ -400,5 +424,51 @@ class WaitServiceTest {
       this.inspections++;
       return GuiFixtures.screen();
     }
+  }
+
+  @Test
+  @DisplayName("An extension event condition completes on the declared event or its family")
+  void extensionEventConditionCompletesOnTheDeclaredEvent() {
+    CompletableFuture<CommandResult> named =
+        this.deferred(
+            this.submit(
+                new StateCondition.EventReceived(Set.of(DECLARED_EXTENSION_EVENT)),
+                TIMEOUT_MILLIS));
+    CompletableFuture<CommandResult> family =
+        this.deferred(
+            this.submit(
+                StateCondition.EventReceived.of(EventName.of(EventFamily.EXTENSION)),
+                TIMEOUT_MILLIS));
+
+    this.evaluate(List.of(EventFixtures.event(EventName.HOTBAR_CHANGED, 2L)));
+    Assertions.assertNull(named.getNow(null));
+    Assertions.assertNull(family.getNow(null));
+
+    this.evaluate(
+        List.of(
+            new ToolkitEvent(
+                EventName.EXTENSION_EVENT,
+                DECLARED_EXTENSION_EVENT,
+                3L,
+                SnapshotFixtures.GAME_TICK,
+                new JsonObject(),
+                false)));
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(named.getNow(null)).get("satisfied").getAsBoolean());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(family.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("An extension event no extension declares is refused")
+  void undeclaredExtensionEventIsRefused() {
+    CommandResult result =
+        this.submit(
+            new StateCondition.EventReceived(Set.of("sample_addon.unknown")), TIMEOUT_MILLIS);
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+    Assertions.assertFalse(this.waitService.hasPending());
   }
 }

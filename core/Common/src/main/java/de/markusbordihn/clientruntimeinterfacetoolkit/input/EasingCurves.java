@@ -17,13 +17,18 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.replaymod;
+package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
-public interface ReplayModRecorder {
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 
-  boolean isRecording();
+public final class EasingCurves {
 
-  boolean addMarker(String label);
+  private EasingCurves() {}
 
-  String detail();
+  public static double eased(Easing easing, double progress) {
+    return switch (easing) {
+      case LINEAR -> progress;
+      case EASE_IN_OUT -> progress * progress * (3.0d - 2.0d * progress);
+    };
+  }
 }

@@ -23,16 +23,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModLoader;
@@ -85,6 +89,13 @@ public final class ClientEventHandler {
     ClientEvents.pauseScreenDisconnectButton(event.getScreen()).ifPresent(event::addListener);
   }
 
+  @SubscribeEvent(priority = EventPriority.LOWEST)
+  public static void onChatReceived(ClientChatReceivedEvent event) {
+    ClientEvents.handleChatMessage(
+        event.getMessage(),
+        event instanceof ClientChatReceivedEvent.System system && system.isOverlay());
+  }
+
   @SubscribeEvent
   public static void onClientTick(TickEvent.ClientTickEvent event) {
     if (event.phase == TickEvent.Phase.END) {
@@ -123,13 +134,20 @@ public final class ClientEventHandler {
   }
 
   @SubscribeEvent
+  public static void onRenderNameTag(RenderNameTagEvent event) {
+    if (ClientEvents.shouldSkipNameTagRender()) {
+      event.setResult(Event.Result.DENY);
+    }
+  }
+
+  @SubscribeEvent
   public static void onRenderGui(RenderGuiEvent.Post event) {
     ClientEvents.handleRenderHudEvent();
   }
 
   @SubscribeEvent
   public static void onScreenRender(ScreenEvent.Render.Post event) {
-    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics());
+    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics(), event.getPartialTick());
   }
 
   @SubscribeEvent
@@ -156,6 +174,10 @@ public final class ClientEventHandler {
 
     if (overlayId.equals(VanillaGuiOverlay.CHAT_PANEL.id())) {
       return ClientEvents.shouldSkipChatRender();
+    }
+
+    if (overlayId.equals(VanillaGuiOverlay.RECORD_OVERLAY.id())) {
+      return ClientEvents.shouldSkipActionBarRender();
     }
 
     return HUD_OVERLAYS.contains(overlayId) && ClientEvents.shouldSkipHudRender();

@@ -28,7 +28,7 @@ toolkit and writes ordinary JUnit 5 tests - no external runner, no scenario form
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '2.0.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '2.1.0'
 ```
 
 ```java
@@ -62,13 +62,13 @@ class. It reads the run task from system properties, so the test task names it o
 // Fabric Loom
 dependencies {
   modImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-      name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '2.0.0'
+      name: 'client_runtime_interface_toolkit-fabric-1.20.1', version: '2.1.0'
 }
 
 // ForgeGradle (the Forge jar also serves NeoForge on 1.20.1)
 dependencies {
   implementation fg.deobf('de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-forge-1.20.1:2.0.0')
+      + 'client_runtime_interface_toolkit-forge-1.20.1:2.1.0')
 }
 
 test {
@@ -230,12 +230,35 @@ void skinTabShowsThePreview() {
   `By.text`, `By.translationKey` (each with an optional index), `By.position` and, for
   `widgetPresent` only, `By.slot`. Class, package and combined locators are resolved by the runner,
   use `widget(By)` for them.
-- `render.profile` with `hud: "hidden"` also hides HUD and chat behind an open screen. Command
-  feedback in the chat is a game rule, already off in a world the runner creates; elsewhere run
-  `gamerule sendCommandFeedback false` in the setup.
+- `render.profile` with `hud: "hidden"` also hides HUD and chat behind an open screen.
 - `render.settings.set` changes only the settings it names, for example `{"hud": false}` hides the
-  vanilla HUD but keeps the crosshair. `render.settings.reset` puts back the named `keys` or all
-  of them, and the vanilla `render.profile` resets every setting as well.
+  vanilla HUD but keeps the crosshair. `hud` leaves the action bar alone, `{"actionBar": false}`
+  hides it. `{"pointer": true}` draws a pointer with a click pulse on screens, in screenshots and
+  recordings alike; without it the `runtime_profile` decides (`show_pointer`, on for `movie`).
+  `render.settings.reset` puts back the named `keys` or all of them, and the vanilla
+  `render.profile` resets every setting as well.
+- `input.mouse.move`, `gui.hover` and `gui.click` take `durationTicks` (up to 200) and `easing`
+  (`linear` or `ease_in_out`) to glide the cursor instead of jumping; a click lands on arrival.
+  `gui.drag` presses on `from`, glides to `to` (a widget or `x`/`y`) and releases there. The
+  answer comes once the cursor arrived, so a timeline track waits for it.
+- `Until.chatMessage(text)` and `Until.chatMessageMatching(pattern)` wait for a chat line received
+  after the wait started; `overlay: true` in the wire form matches the action bar instead.
+
+#### Commands without chat feedback
+
+Command feedback in the chat is a game rule, already off in a world the runner creates. Elsewhere
+send `control.world.gameRules` with `{"gameRules": {"sendCommandFeedback": false}}`; its answer
+lists the old values under `previousGameRules`, send them back the same way afterwards. In a test,
+`setGameRule("sendCommandFeedback", false)` does both, its `TemporaryChange` restores on close.
+
+#### Waiting until an entity is gone
+
+`Until.entityAbsent(query)`, on the wire `entityPresent` with `present: false`, holds once no
+entity matches the query any more, for example a mob killed by the code under test:
+
+```java
+CLIENT.await(Until.entityAbsent(Parameters.of("uuid", mob.toString())));
+```
 
 ## Test output
 
@@ -265,6 +288,19 @@ is served right away; every other player needs a server that names it in its own
 whatever the server offers. Every command names in `contract.get` where it runs, as `availability`
 `any`, `singleplayer` or `server-granted`.
 
+### Request limits
+
+A request over budget is answered with `RATE_LIMITED`; wait a moment and send it again.
+
+- An authenticated session may send 20 requests per second with bursts of up to 40
+  (`rate_limit_per_second`, `rate_limit_burst`). A session not yet authenticated gets 5 per second.
+- All sessions together take 2 screenshots per second (`screenshot_rate_limit_per_second`, at most
+  10); a screenshot request waits a moment for its turn before it is refused.
+- Commands a session runs indirectly, such as the entries of an add-on timeline, count against the
+  budget of that session.
+- A server grants each player 10 cooperation requests per second, whatever the client allows;
+  the commands marked `server-granted` count against it.
+
 ## Documentation
 
 - [core/README.md](core/README.md) - the toolkit mod itself.
@@ -272,3 +308,18 @@ whatever the server offers. Every command names in `contract.get` where it runs,
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) - what is stable, what is not, and the test runner.
 - [docs/RECORDING.md](docs/RECORDING.md) - recording presets, OBS profiles and tuning tips.
 - `contract.get` - the authoritative description of every command, field and error code.
+
+## License ⚖️
+
+The [MIT LICENSE](LICENSE.md) applies only to the code in this repository. Images, models and other
+assets are explicitly excluded.
+
+### Third-party software
+
+Builds for Minecraft versions that do not ship Netty's HTTP and WebSocket codec embed an unmodified
+[`netty-codec-http`](https://netty.io/) in the version of the game's own Netty core; see
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for which versions do. It is licensed under the
+Apache License 2.0 and contains parts under the BSD License (Webbit) and the MIT License
+(Bjoern Hoehrmann's UTF-8 decoder). These builds carry the license texts and Netty's notice in
+`META-INF/licenses/netty-codec-http/` inside the mod jar; their sources are in
+[core/licenses/netty-codec-http/](core/licenses/netty-codec-http/).

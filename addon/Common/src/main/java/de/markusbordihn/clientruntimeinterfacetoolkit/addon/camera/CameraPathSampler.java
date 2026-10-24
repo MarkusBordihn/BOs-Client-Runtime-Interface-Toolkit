@@ -19,12 +19,12 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEasing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.CameraTurn;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.EasingCurves;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 
@@ -32,9 +32,11 @@ public final class CameraPathSampler {
 
   private CameraPathSampler() {}
 
-  public static CameraPlacement sample(CameraPath path, double elapsedTicks) {
+  public static CameraPlacement sample(
+      CameraPath path, double elapsedTicks, PositionSnapshot lookAtPosition) {
     double linearProgress = (elapsedTicks - path.holdBeforeTicks()) / path.durationTicks();
-    double progress = eased(path.easing(), Math.max(0.0d, Math.min(1.0d, linearProgress)));
+    double progress =
+        EasingCurves.eased(path.easing(), Math.max(0.0d, Math.min(1.0d, linearProgress)));
     List<CameraKeyframe> keyframes = path.keyframes();
     int segments = keyframes.size() - 1;
     double scaledProgress = progress * segments;
@@ -46,29 +48,28 @@ public final class CameraPathSampler {
             splineAt(keyframes, keyframe -> keyframe.position().x(), segment, segmentProgress),
             splineAt(keyframes, keyframe -> keyframe.position().y(), segment, segmentProgress),
             splineAt(keyframes, keyframe -> keyframe.position().z(), segment, segmentProgress));
-    double yaw;
-    double pitch;
-    if (path.lookAt() != null) {
-      yaw = CameraTurn.yawDegreesTowards(eye, path.lookAt());
-      pitch = CameraTurn.pitchDegreesTowards(eye, path.lookAt());
-    } else {
-      yaw = catmullRom(unwrappedYaws(keyframes), segment, segmentProgress);
-      pitch = splineAt(keyframes, CameraKeyframe::pitchDegrees, segment, segmentProgress);
+    if (lookAtPosition != null) {
+      return placementFacing(eye, lookAtPosition);
     }
 
+    return placementOf(
+        eye,
+        catmullRom(unwrappedYaws(keyframes), segment, segmentProgress),
+        splineAt(keyframes, CameraKeyframe::pitchDegrees, segment, segmentProgress));
+  }
+
+  public static CameraPlacement placementFacing(PositionSnapshot eye, PositionSnapshot point) {
+    return placementOf(
+        eye, CameraTurn.yawDegreesTowards(eye, point), CameraTurn.pitchDegreesTowards(eye, point));
+  }
+
+  private static CameraPlacement placementOf(PositionSnapshot eye, double yaw, double pitch) {
     return new CameraPlacement(
         eye.x(),
         eye.y(),
         eye.z(),
         (float) CameraTurn.normalizedDegrees(yaw),
         (float) CameraTurn.clampedPitchDegrees(pitch));
-  }
-
-  private static double eased(CameraEasing easing, double progress) {
-    return switch (easing) {
-      case LINEAR -> progress;
-      case EASE_IN_OUT -> progress * progress * (3.0d - 2.0d * progress);
-    };
   }
 
   private static double splineAt(

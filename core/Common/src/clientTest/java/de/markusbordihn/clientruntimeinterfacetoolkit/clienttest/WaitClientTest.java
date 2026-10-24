@@ -54,6 +54,8 @@ class WaitClientTest {
   private static final String RETURN_TO_GAME_TRANSLATION_KEY = "menu.returnToGame";
   private static final String UNREACHABLE_DIMENSION = "clientruntimeinterfacetoolkit:nowhere";
   private static final String LAST_STATE_MARKER = "last state";
+  private static final String CHAT_LINE_PREFIX = "toolkit chat probe ";
+  private static final String SPEED_EFFECT = "minecraft:speed";
 
   private static final double UNREACHABLE_HEALTH = 1000.0d;
   private static final double TELEPORT_OFFSET_BLOCKS = 1.0d;
@@ -147,11 +149,15 @@ class WaitClientTest {
   }
 
   private static void runChatCommand(String command) {
+    submitInChat("/" + command);
+  }
+
+  private static void submitInChat(String text) {
     Assertions.assertTrue(CLIENT.input().key(Parameters.of("binding", CHAT_BINDING)).accepted());
     CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
 
     Assertions.assertTrue(
-        CLIENT.gui().type(Parameters.of("text", "/" + command).with("submit", true)).accepted());
+        CLIENT.gui().type(Parameters.of("text", text).with("submit", true)).accepted());
   }
 
   private static Position playerPosition() {
@@ -255,6 +261,39 @@ class WaitClientTest {
     try {
       satisfiedInASecondSession(
           arrived, () -> runChatCommand(ClientScenarios.STEP_FORWARD_COMMAND));
+    } finally {
+      closeOpenScreen();
+    }
+  }
+
+  @Test
+  @DisplayName("A wait for a chat message resolves once the line arrives in the chat")
+  void waitForAChatMessageResolvesOnceTheLineArrives() throws InterruptedException {
+    assumeInputScenario();
+    closeOpenScreen();
+    String line = CHAT_LINE_PREFIX + System.nanoTime();
+
+    try {
+      satisfiedInASecondSession(Until.chatMessage(line), () -> submitInChat(line));
+    } finally {
+      closeOpenScreen();
+    }
+  }
+
+  @Test
+  @DisplayName("A wait for a player effect resolves once given and once cleared again")
+  void waitForAPlayerEffectResolvesOnceGivenAndCleared() throws InterruptedException {
+    assumeInputScenario();
+    closeOpenScreen();
+
+    try {
+      satisfiedInASecondSession(
+          Until.playerEffect(SPEED_EFFECT),
+          () -> runChatCommand("effect give @s " + SPEED_EFFECT + " 30 0 true"));
+      closeOpenScreen();
+      satisfiedInASecondSession(
+          Until.playerEffectAbsent(SPEED_EFFECT),
+          () -> runChatCommand("effect clear @s " + SPEED_EFFECT));
     } finally {
       closeOpenScreen();
     }

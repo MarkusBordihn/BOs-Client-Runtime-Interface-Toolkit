@@ -34,14 +34,30 @@ class FmlConfigurationTest {
   @TempDir Path configDirectory;
 
   @Test
-  @DisplayName("A missing fml.toml is created with the pinned window size")
+  @DisplayName("A missing fml.toml is created with window size and without version check")
   void missingFileIsCreated() throws IOException {
     FmlConfiguration configuration = new FmlConfiguration(this.configDirectory.resolve("config"));
 
-    configuration.pinEarlyWindowSize(854, 480);
+    configuration.pinForTestRun(854, 480);
 
     Assertions.assertEquals(
-        List.of("earlyWindowWidth = 854", "earlyWindowHeight = 480"),
+        List.of("earlyWindowWidth = 854", "earlyWindowHeight = 480", "versionCheck = false"),
+        Files.readAllLines(configuration.file(), StandardCharsets.UTF_8));
+  }
+
+  @Test
+  @DisplayName("Without a window size only the version check is turned off")
+  void withoutWindowSizeOnlyVersionCheckIsPinned() throws IOException {
+    FmlConfiguration configuration = new FmlConfiguration(this.configDirectory);
+    Files.write(
+        configuration.file(),
+        List.of("earlyWindowWidth = 1920", "versionCheck = true"),
+        StandardCharsets.UTF_8);
+
+    configuration.pinForTestRun();
+
+    Assertions.assertEquals(
+        List.of("earlyWindowWidth = 1920", "versionCheck = false"),
         Files.readAllLines(configuration.file(), StandardCharsets.UTF_8));
   }
 
@@ -54,16 +70,18 @@ class FmlConfigurationTest {
         List.of(
             "# earlyWindowWidth = 1",
             "earlyWindowWidth = 1920",
+            "versionCheck = true",
             "earlyWindowProvider = \"fmlearlywindow\"",
             "earlyWindowHeight=1080"),
         StandardCharsets.UTF_8);
 
-    configuration.pinEarlyWindowSize(854, 480);
+    configuration.pinForTestRun(854, 480);
 
     Assertions.assertEquals(
         List.of(
             "# earlyWindowWidth = 1",
             "earlyWindowWidth = 854",
+            "versionCheck = false",
             "earlyWindowProvider = \"fmlearlywindow\"",
             "earlyWindowHeight = 480"),
         Files.readAllLines(configuration.file(), StandardCharsets.UTF_8));

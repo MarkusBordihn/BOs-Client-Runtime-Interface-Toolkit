@@ -27,6 +27,7 @@ public record SessionSetup(
     Optional<WorldSetup> world,
     Optional<Parameters> renderProfile,
     Parameters renderSettings,
+    Optional<WindowState> window,
     boolean resetsBetweenTests,
     boolean recordsRunEvidence,
     int commandSettleTicks,
@@ -41,6 +42,7 @@ public record SessionSetup(
           Optional.empty(),
           Optional.empty(),
           DEFAULT_RENDER_SETTINGS,
+          Optional.empty(),
           true,
           true,
           DEFAULT_COMMAND_SETTLE_TICKS,
@@ -51,6 +53,7 @@ public record SessionSetup(
     Objects.requireNonNull(world, "world");
     Objects.requireNonNull(renderProfile, "renderProfile");
     Objects.requireNonNull(renderSettings, "renderSettings");
+    Objects.requireNonNull(window, "window");
     Objects.requireNonNull(screenshotOptions, "screenshotOptions");
     screenshotLayoutChecks = screenshotLayoutChecks.map(List::copyOf);
     if (commandSettleTicks < 0) {
@@ -63,6 +66,7 @@ public record SessionSetup(
         Optional.of(world),
         this.renderProfile,
         this.renderSettings,
+        this.window,
         this.resetsBetweenTests,
         this.recordsRunEvidence,
         this.commandSettleTicks,
@@ -75,6 +79,7 @@ public record SessionSetup(
         this.world,
         Optional.of(renderProfile),
         this.renderSettings,
+        this.window,
         this.resetsBetweenTests,
         this.recordsRunEvidence,
         this.commandSettleTicks,
@@ -87,6 +92,20 @@ public record SessionSetup(
         this.world,
         this.renderProfile,
         renderSettings,
+        this.window,
+        this.resetsBetweenTests,
+        this.recordsRunEvidence,
+        this.commandSettleTicks,
+        this.screenshotLayoutChecks,
+        this.screenshotOptions);
+  }
+
+  public SessionSetup withWindow(WindowState window) {
+    return new SessionSetup(
+        this.world,
+        this.renderProfile,
+        this.renderSettings,
+        Optional.of(window),
         this.resetsBetweenTests,
         this.recordsRunEvidence,
         this.commandSettleTicks,
@@ -99,6 +118,7 @@ public record SessionSetup(
         this.world,
         this.renderProfile,
         this.renderSettings,
+        this.window,
         resetsBetweenTests,
         this.recordsRunEvidence,
         this.commandSettleTicks,
@@ -111,6 +131,7 @@ public record SessionSetup(
         this.world,
         this.renderProfile,
         this.renderSettings,
+        this.window,
         this.resetsBetweenTests,
         recordsRunEvidence,
         this.commandSettleTicks,
@@ -123,6 +144,7 @@ public record SessionSetup(
         this.world,
         this.renderProfile,
         this.renderSettings,
+        this.window,
         this.resetsBetweenTests,
         this.recordsRunEvidence,
         commandSettleTicks,
@@ -135,6 +157,7 @@ public record SessionSetup(
         this.world,
         this.renderProfile,
         this.renderSettings,
+        this.window,
         this.resetsBetweenTests,
         this.recordsRunEvidence,
         this.commandSettleTicks,
@@ -147,6 +170,7 @@ public record SessionSetup(
         this.world,
         this.renderProfile,
         this.renderSettings,
+        this.window,
         this.resetsBetweenTests,
         this.recordsRunEvidence,
         this.commandSettleTicks,

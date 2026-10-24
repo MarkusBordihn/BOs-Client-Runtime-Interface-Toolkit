@@ -29,7 +29,8 @@ public record ExtensionContext(
     ClientTaskExecutor clientTaskExecutor,
     Path configDirectory,
     CommandRunner commandRunner,
-    RunNotes runNotes) {
+    RunNotes runNotes,
+    EventPublisher eventPublisher) {
 
   public ExtensionContext {
     Objects.requireNonNull(config, "config");
@@ -37,5 +38,6 @@ public record ExtensionContext(
     Objects.requireNonNull(configDirectory, "configDirectory");
     Objects.requireNonNull(commandRunner, "commandRunner");
     Objects.requireNonNull(runNotes, "runNotes");
+    Objects.requireNonNull(eventPublisher, "eventPublisher");
   }
 }

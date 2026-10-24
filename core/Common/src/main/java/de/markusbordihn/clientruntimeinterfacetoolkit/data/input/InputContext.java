@@ -28,11 +28,22 @@ public record InputContext(
     InputEnvironment environment,
     CursorSnapshot cursor,
     Set<HeldInputKey> heldInputs,
-    GuiSnapshot gui) {
+    GuiSnapshot gui,
+    int pressedScreenButton) {
+
+  public static final int NO_PRESSED_BUTTON = -1;
 
   public InputContext(
       InputEnvironment environment, CursorSnapshot cursor, Set<HeldInputKey> heldInputs) {
     this(environment, cursor, heldInputs, null);
+  }
+
+  public InputContext(
+      InputEnvironment environment,
+      CursorSnapshot cursor,
+      Set<HeldInputKey> heldInputs,
+      GuiSnapshot gui) {
+    this(environment, cursor, heldInputs, gui, NO_PRESSED_BUTTON);
   }
 
   public InputContext {
@@ -43,5 +54,9 @@ public record InputContext(
 
   public boolean holds(HeldInputKey key) {
     return this.heldInputs.contains(key);
+  }
+
+  public boolean dragsOnScreen() {
+    return this.pressedScreenButton != NO_PRESSED_BUTTON;
   }
 }

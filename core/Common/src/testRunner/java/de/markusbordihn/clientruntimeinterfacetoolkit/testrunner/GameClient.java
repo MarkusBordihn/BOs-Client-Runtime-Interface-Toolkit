@@ -37,6 +37,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RenderApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.ResourcesApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WaitApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WindowApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WorldApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
@@ -53,6 +54,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.StructureR
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.AssertStateResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
@@ -77,6 +79,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Window;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.transport.RuntimeEvent;
@@ -181,6 +184,7 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_DAY_TIME = "dayTime";
   private static final String PARAM_GAME_MODE = "gameMode";
   private static final String PARAM_LOOK_AT_POINT = "lookAtPoint";
+  private static final String PARAM_WINDOW_STATE = "state";
   private static final long TICKS_PER_DAY = 24000L;
   private static final long DAY_TIME_SYNC_TOLERANCE_TICKS = 100L;
   private static final String GENERATED_STRUCTURE_NAMESPACE = "client_test";
@@ -224,6 +228,8 @@ public class GameClient implements AutoCloseable {
           + " JUnit connects it before the first test, or call start() on a GameClientBuilder.";
 
   private static final System.Logger log = System.getLogger(GameClient.class.getName());
+
+  private static volatile CreatedWorld lastCreatedWorld;
 
   private final GameClientBuilder builder;
   private final Duration requestTimeout;
@@ -740,6 +746,10 @@ public class GameClient implements AutoCloseable {
     return this.api.resources();
   }
 
+  public WindowApi window() {
+    return this.api.window();
+  }
+
   public WorldApi world() {
     return this.api.world();
   }
@@ -790,10 +800,13 @@ public class GameClient implements AutoCloseable {
   }
 
   public void ensureWorld(WorldSetup worldSetup) {
-    if (this.checkState(Until.worldLoaded(true)).passed()) {
-      this.alignWorld(worldSetup);
+    WorldSetup completeSetup = withQuietCommandsByDefault(worldSetup);
+    if (this.checkState(Until.worldLoaded(true)).passed()
+        && this.loadedWorldMatches(completeSetup)) {
+      this.alignWorld(completeSetup);
     } else {
-      this.createWorld(worldSetup);
+      this.leaveWorld();
+      this.createWorld(completeSetup);
     }
     this.awaitPlayerSettled();
   }
@@ -804,7 +817,7 @@ public class GameClient implements AutoCloseable {
 
   public void recreateWorld(WorldSetup worldSetup) {
     this.leaveWorld();
-    this.createWorld(worldSetup);
+    this.createWorld(withQuietCommandsByDefault(worldSetup));
     this.awaitPlayerSettled();
   }
 
@@ -817,18 +830,37 @@ public class GameClient implements AutoCloseable {
     this.await(Until.worldLoaded(false));
   }
 
-  private void createWorld(WorldSetup worldSetup) {
-    WorldSetup completeSetup = worldSetup;
-    if (!worldSetup.gameRules().has(GAME_RULE_SEND_COMMAND_FEEDBACK)) {
-      completeSetup = worldSetup.withGameRule(GAME_RULE_SEND_COMMAND_FEEDBACK, false);
+  private static WorldSetup withQuietCommandsByDefault(WorldSetup worldSetup) {
+    if (worldSetup.gameRules().has(GAME_RULE_SEND_COMMAND_FEEDBACK)) {
+      return worldSetup;
     }
 
+    return worldSetup.withGameRule(GAME_RULE_SEND_COMMAND_FEEDBACK, false);
+  }
+
+  private void createWorld(WorldSetup worldSetup) {
     this.await(Until.resourcesLoaded());
-    this.api.world().create(completeSetup.toWorldCreate());
+    WorldCreateResult result = this.api.world().create(worldSetup.toWorldCreate());
+    lastCreatedWorld = new CreatedWorld(result.levelId(), worldSetup.type(), result.seed());
     this.await(
         Until.worldLoaded(true),
         Until.playerAvailable(true),
         Until.screenNot(TERRAIN_LOADING_SCREEN_ID));
+  }
+
+  private boolean loadedWorldMatches(WorldSetup worldSetup) {
+    Optional<World> world = this.state().worldGet().world();
+    if (world.isEmpty() || !world.get().difficulty().equals(worldSetup.difficulty().wireName())) {
+      return false;
+    }
+
+    CreatedWorld createdWorld = lastCreatedWorld;
+    if (createdWorld == null || !world.get().levelId().equals(Optional.of(createdWorld.levelId()))) {
+      return true;
+    }
+
+    return createdWorld.type() == worldSetup.type()
+        && (worldSetup.seed().isEmpty() || worldSetup.seed().getAsLong() == createdWorld.seed());
   }
 
   private void alignWorld(WorldSetup worldSetup) {
@@ -851,6 +883,7 @@ public class GameClient implements AutoCloseable {
   void applySessionSetup() {
     this.sessionSetup.renderProfile().ifPresent(profile -> this.render().profile(profile));
     this.applySessionRenderSettings();
+    this.applySessionWindow();
     if (this.sessionSetup.world().isPresent()) {
       this.ensureWorld();
     }
@@ -864,6 +897,16 @@ public class GameClient implements AutoCloseable {
 
     retryWhileClientTickStalls(
         () -> this.render().settingsSet(this.sessionSetup.renderSettings()), this.waitTimeout);
+  }
+
+  private void applySessionWindow() {
+    if (this.sessionSetup.window().isEmpty() || !this.offersCommand(WindowApi.COMMAND_SET)) {
+      return;
+    }
+
+    Parameters window =
+        Parameters.of().with(PARAM_WINDOW_STATE, this.sessionSetup.window().get().wireName());
+    retryWhileClientTickStalls(() -> this.window().set(window), this.waitTimeout);
   }
 
   static <T> T retryWhileClientTickStalls(Supplier<T> command, Duration timeout) {
@@ -2284,4 +2327,6 @@ public class GameClient implements AutoCloseable {
   }
 
   private record LocatedWidget(JsonValue gui, JsonValue widget) {}
+
+  private record CreatedWorld(String levelId, WorldType type, long seed) {}
 }

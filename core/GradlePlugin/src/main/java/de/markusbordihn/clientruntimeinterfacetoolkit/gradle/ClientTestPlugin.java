@@ -56,6 +56,8 @@ public class ClientTestPlugin implements Plugin<Project> {
   static final String JUNIT_VERSION = "5.10.2";
   static final String GSON_VERSION = "2.10";
   static final String FABRIC_CACHE_DIRECTORY_NAME = ".fabric";
+  static final String CONFIG_DIRECTORY_NAME = "config";
+  static final String FML_CONFIGURATION_FILE_NAME = "fml.toml";
   static final String TEST_METHOD_TIMEOUT_PROPERTY =
       "junit.jupiter.execution.timeout.testable.method.default";
 
@@ -75,13 +77,35 @@ public class ClientTestPlugin implements Plugin<Project> {
   private static void clearGameDirectory(File gameDirectory) {
     for (File entry :
         RunArtifacts.listSorted(
-            gameDirectory, file -> !file.getName().equals(FABRIC_CACHE_DIRECTORY_NAME))) {
-      try {
-        RunArtifacts.deleteDirectory(entry);
-      } catch (IOException e) {
-        throw new GradleException(
-            "Could not empty " + gameDirectory + ", is a client of an earlier run still open?", e);
-      }
+            gameDirectory,
+            file ->
+                !file.getName().equals(FABRIC_CACHE_DIRECTORY_NAME)
+                    && !file.getName().equals(CONFIG_DIRECTORY_NAME))) {
+      deleteGameDirectoryEntry(gameDirectory, entry);
+    }
+
+    for (File entry :
+        RunArtifacts.listSorted(
+            new File(gameDirectory, CONFIG_DIRECTORY_NAME),
+            file -> !isLoaderConfiguration(file))) {
+      deleteGameDirectoryEntry(gameDirectory, entry);
+    }
+  }
+
+  // Forge and FML warn about every key of a loader config created on a first start.
+  private static boolean isLoaderConfiguration(File file) {
+    String name = file.getName();
+    return name.equals(FML_CONFIGURATION_FILE_NAME)
+        || name.startsWith("forge-")
+        || name.startsWith("neoforge-");
+  }
+
+  private static void deleteGameDirectoryEntry(File gameDirectory, File entry) {
+    try {
+      RunArtifacts.deleteDirectory(entry);
+    } catch (IOException e) {
+      throw new GradleException(
+          "Could not empty " + gameDirectory + ", is a client of an earlier run still open?", e);
     }
   }
 

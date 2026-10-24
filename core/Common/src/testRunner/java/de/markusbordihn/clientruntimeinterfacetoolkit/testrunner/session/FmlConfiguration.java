@@ -34,6 +34,7 @@ public final class FmlConfiguration {
   public static final String FILE_NAME = "fml.toml";
   public static final String KEY_EARLY_WINDOW_WIDTH = "earlyWindowWidth";
   public static final String KEY_EARLY_WINDOW_HEIGHT = "earlyWindowHeight";
+  public static final String KEY_VERSION_CHECK = "versionCheck";
 
   private final Path file;
 
@@ -45,11 +46,21 @@ public final class FmlConfiguration {
     return this.file;
   }
 
-  public void pinEarlyWindowSize(int width, int height) {
+  public void pinForTestRun() {
     Map<String, String> remaining = new LinkedHashMap<>();
-    remaining.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(width));
-    remaining.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(height));
+    remaining.put(KEY_VERSION_CHECK, "false");
+    this.pin(remaining);
+  }
 
+  public void pinForTestRun(int earlyWindowWidth, int earlyWindowHeight) {
+    Map<String, String> remaining = new LinkedHashMap<>();
+    remaining.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(earlyWindowWidth));
+    remaining.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(earlyWindowHeight));
+    remaining.put(KEY_VERSION_CHECK, "false");
+    this.pin(remaining);
+  }
+
+  private void pin(Map<String, String> remaining) {
     List<String> pinned = new ArrayList<>();
     for (String line : this.lines()) {
       pinned.add(this.replaceValue(line, remaining));

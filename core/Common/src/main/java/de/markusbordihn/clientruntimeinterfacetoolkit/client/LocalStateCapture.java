@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 import com.mojang.authlib.properties.Property;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EffectSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapshot;
@@ -31,6 +32,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapsho
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryCapture;
@@ -38,6 +40,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.state.TargetCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.WorldCapture;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
@@ -47,6 +51,9 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
@@ -154,7 +161,29 @@ public final class LocalStateCapture {
             player.getAbilities().flying,
             pose(player.getPose())),
         level.dimension().location().toString(),
-        gameMode(gameMode));
+        gameMode(gameMode),
+        player.isOnFire(),
+        effectsOf(player),
+        new ShoulderEntitiesSnapshot(
+            shoulderEntityType(player.getShoulderEntityLeft()),
+            shoulderEntityType(player.getShoulderEntityRight())));
+  }
+
+  private static List<EffectSnapshot> effectsOf(LocalPlayer player) {
+    return player.getActiveEffects().stream()
+        .map(
+            effect ->
+                new EffectSnapshot(
+                    BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()).toString(),
+                    effect.getAmplifier(),
+                    effect.getDuration()))
+        .sorted(Comparator.comparing(EffectSnapshot::id))
+        .toList();
+  }
+
+  private static String shoulderEntityType(CompoundTag shoulderEntity) {
+    String type = shoulderEntity.getString(Entity.ID_TAG);
+    return type.isEmpty() ? null : type;
   }
 
   private static PlayerPose pose(Pose pose) {
