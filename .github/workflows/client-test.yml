@@ -9,13 +9,20 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # The ubuntu-26.04 runner image no longer preinstalls JDKs under /usr/lib/jvm. Gradle needs
+      # 25 for the game and 8 for the ForgeGradle 7 slime launcher; the last version is JAVA_HOME.
       - uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: |
+            8
+            25
+            21
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Register Java toolchains
+        run: echo "org.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
       - run: chmod +x gradlew core/gradlew
 
       - name: Install virtual display and software OpenGL
