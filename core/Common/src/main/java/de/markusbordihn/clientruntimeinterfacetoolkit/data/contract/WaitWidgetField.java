@@ -26,15 +26,18 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 
 public enum WaitWidgetField implements ShapeField {
   ID(of(STRING).optional()),
   TEXT(of(STRING).optional()),
   TRANSLATION_KEY(of(STRING).optional()),
+  ROLE(of(STRING).optional().allowing(WidgetRole.class)),
   INDEX(
       of(INTEGER)
           .optional()
-          .noting("Picks the nth visible match of text or translationKey, counting from 0.")),
+          .noting(
+              "Picks the nth visible match of text, translationKey or role, counting from 0.")),
   SLOT(of(INTEGER).optional()),
   X(of(NUMBER).optional()),
   Y(of(NUMBER).optional()),

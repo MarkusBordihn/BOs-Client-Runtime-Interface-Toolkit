@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,41 +35,64 @@ public final class FmlConfiguration {
   public static final String FILE_NAME = "fml.toml";
   public static final String KEY_EARLY_WINDOW_WIDTH = "earlyWindowWidth";
   public static final String KEY_EARLY_WINDOW_HEIGHT = "earlyWindowHeight";
+  public static final String KEY_VERSION_CHECK = "versionCheck";
+  public static final String KEY_DEPENDENCY_OVERRIDES = "dependencyOverrides";
 
   private final Path file;
+  private final Loader loader;
 
-  public FmlConfiguration(Path configDirectory) {
+  public FmlConfiguration(Path configDirectory, Loader loader) {
     this.file = configDirectory.resolve(FILE_NAME);
+    this.loader = loader;
   }
 
   public Path file() {
     return this.file;
   }
 
-  public void pinEarlyWindowSize(int width, int height) {
+  public void pinForTestRun() {
     Map<String, String> remaining = new LinkedHashMap<>();
-    remaining.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(width));
-    remaining.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(height));
+    remaining.put(KEY_VERSION_CHECK, "false");
+    this.pin(remaining);
+  }
+
+  public void pinForTestRun(int earlyWindowWidth, int earlyWindowHeight) {
+    Map<String, String> remaining = new LinkedHashMap<>();
+    remaining.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(earlyWindowWidth));
+    remaining.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(earlyWindowHeight));
+    remaining.put(KEY_VERSION_CHECK, "false");
+    this.pin(remaining);
+  }
+
+  private void pin(Map<String, String> remaining) {
+    // NeoForge 21.1 reports an fml.toml without this key as incorrect on every start, because its
+    // correction never adds the key back.
+    Map<String, String> missing = new LinkedHashMap<>();
+    if (this.loader == Loader.NEOFORGE) {
+      missing.put(KEY_DEPENDENCY_OVERRIDES, "{}");
+    }
 
     List<String> pinned = new ArrayList<>();
     for (String line : this.lines()) {
-      pinned.add(this.replaceValue(line, remaining));
+      String declaration = line.trim().replaceFirst("^\\[+", "");
+      missing.keySet().removeIf(declaration::startsWith);
+      String key = this.keyOf(line);
+      String value = remaining.remove(key);
+      pinned.add(value == null ? line : key + " = " + value);
     }
     remaining.forEach((key, value) -> pinned.add(key + " = " + value));
+    missing.forEach((key, value) -> pinned.add(key + " = " + value));
 
     this.write(pinned);
   }
 
-  private String replaceValue(String line, Map<String, String> remaining) {
+  private String keyOf(String line) {
     int separator = line.indexOf('=');
     if (line.trim().startsWith("#") || separator <= 0) {
-      return line;
+      return null;
     }
 
-    String key = line.substring(0, separator).trim();
-    String value = remaining.remove(key);
-
-    return value == null ? line : key + " = " + value;
+    return line.substring(0, separator).trim();
   }
 
   private List<String> lines() {

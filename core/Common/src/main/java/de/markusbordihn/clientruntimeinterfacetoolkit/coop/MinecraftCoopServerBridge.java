@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
@@ -42,6 +43,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowle
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -65,6 +67,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -74,6 +77,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
@@ -96,6 +100,12 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       Set.of(Items.DEBUG_STICK, Items.COMMAND_BLOCK_MINECART, Items.STRUCTURE_VOID);
   // Riders would skip the type check and the fixture tag, and a given UUID could clash.
   private static final Set<String> REFUSED_NBT_KEYS = Set.of("Passengers", "UUID");
+  private static final int AREA_LOADING_TICKS = 40;
+  private static final TicketType<ChunkPos> AREA_LOADING_TICKET =
+      TicketType.create(
+          Constants.MOD_ID + "_area_loading",
+          Comparator.comparingLong(ChunkPos::toLong),
+          AREA_LOADING_TICKS);
 
   private final MinecraftServer server;
 
@@ -139,6 +149,40 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   }
 
   private static CoopRefusal areaRefusal(ServerLevel level, BoundingBox box) {
+    CoopRefusal boundsRefusal = boundsRefusal(level, box);
+    if (boundsRefusal != null) {
+      return boundsRefusal;
+    }
+
+    if (!level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "The area is not loaded.");
+    }
+
+    return null;
+  }
+
+  private static CoopRefusal loadedAreaRefusal(ServerLevel level, BoundingBox box) {
+    CoopRefusal boundsRefusal = boundsRefusal(level, box);
+    if (boundsRefusal != null) {
+      return boundsRefusal;
+    }
+
+    ChunkPos minChunk = new ChunkPos(new BlockPos(box.minX(), box.minY(), box.minZ()));
+    ChunkPos maxChunk = new ChunkPos(new BlockPos(box.maxX(), box.maxY(), box.maxZ()));
+    long chunkCount = (long) (maxChunk.x - minChunk.x + 1) * (maxChunk.z - minChunk.z + 1);
+    if (chunkCount <= CoopProtocol.MAX_LOADED_CHUNKS_PER_REQUEST) {
+      ChunkPos.rangeClosed(minChunk, maxChunk)
+          .forEach(
+              chunkPos -> {
+                level.getChunkSource().addRegionTicket(AREA_LOADING_TICKET, chunkPos, 1, chunkPos);
+                level.getChunk(chunkPos.x, chunkPos.z);
+              });
+    }
+
+    return areaRefusal(level, box);
+  }
+
+  private static CoopRefusal boundsRefusal(ServerLevel level, BoundingBox box) {
     if (level.isOutsideBuildHeight(box.minY()) || level.isOutsideBuildHeight(box.maxY())) {
       return refusal(ApiErrorCode.INVALID_PARAMS, "The area lies outside the build height.");
     }
@@ -147,10 +191,6 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     if (!border.isWithinBounds(new BlockPos(box.minX(), box.minY(), box.minZ()))
         || !border.isWithinBounds(new BlockPos(box.maxX(), box.maxY(), box.maxZ()))) {
       return refusal(ApiErrorCode.INVALID_PARAMS, "The area lies outside the world border.");
-    }
-
-    if (!level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
-      return refusal(ApiErrorCode.INVALID_PARAMS, "The area is not loaded.");
     }
 
     return null;
@@ -408,7 +448,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
     BoundingBox box =
         BoundingBox.fromCorners(blockPosition(request.from()), blockPosition(request.to()));
-    CoopRefusal areaRefusal = areaRefusal(level, box);
+    CoopRefusal areaRefusal = loadedAreaRefusal(level, box);
     if (areaRefusal != null) {
       return areaRefusal;
     }
@@ -549,7 +589,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
             .setIgnoreEntities(true);
     BlockPos origin = blockPosition(request.position());
     BoundingBox box = template.get().getBoundingBox(settings, origin);
-    CoopRefusal areaRefusal = areaRefusal(level, box);
+    CoopRefusal areaRefusal = loadedAreaRefusal(level, box);
     if (areaRefusal != null) {
       return areaRefusal;
     }

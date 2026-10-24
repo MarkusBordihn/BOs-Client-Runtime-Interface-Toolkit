@@ -19,10 +19,22 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
+import java.util.List;
+import java.util.Objects;
+
 public record PlayerSnapshot(
     PositionSnapshot position,
     RotationSnapshot rotation,
     VitalsSnapshot vitals,
     MovementSnapshot movement,
     String dimension,
-    GameMode gameMode) {}
+    GameMode gameMode,
+    boolean onFire,
+    List<EffectSnapshot> effects,
+    ShoulderEntitiesSnapshot shoulderEntities) {
+
+  public PlayerSnapshot {
+    effects = List.copyOf(effects);
+    Objects.requireNonNull(shoulderEntities, "shoulderEntities");
+  }
+}

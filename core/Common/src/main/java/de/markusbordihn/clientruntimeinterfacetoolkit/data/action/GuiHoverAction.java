@@ -20,9 +20,11 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
 import java.util.Objects;
 
-public record GuiHoverAction(WidgetTarget target, int waitTicks, String requiredScreen)
+public record GuiHoverAction(
+    WidgetTarget target, int waitTicks, String requiredScreen, CursorMotion motion)
     implements GuiAction {
 
   public static final String COMMAND = "gui.hover";
@@ -30,6 +32,11 @@ public record GuiHoverAction(WidgetTarget target, int waitTicks, String required
   public GuiHoverAction {
     Objects.requireNonNull(target, "target");
     Objects.requireNonNull(requiredScreen, "requiredScreen");
+    Objects.requireNonNull(motion, "motion");
+  }
+
+  public GuiHoverAction(WidgetTarget target, int waitTicks, String requiredScreen) {
+    this(target, waitTicks, requiredScreen, CursorMotion.JUMP);
   }
 
   @Override

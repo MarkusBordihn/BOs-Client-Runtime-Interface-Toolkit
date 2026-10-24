@@ -100,6 +100,22 @@ public class GuiMixin {
     this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
   }
 
+  @Inject(method = "renderSavingIndicator", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderSavingIndicator(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipAutosaveIndicatorRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "renderOverlayMessage", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onRenderOverlayMessage(
+      GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipActionBarRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
   private void clientruntimeinterfacetoolkit$skipHud(CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipHudRender()) {
       callbackInfo.cancel();

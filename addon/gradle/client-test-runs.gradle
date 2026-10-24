@@ -86,3 +86,15 @@ tasks.matching { task -> task.name.endsWith('Log') && task.name[0..-4] in runNam
   }
   secrets.addAll(provider { obsSecrets })
 }
+
+// The version check only adds an OUTDATED line to the game test log, which reads like a failure.
+// FML writes the file on the first start, so only that start still checks.
+tasks.matching { task -> task.name == 'runGameTestServer' }.configureEach {
+  doFirst {
+    def fmlConfigFile = file('run/gametestserver/config/fml.toml')
+    if (fmlConfigFile.isFile()) {
+      fmlConfigFile.text =
+          fmlConfigFile.text.replaceAll(/(?m)^(\s*versionCheck\s*=).*$/, '$1 false')
+    }
+  }
+}

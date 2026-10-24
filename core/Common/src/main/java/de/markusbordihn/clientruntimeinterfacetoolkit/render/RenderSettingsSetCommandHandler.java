@@ -62,6 +62,7 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
     Boolean crosshair = flagOf(params, RenderSettingKey.CROSSHAIR);
     Boolean hand = flagOf(params, RenderSettingKey.HAND);
     Boolean chat = flagOf(params, RenderSettingKey.CHAT);
+    Boolean nameTags = flagOf(params, RenderSettingKey.NAME_TAGS);
     Long dayTime = Parameters.boxedWholeNumber(params, RenderSettingKey.DAY_TIME.wireName());
     Boolean daylightCycle = flagOf(params, RenderSettingKey.DAYLIGHT_CYCLE);
     WeatherKind weather = enumOf(params, RenderSettingKey.WEATHER, WeatherKind.class);
@@ -69,9 +70,20 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
     ParticleLevel particles = enumOf(params, RenderSettingKey.PARTICLES, ParticleLevel.class);
     CloudMode clouds = enumOf(params, RenderSettingKey.CLOUDS, CloudMode.class);
     Boolean toasts = flagOf(params, RenderSettingKey.TOASTS);
+    Boolean autosaveIndicator = flagOf(params, RenderSettingKey.AUTOSAVE_INDICATOR);
     Boolean fog = flagOf(params, RenderSettingKey.FOG);
     CameraPerspective perspective =
         enumOf(params, RenderSettingKey.PERSPECTIVE, CameraPerspective.class);
+    Boolean pointer = flagOf(params, RenderSettingKey.POINTER);
+    Boolean actionBar = flagOf(params, RenderSettingKey.ACTION_BAR);
+    Integer brightness = percentOf(params, RenderSettingKey.BRIGHTNESS);
+    Integer renderDistance =
+        distanceOf(params, RenderSettingKey.RENDER_DISTANCE, RenderSettings.MINIMUM_RENDER_DISTANCE);
+    Integer simulationDistance =
+        distanceOf(
+            params, RenderSettingKey.SIMULATION_DISTANCE, RenderSettings.MINIMUM_SIMULATION_DISTANCE);
+    Integer soundVolume = percentOf(params, RenderSettingKey.SOUND_VOLUME);
+    Boolean systemCursor = flagOf(params, RenderSettingKey.SYSTEM_CURSOR);
     RenderSettings settings =
         InvalidParameterException.rejecting(
             () ->
@@ -81,6 +93,7 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
                     crosshair,
                     hand,
                     chat,
+                    nameTags,
                     dayTime,
                     daylightCycle,
                     weather,
@@ -88,8 +101,16 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
                     particles,
                     clouds,
                     toasts,
+                    autosaveIndicator,
                     fog,
-                    perspective));
+                    perspective,
+                    pointer,
+                    actionBar,
+                    brightness,
+                    renderDistance,
+                    simulationDistance,
+                    soundVolume,
+                    systemCursor));
     if (settings.isEmpty()) {
       throw new InvalidParameterException(
           "Name at least one of " + WireNamed.wireNames(RenderSettingKey.class) + ".");
@@ -100,6 +121,15 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
 
   private static Boolean flagOf(JsonObject params, RenderSettingKey key) {
     return Parameters.boxedFlag(params, key.wireName());
+  }
+
+  private static Integer percentOf(JsonObject params, RenderSettingKey key) {
+    return Parameters.boxedBoundedInt(params, key.wireName(), 0, RenderSettings.MAXIMUM_PERCENT);
+  }
+
+  private static Integer distanceOf(JsonObject params, RenderSettingKey key, int minimum) {
+    return Parameters.boxedBoundedInt(
+        params, key.wireName(), minimum, RenderSettings.MAXIMUM_DISTANCE);
   }
 
   private static <E extends Enum<E> & WireNamed> E enumOf(

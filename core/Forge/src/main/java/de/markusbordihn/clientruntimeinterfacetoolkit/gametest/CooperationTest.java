@@ -156,6 +156,11 @@ public class CooperationTest {
   }
 
   @GameTest(template = TEMPLATE)
+  public void testUnloadedAreaIsLoadedUpToTheChunkLimit(GameTestHelper helper) {
+    CooperationTestHelper.unloadedAreaIsLoadedUpToTheChunkLimit(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
   public void testFillRemovesTheCropsItDropped(GameTestHelper helper) {
     CooperationTestHelper.fillRemovesTheCropsItDropped(helper);
   }

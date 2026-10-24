@@ -52,6 +52,13 @@ public sealed interface WidgetTarget {
     }
   }
 
+  record ByRole(WidgetRole role, int index) implements WidgetTarget {
+    @Override
+    public boolean matches(WidgetDescriptor widget) {
+      return this.role == widget.role();
+    }
+  }
+
   record BySlot(int slot) implements WidgetTarget {}
 
   record ByPosition(double x, double y) implements WidgetTarget {

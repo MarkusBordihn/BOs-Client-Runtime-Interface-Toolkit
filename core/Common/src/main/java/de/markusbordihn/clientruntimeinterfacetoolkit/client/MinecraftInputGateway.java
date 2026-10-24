@@ -90,6 +90,16 @@ public final class MinecraftInputGateway implements InputGateway {
       return true;
     }
 
+    if (delivery instanceof InputDelivery.ScreenMouseDrag screenMouseDrag) {
+      screen.mouseDragged(
+          screenMouseDrag.guiX(),
+          screenMouseDrag.guiY(),
+          screenMouseDrag.button(),
+          screenMouseDrag.dragX(),
+          screenMouseDrag.dragY());
+      return true;
+    }
+
     if (delivery instanceof InputDelivery.ScreenMouseScroll screenMouseScroll) {
       screen.mouseScrolled(
           screenMouseScroll.guiX(), screenMouseScroll.guiY(), 0.0, screenMouseScroll.delta());

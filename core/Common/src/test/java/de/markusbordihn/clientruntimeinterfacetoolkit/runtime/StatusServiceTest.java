@@ -78,7 +78,7 @@ class StatusServiceTest {
     this.loadedModIds = Constants.LOADED_MOD_IDS;
     this.modLoadingWarnings = Constants.MOD_LOADING_WARNINGS;
     Constants.MOD_VERSION = "0.1.0";
-    Constants.MINECRAFT_VERSION = "1.20.1";
+    Constants.MINECRAFT_VERSION = "1.21.1";
     Constants.LOADER_NAME = "fabric";
     Constants.LOADED_MOD_IDS = List.of("client_runtime_interface_toolkit", "minecraft");
     Constants.MOD_LOADING_WARNINGS = List.of();
@@ -110,7 +110,7 @@ class StatusServiceTest {
 
     Assertions.assertEquals(ApiVersion.CURRENT, status.get("apiVersion").getAsString());
     Assertions.assertEquals("0.1.0", status.get("toolkitVersion").getAsString());
-    Assertions.assertEquals("1.20.1", status.get("minecraftVersion").getAsString());
+    Assertions.assertEquals("1.21.1", status.get("minecraftVersion").getAsString());
     Assertions.assertEquals("fabric", status.get("loader").getAsString());
     Assertions.assertEquals(
         "[\"client_runtime_interface_toolkit\",\"minecraft\"]", status.get("mods").toString());

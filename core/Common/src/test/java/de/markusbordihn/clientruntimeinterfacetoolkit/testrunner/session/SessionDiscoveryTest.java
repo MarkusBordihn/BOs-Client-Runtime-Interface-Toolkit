@@ -45,7 +45,7 @@ class SessionDiscoveryTest {
 
   private static String sessionJson(int port, long processId) {
     return "{\"schemaVersion\":1,\"apiVersion\":\"1.0\",\"toolkitVersion\":\"1.0.0\","
-        + "\"minecraftVersion\":\"1.20.1\",\"loader\":\"fabric\",\"port\":"
+        + "\"minecraftVersion\":\"1.21.1\",\"loader\":\"fabric\",\"port\":"
         + port
         + ",\"secret\":\"s3cret\",\"pid\":"
         + processId

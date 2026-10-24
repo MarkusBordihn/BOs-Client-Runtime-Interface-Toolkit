@@ -48,12 +48,17 @@ public final class RecordingDisplayService {
     this.monitorFillingMode = Objects.requireNonNull(monitorFillingMode, "monitorFillingMode");
   }
 
-  public CompletableFuture<RecordingDisplay> takeOver(RecordingPreset preset) {
-    if (!preset.changesDisplay()) {
+  public CompletableFuture<RecordingDisplay> takeOver(
+      RecordingPreset preset, boolean recordsGameWindow) {
+    if (!preset.changesDisplay() && !recordsGameWindow) {
       return CompletableFuture.completedFuture(RecordingDisplay.UNCHANGED);
     }
 
     if (this.recordingDisplayController == null) {
+      if (!preset.changesDisplay()) {
+        return CompletableFuture.completedFuture(RecordingDisplay.UNCHANGED);
+      }
+
       return CompletableFuture.failedFuture(
           new RecordingDisplayRefusedException(
               "No display controller is installed, so preset "
@@ -62,11 +67,20 @@ public final class RecordingDisplayService {
     }
 
     return this.clientTaskExecutor.submit(
-        ThreadAffinity.CLIENT_TICK,
-        TASK_NAME,
-        () ->
-            new RecordingDisplay(
-                preset, this.recordingDisplayController.takeOver(preset, this.monitorFillingMode)));
+        ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.takeOverOnClientThread(preset));
+  }
+
+  private RecordingDisplay takeOverOnClientThread(RecordingPreset preset) {
+    if (this.recordingDisplayController.isGameWindowMinimized()) {
+      throw new GameWindowMinimizedException();
+    }
+
+    if (!preset.changesDisplay()) {
+      return RecordingDisplay.UNCHANGED;
+    }
+
+    return new RecordingDisplay(
+        preset, this.recordingDisplayController.takeOver(preset, this.monitorFillingMode));
   }
 
   public void release() {

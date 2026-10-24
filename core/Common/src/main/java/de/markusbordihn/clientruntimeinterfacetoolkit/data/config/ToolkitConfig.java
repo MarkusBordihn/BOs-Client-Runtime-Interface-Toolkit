@@ -185,6 +185,10 @@ public final class ToolkitConfig {
     return this.booleanValue(ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP);
   }
 
+  public boolean showPointer() {
+    return this.booleanValue(ConfigKey.SHOW_POINTER);
+  }
+
   public RecordingPreset recordingPreset() {
     return this.enumValue(ConfigKey.RECORDING_PRESET, RecordingPreset.class);
   }

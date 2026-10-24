@@ -2,8 +2,7 @@
 
 A recorder that films the game window, such as OBS through the add-on, can only record what the
 window shows. The toolkit therefore sizes the game window to a **recording preset** before the
-recording starts and puts everything back once it ends. ReplayMod renders its own video and leaves
-the window alone.
+recording starts and puts everything back once it ends.
 
 ## Presets
 
@@ -22,6 +21,11 @@ the window alone.
 
 A preset never exceeds the monitor. If the monitor the game window is on is smaller than the preset
 in either direction, `recording.start` is refused with the size it needed and the size it found.
+
+A minimized game window stops updating, so a recording of it would only show a frozen image. While
+the window is minimized, `recording.start` refuses every provider that records the game window,
+even with `recording_preset=unchanged`. `window.set` with `windowed` or `maximized` shows the
+window again; it is refused while a recording preset holds the window.
 
 ## How the window is shown
 
@@ -51,11 +55,27 @@ For every preset the add-on keeps its own OBS profile, so you configure nothing:
 | `2160p` | `Minecraft Toolkit 2160p (3840x2160)`      |
 
 - A missing profile is created on its first use from the profile that is active at that moment.
-  It takes over the recording path, the recording encoder and the audio sample rate and channels,
-  and records in simple output mode with "Indistinguishable Quality" ("High Quality, Medium File
-  Size" for `test`), as hybrid MP4 from OBS 30.2 on and as MKV before.
+  It takes over the recording path and the recording encoder.
+- On its first use the profile is set to simple output mode with "Indistinguishable Quality, Large
+  File Size" and the NVENC preset P6, stereo audio at 48 kHz, and records as hybrid MP4 from OBS 30.2
+  on and as MKV before. The `test` profile uses "High Quality, Medium File Size" and P5 instead,
+  for small files at medium quality. A slower preset than P6 brought no visible gain in a 2160p
+  comparison, only a higher GPU load and dropped frames.
+  An H.264 hardware encoder (NVENC, AMD, Apple) is replaced by its HEVC counterpart, which needs
+  about half the space at the same quality. x264, AV1 and HEVC encoders stay as they are.
+- The profile is then marked with `ProfileVersion` in the section `[MinecraftToolkit]` of its
+  `basic.ini`. A marked profile keeps whatever you change in it, such as advanced output with a
+  bitrate based VBR. Only an add-on version with new defaults sets it up once more.
+- OBS asks to restart in a dialog when a profile switch changes the audio sample rate or channels,
+  and that dialog holds every request until it is answered. Coming from a mono profile, such as a
+  VTuber setup, it appears on the switch. OBS applies audio settings only at its start, so it keeps
+  recording in mono until you restart it; start OBS with a stereo profile for recordings.
+- Only values that differ are written, and OBS reloads the profile only then, so an up-to-date
+  profile is switched to without delay.
 - Every recording sets the canvas and output resolution of the profile to the preset and its frame
   rate to the recorded FPS. Everything else in the profile stays as you tuned it.
+- A bitrate based VBR needs advanced output mode, whose encoder settings the OBS WebSocket API cannot
+  write. Set it up in the toolkit profile in OBS yourself; the marker keeps it.
 - After the recording OBS switches back to the profile that was active before. OBS refuses a profile
   switch while it is still recording, so the switch waits until OBS reports the recording stopped.
 
@@ -71,6 +91,9 @@ scenes are never touched:
 - Before every recording the Game Capture is pointed at the window of the running game again, since
   its executable differs between launchers. OBS needs a few seconds to hook a newly opened
   collection into the game, so the first seconds of a recording can stay black.
+- The Game Capture also records the sound of the game and is unmuted before every recording, so it
+  follows the game to whichever launcher started it. A second game audio source in this collection,
+  such as an Application Audio Capture, records the sound twice; remove it.
 - OBS keeps the position and size of a source in canvas pixels, so a source set up at 1080p covers
   only the top-left quarter of a 2160p canvas. Before every preset recording the add-on therefore
   fits every Game Capture and Window Capture of the toolkit scene into the canvas. Other sources keep
@@ -99,7 +122,7 @@ automatically; they are a starting point for your own profiles.
 - Use a hardware encoder (NVENC, AMD AMF, Intel QuickSync, Apple VideoToolbox). x264 at 1440p or
   2160p costs game frames that a test run or a smooth recording needs.
 - Prefer HEVC or AV1 for 1440p and 2160p if your GPU encodes them; the files are much smaller at
-  the same quality.
+  the same quality. The toolkit profiles already switch to HEVC, AV1 is up to you.
 - Record into hybrid MP4 or MKV, never plain MP4: a crash or a full disk leaves a plain MP4
   unreadable. MKV files can be turned into MP4 with "File" -> "Remux Recordings".
 - For editing, switch the profile to advanced output and use CQP/CQ around 16 to 20 and a keyframe
@@ -114,8 +137,11 @@ automatically; they are a starting point for your own profiles.
 
 ### Minecraft
 
-- Hide the HUD with F1 or with `render.settings`, which can hide HUD, crosshair, hand and chat one
-  by one.
+- Hide the HUD with F1 or with `render.settings`, which can hide HUD, crosshair, hand, chat and the
+  action bar one by one.
+- Screen tutorials: `render.settings` with `pointer: true` (on by default in the `movie` profile)
+  shows where the toolkit points and clicks. `durationTicks` on `gui.hover`, `gui.click` and
+  `input.mouse.move` glides the pointer instead of jumping, `gui.drag` drags a slider or an item.
 - Turn off "View Bobbing" and use "Smooth Lighting" for calmer pictures; a field of view of 70 to 80
   looks natural on video.
 - The add-on camera paths (`addon.camera.play`) give smooth moves that a mouse cannot.

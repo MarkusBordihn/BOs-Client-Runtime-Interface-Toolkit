@@ -30,14 +30,17 @@ public final class CameraPathPlayback implements CameraShot {
 
   private final long pathId;
   private final CameraPath path;
+  private final CameraTargetTracker lookAt;
   private final boolean showsPlayer;
   private long elapsedTicks;
   private CameraPathState state = CameraPathState.RUNNING;
   private String detail;
 
-  public CameraPathPlayback(long pathId, CameraPath path, boolean showsPlayer) {
+  public CameraPathPlayback(
+      long pathId, CameraPath path, CameraTargetTracker lookAt, boolean showsPlayer) {
     this.pathId = pathId;
     this.path = Objects.requireNonNull(path, "path");
+    this.lookAt = lookAt;
     this.showsPlayer = showsPlayer;
   }
 
@@ -71,13 +74,29 @@ public final class CameraPathPlayback implements CameraShot {
   }
 
   @Override
-  public synchronized CameraPlacement placementAt(float partialTick) {
+  public synchronized CameraPlacement placementAt(float partialTick, EntityLocator locator) {
     double elapsed =
         Math.min(
             this.elapsedTicks + (this.state == CameraPathState.RUNNING ? partialTick : 0.0d),
             this.path.totalTicks());
 
-    return CameraPathSampler.sample(this.path, elapsed);
+    return CameraPathSampler.sample(
+        this.path,
+        elapsed,
+        this.lookAt == null ? null : this.lookAt.positionAt(partialTick, locator));
+  }
+
+  @Override
+  public synchronized CameraPlacement lastKnownPlacement() {
+    return CameraPathSampler.sample(
+        this.path,
+        this.elapsedTicks,
+        this.lookAt == null ? null : this.lookAt.lastKnownPosition());
+  }
+
+  @Override
+  public boolean targetLost() {
+    return this.lookAt != null && this.lookAt.isLost();
   }
 
   @Override

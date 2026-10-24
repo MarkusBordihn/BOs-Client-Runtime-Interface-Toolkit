@@ -24,14 +24,18 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.FogOverride;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModLoader;
@@ -70,6 +74,13 @@ public final class ClientEventHandler {
   @SubscribeEvent
   public static void onScreenInit(ScreenEvent.Init.Post event) {
     ClientEvents.pauseScreenDisconnectButton(event.getScreen()).ifPresent(event::addListener);
+  }
+
+  @SubscribeEvent(priority = EventPriority.LOWEST)
+  public static void onChatReceived(ClientChatReceivedEvent event) {
+    ClientEvents.handleChatMessage(
+        event.getMessage(),
+        event instanceof ClientChatReceivedEvent.System system && system.isOverlay());
   }
 
   @SubscribeEvent
@@ -115,6 +126,10 @@ public final class ClientEventHandler {
             ForgeLayeredDraw.POST_SLEEP_STACK,
             ForgeLayeredDraw.CHAT_OVERLAY,
             () -> !ClientEvents.shouldSkipChatRender())
+        .addConditionTo(
+            ForgeLayeredDraw.POST_SLEEP_STACK,
+            ForgeLayeredDraw.HOTBAR_MESSAGE,
+            () -> !ClientEvents.shouldSkipActionBarRender())
         .add(
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
             (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
@@ -128,8 +143,15 @@ public final class ClientEventHandler {
   }
 
   @SubscribeEvent
+  public static void onRenderNameTag(RenderNameTagEvent event) {
+    if (ClientEvents.shouldSkipNameTagRender()) {
+      event.setResult(Event.Result.DENY);
+    }
+  }
+
+  @SubscribeEvent
   public static void onScreenRender(ScreenEvent.Render.Post event) {
-    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics());
+    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics(), event.getPartialTick());
   }
 
   @SubscribeEvent

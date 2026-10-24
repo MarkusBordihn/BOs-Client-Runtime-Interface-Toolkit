@@ -27,13 +27,19 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraAnchor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPointTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import java.util.UUID;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
@@ -51,6 +57,10 @@ final class CameraResponses {
   static final String FIELD_YAW = "yaw";
   static final String FIELD_PITCH = "pitch";
   static final String FIELD_SHOW_PLAYER = "showPlayer";
+  static final String FIELD_TARGET_LOST = "targetLost";
+  static final String FIELD_LOOK_AT = "lookAt";
+  static final String FIELD_ENTITY = "entity";
+  static final String FIELD_ANCHOR = "anchor";
   static final String FIELD_PATH = "path";
   static final String FIELD_PATH_ID = "pathId";
   static final String FIELD_STATE = "state";
@@ -65,6 +75,11 @@ final class CameraResponses {
     of(FIELD_YAW, NUMBER).orNull(),
     of(FIELD_PITCH, NUMBER).orNull(),
     of(FIELD_SHOW_PLAYER, BOOLEAN).orNull(),
+    of(FIELD_TARGET_LOST, BOOLEAN)
+        .orNull()
+        .noting(
+            "True while the entity the view faces or follows is not loaded; the view holds its"
+                + " last known position meanwhile."),
     of(FIELD_PATH, OBJECT)
         .orNull()
         .noting(
@@ -80,6 +95,14 @@ final class CameraResponses {
               "Draws the player like the third person view, without its name tag; defaults to"
                   + " false.");
 
+  static final FieldContract LOOK_AT_PARAM =
+      of(FIELD_LOOK_AT, OBJECT)
+          .optional()
+          .noting(
+              "What the view keeps facing, overriding yaw and pitch: a point as x, y and z, or an"
+                  + " entity as its UUID in entity with anchor eyes or center, defaulting to eyes."
+                  + " The entity must be loaded at the start.");
+
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private CameraResponses() {}
@@ -93,8 +116,9 @@ final class CameraResponses {
       result.add(FIELD_YAW, null);
       result.add(FIELD_PITCH, null);
       result.add(FIELD_SHOW_PLAYER, null);
+      result.add(FIELD_TARGET_LOST, null);
     } else {
-      CameraPlacement placement = shot.placementAt(0.0f);
+      CameraPlacement placement = shot.lastKnownPlacement();
       result.addProperty(FIELD_MODE, shot.mode().wireName());
       result.add(
           FIELD_POSITION,
@@ -102,10 +126,27 @@ final class CameraResponses {
       result.addProperty(FIELD_YAW, placement.yawDegrees());
       result.addProperty(FIELD_PITCH, placement.pitchDegrees());
       result.addProperty(FIELD_SHOW_PLAYER, shot.showsPlayer());
+      result.addProperty(FIELD_TARGET_LOST, shot.targetLost());
     }
     result.add(FIELD_PATH, pathStatus == null ? null : pathOf(pathStatus));
 
     return result;
+  }
+
+  static CameraTarget lookAtOf(JsonObject params) {
+    if (Parameters.isAbsent(params, FIELD_LOOK_AT)) {
+      return null;
+    }
+
+    String subject = "Parameter " + FIELD_LOOK_AT;
+    JsonObject lookAt = Parameters.objectOf(subject, params.get(FIELD_LOOK_AT));
+    UUID entity = Parameters.optionalUuidField(subject, lookAt, FIELD_ENTITY);
+    if (entity == null) {
+      return new CameraPointTarget(Parameters.positionOf(subject, lookAt));
+    }
+
+    return new CameraEntityTarget(
+        entity, Parameters.optionalEnum(lookAt, FIELD_ANCHOR, CameraAnchor.EYES));
   }
 
   static JsonObject keyframe(CameraKeyframe keyframe) {

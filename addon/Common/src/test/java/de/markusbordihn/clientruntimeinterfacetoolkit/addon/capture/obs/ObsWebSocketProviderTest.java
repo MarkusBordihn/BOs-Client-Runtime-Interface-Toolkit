@@ -266,7 +266,8 @@ class ObsWebSocketProviderTest {
     ObsWebSocketProvider provider = new ObsWebSocketProvider(this.sender, "", "Marker", 50);
 
     Assertions.assertEquals(
-        "OBS did not confirm the start of the recording within 50 ms.",
+        "OBS did not confirm the start of the recording within 50 ms. An open OBS dialog, such as"
+            + " its restart question, holds every request.",
         failureMessage(provider.start(DESCRIPTOR)));
     Assertions.assertEquals(RecordingState.IDLE, provider.status().state());
   }
@@ -495,6 +496,8 @@ class ObsWebSocketProviderTest {
             "CreateSceneCollection",
             "GetProfileList",
             "SetCurrentProfile",
+            "SetCurrentProfile",
+            "SetCurrentProfile",
             "SetVideoSettings",
             "GetSceneList",
             "CreateScene",
@@ -504,7 +507,10 @@ class ObsWebSocketProviderTest {
             "SetCurrentProgramScene",
             "GetSceneItemList",
             "StartRecord"),
-        this.sender.requestTypes());
+        this.sender.requestTypes().stream()
+            .filter(requestType -> !requestType.endsWith("ProfileParameter"))
+            .filter(requestType -> !requestType.equals("GetVersion"))
+            .toList());
     Assertions.assertEquals(
         TOOLKIT,
         this.requestsOf("CreateSceneCollection").get(0).get("sceneCollectionName").getAsString());
@@ -582,7 +588,7 @@ class ObsWebSocketProviderTest {
   }
 
   @Test
-  @DisplayName("Existing toolkit inputs are kept, only the game capture target is updated")
+  @DisplayName("Existing toolkit inputs are kept, the game capture is retargeted and unmuted")
   void existingToolkitInputsAreKept() {
     this.sender.respond("GetSceneList", namedObjects("scenes", "sceneName", TOOLKIT));
     this.sender.respond(
@@ -599,6 +605,10 @@ class ObsWebSocketProviderTest {
     Assertions.assertEquals(
         "Minecraft Toolkit Game Capture", update.get("inputName").getAsString());
     Assertions.assertTrue(update.get("overlay").getAsBoolean());
+    JsonObject unmute = this.requestsOf("SetInputMute").get(0);
+    Assertions.assertEquals(
+        "Minecraft Toolkit Game Capture", unmute.get("inputName").getAsString());
+    Assertions.assertFalse(unmute.get("inputMuted").getAsBoolean());
   }
 
   @Test
@@ -627,8 +637,8 @@ class ObsWebSocketProviderTest {
   }
 
   @Test
-  @DisplayName("A missing preset profile is created from the settings of the current one")
-  void missingProfileIsCreatedFromTheCurrentOne() {
+  @DisplayName("A missing preset profile is created and set to the toolkit recording settings")
+  void missingProfileIsCreated() {
     this.sender.ready().confirmingStart();
     this.sender.respond("GetProfileList", profileList("Untitled", "Untitled"));
     this.sender.respond(
@@ -640,14 +650,56 @@ class ObsWebSocketProviderTest {
     String profileName = "Minecraft Toolkit 2160p (3840x2160)";
     Assertions.assertEquals(
         profileName, this.requestsOf("CreateProfile").get(0).get("profileName").getAsString());
-    List<JsonObject> parameters = this.requestsOf("SetProfileParameter");
-    Assertions.assertEquals(7, parameters.size());
-    Assertions.assertEquals("copied", parameters.get(0).get("parameterValue").getAsString());
-    Assertions.assertEquals("hybrid_mp4", parameters.get(6).get("parameterValue").getAsString());
+    Assertions.assertEquals(
+        List.of("Simple", "HQ", "p6", "hybrid_mp4", "48000", "Stereo", "2"),
+        this.requestsOf("SetProfileParameter").stream()
+            .map(request -> request.get("parameterValue").getAsString())
+            .toList());
     Assertions.assertEquals(profileName, this.lastProfileSwitch());
     Assertions.assertTrue(
         this.sender.requestTypes().indexOf("SetVideoSettings")
             < this.sender.requestTypes().indexOf("StartRecord"));
+  }
+
+  @Test
+  @DisplayName("An existing preset profile is updated in place, not created again")
+  void existingProfileIsUpdatedInPlace() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond("GetProfileList", profileList("Untitled", "Untitled", FULL_HD_PROFILE));
+    this.sender.respond(
+        "GetProfileParameter", FakeObsRequestSender.response("parameterValue", "nvenc"));
+
+    this.provider("").start(DESCRIPTOR, RecordingPreset.FULL_HD).join();
+
+    Assertions.assertFalse(this.sender.requestTypes().contains("CreateProfile"));
+    Assertions.assertEquals(
+        List.of("Simple", "HQ", "p6", "mkv", "48000", "Stereo", "nvenc_hevc", "2"),
+        this.requestsOf("SetProfileParameter").stream()
+            .map(request -> request.get("parameterValue").getAsString())
+            .toList());
+    Assertions.assertEquals(
+        List.of(FULL_HD_PROFILE, "Untitled", FULL_HD_PROFILE),
+        this.requestsOf("SetCurrentProfile").stream()
+            .map(request -> request.get("profileName").getAsString())
+            .toList());
+  }
+
+  @Test
+  @DisplayName("A preset profile with the current marker is switched to without a change")
+  void markedProfileIsSwitchedToUnchanged() {
+    this.sender.ready().confirmingStart();
+    this.sender.respond("GetProfileList", profileList("Untitled", "Untitled", FULL_HD_PROFILE));
+    this.sender.respond(
+        "GetProfileParameter", FakeObsRequestSender.response("parameterValue", "2"));
+
+    this.provider("").start(DESCRIPTOR, RecordingPreset.FULL_HD).join();
+
+    Assertions.assertFalse(this.sender.requestTypes().contains("SetProfileParameter"));
+    Assertions.assertEquals(
+        List.of(FULL_HD_PROFILE),
+        this.requestsOf("SetCurrentProfile").stream()
+            .map(request -> request.get("profileName").getAsString())
+            .toList());
   }
 
   @Test

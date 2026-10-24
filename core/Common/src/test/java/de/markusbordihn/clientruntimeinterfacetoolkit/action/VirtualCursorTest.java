@@ -19,7 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import org.junit.jupiter.api.Assertions;
@@ -59,5 +61,70 @@ class VirtualCursorTest {
     Assertions.assertNull(this.cursor.position());
     Assertions.assertEquals(
         InputFixtures.screen().mouseCursor(), this.cursor.resolve(InputFixtures.screen()));
+  }
+
+  @Test
+  @DisplayName("Shows no pointer until it was moved")
+  void showsNoPointerUntilItWasMoved() {
+    Assertions.assertEquals(PointerFrame.NONE, this.cursor.pointerFrame());
+  }
+
+  @Test
+  @DisplayName("Keeps the position of the last tick for interpolation")
+  void keepsThePositionOfTheLastTick() {
+    CursorSnapshot next = new CursorSnapshot(20.0d, 40.0d, CoordinateSpace.GUI);
+    this.cursor.moveTo(POSITION);
+    this.cursor.beginTick();
+    this.cursor.moveTo(next);
+
+    PointerFrame frame = this.cursor.pointerFrame();
+
+    Assertions.assertEquals(POSITION, frame.previous());
+    Assertions.assertEquals(next, frame.current());
+  }
+
+  @Test
+  @DisplayName("Pulses where a screen button was pressed, not where it was released")
+  void pulsesWhereAScreenButtonWasPressed() {
+    this.cursor.moveTo(POSITION);
+    this.cursor.trackScreenButton(new InputDelivery.ScreenMouseButton(50.0d, 60.0d, 0, true));
+    this.cursor.trackScreenButton(new InputDelivery.ScreenMouseButton(70.0d, 80.0d, 0, false));
+
+    Assertions.assertEquals(
+        new CursorSnapshot(50.0d, 60.0d, CoordinateSpace.GUI), this.cursor.pointerFrame().pulse());
+  }
+
+  @Test
+  @DisplayName("Pulses at its position for a slot click")
+  void pulsesAtItsPosition() {
+    this.cursor.moveTo(POSITION);
+    this.cursor.pulseAtPosition();
+
+    Assertions.assertEquals(POSITION, this.cursor.pointerFrame().pulse());
+  }
+
+  @Test
+  @DisplayName("Ends the pulse after its ticks")
+  void endsThePulseAfterItsTicks() {
+    this.cursor.moveTo(POSITION);
+    this.cursor.pulseAtPosition();
+    for (int i = 0; i < PointerFrame.PULSE_TICKS - 1; i++) {
+      this.cursor.beginTick();
+    }
+    Assertions.assertTrue(this.cursor.pointerFrame().pulsing());
+
+    this.cursor.beginTick();
+
+    Assertions.assertFalse(this.cursor.pointerFrame().pulsing());
+  }
+
+  @Test
+  @DisplayName("Hides the pointer and the pulse after a reset")
+  void hidesThePointerAfterAReset() {
+    this.cursor.moveTo(POSITION);
+    this.cursor.pulseAtPosition();
+    this.cursor.reset();
+
+    Assertions.assertEquals(PointerFrame.NONE, this.cursor.pointerFrame());
   }
 }

@@ -234,7 +234,7 @@ public final class RunService {
       run.recordSnapshot(published);
       for (ToolkitEvent event : events) {
         run.recordEvent(
-            new RecordedEvent(now, event.name().wireName(), event.sequence(), event.gameTick()));
+            new RecordedEvent(now, event.wireName(), event.sequence(), event.gameTick()));
       }
     }
   }

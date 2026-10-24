@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -36,6 +37,10 @@ public final class ClientEventHandler {
         client -> ClientEvents.handleClientStartedEvent(client, new LoaderContainerScreenOrigin()));
     ClientTickEvents.END_CLIENT_TICK.register(client -> ClientEvents.handleClientTickEvent());
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
+    ClientReceiveMessageEvents.GAME.register(ClientEvents::handleChatMessage);
+    ClientReceiveMessageEvents.CHAT.register(
+        (message, signedMessage, sender, chatType, receivedAt) ->
+            ClientEvents.handleChatMessage(message, false));
 
     HudRenderCallback.EVENT.register(
         (guiGraphics, tickDelta) -> ClientEvents.handleRenderHudEvent());
@@ -46,7 +51,7 @@ public final class ClientEventHandler {
           ScreenEvents.afterRender(screen)
               .register(
                   (renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
-                      ClientEvents.handleRenderScreenEvent(guiGraphics));
+                      ClientEvents.handleRenderScreenEvent(guiGraphics, tickDelta));
         });
   }
 }

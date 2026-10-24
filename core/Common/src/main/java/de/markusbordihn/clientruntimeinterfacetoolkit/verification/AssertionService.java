@@ -77,8 +77,8 @@ public final class AssertionService {
     if (conditions.requiresObservation()) {
       return CommandResult.failed(
           ApiError.invalidParams(
-              "assert.state reads the current state only, eventReceived, ticksElapsed and settled"
-                  + " need wait.until."));
+              "assert.state reads the current state only, eventReceived, chatMessage,"
+                  + " ticksElapsed and settled need wait.until."));
     }
     Optional<String> missingInspector = this.inspectors.missingInspector(conditions);
     if (missingInspector.isPresent()) {

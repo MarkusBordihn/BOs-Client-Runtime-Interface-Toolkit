@@ -52,6 +52,11 @@ public final class WidgetResolver {
       return byTarget(
           snapshot, target, "translationKey " + byTranslationKey.translationKey(), requireEnabled);
     }
+
+    if (target instanceof WidgetTarget.ByRole byRole) {
+      return byTarget(snapshot, target, "role " + byRole.role().wireName(), requireEnabled);
+    }
+
     if (target instanceof WidgetTarget.BySlot bySlot) {
       return bySlotIndex(snapshot, bySlot.slot());
     }

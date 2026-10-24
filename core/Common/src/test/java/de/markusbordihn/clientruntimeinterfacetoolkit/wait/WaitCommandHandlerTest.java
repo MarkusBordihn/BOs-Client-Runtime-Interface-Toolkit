@@ -57,6 +57,7 @@ class WaitCommandHandlerTest {
           new CaptureSchedule(),
           ClientInspectors.NONE,
           new ClientTaskExecutor(),
+          name -> false,
           this.clock::get);
   private final WaitCommandHandler handler =
       new WaitCommandHandler(this.waitService, new AccessPolicy(registry()));

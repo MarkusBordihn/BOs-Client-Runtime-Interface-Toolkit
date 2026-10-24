@@ -20,11 +20,12 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.RenderFrameHook;
 import java.util.List;
 
-public interface CameraView extends RenderFrameHook {
+public interface CameraView extends RenderFrameHook, EntityLocator {
 
   void showOnClientThread(CameraShot shot, List<PositionSnapshot> requiredPositions);
 
@@ -35,4 +36,6 @@ public interface CameraView extends RenderFrameHook {
   boolean isWorldTicking();
 
   CameraKeyframe captureOnClientThread();
+
+  List<CameraSightBlock> blocksBetweenOnClientThread(PositionSnapshot eye, PositionSnapshot target);
 }
