@@ -19,8 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.arrayOf;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.object;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
@@ -31,7 +33,12 @@ public enum PlayerField implements ShapeField {
   VITALS(object(ShapeName.VITALS)),
   MOVEMENT(object(ShapeName.MOVEMENT)),
   DIMENSION(of(STRING)),
-  GAME_MODE(of(STRING));
+  GAME_MODE(of(STRING)),
+  ON_FIRE(of(BOOLEAN)),
+  EFFECTS(
+      arrayOf(ShapeName.EFFECT)
+          .noting("Only the own player is covered, the server sends no effects of other entities.")),
+  SHOULDER_ENTITIES(object(ShapeName.SHOULDER_ENTITIES));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.PLAYER, values());
 

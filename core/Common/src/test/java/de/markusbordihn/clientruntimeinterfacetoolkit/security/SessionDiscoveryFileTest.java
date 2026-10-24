@@ -43,7 +43,7 @@ import org.junit.jupiter.api.io.TempDir;
 class SessionDiscoveryFileTest {
 
   private static final String TOOLKIT_VERSION = "0.1.0";
-  private static final String MINECRAFT_VERSION = "1.20.1";
+  private static final String MINECRAFT_VERSION = "1.21.11";
   private static final String LOADER_NAME = "fabric";
   private static final int PORT = 25576;
   private static final long ENDED_PROCESS_ID = Integer.MAX_VALUE;

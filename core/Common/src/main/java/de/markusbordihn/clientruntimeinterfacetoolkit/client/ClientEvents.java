@@ -86,7 +86,8 @@ public final class ClientEvents {
             MinecraftWorldLeaver::leaveToTitleScreen,
             new MinecraftRenderSettingsController(),
             new MinecraftResourcePackController(),
-            new MinecraftRecordingDisplayController()))) {
+            new MinecraftRecordingDisplayController(),
+            new MinecraftGameWindowController()))) {
       return;
     }
 
@@ -102,6 +103,9 @@ public final class ClientEvents {
     ClientScenarioRunner.tick();
     RenderSettingsGuard.tick();
     RecordingDisplayGuard.tick();
+    GameWindowGuard.tick();
+    MinimizedWindowGuard.apply(
+        ClientRuntimeToolkitManager.showMinimizedWindowOnAttach(), isToolkitAttached());
     if (++ticksWithoutRenderFrame > STALLED_RENDER_TICKS) {
       ClientRuntimeToolkitManager.drainRenderFrame();
     }
@@ -124,6 +128,10 @@ public final class ClientEvents {
 
     ClientRuntimeToolkitManager.tick(
         LocalStateCapture.captureSnapshot(demand), LocalStateCapture.captureProfileSource());
+  }
+
+  public static void handleChatMessage(Component message, boolean overlay) {
+    ClientRuntimeToolkitManager.chatMessageReceived(message.getString(), overlay);
   }
 
   public static void handleRenderHudEvent() {
@@ -150,9 +158,25 @@ public final class ClientEvents {
     return RenderSettingsGuard.hidesHand();
   }
 
-  public static void handleRenderScreenEvent(GuiGraphics guiGraphics) {
+  public static boolean shouldSkipNameTagRender() {
+    return RenderSettingsGuard.hidesNameTags();
+  }
+
+  public static boolean shouldSkipAutosaveIndicatorRender() {
+    return RenderSettingsGuard.hidesAutosaveIndicator();
+  }
+
+  public static boolean shouldSkipActionBarRender() {
+    return RenderSettingsGuard.hidesActionBar();
+  }
+
+  public static void handleRenderScreenEvent(GuiGraphics guiGraphics, float partialTick) {
     MouseGrabGuard.keepGrabsSuppressed();
     ScreenRenderObservation.observe(guiGraphics.guiWidth(), guiGraphics.guiHeight());
+    if (isToolkitAttached()
+        && RenderSettingsGuard.showsPointer(ClientRuntimeToolkitManager.showPointer())) {
+      PointerOverlay.render(guiGraphics, ClientRuntimeToolkitManager.pointerFrame(), partialTick);
+    }
   }
 
   public static void handleRenderFogEvent(FogData fogData) {
@@ -215,9 +239,10 @@ public final class ClientEvents {
     ClientScenarioRunner.stop();
     MouseGrabGuard.restore();
     FocusPauseGuard.restore();
+    RenderSettingsGuard.reset(EnumSet.allOf(RenderSettingKey.class));
     SoundLevelGuard.restore();
     PerformanceLimitGuard.restore();
     RecordingDisplayGuard.restore();
-    RenderSettingsGuard.reset(EnumSet.allOf(RenderSettingKey.class));
+    GameWindowGuard.restore();
   }
 }

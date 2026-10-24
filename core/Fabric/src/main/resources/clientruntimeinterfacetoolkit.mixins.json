@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
   "client": [
+    "AvatarRendererMixin",
     "ChatComponentMixin",
+    "EntityRendererMixin",
     "FogRendererMixin",
     "GameRendererMixin",
     "GuiMixin"

@@ -18,6 +18,18 @@
       "pose": "standing"
     },
     "dimension": "minecraft:overworld",
-    "gameMode": "survival"
+    "gameMode": "survival",
+    "onFire": false,
+    "effects": [
+      {
+        "id": "minecraft:speed",
+        "amplifier": 1,
+        "remainingTicks": 600
+      }
+    ],
+    "shoulderEntities": {
+      "left": "minecraft:parrot",
+      "right": null
+    }
   }
 }

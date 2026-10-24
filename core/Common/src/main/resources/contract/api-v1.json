@@ -481,7 +481,7 @@
       "params": [
         {"name": "from", "type": "object", "shape": "blockPosition"},
         {
-          "name": "to", "type": "object", "shape": "blockPosition", "notes": "Both corners belong to the box, which holds at most 32768 blocks and must be loaded."
+          "name": "to", "type": "object", "shape": "blockPosition", "notes": "Both corners belong to the box, which holds at most 32768 blocks. Unloaded chunks of a box spanning at most 16 chunks are loaded first and stay loaded for 2 seconds; a larger box must be loaded."
         },
         {
           "name": "block", "type": "string", "notes": "A block state such as minecraft:oak_stairs[facing=east], without NBT. Containers in the box are emptied before they are replaced, and entities left in it afterwards are removed, except players and entities spawned by control.entity.spawn."
@@ -526,8 +526,7 @@
           "name": "structure", "type": "string", "notes": "A template id such as minecraft:igloo/top, read from the data packs, the mods and the generated folder of the world. Entities in it are left out, and entities left in the placed box are removed, except players and entities spawned by control.entity.spawn."
         },
         {
-          "name": "position", "type": "object", "shape": "blockPosition",
-          "notes": "The template corner that rotation and mirror turn around."
+          "name": "position", "type": "object", "shape": "blockPosition", "notes": "The template corner that rotation and mirror turn around. Unloaded chunks of a box spanning at most 16 chunks are loaded first and stay loaded for 2 seconds; a larger box must be loaded."
         },
         {
           "name": "rotation", "type": "string", "optional": true,
@@ -545,7 +544,7 @@
         {"name": "gameTick", "type": "integer"},
         {"name": "from", "type": "object", "shape": "blockPosition"},
         {
-          "name": "to", "type": "object", "shape": "blockPosition", "notes": "The box the template was placed into, both corners included. It holds at most 32768 blocks and must be loaded."
+          "name": "to", "type": "object", "shape": "blockPosition", "notes": "The box the template was placed into, both corners included. It holds at most 32768 blocks."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
@@ -622,7 +621,7 @@
         {
           "name": "families", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
           "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation", "recording"
+          "target", "world", "cooperation", "recording", "chat", "extension"
         ],"notes": "The companion family is not part of this selection, it is subscribed with companion.subscribe."
         },
         {
@@ -630,7 +629,7 @@
           "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
           "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
           "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
-          "recording.state.changed"
+          "recording.state.changed", "chat.message.received", "extension.event"
         ]
         }
       ],
@@ -649,7 +648,7 @@
         {
           "name": "families", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
           "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory",
-          "target", "world", "cooperation", "recording"
+          "target", "world", "cooperation", "recording", "chat", "extension"
         ]
         },
         {
@@ -657,7 +656,7 @@
           "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
           "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
           "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
-          "recording.state.changed"
+          "recording.state.changed", "chat.message.received", "extension.event"
         ]
         }
       ],
@@ -679,7 +678,13 @@
         {"name": "text", "type": "string", "optional": true},
         {"name": "translationKey", "type": "string", "optional": true},
         {
-          "name": "index", "type": "integer", "optional": true, "notes": "Picks one of several matches by their order in state.gui.get and needs text or translationKey."
+          "name": "role", "type": "string", "optional": true, "allowedValues": [
+          "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
+          "container", "unknown"
+        ],"notes": "Matches the role state.gui.get reports, e.g. the second checkbox."
+        },
+        {
+          "name": "index", "type": "integer", "optional": true, "notes": "Picks one of several matches by their order in state.gui.get and needs text, translationKey or role."
         },
         {"name": "slot", "type": "integer", "optional": true},
         {"name": "x", "type": "number", "optional": true},
@@ -689,6 +694,14 @@
           "allowedValues": ["left", "right", "middle"]
         },
         {"name": "waitTicks", "type": "integer", "optional": true},
+        {
+          "name": "durationTicks", "type": "integer", "optional": true, "notes": "Glides the virtual cursor to its target over that many client ticks, 0 to 200, instead of jumping, and answers once it arrived. The next cursor action completes a running glide at once, the end of the session or a world change drops it."
+        },
+        {
+          "name": "easing", "type": "string", "optional": true,
+          "allowedValues": ["linear", "ease_in_out"],
+          "notes": "How the glide of durationTicks speeds up and slows down, linear by default."
+        },
         {
           "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
         },
@@ -722,6 +735,44 @@
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
     {
+      "command": "gui.drag",
+      "summary": "Presses a mouse button on one widget or slot and releases it on another.",
+      "capability": "gui.interact",
+      "params": [
+        {
+          "name": "from", "type": "object", "notes": "Where the button goes down, with the fields of target in gui.click; the widget has to be active."
+        },
+        {
+          "name": "to", "type": "object", "notes": "Where the button comes up, with the fields of target in gui.click; x and y drop it on a free spot."
+        },
+        {
+          "name": "button", "type": "string", "optional": true,
+          "allowedValues": ["left", "right", "middle"]
+        },
+        {"name": "waitTicks", "type": "integer", "optional": true},
+        {
+          "name": "durationTicks", "type": "integer", "optional": true, "notes": "Glides the virtual cursor to its target over that many client ticks, 0 to 200, instead of jumping, and answers once it arrived. The next cursor action completes a running glide at once, the end of the session or a world change drops it."
+        },
+        {
+          "name": "easing", "type": "string", "optional": true,
+          "allowedValues": ["linear", "ease_in_out"],
+          "notes": "How the glide of durationTicks speeds up and slows down, linear by default."
+        },
+        {
+          "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
+        }
+      ],
+      "result": [
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"},
+        {"name": "target", "type": "object", "shape": "guiTarget", "nullable": true},
+        {"name": "screenAfter", "type": "object", "shape": "screen", "nullable": true}
+      ],
+      "errors": ["ASSERTION_FAILED", "INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
       "command": "gui.hover",
       "summary": "Moves the virtual cursor onto a widget or slot.",
       "capability": "gui.interact",
@@ -731,12 +782,26 @@
         {"name": "text", "type": "string", "optional": true},
         {"name": "translationKey", "type": "string", "optional": true},
         {
+          "name": "role", "type": "string", "optional": true, "allowedValues": [
+          "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
+          "container", "unknown"
+        ]
+        },
+        {
           "name": "index", "type": "integer", "optional": true,
-          "notes": "Picks one of several widgets sharing the same text or translationKey."
+          "notes": "Picks one of several widgets sharing the same text, translationKey or role."
         },
         {"name": "slot", "type": "integer", "optional": true},
         {"name": "x", "type": "number", "optional": true},
         {"name": "y", "type": "number", "optional": true},
+        {
+          "name": "durationTicks", "type": "integer", "optional": true, "notes": "Glides the virtual cursor to its target over that many client ticks, 0 to 200, instead of jumping, and answers once it arrived. The next cursor action completes a running glide at once, the end of the session or a world change drops it."
+        },
+        {
+          "name": "easing", "type": "string", "optional": true,
+          "allowedValues": ["linear", "ease_in_out"],
+          "notes": "How the glide of durationTicks speeds up and slows down, linear by default."
+        },
         {
           "name": "onScreen", "type": "string", "optional": true, "notes": "Names the screen the target was found on, none the closed screen; another screen answers ASSERTION_FAILED before any input reaches the client."
         }
@@ -761,8 +826,14 @@
         {"name": "id", "type": "string", "optional": true},
         {"name": "translationKey", "type": "string", "optional": true},
         {
+          "name": "role", "type": "string", "optional": true, "allowedValues": [
+          "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
+          "container", "unknown"
+        ],"notes": "Only editbox leads to an edit box; with index it picks the nth one."
+        },
+        {
           "name": "index", "type": "integer", "optional": true,
-          "notes": "Picks one of several edit boxes sharing the same translationKey."
+          "notes": "Picks one of several edit boxes sharing the same translationKey or role."
         },
         {"name": "slot", "type": "integer", "optional": true},
         {"name": "x", "type": "number", "optional": true},
@@ -830,7 +901,8 @@
         {
           "name": "x", "type": "number", "optional": true, "notes": "Needs an open screen. Without x and y in the world the button acts on whatever the crosshair points at, left attacking and right using the held item."
         },
-        {"name": "y", "type": "number", "optional": true}
+        {"name": "y", "type": "number", "optional": true},
+        {"name": "holdTicks", "type": "integer", "optional": true}
       ],
       "result": [
         {"name": "actionId", "type": "string"},
@@ -842,7 +914,7 @@
     },
     {
       "command": "input.mouse.move",
-      "summary": "Moves the virtual cursor in gui coordinates.",
+      "summary": "Moves the virtual cursor in gui coordinates, dragging while a mouse button is pressed on a screen.",
       "capability": "input.mouse",
       "params": [
         {
@@ -852,7 +924,15 @@
         {"name": "x", "type": "number", "optional": true},
         {"name": "y", "type": "number", "optional": true},
         {"name": "dx", "type": "number", "optional": true},
-        {"name": "dy", "type": "number", "optional": true}
+        {"name": "dy", "type": "number", "optional": true},
+        {
+          "name": "durationTicks", "type": "integer", "optional": true, "notes": "Glides the virtual cursor to its target over that many client ticks, 0 to 200, instead of jumping, and answers once it arrived. The next cursor action completes a running glide at once, the end of the session or a world change drops it."
+        },
+        {
+          "name": "easing", "type": "string", "optional": true,
+          "allowedValues": ["linear", "ease_in_out"],
+          "notes": "How the glide of durationTicks speeds up and slows down, linear by default."
+        }
       ],
       "result": [
         {"name": "actionId", "type": "string"},
@@ -956,7 +1036,7 @@
       "capability": "recording",
       "params": [
         {
-          "name": "provider", "type": "string", "optional": true, "notes": "Without it the provider of recording.select records, and without a selection the built-in screenshot provider."
+          "name": "provider", "type": "string", "optional": true, "notes": "Without it the provider of recording.select records, and without a selection the built-in screenshot provider. A provider recording the game window is refused while that window is minimized."
         },
         {
           "name": "preset", "type": "string", "optional": true,
@@ -1017,7 +1097,7 @@
           "allowedValues": ["clear", "rain", "thunder"], "notes": "Without it the sky clears."
         },
         {
-          "name": "hud", "type": "string", "optional": true, "allowedValues": ["shown", "hidden"], "notes": "hidden hides the HUD as F1 does, also behind an open screen, chat included. Without it the HUD stays as it is."
+          "name": "hud", "type": "string", "optional": true, "allowedValues": ["shown", "hidden"], "notes": "hidden hides the whole GUI as F1 does, also behind an open screen, chat included, the same as gui false of render.settings and not hud false. Without it the HUD stays as it is."
         },
         {
           "name": "perspective", "type": "string", "optional": true,
@@ -1043,7 +1123,8 @@
         },
         {
           "name": "unsupported", "type": "array", "itemType": "object",
-          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+          "shape": "renderSettingRefusal",
+          "notes": "Always empty, only render.settings.set reports settings it could not apply."
         }
       ],
       "errors": ["QUEUE_FULL", "TIMEOUT"]
@@ -1055,8 +1136,10 @@
       "params": [
         {
           "name": "keys", "type": "array", "itemType": "string", "optional": true, "allowedValues": [
-          "gui", "hud", "crosshair", "hand", "chat", "dayTime", "daylightCycle", "weather",
-          "weatherCycle", "particles", "clouds", "toasts", "fog", "perspective"
+          "gui", "hud", "crosshair", "hand", "chat", "nameTags", "dayTime", "daylightCycle",
+          "weather", "weatherCycle", "particles", "clouds", "toasts", "autosaveIndicator", "fog",
+          "perspective", "pointer", "actionBar", "brightness", "renderDistance",
+          "simulationDistance", "soundVolume", "systemCursor"
         ],"notes": "Without it every setting goes back."
         }
       ],
@@ -1067,7 +1150,8 @@
         },
         {
           "name": "unsupported", "type": "array", "itemType": "object",
-          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+          "shape": "renderSettingRefusal",
+          "notes": "Always empty, only render.settings.set reports settings it could not apply."
         }
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
@@ -1091,6 +1175,10 @@
           "notes": "Hides the chat only on screen, the server still sends messages."
         },
         {
+          "name": "nameTags", "type": "boolean", "optional": true,
+          "notes": "false hides the names above players, named mobs and armor stands."
+        },
+        {
           "name": "dayTime", "type": "integer", "optional": true, "notes": "Ticks from 0 to 23999. Without daylightCycle false the time moves on from there."
         },
         {"name": "daylightCycle", "type": "boolean", "optional": true},
@@ -1108,10 +1196,34 @@
           "allowedValues": ["off", "fast", "fancy"]
         },
         {"name": "toasts", "type": "boolean", "optional": true},
+        {
+          "name": "autosaveIndicator", "type": "boolean", "optional": true, "notes": "false hides the \"Saving world\" corner indicator of an autosave, except on Forge and NeoForge. The screen shown while leaving a world stays."
+        },
         {"name": "fog", "type": "boolean", "optional": true},
         {
           "name": "perspective", "type": "string", "optional": true,
           "allowedValues": ["first", "back", "front"]
+        },
+        {
+          "name": "pointer", "type": "boolean", "optional": true, "notes": "true draws a pointer where the toolkit moved the cursor on an open screen and a fading ring where it clicked, false hides them. Without it show_pointer of the runtime profile decides."
+        },
+        {
+          "name": "actionBar", "type": "boolean", "optional": true, "notes": "false hides the message above the hotbar, which hud false keeps; titles stay visible."
+        },
+        {
+          "name": "brightness", "type": "integer", "optional": true, "notes": "Percent of the brightness slider from 0 (Moody) to 100 (Bright). The light level of the world stays as it is."
+        },
+        {
+          "name": "renderDistance", "type": "integer", "optional": true, "notes": "Chunks from 2 to 32. A server caps it to its own view distance. Vanilla allows 16 at most on 32 bit Java or with less than 1 GB of memory, a larger value is reported unsupported there."
+        },
+        {
+          "name": "simulationDistance", "type": "integer", "optional": true, "notes": "Chunks from 5 to 32. Only a single player world follows it, a server keeps its own."
+        },
+        {
+          "name": "soundVolume", "type": "integer", "optional": true, "notes": "Percent of the master volume, 0 mutes the client. It replaces master_volume_limit_percent of the runtime profile until the reset."
+        },
+        {
+          "name": "systemCursor", "type": "boolean", "optional": true, "notes": "false hides the cursor of the operating system over the game window, for a recording of the screen. Screenshots never contain it."
         }
       ],
       "result": [
@@ -1121,7 +1233,7 @@
         },
         {
           "name": "unsupported", "type": "array", "itemType": "object",
-          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, every other setting still applies."
+          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, a server owns the simulation distance, a distance this client does not offer stays as it is, every other setting still applies."
         }
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
@@ -1583,6 +1695,39 @@
       "errors": ["INVALID_PARAMS", "TIMEOUT"]
     },
     {
+      "command": "window.reset",
+      "summary": "Puts the game window back the way it was before the first window.set.",
+      "capability": "window",
+      "params": [],
+      "result": [
+        {
+          "name": "state", "type": "string", "nullable": true,
+          "allowedValues": ["windowed", "maximized", "minimized", "fullscreen", "borderless"],
+          "notes": "null means the toolkit leaves the window as the player has it."
+        }
+      ],
+      "errors": ["POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "window.set",
+      "summary": "Shows the game window windowed, maximized, minimized, fullscreen or borderless on its monitor. The client restores the window when the session closes.",
+      "capability": "window",
+      "params": [
+        {
+          "name": "state", "type": "string",
+          "allowedValues": ["windowed", "maximized", "minimized", "fullscreen", "borderless"], "notes": "Leaving fullscreen completes with the next frame, so the size of the window can lag one frame behind the answer."
+        }
+      ],
+      "result": [
+        {
+          "name": "state", "type": "string", "nullable": true,
+          "allowedValues": ["windowed", "maximized", "minimized", "fullscreen", "borderless"],
+          "notes": "null means the toolkit leaves the window as the player has it."
+        }
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
       "command": "world.create",
       "summary": "Creates a new singleplayer world from the menu and starts loading it; wait for worldLoaded before the next step.",
       "capability": "client.lifecycle",
@@ -1693,6 +1838,15 @@
       "family": "recording"
     },
     {
+      "name": "chat.message.received",
+      "summary": "A chat line or action bar message arrived, as plain text.", "family": "chat"
+    },
+    {
+      "name": "extension.event",
+      "summary": "An event an extension declares; the contract lists their names.",
+      "family": "extension"
+    },
+    {
       "name": "companion.state", "summary": "The state feed of an active companion.subscribe.",
       "family": "companion"
     }
@@ -1800,7 +1954,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "gui.interact", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "id": "gui.interact", "version": "1.1", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -1808,7 +1962,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "input.mouse", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "id": "input.mouse", "version": "1.1", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -1820,7 +1974,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "render.profile", "version": "1.0", "stability": "experimental", "environment": "ANY",
+      "id": "render.profile", "version": "1.2", "stability": "experimental", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -1900,6 +2054,10 @@
       "source": "client"
     },
     {
+      "id": "window", "version": "1.0", "stability": "experimental", "environment": "ANY",
+      "scope": "SELF", "source": "client"
+    },
+    {
       "id": "world.setup", "version": "1.1", "stability": "stable", "environment": "WORLD",
       "scope": "SELF", "source": "server"
     }
@@ -1954,7 +2112,25 @@
       {"name": "vitals", "type": "object", "shape": "vitals"},
       {"name": "movement", "type": "object", "shape": "movement"},
       {"name": "dimension", "type": "string"},
-      {"name": "gameMode", "type": "string"}
+      {"name": "gameMode", "type": "string"},
+      {"name": "onFire", "type": "boolean"},
+      {
+        "name": "effects", "type": "array", "itemType": "object", "shape": "effect",
+        "notes": "Only the own player is covered, the server sends no effects of other entities."
+      },
+      {"name": "shoulderEntities", "type": "object", "shape": "shoulderEntities"}
+    ],
+    "effect": [
+      {"name": "id", "type": "string", "notes": "The effect id, for example minecraft:speed."},
+      {"name": "amplifier", "type": "integer", "notes": "0 for level I."},
+      {"name": "remainingTicks", "type": "integer", "notes": "-1 for an infinite effect."}
+    ],
+    "shoulderEntities": [
+      {
+        "name": "left", "type": "string", "nullable": true,
+        "notes": "The entity type id, for example minecraft:parrot."
+      },
+      {"name": "right", "type": "string", "nullable": true}
     ],
     "itemStack": [
       {"name": "slot", "type": "integer"},
@@ -2003,6 +2179,10 @@
       {"name": "customNameVisible", "type": "boolean"},
       {"name": "position", "type": "object", "shape": "position"},
       {"name": "rotation", "type": "object", "shape": "rotation"},
+      {
+        "name": "headYaw", "type": "number",
+        "notes": "Degrees the head faces, which may differ from the body yaw."
+      },
       {"name": "boundingBox", "type": "object", "shape": "entityBounds"},
       {
         "name": "eyeHeight", "type": "number",
@@ -2013,6 +2193,15 @@
         "notes": "The lower-case pose name, for example standing or crouching."
       },
       {"name": "invisible", "type": "boolean"},
+      {"name": "onFire", "type": "boolean"},
+      {
+        "name": "vehicle", "type": "string", "nullable": true,
+        "notes": "The uuid of the entity this one rides."
+      },
+      {
+        "name": "passengers", "type": "array", "itemType": "string",
+        "notes": "The uuids of the entities riding this one."
+      },
       {"name": "distance", "type": "number", "notes": "Blocks between the player and the entity."}
     ],
     "entityBounds": [
@@ -2319,8 +2508,14 @@
       {"name": "text", "type": "string", "optional": true},
       {"name": "translationKey", "type": "string", "optional": true},
       {
+        "name": "role", "type": "string", "optional": true, "allowedValues": [
+        "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
+        "container", "unknown"
+      ]
+      },
+      {
         "name": "index", "type": "integer", "optional": true,
-        "notes": "Picks the nth visible match of text or translationKey, counting from 0."
+        "notes": "Picks the nth visible match of text, translationKey or role, counting from 0."
       },
       {"name": "slot", "type": "integer", "optional": true},
       {"name": "x", "type": "number", "optional": true},
@@ -2361,9 +2556,44 @@
         "name": "radius", "type": "integer", "optional": true,
         "notes": "Blocks around the player, 1 to 32, 16 when left out."
       },
+      {"name": "onFire", "type": "boolean", "optional": true},
+      {
+        "name": "vehicle", "type": "string", "optional": true,
+        "notes": "Matches only entities riding the entity with this uuid."
+      },
       {
         "name": "present", "type": "boolean", "optional": true,
         "notes": "False waits until no matching entity is left."
+      }
+    ],
+    "waitChatMessage": [
+      {
+        "name": "contains", "type": "string", "optional": true,
+        "notes": "Case-sensitive text the plain message contains."
+      },
+      {
+        "name": "pattern", "type": "string", "optional": true, "notes": "Java regular expression found anywhere in the plain message, at most 256 characters."
+      },
+      {
+        "name": "overlay", "type": "boolean", "optional": true,
+        "notes": "True matches action bar messages only, false chat lines only, both when left out."
+      }
+    ],
+    "waitPlayerEffect": [
+      {"name": "effect", "type": "string", "notes": "The effect id, for example minecraft:speed."},
+      {
+        "name": "present", "type": "boolean", "optional": true,
+        "notes": "False waits until the effect is gone."
+      }
+    ],
+    "waitPlayerShoulder": [
+      {
+        "name": "type", "type": "string", "optional": true,
+        "notes": "Any shoulder entity when left out."
+      },
+      {
+        "name": "present", "type": "boolean", "optional": true,
+        "notes": "False waits until neither shoulder carries a match."
       }
     ],
     "waitSettle": [
@@ -2396,6 +2626,12 @@
       {"name": "playerAvailable", "type": "boolean", "optional": true},
       {"name": "positionWithin", "type": "object", "shape": "waitArea", "optional": true},
       {"name": "healthAtLeast", "type": "number", "optional": true},
+      {"name": "playerOnFire", "type": "boolean", "optional": true},
+      {
+        "name": "playerEffect", "type": "object", "shape": "waitPlayerEffect", "optional": true,
+        "notes": "Reads only the own player, the server sends no effects of other entities."
+      },
+      {"name": "playerShoulder", "type": "object", "shape": "waitPlayerShoulder", "optional": true},
       {"name": "widgetPresent", "type": "object", "shape": "waitWidget", "optional": true},
       {
         "name": "layoutClean", "type": "object", "shape": "waitLayout", "optional": true, "notes": "Checks the widgets gui.inspect reports; text drawn without a widget and the background of a container screen are not seen."
@@ -2403,12 +2639,15 @@
       {
         "name": "eventReceived", "type": "string", "optional": true, "allowedValues": [
         "lifecycle", "screen", "player.movement", "player.health", "hotbar", "inventory", "target",
-        "world", "cooperation", "recording", "companion", "lifecycle.world.loaded",
-        "lifecycle.world.unloaded", "screen.changed", "player.movement.changed",
-        "player.health.changed", "hotbar.changed", "inventory.changed", "target.changed",
-        "world.changed", "world.time.changed", "cooperation.grant.changed",
-        "recording.state.changed", "companion.state"
+        "world", "cooperation", "recording", "chat", "extension", "companion",
+        "lifecycle.world.loaded", "lifecycle.world.unloaded", "screen.changed",
+        "player.movement.changed", "player.health.changed", "hotbar.changed", "inventory.changed",
+        "target.changed", "world.changed", "world.time.changed", "cooperation.grant.changed",
+        "recording.state.changed", "chat.message.received", "extension.event", "companion.state"
       ],"notes": "Rejected by assert.state, which checks once instead of watching a span of time."
+      },
+      {
+        "name": "chatMessage", "type": "object", "shape": "waitChatMessage", "optional": true, "notes": "Matches chat lines and action bar messages arriving after the request; /title actionbar is not seen. Rejected by assert.state."
       },
       {"name": "dimension", "type": "string", "optional": true},
       {"name": "hotbarSlot", "type": "integer", "optional": true},
@@ -2479,6 +2718,7 @@
       {"name": "crosshair", "type": "boolean", "nullable": true},
       {"name": "hand", "type": "boolean", "nullable": true},
       {"name": "chat", "type": "boolean", "nullable": true},
+      {"name": "nameTags", "type": "boolean", "nullable": true},
       {"name": "dayTime", "type": "integer", "nullable": true},
       {"name": "daylightCycle", "type": "boolean", "nullable": true},
       {
@@ -2495,17 +2735,27 @@
         "allowedValues": ["off", "fast", "fancy"]
       },
       {"name": "toasts", "type": "boolean", "nullable": true},
+      {"name": "autosaveIndicator", "type": "boolean", "nullable": true},
       {"name": "fog", "type": "boolean", "nullable": true},
       {
         "name": "perspective", "type": "string", "nullable": true,
         "allowedValues": ["first", "back", "front"]
-      }
+      },
+      {"name": "pointer", "type": "boolean", "nullable": true},
+      {"name": "actionBar", "type": "boolean", "nullable": true},
+      {"name": "brightness", "type": "integer", "nullable": true},
+      {"name": "renderDistance", "type": "integer", "nullable": true},
+      {"name": "simulationDistance", "type": "integer", "nullable": true},
+      {"name": "soundVolume", "type": "integer", "nullable": true},
+      {"name": "systemCursor", "type": "boolean", "nullable": true}
     ],
     "renderSettingRefusal": [
       {
         "name": "key", "type": "string", "allowedValues": [
-        "gui", "hud", "crosshair", "hand", "chat", "dayTime", "daylightCycle", "weather",
-        "weatherCycle", "particles", "clouds", "toasts", "fog", "perspective"
+        "gui", "hud", "crosshair", "hand", "chat", "nameTags", "dayTime", "daylightCycle",
+        "weather", "weatherCycle", "particles", "clouds", "toasts", "autosaveIndicator", "fog",
+        "perspective", "pointer", "actionBar", "brightness", "renderDistance", "simulationDistance",
+        "soundVolume", "systemCursor"
       ]
       },
       {"name": "reason", "type": "string"}

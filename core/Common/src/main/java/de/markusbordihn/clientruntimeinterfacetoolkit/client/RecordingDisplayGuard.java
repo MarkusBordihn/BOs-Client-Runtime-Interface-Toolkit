@@ -47,12 +47,7 @@ public final class RecordingDisplayGuard {
   private static boolean placed;
   private static boolean wasFullscreen;
   private static Optional<VideoMode> fullscreenVideoModePreference;
-  private static boolean wasDecorated;
-  private static boolean wasMaximized;
-  private static int windowX;
-  private static int windowY;
-  private static int windowWidth;
-  private static int windowHeight;
+  private static WindowPlacement windowPlacement;
   private static int monitorX;
   private static int monitorY;
   private static int monitorWidth;
@@ -106,6 +101,10 @@ public final class RecordingDisplayGuard {
         preset.height(),
         minecraft.options.framerateLimit().get());
     return mode;
+  }
+
+  public static boolean ownsWindow() {
+    return appliedMode != null;
   }
 
   public static void tick() {
@@ -197,15 +196,15 @@ public final class RecordingDisplayGuard {
       return;
     }
 
-    rememberWindow(window);
+    windowPlacement = WindowPlacement.of(window.handle());
     window.toggleFullScreen();
   }
 
   private static void place(Window window) {
     long handle = window.handle();
-    rememberWindow(window);
+    windowPlacement = WindowPlacement.of(handle);
     placed = true;
-    if (wasMaximized) {
+    if (windowPlacement.maximized()) {
       GLFW.glfwRestoreWindow(handle);
     }
     if (appliedMode == RecordingDisplayMode.BORDERLESS) {
@@ -224,29 +223,13 @@ public final class RecordingDisplayGuard {
     GLFW.glfwSetWindowPos(
         handle,
         clamp(
-            windowX,
+            windowPlacement.x(),
             monitorX + left[0],
             monitorX + monitorWidth - right[0] - appliedPreset.width()),
         clamp(
-            windowY,
+            windowPlacement.y(),
             monitorY + top[0],
             monitorY + monitorHeight - bottom[0] - appliedPreset.height()));
-  }
-
-  private static void rememberWindow(Window window) {
-    long handle = window.handle();
-    wasDecorated = GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_DECORATED) == GLFW.GLFW_TRUE;
-    wasMaximized = GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE;
-    int[] x = new int[1];
-    int[] y = new int[1];
-    GLFW.glfwGetWindowPos(handle, x, y);
-    int[] width = new int[1];
-    int[] height = new int[1];
-    GLFW.glfwGetWindowSize(handle, width, height);
-    windowX = x[0];
-    windowY = y[0];
-    windowWidth = width[0];
-    windowHeight = height[0];
   }
 
   private static void restoreFromFullscreen(Window window) {
@@ -256,23 +239,16 @@ public final class RecordingDisplayGuard {
       return;
     }
 
-    window.setWindowed(windowWidth, windowHeight);
-    if (wasMaximized) {
+    window.setWindowed(windowPlacement.width(), windowPlacement.height());
+    if (windowPlacement.maximized()) {
       GLFW.glfwMaximizeWindow(window.handle());
     }
   }
 
   private static void restoreFromWindow(Window window) {
-    long handle = window.handle();
     if (placed) {
       placed = false;
-      GLFW.glfwSetWindowAttrib(
-          handle, GLFW.GLFW_DECORATED, wasDecorated ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
-      GLFW.glfwSetWindowPos(handle, windowX, windowY);
-      GLFW.glfwSetWindowSize(handle, windowWidth, windowHeight);
-      if (wasMaximized) {
-        GLFW.glfwMaximizeWindow(handle);
-      }
+      windowPlacement.restore(window.handle());
     }
     if (wasFullscreen && !window.isFullscreen()) {
       window.toggleFullScreen();
@@ -296,11 +272,16 @@ public final class RecordingDisplayGuard {
     }
 
     OptionInstance<Integer> frameRate = options.framerateLimit();
-    if (frameRate.get() == appliedFrameRateLimit) {
+    boolean unchangedMeanwhile = frameRate.get() == appliedFrameRateLimit;
+    if (unchangedMeanwhile) {
       frameRate.set(frameRatePreference);
-      options.save();
     }
     frameRatePreference = null;
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, unchangedMeanwhile);
+  }
+
+  static boolean holdsOptions() {
+    return frameRatePreference != null || guiScalePreference != null;
   }
 
   private static void scheduleGuiScale(Options options, RecordingPreset preset) {
@@ -344,11 +325,12 @@ public final class RecordingDisplayGuard {
     }
 
     OptionInstance<Integer> guiScale = options.guiScale();
-    if (guiScale.get() == appliedGuiScale) {
+    boolean unchangedMeanwhile = guiScale.get() == appliedGuiScale;
+    if (unchangedMeanwhile) {
       guiScale.set(guiScalePreference);
-      options.save();
     }
     guiScalePreference = null;
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, unchangedMeanwhile);
   }
 
   private static int clamp(int value, int minimum, int maximum) {

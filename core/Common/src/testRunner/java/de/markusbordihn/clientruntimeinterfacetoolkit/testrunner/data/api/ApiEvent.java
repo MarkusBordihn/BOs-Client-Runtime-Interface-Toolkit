@@ -34,6 +34,8 @@ public enum ApiEvent {
   WORLD_TIME_CHANGED("world.time.changed"),
   COOPERATION_GRANT_CHANGED("cooperation.grant.changed"),
   RECORDING_STATE_CHANGED("recording.state.changed"),
+  CHAT_MESSAGE_RECEIVED("chat.message.received"),
+  EXTENSION_EVENT("extension.event"),
   COMPANION_STATE("companion.state");
 
   private final String wireName;

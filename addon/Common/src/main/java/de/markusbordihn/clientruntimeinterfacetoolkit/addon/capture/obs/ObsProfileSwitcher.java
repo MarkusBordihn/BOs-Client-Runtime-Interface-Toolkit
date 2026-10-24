@@ -53,17 +53,46 @@ final class ObsProfileSwitcher {
   static final String FIELD_BASE_WIDTH = "baseWidth";
   static final String FIELD_BASE_HEIGHT = "baseHeight";
 
-  static final List<ObsProfileParameter> COPIED_PARAMETERS =
-      List.of(
-          new ObsProfileParameter("SimpleOutput", "FilePath"),
-          new ObsProfileParameter("SimpleOutput", "RecEncoder"),
-          new ObsProfileParameter("Audio", "SampleRate"),
-          new ObsProfileParameter("Audio", "ChannelSetup"));
+  static final ObsProfileParameter RECORDING_PATH =
+      new ObsProfileParameter("SimpleOutput", "FilePath");
+  static final ObsProfileParameter RECORDING_ENCODER =
+      new ObsProfileParameter("SimpleOutput", "RecEncoder");
+  static final ObsProfileParameter AUDIO_SAMPLE_RATE =
+      new ObsProfileParameter("Audio", "SampleRate");
+  static final ObsProfileParameter AUDIO_CHANNEL_SETUP =
+      new ObsProfileParameter("Audio", "ChannelSetup");
   static final ObsProfileParameter OUTPUT_MODE = new ObsProfileParameter("Output", "Mode");
   static final ObsProfileParameter RECORDING_QUALITY =
       new ObsProfileParameter("SimpleOutput", "RecQuality");
   static final ObsProfileParameter RECORDING_FORMAT =
       new ObsProfileParameter("SimpleOutput", "RecFormat2");
+  static final ObsProfileParameter NVENC_PRESET =
+      new ObsProfileParameter("SimpleOutput", "NVENCPreset2");
+  static final ObsProfileParameter TOOLKIT_PROFILE_VERSION =
+      new ObsProfileParameter("MinecraftToolkit", "ProfileVersion");
+  static final List<ObsProfileParameter> COPIED_PARAMETERS =
+      List.of(RECORDING_PATH, RECORDING_ENCODER);
+  static final List<ObsProfileParameter> MANAGED_PARAMETERS =
+      List.of(
+          OUTPUT_MODE,
+          RECORDING_QUALITY,
+          NVENC_PRESET,
+          RECORDING_FORMAT,
+          RECORDING_PATH,
+          RECORDING_ENCODER,
+          AUDIO_SAMPLE_RATE,
+          AUDIO_CHANNEL_SETUP,
+          TOOLKIT_PROFILE_VERSION);
+  static final String CURRENT_TOOLKIT_PROFILE_VERSION = "2";
+  static final String SIMPLE_OUTPUT_MODE = "Simple";
+  static final String HIGH_QUALITY_MEDIUM_FILE_SIZE = "Small";
+  static final String INDISTINGUISHABLE_QUALITY = "HQ";
+  static final String RECORDING_NVENC_PRESET = "p6";
+  static final String TEST_NVENC_PRESET = "p5";
+  static final String RECORDING_SAMPLE_RATE = "48000";
+  static final String RECORDING_CHANNEL_SETUP = "Stereo";
+  static final Map<String, String> HEVC_ENCODER_OF_H264_ENCODER =
+      Map.of("nvenc", "nvenc_hevc", "amd", "amd_hevc", "apple_h264", "apple_hevc");
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
@@ -96,6 +125,36 @@ final class ObsProfileSwitcher {
     }
   }
 
+  static Map<ObsProfileParameter, String> changedParameters(
+      RecordingPreset preset,
+      Map<ObsProfileParameter, String> takenOverValues,
+      Map<ObsProfileParameter, String> profileValues,
+      String obsVersion) {
+    Map<ObsProfileParameter, String> wantedValues = new LinkedHashMap<>(takenOverValues);
+    if (!CURRENT_TOOLKIT_PROFILE_VERSION.equals(profileValues.get(TOOLKIT_PROFILE_VERSION))) {
+      boolean testPreset = preset == RecordingPreset.TEST;
+      wantedValues.put(OUTPUT_MODE, SIMPLE_OUTPUT_MODE);
+      wantedValues.put(
+          RECORDING_QUALITY, testPreset ? HIGH_QUALITY_MEDIUM_FILE_SIZE : INDISTINGUISHABLE_QUALITY);
+      wantedValues.put(NVENC_PRESET, testPreset ? TEST_NVENC_PRESET : RECORDING_NVENC_PRESET);
+      wantedValues.put(RECORDING_FORMAT, supportsHybridMp4(obsVersion) ? "hybrid_mp4" : "mkv");
+      wantedValues.put(AUDIO_SAMPLE_RATE, RECORDING_SAMPLE_RATE);
+      wantedValues.put(AUDIO_CHANNEL_SETUP, RECORDING_CHANNEL_SETUP);
+      String encoder =
+          wantedValues.getOrDefault(RECORDING_ENCODER, profileValues.get(RECORDING_ENCODER));
+      if (encoder != null) {
+        wantedValues.put(
+            RECORDING_ENCODER, HEVC_ENCODER_OF_H264_ENCODER.getOrDefault(encoder, encoder));
+      }
+      wantedValues.put(TOOLKIT_PROFILE_VERSION, CURRENT_TOOLKIT_PROFILE_VERSION);
+    }
+    wantedValues
+        .entrySet()
+        .removeIf(wanted -> wanted.getValue().equals(profileValues.get(wanted.getKey())));
+
+    return wantedValues;
+  }
+
   private static List<String> profileNames(JsonObject responseData) {
     if (responseData == null
         || !responseData.has(FIELD_PROFILES)
@@ -126,11 +185,9 @@ final class ObsProfileSwitcher {
   }
 
   CompletableFuture<Void> switchTo(RecordingPreset preset) {
-    String profileName = profileName(preset);
-
     return this.sender
         .request(REQUEST_GET_PROFILE_LIST, new JsonObject())
-        .thenCompose(profileList -> this.switchFrom(profileList, profileName, preset))
+        .thenCompose(profileList -> this.switchFrom(profileList, preset))
         .thenCompose(
             switched -> this.sender.request(REQUEST_SET_VIDEO_SETTINGS, videoSettings(preset)))
         .thenApply(videoSettings -> null);
@@ -155,8 +212,8 @@ final class ObsProfileSwitcher {
             });
   }
 
-  private CompletableFuture<?> switchFrom(
-      JsonObject profileList, String profileName, RecordingPreset preset) {
+  private CompletableFuture<?> switchFrom(JsonObject profileList, RecordingPreset preset) {
+    String profileName = profileName(preset);
     JsonObject responseData =
         ObsProtocolHandler.objectOrNull(profileList, ObsProtocolHandler.KEY_RESPONSE_DATA);
     String currentProfileName =
@@ -169,20 +226,85 @@ final class ObsProfileSwitcher {
       this.profileToRestore.set(currentProfileName);
     }
     log.info("OBS switches from profile {} to {}.", currentProfileName, profileName);
-    if (profileNames(responseData).contains(profileName)) {
+    boolean profileExists = profileNames(responseData).contains(profileName);
+
+    CompletableFuture<Map<ObsProfileParameter, String>> takenOverValuesFuture =
+        profileExists
+            ? CompletableFuture.completedFuture(Map.of())
+            : this.parameterValues(COPIED_PARAMETERS);
+
+    return takenOverValuesFuture
+        .thenCompose(
+            takenOverValues ->
+                this.switchOrCreate(profileName, profileExists)
+                    .thenCompose(
+                        switched ->
+                            this.updateProfile(
+                                preset, profileName, currentProfileName, takenOverValues)));
+  }
+
+  private CompletableFuture<JsonObject> switchOrCreate(String profileName, boolean profileExists) {
+    if (profileExists) {
       return this.setCurrentProfile(profileName);
     }
 
-    return this.createProfile(profileName, currentProfileName, preset);
+    JsonObject createRequest = new JsonObject();
+    createRequest.addProperty(FIELD_PROFILE_NAME, profileName);
+
+    return this.sender
+        .request(REQUEST_CREATE_PROFILE, createRequest)
+        .thenApply(
+            created -> {
+              log.info("OBS created profile {}.", profileName);
+
+              return created;
+            });
   }
 
-  private CompletableFuture<?> createProfile(
-      String profileName, String currentProfileName, RecordingPreset preset) {
-    CompletableFuture<Map<ObsProfileParameter, String>> parameters =
+  private CompletableFuture<?> updateProfile(
+      RecordingPreset preset,
+      String profileName,
+      String previousProfileName,
+      Map<ObsProfileParameter, String> takenOverValues) {
+    return this.parameterValues(MANAGED_PARAMETERS)
+        .thenCombine(
+            this.sender.request(REQUEST_GET_VERSION, new JsonObject()),
+            (profileValues, versionResponse) ->
+                changedParameters(
+                    preset,
+                    takenOverValues,
+                    profileValues,
+                    ObsProtocolHandler.responseString(versionResponse, FIELD_OBS_VERSION)))
+        .thenCompose(
+            changedValues -> {
+              if (changedValues.isEmpty()) {
+                return CompletableFuture.completedFuture(null);
+              }
+
+              log.info(
+                  "OBS updates {} of profile {}.",
+                  changedValues.keySet().stream().map(ObsProfileParameter::name).toList(),
+                  profileName);
+              return this.setParameters(changedValues)
+                  .thenCompose(
+                      parametersSet ->
+                          this.reloadToApplyOutputSettings(profileName, previousProfileName));
+            });
+  }
+
+  private CompletableFuture<JsonObject> reloadToApplyOutputSettings(
+      String profileName, String otherProfileName) {
+    return this.setCurrentProfile(otherProfileName)
+        .thenCompose(switchedAway -> this.setCurrentProfile(profileName));
+  }
+
+  private CompletableFuture<Map<ObsProfileParameter, String>> parameterValues(
+      List<ObsProfileParameter> parameters) {
+    CompletableFuture<Map<ObsProfileParameter, String>> parameterValues =
         CompletableFuture.completedFuture(new LinkedHashMap<>());
-    for (ObsProfileParameter parameter : COPIED_PARAMETERS) {
-      parameters =
-          parameters.thenCompose(
+    for (ObsProfileParameter parameter : parameters) {
+      parameterValues =
+          parameterValues.thenCompose(
               values ->
                   this.parameterValue(parameter)
                       .thenApply(
@@ -195,43 +317,7 @@ final class ObsProfileSwitcher {
                           }));
     }
 
-    JsonObject createRequest = new JsonObject();
-    createRequest.addProperty(FIELD_PROFILE_NAME, profileName);
-
-    return parameters
-        .thenCombine(
-            this.sender.request(REQUEST_GET_VERSION, new JsonObject()),
-            (values, versionResponse) -> {
-              values.put(OUTPUT_MODE, "Simple");
-              values.put(RECORDING_QUALITY, preset == RecordingPreset.TEST ? "Small" : "HQ");
-              values.put(
-                  RECORDING_FORMAT,
-                  supportsHybridMp4(
-                          ObsProtocolHandler.responseString(versionResponse, FIELD_OBS_VERSION))
-                      ? "hybrid_mp4"
-                      : "mkv");
-
-              return values;
-            })
-        .thenCompose(
-            values ->
-                this.sender
-                    .request(REQUEST_CREATE_PROFILE, createRequest)
-                    .thenCompose(created -> this.setParameters(values)))
-        .thenCompose(
-            parametersSet -> this.reloadToApplyOutputSettings(profileName, currentProfileName))
-        .thenApply(
-            reloaded -> {
-              log.info("OBS created profile {} from profile {}.", profileName, currentProfileName);
-
-              return null;
-            });
-  }
-
-  private CompletableFuture<JsonObject> reloadToApplyOutputSettings(
-      String profileName, String otherProfileName) {
-    return this.setCurrentProfile(otherProfileName)
-        .thenCompose(switchedAway -> this.setCurrentProfile(profileName));
+    return parameterValues;
   }
 
   private CompletableFuture<String> parameterValue(ObsProfileParameter parameter) {

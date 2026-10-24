@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandDescriptor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ExtensionEventDescriptor;
 import java.util.List;
 import java.util.Objects;
 
@@ -32,12 +33,16 @@ public final class ContractCatalog {
 
   private final CommandDispatcher commandDispatcher;
   private final CapabilityRegistry capabilityRegistry;
+  private final List<ExtensionEventDescriptor> extensionEvents;
   private volatile JsonObject documentAfterRegistration;
 
   public ContractCatalog(
-      CommandDispatcher commandDispatcher, CapabilityRegistry capabilityRegistry) {
+      CommandDispatcher commandDispatcher,
+      CapabilityRegistry capabilityRegistry,
+      List<ExtensionEventDescriptor> extensionEvents) {
     this.commandDispatcher = Objects.requireNonNull(commandDispatcher, "commandDispatcher");
     this.capabilityRegistry = Objects.requireNonNull(capabilityRegistry, "capabilityRegistry");
+    this.extensionEvents = List.copyOf(extensionEvents);
   }
 
   public JsonObject document() {
@@ -48,7 +53,9 @@ public final class ContractCatalog {
         if (current == null) {
           current =
               ContractResponses.contract(
-                  this.commandDispatcher.describe(), this.capabilityRegistry.describe());
+                  this.commandDispatcher.describe(),
+                  this.capabilityRegistry.describe(),
+                  this.extensionEvents);
           this.documentAfterRegistration = current;
         }
       }

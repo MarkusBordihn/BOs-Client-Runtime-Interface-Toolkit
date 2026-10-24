@@ -19,19 +19,31 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import java.util.Objects;
 
-public record MouseMoveAction(MoveMode mode, double x, double y) implements ClientAction {
+public record MouseMoveAction(MoveMode mode, double x, double y, CursorMotion motion)
+    implements ClientAction {
 
   public static final String COMMAND = "input.mouse.move";
 
   public MouseMoveAction {
     Objects.requireNonNull(mode, "mode");
+    Objects.requireNonNull(motion, "motion");
+  }
+
+  public MouseMoveAction(MoveMode mode, double x, double y) {
+    this(mode, x, y, CursorMotion.JUMP);
   }
 
   @Override
   public String command() {
     return COMMAND;
+  }
+
+  @Override
+  public boolean batchable() {
+    return !this.motion.glides();
   }
 }

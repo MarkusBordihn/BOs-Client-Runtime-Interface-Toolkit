@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.array;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.object;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.BOOLEAN;
@@ -34,10 +35,15 @@ public enum EntityField implements ShapeField {
   CUSTOM_NAME_VISIBLE(of(BOOLEAN)),
   POSITION(object(ShapeName.POSITION)),
   ROTATION(object(ShapeName.ROTATION)),
+  HEAD_YAW(
+      of(NUMBER).noting("Degrees the head faces, which may differ from the body yaw.")),
   BOUNDING_BOX(object(ShapeName.ENTITY_BOUNDS)),
   EYE_HEIGHT(of(NUMBER).noting("Blocks between the entity position and its eyes.")),
   POSE(of(STRING).noting("The lower-case pose name, for example standing or crouching.")),
   INVISIBLE(of(BOOLEAN)),
+  ON_FIRE(of(BOOLEAN)),
+  VEHICLE(of(STRING).orNull().noting("The uuid of the entity this one rides.")),
+  PASSENGERS(array(STRING).noting("The uuids of the entities riding this one.")),
   DISTANCE(of(NUMBER).noting("Blocks between the player and the entity."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.ENTITY, values());

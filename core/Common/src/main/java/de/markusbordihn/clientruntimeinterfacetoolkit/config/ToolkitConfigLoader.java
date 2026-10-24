@@ -59,7 +59,8 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  skip_first_launch_hints,
       #                                  confirm_experimental_world_warning, frame_rate_limit,
       #                                  render_distance_limit, render_distance, reduced_graphics,
-      #                                  move_window_to_other_desktop and recording_preset itself
+      #                                  move_window_to_other_desktop, show_pointer and
+      #                                  recording_preset itself
       #                                  and writes its values back here.
       #                                  No profile ever changes a port, an origin, a rate limit, a
       #                                  queue size, control_access or allow_multiplayer_control.
@@ -147,7 +148,12 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  to the window that had it, so a client test neither covers
       #                                  nor interrupts the desktop you work on. Without a second
       #                                  desktop the window stays where it is; no desktop is ever
-      #                                  created. Other systems ignore this key.
+      #                                  created. When a session attaches, a minimized game window
+      #                                  is shown again, on Windows without taking the focus.
+      # show_pointer                     Draws a mouse pointer at the position the toolkit moved the
+      #                                  cursor to and a fading ring where it clicked, on every open
+      #                                  screen, so a recording or a screenshot shows where the input
+      #                                  went. render.settings pointer overrides it per session.
       # window_width                     Width the game window is resized to while the client
       # window_height                    starts, so an unattended run sets up its own window
       #                                  instead of inheriting the one the last player session
@@ -450,6 +456,7 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     normalizeOptionalLimit(properties, ConfigKey.RENDER_DISTANCE, 2, 32);
     normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS);
     normalizeBoolean(properties, ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP);
+    normalizeBoolean(properties, ConfigKey.SHOW_POINTER);
     normalizeInt(
         properties,
         ConfigKey.WINDOW_WIDTH,

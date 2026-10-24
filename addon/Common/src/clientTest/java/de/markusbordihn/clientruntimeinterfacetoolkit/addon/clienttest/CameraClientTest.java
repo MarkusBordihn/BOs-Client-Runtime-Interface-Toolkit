@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.clienttest;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraDetachCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraKeyframeCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraPlayCommandHandler;
@@ -31,6 +32,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOpt
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureComparison;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
@@ -41,6 +43,10 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -50,7 +56,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class CameraClientTest {
 
-  @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
+  @RegisterExtension
+  static final GameClientExtension CLIENT =
+      GameClientExtension.shared(CaptureProvidersClientTest::sharedConfiguration);
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final double HEIGHT_ABOVE_PLAYER = 12.0d;
@@ -66,6 +74,16 @@ class CameraClientTest {
   private static final double DETACHED_VIEW_CHANGED_RATIO_MINIMUM = 0.25d;
   private static final double PLAYER_SHOWN_CHANGED_RATIO_MINIMUM = 0.5d;
   private static final int CENTER_REGION_DIVISOR = 12;
+  private static final String FIXTURE_ENTITY = "minecraft:pig";
+  private static final double FIXTURE_ENTITY_HALF_HEIGHT = 0.45d;
+  private static final double FIXTURE_ENTITY_DISTANCE_BLOCKS = 4.0d;
+  private static final double ABOVE_FIXTURE_ENTITY_BLOCKS = 3.0d;
+  private static final double ROTATION_TOLERANCE_DEGREES = 1.0d;
+  private static final int PILLAR_DISTANCE_BLOCKS = 3;
+  private static final int SIGHT_DISTANCE_BLOCKS = 6;
+  private static final String PILLAR_BLOCK = "minecraft:stone";
+  private static final String PILLAR_MIDDLE_BLOCK = "minecraft:cobweb";
+  private static final int CHECK_SAMPLES = 3;
 
   private static void assumeInputScenario() {
     Assumptions.assumeTrue(
@@ -128,18 +146,29 @@ class CameraClientTest {
   }
 
   private static JsonValue awaitPathState(String expectedState) throws InterruptedException {
+    return awaitState(
+        "the path state " + expectedState,
+        state -> expectedState.equals(state.get("path").string("state")));
+  }
+
+  private static JsonValue awaitState(String expected, Predicate<JsonValue> reached)
+      throws InterruptedException {
     long deadline = System.nanoTime() + PATH_TIMEOUT.toNanos();
     JsonValue state;
     do {
       state = CLIENT.run(CameraStateCommandHandler.COMMAND);
-      if (expectedState.equals(state.get("path").string("state"))) {
+      if (reached.test(state)) {
         return state;
       }
 
       Thread.sleep(PATH_POLL_INTERVAL.toMillis());
     } while (System.nanoTime() < deadline);
 
-    return Assertions.fail("The path did not reach " + expectedState + ": " + state);
+    return Assertions.fail("The camera did not reach " + expected + ": " + state);
+  }
+
+  private static Parameters keyframeAt(double x, double y, double z) {
+    return Parameters.of().with("position", positionOf(x, y, z));
   }
 
   @AfterEach
@@ -284,6 +313,107 @@ class CameraClientTest {
 
     Assertions.assertFalse(state.flag("detached"), state.toString());
     Assertions.assertTrue(state.get("path").find("detail").isPresent(), state.toString());
+  }
+
+  @Test
+  @DisplayName("A view facing an entity turns to it and reports when the entity is gone")
+  void aViewFacingAnEntityTurnsToIt() throws InterruptedException {
+    assumeInputScenario();
+    Position standing = player().position();
+    UUID entity =
+        CLIENT.spawnEntity(
+            FIXTURE_ENTITY,
+            standing.x() + FIXTURE_ENTITY_DISTANCE_BLOCKS,
+            standing.y(),
+            standing.z(),
+            true);
+    double expectedPitch =
+        Math.toDegrees(
+            Math.atan2(
+                ABOVE_FIXTURE_ENTITY_BLOCKS - FIXTURE_ENTITY_HALF_HEIGHT,
+                FIXTURE_ENTITY_DISTANCE_BLOCKS));
+
+    JsonValue detached =
+        CLIENT.run(
+            CameraDetachCommandHandler.COMMAND,
+            Parameters.of()
+                .with(
+                    "position",
+                    positionOf(
+                        standing.x(), standing.y() + ABOVE_FIXTURE_ENTITY_BLOCKS, standing.z()))
+                .with(
+                    "lookAt",
+                    Parameters.of().with("entity", entity.toString()).with("anchor", "center")));
+    CLIENT.saveScreenshot("facing-entity", CLIENT.screenshot());
+    CLIENT.removeEntity(entity);
+    JsonValue lost = awaitState("a lost target", state -> state.flag("targetLost"));
+
+    Assertions.assertFalse(detached.flag("targetLost"), detached.toString());
+    Assertions.assertEquals(
+        0.0d,
+        yawDifference(-90.0d, detached.number("yaw")),
+        ROTATION_TOLERANCE_DEGREES,
+        detached.toString());
+    Assertions.assertEquals(
+        expectedPitch, detached.number("pitch"), ROTATION_TOLERANCE_DEGREES, detached.toString());
+    Assertions.assertEquals(
+        detached.number("yaw"), lost.number("yaw"), ROTATION_TOLERANCE_DEGREES, lost.toString());
+  }
+
+  @Test
+  @DisplayName("Check reports the pillar blocks between a path and its target")
+  void checkReportsThePillarBlocks() {
+    assumeInputScenario();
+    Position standing = player().position();
+    int blockX = (int) Math.floor(standing.x());
+    int blockY = (int) Math.floor(standing.y());
+    int blockZ = (int) Math.floor(standing.z());
+    int pillarX = blockX + PILLAR_DISTANCE_BLOCKS;
+    CLIENT.fill(
+        TestArea.between(pillarX, blockY, blockZ, pillarX, blockY + 2, blockZ), PILLAR_BLOCK);
+    CLIENT.setBlock(pillarX, blockY + 1, blockZ, PILLAR_MIDDLE_BLOCK);
+    CLIENT.await(
+        SCENARIO_TIMEOUT,
+        Until.blockState(pillarX, blockY + 2, blockZ, PILLAR_BLOCK),
+        Until.blockState(pillarX, blockY + 1, blockZ, PILLAR_MIDDLE_BLOCK));
+    double centerX = blockX + 0.5d;
+    double centerZ = blockZ + 0.5d;
+
+    JsonValue check =
+        CLIENT.run(
+            CameraCheckCommandHandler.COMMAND,
+            Parameters.of()
+                .withObjects(
+                    "keyframes",
+                    List.of(
+                        keyframeAt(centerX, blockY + 0.5d, centerZ),
+                        keyframeAt(centerX, blockY + 2.5d, centerZ)))
+                .with(
+                    "lookAt",
+                    positionOf(centerX + SIGHT_DISTANCE_BLOCKS, blockY + 1.5d, centerZ))
+                .with("durationTicks", PATH_DURATION_TICKS)
+                .with("samples", CHECK_SAMPLES));
+    List<JsonValue> pillarBlocks =
+        check.list("samples").stream()
+            .flatMap(sample -> sample.list("blocks").stream())
+            .filter(block -> block.integer("x") == pillarX && block.integer("z") == blockZ)
+            .toList();
+
+    Assertions.assertEquals(CHECK_SAMPLES, check.integer("blockedSamples"), check.toString());
+    Assertions.assertEquals(CHECK_SAMPLES, check.list("samples").size(), check.toString());
+    Assertions.assertEquals(
+        Set.of((long) blockY, (long) blockY + 1, (long) blockY + 2),
+        pillarBlocks.stream().map(block -> block.integer("y")).collect(Collectors.toSet()),
+        check.toString());
+    Assertions.assertTrue(
+        pillarBlocks.stream()
+            .anyMatch(
+                block ->
+                    block.integer("y") == blockY + 1
+                        && PILLAR_MIDDLE_BLOCK.equals(block.string("block"))),
+        check.toString());
+    Assertions.assertFalse(
+        CLIENT.run(CameraStateCommandHandler.COMMAND).flag("detached"), check.toString());
   }
 
   @Test

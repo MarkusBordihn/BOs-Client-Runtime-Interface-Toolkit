@@ -22,7 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 
 public sealed interface GuiAction extends ClientAction
-    permits GuiClickAction, GuiCloseAction, GuiHoverAction, GuiTypeAction {
+    permits GuiClickAction, GuiCloseAction, GuiDragAction, GuiHoverAction, GuiTypeAction {
 
   int MAX_WAIT_TICKS = 40;
   int DEFAULT_WAIT_TICKS = 2;

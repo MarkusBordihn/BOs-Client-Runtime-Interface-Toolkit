@@ -36,7 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ClientTestPluginTest {
 
   private static final String TOOLKIT_VERSION = ToolkitMetadata.load().version();
-  private static final String MINECRAFT_VERSION = "1.20.1";
+  private static final String MINECRAFT_VERSION = "1.21.11";
   private static final String SECRET = "fixture-session-secret";
 
   @TempDir Path projectDirectory;
@@ -103,7 +103,7 @@ class ClientTestPluginTest {
 
   private void writeBuild(String clientRuntimeTest, String additionalScript) throws IOException {
     this.writeSettings("Common", "Fabric", "Forge");
-    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.20.1\n");
+    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.21.11\n");
     write(
         this.projectDirectory.resolve("build.gradle"),
         """
@@ -210,7 +210,7 @@ class ClientTestPluginTest {
   @DisplayName("Takes the existing loader projects when no loaders are named")
   void defaultsToExistingLoaderProjects() throws IOException {
     this.writeSettings("Common", "Fabric");
-    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.20.1\n");
+    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.21.11\n");
     write(
         this.projectDirectory.resolve("build.gradle"),
         """
@@ -262,10 +262,10 @@ class ClientTestPluginTest {
     Assertions.assertTrue(output.contains("has no 'clientTest' run"), output);
     Assertions.assertTrue(
         output.contains(
-            "Fabric modLocalRuntime [client_runtime_interface_toolkit-fabric-1.20.1]"),
+            "Fabric modLocalRuntime [client_runtime_interface_toolkit-fabric-1.21.11]"),
         output);
     Assertions.assertTrue(
-        output.contains("Forge runtimeOnly [client_runtime_interface_toolkit-forge-1.20.1]"),
+        output.contains("Forge runtimeOnly [client_runtime_interface_toolkit-forge-1.21.11]"),
         output);
   }
 
@@ -273,7 +273,7 @@ class ClientTestPluginTest {
   @DisplayName("Wires a clientTest run and the toolkit into the ModDevGradle project")
   void wiresNeoForgeProject() throws IOException {
     this.writeSettings("Common", "NeoForge");
-    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.20.1\n");
+    write(this.projectDirectory.resolve("gradle.properties"), "minecraft_version=1.21.11\n");
     write(
         this.projectDirectory.resolve("build.gradle"),
         """
@@ -327,7 +327,7 @@ class ClientTestPluginTest {
         output);
     Assertions.assertTrue(
         output.contains(
-            "NeoForge runtimeOnly [client_runtime_interface_toolkit-neoforge-1.20.1]"),
+            "NeoForge runtimeOnly [client_runtime_interface_toolkit-neoforge-1.21.11]"),
         output);
   }
 
@@ -340,7 +340,7 @@ class ClientTestPluginTest {
             + """
             project(':Fabric').loom.runConfigs.create('clientTest')
             project(':Forge').dependencies {
-              implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:client_runtime_interface_toolkit-forge-1.20.1:1.0.0'
+              implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:client_runtime_interface_toolkit-forge-1.21.11:1.0.0'
             }
             """);
     this.installToolkitJars();
@@ -431,20 +431,27 @@ class ClientTestPluginTest {
   }
 
   @Test
-  @DisplayName("Empties the game directory before a run but keeps the Fabric remap cache")
+  @DisplayName("Empties the game directory but keeps the Fabric cache and loader configs")
   void preparesFreshGameDirectory() throws IOException {
     this.writeBuild("");
     this.installToolkitJars();
     write(this.gameDirectory().resolve("saves/World/level.dat"), "");
     write(this.gameDirectory().resolve("options.txt"), "guiScale:2\n");
     write(this.gameDirectory().resolve(".fabric/processedMods/mod.jar"), "");
+    write(this.gameDirectory().resolve("config/fml.toml"), "versionCheck = false\n");
+    write(this.gameDirectory().resolve("config/forge-client.toml"), "");
+    write(this.gameDirectory().resolve("config/example-common.toml"), "");
 
     this.runner(":Fabric:prepareClientTest").build();
 
     Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("saves")));
     Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("options.txt")));
+    Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("config/example-common.toml")));
     Assertions.assertTrue(
         Files.isRegularFile(this.gameDirectory().resolve(".fabric/processedMods/mod.jar")));
+    Assertions.assertTrue(Files.isRegularFile(this.gameDirectory().resolve("config/fml.toml")));
+    Assertions.assertTrue(
+        Files.isRegularFile(this.gameDirectory().resolve("config/forge-client.toml")));
   }
 
   @Test

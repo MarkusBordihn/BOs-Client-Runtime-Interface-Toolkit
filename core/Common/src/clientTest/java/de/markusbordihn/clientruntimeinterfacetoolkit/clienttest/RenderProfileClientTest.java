@@ -196,6 +196,10 @@ class RenderProfileClientTest {
   @AfterEach
   void leaveTheClientOnTheVanillaProfile() {
     applyProfile(preset(RenderProfilePreset.VANILLA));
+    Parameters sessionRenderSettings = CLIENT.sessionSetup().renderSettings();
+    if (!sessionRenderSettings.isEmpty()) {
+      applySettings(sessionRenderSettings);
+    }
   }
 
   @Test

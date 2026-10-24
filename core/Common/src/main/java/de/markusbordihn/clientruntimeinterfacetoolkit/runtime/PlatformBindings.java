@@ -34,6 +34,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackCont
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemModelInspector;
+import de.markusbordihn.clientruntimeinterfacetoolkit.window.GameWindowController;
 import java.util.function.Function;
 
 public record PlatformBindings(
@@ -50,7 +51,8 @@ public record PlatformBindings(
     WorldLeaver worldLeaver,
     RenderSettingsController renderSettingsController,
     ResourcePackController resourcePackController,
-    RecordingDisplayController recordingDisplayController) {
+    RecordingDisplayController recordingDisplayController,
+    GameWindowController gameWindowController) {
 
   public static PlatformBindings framesOnly(FrameSource frameSource) {
     return new PlatformBindings(
@@ -61,6 +63,7 @@ public record PlatformBindings(
         null,
         null,
         toolkitConfig -> null,
+        null,
         null,
         null,
         null,
@@ -85,6 +88,7 @@ public record PlatformBindings(
         this.worldLeaver,
         this.renderSettingsController,
         this.resourcePackController,
-        this.recordingDisplayController);
+        this.recordingDisplayController,
+        this.gameWindowController);
   }
 }

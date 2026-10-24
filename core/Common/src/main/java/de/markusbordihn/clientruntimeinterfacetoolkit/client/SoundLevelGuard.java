@@ -64,10 +64,14 @@ public final class SoundLevelGuard {
     if (musicPreference != null) {
       options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(musicPreference);
     }
-    options.save();
     log.info("Restored master volume {} and music volume {}.", masterPreference, musicPreference);
     masterPreference = null;
     musicPreference = null;
+    OptionsFileSaver.saveWhenNoOverrideHeld(options, true);
+  }
+
+  static boolean holdsOptions() {
+    return limiting && (masterPreference != null || musicPreference != null);
   }
 
   private static void limit(SoundLimit soundLimit) {

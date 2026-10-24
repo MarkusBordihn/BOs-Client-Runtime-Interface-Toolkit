@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiClickResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiCloseResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiDragResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiHoverResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiTypeResult;
 
@@ -30,6 +31,7 @@ public final class GuiApi {
 
   public static final String COMMAND_CLICK = "gui.click";
   public static final String COMMAND_CLOSE = "gui.close";
+  public static final String COMMAND_DRAG = "gui.drag";
   public static final String COMMAND_HOVER = "gui.hover";
   public static final String COMMAND_TYPE = "gui.type";
 
@@ -53,6 +55,10 @@ public final class GuiApi {
 
   public GuiCloseResult close() {
     return this.close(Parameters.of());
+  }
+
+  public GuiDragResult drag(Parameters parameters) {
+    return GuiDragResult.from(this.client.run(COMMAND_DRAG, parameters));
   }
 
   public GuiHoverResult hover(Parameters parameters) {

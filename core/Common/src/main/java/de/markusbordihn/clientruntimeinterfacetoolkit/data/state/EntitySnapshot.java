@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
+import java.util.List;
 import java.util.Objects;
 
 public record EntitySnapshot(
@@ -28,10 +29,14 @@ public record EntitySnapshot(
     boolean customNameVisible,
     PositionSnapshot position,
     RotationSnapshot rotation,
+    float headYaw,
     EntityBoundsSnapshot boundingBox,
     double eyeHeight,
     String pose,
     boolean invisible,
+    boolean onFire,
+    String vehicle,
+    List<String> passengers,
     double distance) {
 
   public EntitySnapshot {
@@ -41,5 +46,6 @@ public record EntitySnapshot(
     Objects.requireNonNull(rotation, "rotation");
     Objects.requireNonNull(boundingBox, "boundingBox");
     Objects.requireNonNull(pose, "pose");
+    passengers = List.copyOf(passengers);
   }
 }

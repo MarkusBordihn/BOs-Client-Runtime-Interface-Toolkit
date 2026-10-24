@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraDetachCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraKeyframeCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraPlayCommandHandler;
@@ -27,6 +28,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraService
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.FakeCameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.CaptureStatsCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineAwaitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineCancelCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelinePauseCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineResumeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
@@ -53,9 +61,16 @@ class ToolkitAddonExtensionTest {
           CaptureStatsCommandHandler.CONTRACT.command(),
           CameraDetachCommandHandler.CONTRACT.command(),
           CameraPlayCommandHandler.CONTRACT.command(),
+          CameraCheckCommandHandler.CONTRACT.command(),
           CameraKeyframeCaptureCommandHandler.CONTRACT.command(),
           CameraReleaseCommandHandler.CONTRACT.command(),
-          CameraStateCommandHandler.CONTRACT.command());
+          CameraStateCommandHandler.CONTRACT.command(),
+          TimelineStartCommandHandler.CONTRACT.command(),
+          TimelineCancelCommandHandler.CONTRACT.command(),
+          TimelinePauseCommandHandler.CONTRACT.command(),
+          TimelineResumeCommandHandler.CONTRACT.command(),
+          TimelineStateCommandHandler.CONTRACT.command(),
+          TimelineAwaitCommandHandler.CONTRACT.command());
 
   private final CapabilityRegistry capabilityRegistry = new CapabilityRegistry();
   private final CommandDispatcher commandDispatcher =
@@ -88,14 +103,17 @@ class ToolkitAddonExtensionTest {
   }
 
   @Test
-  @DisplayName("The core lists both add-on capabilities with the add-on as contributor")
-  void coreListsBothCapabilities() {
+  @DisplayName("The core lists every add-on capability with the add-on as contributor")
+  void coreListsEveryCapability() {
     this.install();
 
     List<CapabilityDescriptor> described = this.capabilityRegistry.describe();
 
     for (Capability capability :
-        List.of(CaptureStatsCommandHandler.CAPABILITY, CameraService.CAPABILITY)) {
+        List.of(
+            CaptureStatsCommandHandler.CAPABILITY,
+            CameraService.CAPABILITY,
+            TimelineService.CAPABILITY)) {
       Assertions.assertTrue(
           described.contains(new CapabilityDescriptor(capability, ADDON)), capability.id());
     }
@@ -107,7 +125,10 @@ class ToolkitAddonExtensionTest {
     this.install();
 
     Set<String> addonCapabilities =
-        Set.of(CaptureStatsCommandHandler.CAPABILITY.id(), CameraService.CAPABILITY.id());
+        Set.of(
+            CaptureStatsCommandHandler.CAPABILITY.id(),
+            CameraService.CAPABILITY.id(),
+            TimelineService.CAPABILITY.id());
     for (CommandDescriptor descriptor : this.commandDispatcher.describe()) {
       Assertions.assertTrue(
           addonCapabilities.contains(descriptor.capability().id()),

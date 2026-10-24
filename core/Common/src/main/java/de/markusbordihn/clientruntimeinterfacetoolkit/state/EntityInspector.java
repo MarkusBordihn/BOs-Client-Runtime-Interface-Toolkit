@@ -44,7 +44,9 @@ public interface EntityInspector {
   private static boolean matches(EntityQuery query, EntitySnapshot entity) {
     return entity.distance() <= query.radius()
         && (query.type() == null || query.type().equals(entity.type()))
-        && (query.uuid() == null || query.uuid().equals(entity.uuid()));
+        && (query.uuid() == null || query.uuid().equals(entity.uuid()))
+        && (query.onFire() == null || query.onFire() == entity.onFire())
+        && (query.vehicle() == null || query.vehicle().equals(entity.vehicle()));
   }
 
   EntityListSnapshot inspect(EntityQuery query);

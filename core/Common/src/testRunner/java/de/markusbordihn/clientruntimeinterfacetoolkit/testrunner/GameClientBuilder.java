@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.SessionSetup;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotFiles;
@@ -367,6 +368,12 @@ public final class GameClientBuilder {
     return this;
   }
 
+  public GameClientBuilder withWindow(WindowState window) {
+    this.sessionSetup = this.sessionSetup.withWindow(Objects.requireNonNull(window, "window"));
+
+    return this;
+  }
+
   public GameClientBuilder withoutResetBetweenTests() {
     this.sessionSetup = this.sessionSetup.withResetsBetweenTests(false);
 
@@ -483,7 +490,7 @@ public final class GameClientBuilder {
             leftoverSession ->
                 ClientProcess.stop(leftoverSession.processId(), this.shutdownTimeout));
     new ToolkitProperties(discovery.toolkitDirectory()).merge(this.configuration);
-    this.pinEarlyWindowSize(discovery);
+    this.pinFmlConfiguration(discovery);
     this.copyResourcePacks(discovery);
     discovery.clear();
     CrashReportWatch crashReports = new CrashReportWatch(discovery.gameDirectory());
@@ -519,17 +526,19 @@ public final class GameClientBuilder {
         clientFailure);
   }
 
-  private void pinEarlyWindowSize(SessionDiscovery discovery) {
-    String width = this.configuration.get(ToolkitProperties.KEY_WINDOW_WIDTH);
-    String height = this.configuration.get(ToolkitProperties.KEY_WINDOW_HEIGHT);
-    if ((this.loader != Loader.FORGE && this.loader != Loader.NEOFORGE)
-        || width == null
-        || height == null) {
+  private void pinFmlConfiguration(SessionDiscovery discovery) {
+    if (this.loader != Loader.FORGE && this.loader != Loader.NEOFORGE) {
       return;
     }
 
-    new FmlConfiguration(discovery.configDirectory())
-        .pinEarlyWindowSize(Integer.parseInt(width), Integer.parseInt(height));
+    FmlConfiguration fmlConfiguration = new FmlConfiguration(discovery.configDirectory(), this.loader);
+    String width = this.configuration.get(ToolkitProperties.KEY_WINDOW_WIDTH);
+    String height = this.configuration.get(ToolkitProperties.KEY_WINDOW_HEIGHT);
+    if (width == null || height == null) {
+      fmlConfiguration.pinForTestRun();
+    } else {
+      fmlConfiguration.pinForTestRun(Integer.parseInt(width), Integer.parseInt(height));
+    }
   }
 
   private void copyResourcePacks(SessionDiscovery discovery) {

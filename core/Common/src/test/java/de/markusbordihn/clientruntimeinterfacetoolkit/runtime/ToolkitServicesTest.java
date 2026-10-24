@@ -43,6 +43,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandle
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
@@ -93,6 +94,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginComma
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpointCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.window.GameWindowService;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -135,6 +137,7 @@ class ToolkitServicesTest {
           PlayerMoveAction.COMMAND,
           HotbarSelectAction.COMMAND,
           GuiClickAction.COMMAND,
+          GuiDragAction.COMMAND,
           GuiHoverAction.COMMAND,
           GuiTypeAction.COMMAND,
           GuiCloseAction.COMMAND,
@@ -146,6 +149,8 @@ class ToolkitServicesTest {
           RenderSettingsService.RESET_COMMAND,
           CommandContracts.RESOURCES_PACKS_SELECT.command(),
           CommandContracts.RESOURCES_RELOAD.command(),
+          GameWindowService.SET_COMMAND,
+          GameWindowService.RESET_COMMAND,
           ClientQuitCommandHandler.COMMAND,
           WorldCreateCommandHandler.COMMAND,
           WorldLeaveCommandHandler.COMMAND,
@@ -236,6 +241,7 @@ class ToolkitServicesTest {
             PlayerMoveAction.COMMAND,
             HotbarSelectAction.COMMAND,
             GuiClickAction.COMMAND,
+            GuiDragAction.COMMAND,
             GuiHoverAction.COMMAND,
             GuiTypeAction.COMMAND,
             GuiCloseAction.COMMAND,
@@ -247,6 +253,8 @@ class ToolkitServicesTest {
             RenderSettingsService.RESET_COMMAND,
             CommandContracts.RESOURCES_PACKS_SELECT.command(),
             CommandContracts.RESOURCES_RELOAD.command(),
+            GameWindowService.SET_COMMAND,
+            GameWindowService.RESET_COMMAND,
             ClientQuitCommandHandler.COMMAND,
             WorldCreateCommandHandler.COMMAND,
             WorldLeaveCommandHandler.COMMAND,

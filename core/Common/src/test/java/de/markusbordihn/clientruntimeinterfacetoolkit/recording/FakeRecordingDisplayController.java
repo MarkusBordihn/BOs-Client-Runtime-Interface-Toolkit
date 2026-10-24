@@ -27,6 +27,12 @@ final class FakeRecordingDisplayController implements RecordingDisplayController
   String refusal;
   RecordingPreset takenPreset;
   boolean released;
+  boolean minimized;
+
+  @Override
+  public boolean isGameWindowMinimized() {
+    return this.minimized;
+  }
 
   @Override
   public RecordingDisplayMode takeOver(

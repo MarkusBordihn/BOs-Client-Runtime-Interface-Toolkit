@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ItemCaptureCommand
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
@@ -56,6 +57,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.window.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
@@ -94,6 +96,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpoint
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.window.GameWindowService;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -143,6 +146,10 @@ record ToolkitCommands(
               CommandContracts.GUI_CLICK,
               ToolkitCapability.GUI_INTERACT.capability(),
               ActionParser::guiClick),
+          new ControlCommand(
+              CommandContracts.GUI_DRAG,
+              ToolkitCapability.GUI_INTERACT.capability(),
+              ActionParser::guiDrag),
           new ControlCommand(
               CommandContracts.GUI_HOVER,
               ToolkitCapability.GUI_INTERACT.capability(),
@@ -394,6 +401,22 @@ record ToolkitCommands(
         CommandHandler.of(
             ToolkitCapability.RESOURCE_PACKS.capability(),
             (context, params) -> this.services.resourcePackService().reload(context)));
+    this.register(
+        CommandContracts.WINDOW_SET,
+        CommandHandler.of(
+            ToolkitCapability.WINDOW.capability(),
+            (context, params) ->
+                this.services
+                    .gameWindowService()
+                    .set(
+                        context.session().id(),
+                        Parameters.requiredEnum(
+                            params, GameWindowService.PARAM_STATE, WindowState.class))));
+    this.register(
+        CommandContracts.WINDOW_RESET,
+        CommandHandler.of(
+            ToolkitCapability.WINDOW.capability(),
+            (context, params) -> this.services.gameWindowService().reset()));
     this.register(
         CommandContracts.CLIENT_QUIT,
         new ClientQuitCommandHandler(

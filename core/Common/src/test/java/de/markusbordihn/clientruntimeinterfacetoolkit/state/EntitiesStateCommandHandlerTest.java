@@ -148,6 +148,23 @@ class EntitiesStateCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Each entity carries its head yaw, fire state, vehicle and passengers")
+  void entityCarriesHeadYawFireVehicleAndPassengers() throws Exception {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    JsonObject params = new JsonObject();
+    params.addProperty("uuid", NPC_UUID);
+
+    JsonObject result =
+        this.awaitResult(CommandFixtures.handled(this.handler(this::inspect), params));
+    JsonObject npc = result.getAsJsonArray("entities").get(0).getAsJsonObject();
+
+    Assertions.assertEquals(45.0d, npc.get("headYaw").getAsDouble());
+    Assertions.assertFalse(npc.get("onFire").getAsBoolean());
+    Assertions.assertTrue(npc.get("vehicle").isJsonNull());
+    Assertions.assertTrue(npc.getAsJsonArray("passengers").isEmpty());
+  }
+
+  @Test
   @DisplayName("More matches than maxResults are cut to the nearest and reported as truncated")
   void moreMatchesThanMaxResultsAreTruncated() throws Exception {
     this.runtimeStateService.publish(SnapshotFixtures.inWorld());

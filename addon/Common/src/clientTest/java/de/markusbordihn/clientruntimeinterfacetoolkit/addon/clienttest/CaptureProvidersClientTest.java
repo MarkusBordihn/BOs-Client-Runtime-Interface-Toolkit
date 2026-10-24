@@ -21,9 +21,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.CaptureStatsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs.ObsWebSocketProvider;
-import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.replaymod.ReplayModProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStatus;
@@ -38,7 +38,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class CaptureProvidersClientTest {
 
-  @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
+  @RegisterExtension
+  static final GameClientExtension CLIENT =
+      GameClientExtension.shared(CaptureProvidersClientTest::sharedConfiguration);
 
   static final String OBS_PROPERTY = "clientruntime.obs";
   static final String OBS_UNREACHABLE = "unreachable";
@@ -47,6 +49,10 @@ class CaptureProvidersClientTest {
   private static final long CONNECTION_FAILURE_TIMEOUT_MILLIS = 15_000L;
   private static final long POLL_INTERVAL_MILLIS = 250L;
 
+  static GameClientBuilder sharedConfiguration(GameClientBuilder builder) {
+    return builder.withAllowedCommands("playsound");
+  }
+
   static Optional<RecordingStatus> statusOf(GameClientExtension client, String providerId) {
     return client.recording().providers().providers().stream()
         .filter(status -> providerId.equals(status.provider()))
@@ -54,18 +60,15 @@ class CaptureProvidersClientTest {
   }
 
   @Test
-  @DisplayName("The add-on adds OBS and ReplayMod next to the built-in provider")
-  void addonAddsItsProviders() {
+  @DisplayName("The add-on adds OBS next to the built-in provider")
+  void addonAddsItsProvider() {
     Assumptions.assumeTrue(System.getProperty(OBS_PROPERTY) != null);
 
     List<String> providerIds =
         CLIENT.recording().providers().providers().stream().map(RecordingStatus::provider).toList();
 
     Assertions.assertEquals(
-        Set.of(
-            ScreenshotOnlyProvider.PROVIDER_ID,
-            ObsWebSocketProvider.PROVIDER_ID,
-            ReplayModProvider.PROVIDER_ID),
+        Set.of(ScreenshotOnlyProvider.PROVIDER_ID, ObsWebSocketProvider.PROVIDER_ID),
         Set.copyOf(providerIds),
         providerIds.toString());
   }
