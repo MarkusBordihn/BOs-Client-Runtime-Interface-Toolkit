@@ -44,7 +44,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputActio
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
@@ -109,21 +111,21 @@ public final class ActionParser {
         optionalBoolean(params, ActionParam.SUBMIT));
   }
 
-  public static ClientAction mouseMove(JsonObject params) {
+  public static ClientAction mouseMove(JsonObject params, CursorDefaults cursorDefaults) {
     MoveMode mode = enumParam(params, ActionParam.MODE, MoveMode.ABSOLUTE);
     if (mode == MoveMode.RELATIVE) {
       return new MouseMoveAction(
           mode,
           axis(params, ActionParam.DELTA_X, ActionParam.X),
           axis(params, ActionParam.DELTA_Y, ActionParam.Y),
-          cursorMotion(params));
+          cursorMotion(params, cursorDefaults));
     }
 
     return new MouseMoveAction(
         mode,
         requiredDouble(params, ActionParam.X),
         requiredDouble(params, ActionParam.Y),
-        cursorMotion(params));
+        cursorMotion(params, cursorDefaults));
   }
 
   public static ClientAction mouseButton(JsonObject params) {
@@ -223,7 +225,7 @@ public final class ActionParser {
     return ReleaseAllAction.INSTANCE;
   }
 
-  public static ClientAction guiClick(JsonObject params) {
+  public static ClientAction guiClick(JsonObject params, CursorDefaults cursorDefaults) {
     return new GuiClickAction(
         clickTarget(params),
         enumParam(params, ActionParam.BUTTON, MouseButton.LEFT),
@@ -231,7 +233,7 @@ public final class ActionParser {
         waitTicks(params),
         screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN),
         screenOf(params, ActionParam.EXPECT_SCREEN, GuiClickAction.NO_EXPECTED_SCREEN),
-        cursorMotion(params));
+        cursorMotion(params, cursorDefaults));
   }
 
   private static String screenOf(JsonObject params, ActionParam param, String absentScreen) {
@@ -248,22 +250,22 @@ public final class ActionParser {
     return screen;
   }
 
-  public static ClientAction guiDrag(JsonObject params) {
+  public static ClientAction guiDrag(JsonObject params, CursorDefaults cursorDefaults) {
     return new GuiDragAction(
         widgetTarget(objectParam(params, ActionParam.FROM)),
         widgetTarget(objectParam(params, ActionParam.TO)),
         enumParam(params, ActionParam.BUTTON, MouseButton.LEFT),
         waitTicks(params),
         screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN),
-        cursorMotion(params));
+        cursorMotion(params, cursorDefaults));
   }
 
-  public static ClientAction guiHover(JsonObject params) {
+  public static ClientAction guiHover(JsonObject params, CursorDefaults cursorDefaults) {
     return new GuiHoverAction(
         clickTarget(params),
         waitTicks(params),
         screenOf(params, ActionParam.ON_SCREEN, GuiAction.ANY_SCREEN),
-        cursorMotion(params));
+        cursorMotion(params, cursorDefaults));
   }
 
   public static ClientAction guiType(JsonObject params) {
@@ -410,11 +412,22 @@ public final class ActionParser {
         params, ActionParam.WAIT_TICKS, GuiAction.DEFAULT_WAIT_TICKS, 0, GuiAction.MAX_WAIT_TICKS);
   }
 
-  private static CursorMotion cursorMotion(JsonObject params) {
+  private static CursorMotion cursorMotion(JsonObject params, CursorDefaults cursorDefaults) {
+    CursorPath path = enumParam(params, ActionParam.PATH, cursorDefaults.path());
+    Easing easing =
+        enumParam(
+            params,
+            ActionParam.EASING,
+            path == CursorPath.NATURAL ? Easing.EASE_IN_OUT : Easing.LINEAR);
+    if (isAbsent(params, ActionParam.DURATION_TICKS)) {
+      return new CursorMotion(cursorDefaults.glideTicks(), easing, path, false);
+    }
+
     return new CursorMotion(
-        optionalBoundedInt(
-            params, ActionParam.DURATION_TICKS, 0, 0, CursorMotion.MAX_DURATION_TICKS),
-        enumParam(params, ActionParam.EASING, Easing.LINEAR));
+        boundedInt(params, ActionParam.DURATION_TICKS, 0, CursorMotion.MAX_DURATION_TICKS),
+        easing,
+        path,
+        true);
   }
 
   private static String optionalString(JsonObject params, ActionParam name) {

@@ -40,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitLayoutField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerEffectField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerShoulderField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitRotationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitTargetBlockField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
@@ -49,6 +50,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ExtensionEventName;
 import java.util.ArrayList;
@@ -69,6 +72,12 @@ public final class ConditionParser {
 
   private static final String FIELD_ENABLED = WaitWidgetField.ENABLED.wireName();
   private static final String FIELD_RADIUS = WaitAreaField.RADIUS.wireName();
+  private static final String FIELD_YAW = WaitRotationField.YAW.wireName();
+  private static final String FIELD_PITCH = WaitRotationField.PITCH.wireName();
+  private static final String FIELD_TOLERANCE = WaitRotationField.TOLERANCE.wireName();
+  private static final double MAX_PITCH = 90.0;
+  private static final double DEFAULT_ROTATION_TOLERANCE = 1.0;
+  private static final double MAX_ROTATION_TOLERANCE = 180.0;
   private static final String FIELD_BLOCK_ID = WaitTargetBlockField.ID.wireName();
   private static final String FIELD_BLOCK_POSITION = WaitTargetBlockField.POSITION.wireName();
   private static final String FIELD_BLOCK_STATE_POSITION = WaitBlockStateField.POSITION.wireName();
@@ -153,9 +162,12 @@ public final class ConditionParser {
       case WORLD_LOADED -> new StateCondition.WorldLoaded(Parameters.flagOf(subject, value));
       case RESOURCES_LOADED ->
           new StateCondition.ResourcesLoaded(Parameters.flagOf(subject, value));
+      case CHUNKS_RENDERED -> new StateCondition.ChunksRendered(Parameters.flagOf(subject, value));
       case PLAYER_AVAILABLE ->
           new StateCondition.PlayerAvailable(Parameters.flagOf(subject, value));
       case POSITION_WITHIN -> positionWithin(subject, value);
+      case MOVED_BEYOND -> movedBeyond(subject, value);
+      case ROTATION_WITHIN -> rotationWithin(subject, value);
       case HEALTH_AT_LEAST ->
           new StateCondition.HealthAtLeast((float) Parameters.numberOf(subject, value));
       case PLAYER_ON_FIRE -> new StateCondition.PlayerOnFire(Parameters.flagOf(subject, value));
@@ -168,6 +180,7 @@ public final class ConditionParser {
       case DIMENSION -> new StateCondition.DimensionIs(Parameters.stringOf(subject, value));
       case HOTBAR_SLOT -> hotbarSlot(subject, value);
       case TARGET_BLOCK -> targetBlock(subject, value);
+      case TARGET_KIND -> targetKind(subject, value);
       case BLOCK_STATE -> blockState(subject, value);
       case DAY_TIME_WITHIN -> dayTimeWithin(subject, value);
       case ITEM_IN_SLOT -> itemInSlot(subject, value);
@@ -189,6 +202,51 @@ public final class ConditionParser {
     }
 
     return new StateCondition.PositionWithin(Parameters.positionOf(subject, value), radius);
+  }
+
+  private static StateCondition movedBeyond(String subject, JsonElement value) {
+    double distance = Parameters.numberOf(subject, value);
+    if (distance <= 0.0) {
+      throw new InvalidParameterException(subject + " must be greater than zero.");
+    }
+
+    return new StateCondition.MovedBeyond(distance, null);
+  }
+
+  private static StateCondition rotationWithin(String subject, JsonElement value) {
+    JsonObject rotation = Parameters.objectOf(subject, value);
+    double yaw = Parameters.requiredNumberField(subject, rotation, FIELD_YAW);
+    double pitch = Parameters.requiredNumberField(subject, rotation, FIELD_PITCH);
+    if (pitch < -MAX_PITCH || pitch > MAX_PITCH) {
+      throw new InvalidParameterException(
+          subject + "." + FIELD_PITCH + " must be between -90 and 90.");
+    }
+    double tolerance = DEFAULT_ROTATION_TOLERANCE;
+    if (!Parameters.isAbsent(rotation, FIELD_TOLERANCE)) {
+      tolerance = Parameters.requiredNumberField(subject, rotation, FIELD_TOLERANCE);
+    }
+    if (tolerance <= 0.0 || tolerance > MAX_ROTATION_TOLERANCE) {
+      throw new InvalidParameterException(
+          subject
+              + "."
+              + FIELD_TOLERANCE
+              + " must be greater than zero and at most "
+              + (int) MAX_ROTATION_TOLERANCE
+              + ".");
+    }
+
+    return new StateCondition.RotationWithin(
+        new RotationSnapshot((float) yaw, (float) pitch), (float) tolerance);
+  }
+
+  private static StateCondition targetKind(String subject, JsonElement value) {
+    TargetKind kind = WireNamed.fromWireName(TargetKind.class, Parameters.stringOf(subject, value));
+    if (kind == null) {
+      throw new InvalidParameterException(
+          subject + " must be one of " + WireNamed.wireNames(TargetKind.class) + ".");
+    }
+
+    return new StateCondition.TargetKindIs(kind);
   }
 
   private static StateCondition widgetPresent(String subject, JsonElement value) {

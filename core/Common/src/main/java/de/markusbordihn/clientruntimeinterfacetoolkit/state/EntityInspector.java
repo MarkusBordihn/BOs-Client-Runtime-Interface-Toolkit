@@ -46,7 +46,8 @@ public interface EntityInspector {
         && (query.type() == null || query.type().equals(entity.type()))
         && (query.uuid() == null || query.uuid().equals(entity.uuid()))
         && (query.onFire() == null || query.onFire() == entity.onFire())
-        && (query.vehicle() == null || query.vehicle().equals(entity.vehicle()));
+        && (query.vehicle() == null || query.vehicle().equals(entity.vehicle()))
+        && (query.customName() == null || query.customName().equals(entity.customName()));
   }
 
   EntityListSnapshot inspect(EntityQuery query);

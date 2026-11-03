@@ -41,8 +41,10 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
   public static final String PARAM_TYPE = "type";
   public static final String PARAM_UUID = "uuid";
   public static final String PARAM_MAX_RESULTS = "maxResults";
+  public static final String PARAM_CUSTOM_NAME = "customName";
 
   private static final int MAXIMUM_TYPE_LENGTH = 128;
+  private static final int MAXIMUM_CUSTOM_NAME_LENGTH = 256;
 
   private final RuntimeStateService runtimeStateService;
   private final ClientTaskExecutor clientTaskExecutor;
@@ -68,7 +70,10 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
             PARAM_MAX_RESULTS,
             EntityQuery.DEFAULT_RESULTS,
             1,
-            EntityQuery.MAXIMUM_RESULTS));
+            EntityQuery.MAXIMUM_RESULTS),
+        null,
+        null,
+        Parameters.optionalText(params, PARAM_CUSTOM_NAME, MAXIMUM_CUSTOM_NAME_LENGTH));
   }
 
   @Override

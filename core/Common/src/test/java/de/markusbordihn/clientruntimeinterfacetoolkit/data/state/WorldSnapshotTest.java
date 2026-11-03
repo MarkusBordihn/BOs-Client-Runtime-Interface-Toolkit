@@ -35,7 +35,8 @@ class WorldSnapshotTest {
         difficulty,
         false,
         new BlockPositionSnapshot(0, 64, 0),
-        "New World");
+        "New World",
+        true);
   }
 
   @Test

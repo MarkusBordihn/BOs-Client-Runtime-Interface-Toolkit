@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ToolkitAddonExtension;
@@ -41,6 +42,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ClientTickHook;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.CommandRunner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.RunLifecycleListener;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitLifecycleListener;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsResetCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -185,6 +188,8 @@ public final class TimelineService
     }
     if (this.playback.state() == TimelineState.FAILED) {
       this.tearDown();
+    } else if (this.playback.state() == TimelineState.COMPLETED) {
+      this.resetRenderSettings();
     }
   }
 
@@ -230,14 +235,28 @@ public final class TimelineService
 
   private void tearDown() {
     if (this.playback.sentCameraCommand()) {
-      this.runQuietly(CameraReleaseCommandHandler.COMMAND);
+      this.runQuietly(CameraReleaseCommandHandler.COMMAND, new JsonObject());
     }
-    this.runQuietly(ReleaseAllAction.COMMAND);
+    this.runQuietly(ReleaseAllAction.COMMAND, new JsonObject());
+    this.resetRenderSettings();
   }
 
-  private void runQuietly(String command) {
+  private void resetRenderSettings() {
+    List<String> keys = this.playback.sentRenderSettingKeys();
+    if (keys.isEmpty()) {
+      return;
+    }
+
+    JsonArray keyValues = new JsonArray();
+    keys.forEach(keyValues::add);
+    JsonObject params = new JsonObject();
+    params.add(RenderSettingsResetCommandHandler.PARAM_KEYS, keyValues);
+    this.runQuietly(RenderSettingsService.RESET_COMMAND, params);
+  }
+
+  private void runQuietly(String command, JsonObject params) {
     try {
-      CommandResult result = this.commandRunner.run(this.ownerContext, command, new JsonObject());
+      CommandResult result = this.commandRunner.run(this.ownerContext, command, params);
       if (result instanceof CommandResult.Failed failed) {
         log.warn(
             "Timeline {} could not run {}: {}",

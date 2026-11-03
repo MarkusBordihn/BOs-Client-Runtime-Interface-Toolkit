@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
 import java.io.IOException;
@@ -284,6 +286,56 @@ class ToolkitConfigLoaderTest {
           profile.pinnedValues().get(ConfigKey.SHOW_POINTER),
           profile.wireName());
     }
+  }
+
+  @Test
+  @DisplayName("Only the test and movie profiles hide the autosave indicator")
+  void onlyTheTestAndMovieProfilesHideTheAutosaveIndicator() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      if (profile == RuntimeProfile.CUSTOM) {
+        continue;
+      }
+
+      Assertions.assertEquals(
+          Boolean.toString(profile != RuntimeProfile.TEST && profile != RuntimeProfile.MOVIE),
+          profile.pinnedValues().get(ConfigKey.SHOW_AUTOSAVE_INDICATOR),
+          profile.wireName());
+    }
+  }
+
+  @Test
+  @DisplayName("Only the movie profile glides the cursor on a natural path by default")
+  void onlyTheMovieProfileGlidesTheCursorByDefault() {
+    for (RuntimeProfile profile : RuntimeProfile.values()) {
+      if (profile == RuntimeProfile.CUSTOM) {
+        continue;
+      }
+
+      boolean movie = profile == RuntimeProfile.MOVIE;
+      Assertions.assertEquals(
+          movie ? "8" : "0",
+          profile.pinnedValues().get(ConfigKey.CURSOR_GLIDE_TICKS),
+          profile.wireName());
+      Assertions.assertEquals(
+          (movie ? CursorPath.NATURAL : CursorPath.STRAIGHT).wireName(),
+          profile.pinnedValues().get(ConfigKey.CURSOR_PATH),
+          profile.wireName());
+    }
+  }
+
+  @Test
+  @DisplayName("Ignores out of range cursor glide ticks and an unknown cursor path")
+  void ignoresInvalidCursorDefaults() throws IOException {
+    this.writeConfiguration(
+        """
+        runtime_profile=custom
+        cursor_glide_ticks=999
+        cursor_path=wobbly
+        """);
+
+    ToolkitConfig config = ToolkitConfigLoader.INSTANCE.load();
+
+    Assertions.assertEquals(CursorDefaults.NONE, config.cursorDefaults());
   }
 
   @Test
@@ -580,6 +632,9 @@ class ToolkitConfigLoaderTest {
             ConfigKey.REDUCED_GRAPHICS,
             ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP,
             ConfigKey.SHOW_POINTER,
+            ConfigKey.SHOW_AUTOSAVE_INDICATOR,
+            ConfigKey.CURSOR_GLIDE_TICKS,
+            ConfigKey.CURSOR_PATH,
             ConfigKey.RECORDING_PRESET);
 
     for (RuntimeProfile profile : RuntimeProfile.values()) {

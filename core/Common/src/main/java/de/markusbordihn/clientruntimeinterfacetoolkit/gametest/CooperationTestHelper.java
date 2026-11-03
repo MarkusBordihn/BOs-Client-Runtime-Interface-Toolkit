@@ -29,7 +29,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.CooperationConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDifficultyRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
@@ -46,6 +53,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardDisplayRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardObjectiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardScoreRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardTeamRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
@@ -53,9 +67,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSav
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardDisplaySlot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardObjectiveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardScoreAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardTeamAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.util.ArrayList;
@@ -63,6 +85,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -71,9 +94,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.ServerOpList;
 import net.minecraft.server.players.ServerOpListEntry;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
@@ -85,8 +112,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 
 public final class CooperationTestHelper {
 
@@ -133,6 +164,17 @@ public final class CooperationTestHelper {
   private static final String SPAWN_RADIUS_RULE = GameRules.RULE_SPAWN_RADIUS.getId();
   private static final String UNKNOWN_RULE = "noSuchGameRule";
   private static final Vec3 TELEPORT_OFFSET = new Vec3(2.5d, 0.0d, -1.5d);
+  private static final String OBJECTIVE_NAME = "toolkit_points";
+  private static final String UNKNOWN_OBJECTIVE_NAME = "toolkit_unknown";
+  private static final String FAKE_PLAYER_NAME = "#toolkit";
+  private static final String TEAM_NAME = "toolkit_red";
+  private static final String ALLAY_ENTITY_ID = "minecraft:allay";
+  private static final int ENTITY_CLEAR_RADIUS = 8;
+  private static final String KEEP_TAG = "toolkit_keep";
+  private static final int EFFECT_TICKS = 200;
+  private static final int EXPERIENCE_LEVEL = 5;
+  private static final String FROG_ENTITY_ID = "minecraft:frog";
+  private static final String GOAT_ENTITY_ID = "minecraft:goat";
 
   private CooperationTestHelper() {}
 
@@ -467,6 +509,92 @@ public final class CooperationTestHelper {
               GameType.ADVENTURE,
               guest.gameMode.getGameModeForPlayer());
         });
+
+    helper.succeed();
+  }
+
+  public static void difficultyRequestSetsTheServerDifficulty(GameTestHelper helper) {
+    MinecraftServer server = helper.getLevel().getServer();
+    Difficulty previousDifficulty = server.getWorldData().getDifficulty();
+    try {
+      withGuest(
+          helper,
+          (bridge, guest) -> {
+            for (Difficulty difficulty : List.of(Difficulty.HARD, Difficulty.EASY)) {
+              assertResponse(
+                  helper,
+                  bridge.apply(
+                      guest.getUUID(),
+                      new CoopDifficultyRequest(
+                          de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty
+                              .valueOf(difficulty.name()))),
+                  CoopAcknowledgement.class);
+              GameTestHelpers.assertEquals(
+                  helper,
+                  "The server kept its difficulty!",
+                  difficulty,
+                  server.getWorldData().getDifficulty());
+            }
+          });
+    } finally {
+      server.setDifficulty(previousDifficulty, true);
+    }
+
+    helper.succeed();
+  }
+
+  public static void dataCommandReportsResultAndFeedbackToAnOperator(GameTestHelper helper) {
+    withOperator(
+        helper,
+        (bridge, guest) -> {
+          CoopDataAcknowledgement acknowledgement =
+              assertResponse(
+                  helper,
+                  bridge.apply(
+                      guest.getUUID(),
+                      new CoopDataRequest("get entity " + guest.getStringUUID() + " Health")),
+                  CoopDataAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper,
+              "The data command reported the wrong result!",
+              (int) guest.getHealth(),
+              acknowledgement.result());
+          GameTestHelpers.assertFalse(
+              helper,
+              "The data command reported no feedback!",
+              acknowledgement.feedback().isEmpty());
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopDataRequest("get nothing")),
+              ApiErrorCode.INVALID_PARAMS);
+          CoopDataAcknowledgement failed =
+              assertResponse(
+                  helper,
+                  bridge.apply(
+                      guest.getUUID(),
+                      new CoopDataRequest("get storage minecraft:toolkit_empty missing")),
+                  CoopDataAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper, "A failed data command reported a result!", 0, failed.result());
+          GameTestHelpers.assertFalse(
+              helper,
+              "A failed data command reported no message!",
+              failed.feedback().isEmpty());
+        });
+
+    helper.succeed();
+  }
+
+  public static void dataCommandIsRefusedToAGuest(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) ->
+            assertRefusal(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopDataRequest("get entity " + guest.getStringUUID() + " Health")),
+                ApiErrorCode.POLICY_DENIED));
 
     helper.succeed();
   }
@@ -885,6 +1013,434 @@ public final class CooperationTestHelper {
     helper.succeed();
   }
 
+  public static void scoreboardObjectiveIsShownAndScored(GameTestHelper helper) {
+    Scoreboard scoreboard = helper.getLevel().getServer().getScoreboard();
+    try {
+      withGuest(
+          helper,
+          (bridge, guest) -> {
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopScoreboardObjectiveRequest(
+                        ScoreboardObjectiveAction.ADD,
+                        OBJECTIVE_NAME,
+                        CoopScoreboardObjectiveRequest.DEFAULT_CRITERION,
+                        "Points",
+                        null)),
+                true);
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopScoreboardObjectiveRequest(
+                        ScoreboardObjectiveAction.MODIFY,
+                        OBJECTIVE_NAME,
+                        CoopScoreboardObjectiveRequest.DEFAULT_CRITERION,
+                        "Score",
+                        null)),
+                true);
+            Objective objective = scoreboard.getObjective(OBJECTIVE_NAME);
+            GameTestHelpers.assertEquals(
+                helper,
+                "The objective kept its display name!",
+                "Score",
+                objective.getDisplayName().getString());
+
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopScoreboardDisplayRequest(
+                        ScoreboardDisplaySlot.SIDEBAR, null, OBJECTIVE_NAME)),
+                true);
+            GameTestHelpers.assertEquals(
+                helper,
+                "The sidebar shows another objective!",
+                objective,
+                scoreboard.getDisplayObjective(Scoreboard.DISPLAY_SLOT_SIDEBAR));
+
+            bridge.apply(
+                guest.getUUID(),
+                new CoopScoreboardScoreRequest(
+                    ScoreboardScoreAction.SET, OBJECTIVE_NAME, null, 5));
+            CoopScoreAcknowledgement added =
+                assertResponse(
+                    helper,
+                    bridge.apply(
+                        guest.getUUID(),
+                        new CoopScoreboardScoreRequest(
+                            ScoreboardScoreAction.ADD, OBJECTIVE_NAME, FAKE_PLAYER_NAME, 2)),
+                    CoopScoreAcknowledgement.class);
+            GameTestHelpers.assertEquals(
+                helper, "A fake player started with a score!", 2, added.score());
+            GameTestHelpers.assertEquals(
+                helper,
+                "The player holds the wrong score!",
+                5,
+                scoreboard.getOrCreatePlayerScore(guest.getScoreboardName(), objective).getScore());
+
+            assertResponse(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopScoreboardScoreRequest(
+                        ScoreboardScoreAction.RESET, null, FAKE_PLAYER_NAME, 0)),
+                CoopScoreAcknowledgement.class);
+            GameTestHelpers.assertFalse(
+                helper,
+                "A reset score is still there!",
+                scoreboard.hasPlayerScore(FAKE_PLAYER_NAME, objective));
+            assertRefusal(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopScoreboardDisplayRequest(
+                        ScoreboardDisplaySlot.SIDEBAR, null, UNKNOWN_OBJECTIVE_NAME)),
+                ApiErrorCode.INVALID_PARAMS);
+          });
+    } finally {
+      Objective objective = scoreboard.getObjective(OBJECTIVE_NAME);
+      if (objective != null) {
+        scoreboard.removeObjective(objective);
+      }
+    }
+
+    helper.succeed();
+  }
+
+  public static void scoreboardTeamIsJoinedAndLeft(GameTestHelper helper) {
+    Scoreboard scoreboard = helper.getLevel().getServer().getScoreboard();
+    try {
+      withGuest(
+          helper,
+          (bridge, guest) -> {
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    teamRequest(ScoreboardTeamAction.ADD, List.of(), TeamColor.RED)),
+                true);
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(), teamRequest(ScoreboardTeamAction.JOIN, List.of(), null)),
+                true);
+            PlayerTeam team = scoreboard.getPlayerTeam(TEAM_NAME);
+            GameTestHelpers.assertEquals(
+                helper, "The team has the wrong color!", ChatFormatting.RED, team.getColor());
+            GameTestHelpers.assertEquals(
+                helper,
+                "The player did not join the team!",
+                team,
+                scoreboard.getPlayersTeam(guest.getScoreboardName()));
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(), teamRequest(ScoreboardTeamAction.JOIN, List.of(), null)),
+                false);
+
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(), teamRequest(ScoreboardTeamAction.LEAVE, List.of(), null)),
+                true);
+            GameTestHelpers.assertTrue(
+                helper,
+                "The player is still in a team!",
+                scoreboard.getPlayersTeam(guest.getScoreboardName()) == null);
+            assertChanged(
+                helper,
+                bridge.apply(
+                    guest.getUUID(), teamRequest(ScoreboardTeamAction.REMOVE, List.of(), null)),
+                true);
+            GameTestHelpers.assertTrue(
+                helper,
+                "The removed team is still there!",
+                scoreboard.getPlayerTeam(TEAM_NAME) == null);
+          });
+    } finally {
+      PlayerTeam team = scoreboard.getPlayerTeam(TEAM_NAME);
+      if (team != null) {
+        scoreboard.removePlayerTeam(team);
+      }
+    }
+
+    helper.succeed();
+  }
+
+  public static void weatherRequestSetsAndReportsThePreviousWeather(GameTestHelper helper) {
+    ServerLevel overworld = helper.getLevel().getServer().overworld();
+    LevelData weatherData = overworld.getLevelData();
+    boolean raining = weatherData.isRaining();
+    boolean thundering = weatherData.isThundering();
+    try {
+      withGuest(
+          helper,
+          (bridge, guest) -> {
+            bridge.apply(
+                guest.getUUID(),
+                new CoopWeatherRequest(
+                    WeatherKind.RAIN, CoopWeatherRequest.DEFAULT_DURATION_TICKS));
+            GameTestHelpers.assertTrue(
+                helper, "The rain request left the weather clear!", weatherData.isRaining());
+
+            CoopWeatherAcknowledgement acknowledgement =
+                assertResponse(
+                    helper,
+                    bridge.apply(
+                        guest.getUUID(),
+                        new CoopWeatherRequest(
+                            WeatherKind.CLEAR, CoopWeatherRequest.DEFAULT_DURATION_TICKS)),
+                    CoopWeatherAcknowledgement.class);
+            GameTestHelpers.assertEquals(
+                helper,
+                "The weather request reported the wrong previous weather!",
+                WeatherKind.RAIN,
+                acknowledgement.previousWeather());
+            GameTestHelpers.assertFalse(
+                helper, "The clear request left the rain!", weatherData.isRaining());
+          });
+    } finally {
+      overworld.setWeatherParameters(
+          0, CoopWeatherRequest.DEFAULT_DURATION_TICKS, raining, thundering);
+    }
+
+    helper.succeed();
+  }
+
+  public static void entityClearRemovesOnlyTheGivenTypeNearby(GameTestHelper helper) {
+    withOperator(
+        helper,
+        (bridge, guest) -> {
+          Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+          guest.teleportTo(helper.getLevel(), position.x, position.y, position.z, 0, 0);
+          List<Allay> allays =
+              List.of(
+                  helper.spawn(EntityType.ALLAY, FIXTURE_POSITION),
+                  helper.spawn(EntityType.ALLAY, FIXTURE_POSITION));
+          Sheep bystander = helper.spawn(EntityType.SHEEP, FIXTURE_POSITION);
+
+          CoopEntityClearAcknowledgement acknowledgement =
+              assertResponse(
+                  helper,
+                  bridge.apply(
+                      guest.getUUID(),
+                      new CoopEntityClearRequest(ALLAY_ENTITY_ID, ENTITY_CLEAR_RADIUS)),
+                  CoopEntityClearAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper, "The clear removed the wrong number!", 2, acknowledgement.removed());
+          GameTestHelpers.assertTrue(
+              helper,
+              "A cleared entity is still in the world!",
+              allays.stream().allMatch(Entity::isRemoved));
+          GameTestHelpers.assertFalse(
+              helper, "The clear removed another entity type!", bystander.isRemoved());
+          assertRefusal(
+              helper,
+              bridge.apply(
+                  guest.getUUID(),
+                  new CoopEntityClearRequest(PLAYER_ENTITY_ID, ENTITY_CLEAR_RADIUS)),
+              ApiErrorCode.POLICY_DENIED);
+          GameTestHelpers.assertFalse(
+              helper, "The clear removed the player!", guest.isRemoved());
+        });
+
+    helper.succeed();
+  }
+
+  public static void entityClearIsRefusedToAGuest(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) ->
+            assertRefusal(
+                helper,
+                bridge.apply(
+                    guest.getUUID(),
+                    new CoopEntityClearRequest(ALLAY_ENTITY_ID, ENTITY_CLEAR_RADIUS)),
+                ApiErrorCode.POLICY_DENIED));
+
+    helper.succeed();
+  }
+
+  public static void sceneResetClearsTheSceneAndRestoresThePlayer(GameTestHelper helper) {
+    withOperator(
+        helper,
+        (bridge, guest) -> {
+          Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+          guest.teleportTo(helper.getLevel(), position.x, position.y, position.z, 0, 0);
+          Allay clutter = helper.spawn(EntityType.ALLAY, FIXTURE_POSITION);
+          Allay kept = helper.spawn(EntityType.ALLAY, FIXTURE_POSITION);
+          kept.addTag(KEEP_TAG);
+          Sheep bystander = helper.spawn(EntityType.SHEEP, FIXTURE_POSITION);
+          ItemEntity droppedItem =
+              new ItemEntity(
+                  helper.getLevel(),
+                  position.x + 1.0d,
+                  position.y,
+                  position.z,
+                  new ItemStack(Items.STONE));
+          helper.getLevel().addFreshEntity(droppedItem);
+          guest.getInventory().add(new ItemStack(Items.STONE, 5));
+          guest.addEffect(new MobEffectInstance(MobEffects.GLOWING, EFFECT_TICKS));
+          guest.setRemainingFireTicks(EFFECT_TICKS);
+          guest.setHealth(1.0f);
+          guest.getFoodData().setFoodLevel(1);
+          guest.setExperienceLevels(EXPERIENCE_LEVEL);
+
+          CoopSceneResetAcknowledgement acknowledgement =
+              assertResponse(
+                  helper,
+                  bridge.apply(
+                      guest.getUUID(),
+                      sceneReset(List.of(ALLAY_ENTITY_ID), List.of(KEEP_TAG))),
+                  CoopSceneResetAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper,
+              "The reset removed the wrong entities!",
+              1,
+              acknowledgement.removedEntities());
+          GameTestHelpers.assertEquals(
+              helper, "The reset removed the wrong items!", 1, acknowledgement.removedItems());
+          GameTestHelpers.assertTrue(
+              helper, "The reset kept a listed entity!", clutter.isRemoved());
+          GameTestHelpers.assertTrue(
+              helper, "The reset kept a dropped item!", droppedItem.isRemoved());
+          GameTestHelpers.assertFalse(
+              helper, "The reset removed a tagged entity!", kept.isRemoved());
+          GameTestHelpers.assertFalse(
+              helper, "The reset removed an unlisted entity type!", bystander.isRemoved());
+          GameTestHelpers.assertTrue(
+              helper, "The reset kept the inventory!", guest.getInventory().isEmpty());
+          GameTestHelpers.assertTrue(
+              helper, "The reset kept the effects!", guest.getActiveEffects().isEmpty());
+          GameTestHelpers.assertFalse(helper, "The reset kept the fire!", guest.isOnFire());
+          GameTestHelpers.assertEquals(
+              helper, "The reset kept the damage!", guest.getMaxHealth(), guest.getHealth());
+          GameTestHelpers.assertEquals(
+              helper, "The reset kept the hunger!", 20, guest.getFoodData().getFoodLevel());
+          GameTestHelpers.assertEquals(
+              helper,
+              "The reset cleared experience without being asked!",
+              EXPERIENCE_LEVEL,
+              guest.experienceLevel);
+
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), sceneReset(List.of(PLAYER_ENTITY_ID), List.of())),
+              ApiErrorCode.POLICY_DENIED);
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), sceneReset(List.of(UNKNOWN_ENTITY_ID), List.of())),
+              ApiErrorCode.INVALID_PARAMS);
+          GameTestHelpers.assertFalse(
+              helper, "The reset removed the player!", guest.isRemoved());
+        });
+
+    helper.succeed();
+  }
+
+  public static void sceneResetIsRefusedToAGuest(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) ->
+            assertRefusal(
+                helper,
+                bridge.apply(guest.getUUID(), sceneReset(List.of(), List.of())),
+                ApiErrorCode.POLICY_DENIED));
+
+    helper.succeed();
+  }
+
+  public static void commandRunsSilentlyAndReportsItsResult(GameTestHelper helper) {
+    withOperator(
+        helper,
+        (bridge, guest) -> {
+          Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+          guest.teleportTo(helper.getLevel(), position.x, position.y, position.z, 0, 0);
+          List<Entity> frogs =
+              List.of(
+                  helper.spawn(EntityType.FROG, FIXTURE_POSITION),
+                  helper.spawn(EntityType.FROG, FIXTURE_POSITION));
+          Sheep bystander = helper.spawn(EntityType.SHEEP, FIXTURE_POSITION);
+
+          CoopDataAcknowledgement killed =
+              assertResponse(
+                  helper,
+                  bridge.apply(guest.getUUID(), new CoopCommandRequest(killNearby(FROG_ENTITY_ID))),
+                  CoopDataAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper, "The command reported the wrong result!", 2, killed.result());
+          GameTestHelpers.assertTrue(
+              helper,
+              "The command left an entity alive!",
+              frogs.stream().noneMatch(Entity::isAlive));
+          GameTestHelpers.assertTrue(
+              helper, "The command killed another entity type!", bystander.isAlive());
+
+          CoopDataAcknowledgement nothingFound =
+              assertResponse(
+                  helper,
+                  bridge.apply(guest.getUUID(), new CoopCommandRequest(killNearby(FROG_ENTITY_ID))),
+                  CoopDataAcknowledgement.class);
+          GameTestHelpers.assertEquals(
+              helper, "A failed command reported a result!", 0, nothingFound.result());
+          GameTestHelpers.assertFalse(
+              helper, "A failed command reported no feedback!", nothingFound.feedback().isEmpty());
+
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopCommandRequest("kill @e[type=")),
+              ApiErrorCode.INVALID_PARAMS);
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopCommandRequest("time set")),
+              ApiErrorCode.INVALID_PARAMS);
+        });
+
+    helper.succeed();
+  }
+
+  public static void commandRunsWithTheGuestsOwnRights(GameTestHelper helper) {
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          Vec3 position = helper.absoluteVec(Vec3.atBottomCenterOf(FIXTURE_POSITION));
+          guest.teleportTo(helper.getLevel(), position.x, position.y, position.z, 0, 0);
+          Entity goat = helper.spawn(EntityType.GOAT, FIXTURE_POSITION);
+
+          assertRefusal(
+              helper,
+              bridge.apply(guest.getUUID(), new CoopCommandRequest(killNearby(GOAT_ENTITY_ID))),
+              ApiErrorCode.INVALID_PARAMS);
+          GameTestHelpers.assertTrue(
+              helper, "A guest command needing operator rights ran!", goat.isAlive());
+        });
+
+    helper.succeed();
+  }
+
+  private static String killNearby(String entityType) {
+    return "kill @e[type=" + entityType + ",distance=.." + ENTITY_CLEAR_RADIUS + "]";
+  }
+
+  private static CoopSceneResetRequest sceneReset(
+      List<String> entityTypes, List<String> keepTags) {
+    return new CoopSceneResetRequest(
+        ENTITY_CLEAR_RADIUS,
+        true,
+        entityTypes,
+        keepTags,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false);
+  }
+
   private static void withGuest(
       GameTestHelper helper, BiConsumer<MinecraftCoopServerBridge, ServerPlayer> test) {
     MinecraftServer server = helper.getLevel().getServer();
@@ -947,6 +1503,20 @@ public final class CooperationTestHelper {
   private static CoopStructureRequest structure(String structure, BlockPositionSnapshot position) {
     return new CoopStructureRequest(
         structure, position, StructureRotation.NONE, StructureMirror.NONE);
+  }
+
+  private static CoopScoreboardTeamRequest teamRequest(
+      ScoreboardTeamAction action, List<String> members, TeamColor color) {
+    return new CoopScoreboardTeamRequest(
+        action, TEAM_NAME, members, null, color, null, null, null, null);
+  }
+
+  private static void assertChanged(GameTestHelper helper, CoopResponse response, boolean changed) {
+    GameTestHelpers.assertEquals(
+        helper,
+        "The request reported the wrong change!",
+        changed,
+        assertResponse(helper, response, CoopChangeAcknowledgement.class).changed());
   }
 
   private static CooperationConfig config(boolean worldSetup) {

@@ -36,12 +36,12 @@ window again; it is refused while a recording preset holds the window.
   when the monitor resolution matches the preset exactly. `windowed` refuses a preset that fills the
   monitor, since a window frame would no longer fit.
 
-While recording, the game frame limit is lowered to the value in the table if it was higher, and
-the GUI scale is set so that the HUD and screens take the same share of the picture as at 1080p:
-scale 4 at 1080p becomes 5 at `1440p`, 8 at `2160p` and 3 at `test`. Once the recording ends,
-stops on its own or the session closes, the toolkit restores the window position, size, frame,
-maximized and fullscreen state, the frame limit and the GUI scale. A frame limit or GUI scale you
-changed yourself during the recording is kept.
+While recording, the game frame limit is lowered to the value in the table if it was higher. The
+GUI scale stays as it is; `render.settings.set` with `guiScale` changes it, for example to give
+the HUD at `1440p` the share of the picture it has at 1080p, and the session end puts it back. Once the recording ends, stops on its
+own or the session closes, the toolkit restores the window position, size, frame, maximized and
+fullscreen state and the frame limit. A frame limit you changed yourself during the recording is
+kept.
 
 ## OBS profiles
 
@@ -138,7 +138,8 @@ automatically; they are a starting point for your own profiles.
 ### Minecraft
 
 - Hide the HUD with F1 or with `render.settings`, which can hide HUD, crosshair, hand, chat and the
-  action bar one by one.
+  action bar one by one. Hidden chat keeps its lines and shows the last 10 seconds again once it is
+  shown; send `chat.clear` first, or use `chat: "shownClean"` in a timeline.
 - Screen tutorials: `render.settings` with `pointer: true` (on by default in the `movie` profile)
   shows where the toolkit points and clicks. `durationTicks` on `gui.hover`, `gui.click` and
   `input.mouse.move` glides the pointer instead of jumping, `gui.drag` drags a slider or an item.

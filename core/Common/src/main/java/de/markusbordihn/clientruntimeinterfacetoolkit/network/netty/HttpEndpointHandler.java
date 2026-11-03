@@ -156,7 +156,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
     }
 
     if (!this.rateLimiter.tryAcquire()) {
-      HttpResponses.sendError(context, ApiError.rateLimited());
+      HttpResponses.sendError(context, this.rateLimiter.exceeded());
       return ApiErrorCode.RATE_LIMITED;
     }
 

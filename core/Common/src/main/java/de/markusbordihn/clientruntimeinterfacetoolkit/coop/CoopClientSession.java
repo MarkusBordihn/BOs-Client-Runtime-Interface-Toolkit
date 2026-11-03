@@ -147,10 +147,17 @@ public final class CoopClientSession {
     }
 
     int requestId = this.nextRequestId.incrementAndGet();
+    byte[] payload;
+    try {
+      payload = CoopPayloadCodec.encode(new CoopRequestEnvelope(activeGrant, requestId, request));
+    } catch (IllegalStateException e) {
+      return CompletableFuture.completedFuture(
+          new CoopRefusal(ApiErrorCode.INVALID_PARAMS.name(), e.getMessage()));
+    }
+
     CompletableFuture<CoopResponse> answer = new CompletableFuture<>();
     this.pending.put(requestId, answer);
-    activeChannel.sendToServer(
-        CoopPayloadCodec.encode(new CoopRequestEnvelope(activeGrant, requestId, request)));
+    activeChannel.sendToServer(payload);
 
     return answer
         .orTimeout(CoopProtocol.REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)

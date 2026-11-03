@@ -19,12 +19,18 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.timeline;
 
+import com.google.gson.JsonObject;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 public record Timeline(
-    String name, List<TimelineTrack> tracks, String marker, boolean startRecording) {
+    String name,
+    List<TimelineTrack> tracks,
+    String marker,
+    boolean startRecording,
+    JsonObject renderSettings,
+    boolean clearChat) {
 
   public static final int MAXIMUM_TRACKS = 8;
   public static final int MAXIMUM_ENTRIES = 1024;
@@ -33,6 +39,7 @@ public record Timeline(
 
   public Timeline {
     tracks = List.copyOf(tracks);
+    renderSettings = renderSettings == null ? new JsonObject() : renderSettings.deepCopy();
     if (name != null && (name.isBlank() || name.length() > MAXIMUM_NAME_LENGTH)) {
       throw new IllegalArgumentException(
           "A timeline name needs between 1 and " + MAXIMUM_NAME_LENGTH + " characters.");
@@ -60,5 +67,10 @@ public record Timeline(
               + entryCount
               + ".");
     }
+  }
+
+  @Override
+  public JsonObject renderSettings() {
+    return this.renderSettings.deepCopy();
   }
 }

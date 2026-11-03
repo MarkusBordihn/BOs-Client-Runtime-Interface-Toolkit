@@ -265,7 +265,9 @@ public final class GameClientExtension extends GameClient
 
   @Override
   public void afterAll(ExtensionContext context) {
-    this.screenshotOverview().writeClassOverview(context.getRequiredTestClass().getSimpleName());
+    String testClassName = context.getRequiredTestClass().getSimpleName();
+    progressLog.log(Level.INFO, "STATS " + testClassName + ": " + this.takeRequestStatistics());
+    this.screenshotOverview().writeClassOverview(testClassName);
     this.close();
   }
 

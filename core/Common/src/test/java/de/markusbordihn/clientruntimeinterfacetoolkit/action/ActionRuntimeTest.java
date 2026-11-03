@@ -316,6 +316,36 @@ class ActionRuntimeTest {
   }
 
   @Test
+  @DisplayName("Clicks the mouse button a key binding is bound to")
+  void clicksTheMouseButtonOfAMouseBinding() {
+    this.gateway.bindMouseButton("key.attack", MouseButton.LEFT);
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(
+            this.submit(
+                runtime,
+                new KeyInputAction(
+                    "key.attack",
+                    KeyNames.UNKNOWN_GLFW_KEY_CODE,
+                    KeySource.BINDING,
+                    KeyAction.TAP,
+                    List.of(),
+                    0)));
+
+    runtime.drain();
+    runtime.completePublished(published(3L));
+
+    JsonObject result = CommandFixtures.resultOf(answer.join());
+    Assertions.assertEquals("mouse.left", result.get("key").getAsString());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.BoundMouseButton(MouseButton.LEFT.code(), true),
+            new InputDelivery.BoundMouseButtonClick(MouseButton.LEFT.code()),
+            new InputDelivery.BoundMouseButton(MouseButton.LEFT.code(), false)),
+        this.gateway.deliveries());
+  }
+
+  @Test
   @DisplayName("Names the other bindings that sit on the same key")
   void namesTheBindingsSharingTheKey() {
     this.gateway.bindKey(CHAT_BINDING_NAME, KeyNames.glfwCodeOf(CHAT_KEY_NAME));
@@ -717,6 +747,7 @@ class ActionRuntimeTest {
 
     private final List<InputDelivery> deliveries = new ArrayList<>();
     private final Map<String, Integer> boundKeyCodes = new HashMap<>();
+    private final Map<String, MouseButton> boundMouseButtons = new HashMap<>();
     private InputEnvironment environment = InputFixtures.world();
 
     @Override
@@ -726,8 +757,13 @@ class ActionRuntimeTest {
 
     @Override
     public KeyBindingResolution resolveKeyBinding(String bindingName) {
+      MouseButton mouseButton = this.boundMouseButtons.get(bindingName);
+      if (mouseButton != null) {
+        return new KeyBindingResolution(KeyNames.UNKNOWN_GLFW_KEY_CODE, mouseButton, List.of());
+      }
+
       int keyCode = this.boundKeyCodes.getOrDefault(bindingName, KeyNames.UNKNOWN_GLFW_KEY_CODE);
-      return new KeyBindingResolution(keyCode, this.sharedBindings(bindingName, keyCode));
+      return new KeyBindingResolution(keyCode, null, this.sharedBindings(bindingName, keyCode));
     }
 
     private List<String> sharedBindings(String bindingName, int keyCode) {
@@ -752,6 +788,10 @@ class ActionRuntimeTest {
 
     private void bindKey(String bindingName, int keyCode) {
       this.boundKeyCodes.put(bindingName, keyCode);
+    }
+
+    private void bindMouseButton(String bindingName, MouseButton mouseButton) {
+      this.boundMouseButtons.put(bindingName, mouseButton);
     }
 
     private List<InputDelivery> deliveries() {

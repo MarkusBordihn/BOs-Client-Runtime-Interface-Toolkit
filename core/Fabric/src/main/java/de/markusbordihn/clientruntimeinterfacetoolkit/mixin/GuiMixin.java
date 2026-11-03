@@ -19,23 +19,21 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.PlayerRideableJumping;
+import net.minecraft.world.scores.Objective;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // GameRenderer.render draws the HUD behind an open screen even with hideGui set.
 @Mixin(Gui.class)
 public class GuiMixin {
-
-  @Shadow private int overlayMessageTime;
 
   @Inject(method = "render", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRender(
@@ -106,20 +104,28 @@ public class GuiMixin {
     }
   }
 
+  @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onDisplayScoreboardSidebar(
+      GuiGraphics guiGraphics, Objective objective, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipScoreboardRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
   // Gui.render draws the action bar inline in 1.20.1, there is no method to cancel.
-  @Redirect(
+  @ModifyExpressionValue(
       method = "render",
       at =
           @At(
               value = "FIELD",
               target = "Lnet/minecraft/client/gui/Gui;overlayMessageTime:I",
               opcode = Opcodes.GETFIELD))
-  private int clientruntimeinterfacetoolkit$overlayMessageTime(Gui gui) {
+  private int clientruntimeinterfacetoolkit$overlayMessageTime(int overlayMessageTime) {
     if (ClientEvents.shouldSkipActionBarRender()) {
       return 0;
     }
 
-    return this.overlayMessageTime;
+    return overlayMessageTime;
   }
 
   private void clientruntimeinterfacetoolkit$skipHud(CallbackInfo callbackInfo) {

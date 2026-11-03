@@ -42,6 +42,7 @@ public final class SnapshotDiffer {
   public static List<ToolkitEvent> diff(RuntimeSnapshot previous, RuntimeSnapshot current) {
     List<ToolkitEvent> events = List.of();
     events = append(events, lifecycleEvent(previous, current));
+    events = append(events, resourcesReloadedEvent(previous, current));
     events = append(events, screenEvent(previous, current));
     events = append(events, movementEvent(previous, current));
     events = append(events, healthEvent(previous, current));
@@ -76,6 +77,15 @@ public final class SnapshotDiffer {
         hasWorld ? EventName.LIFECYCLE_WORLD_LOADED : EventName.LIFECYCLE_WORLD_UNLOADED,
         current,
         data);
+  }
+
+  private static ToolkitEvent resourcesReloadedEvent(
+      RuntimeSnapshot previous, RuntimeSnapshot current) {
+    if (!previous.screen().loadingOverlay() || current.screen().loadingOverlay()) {
+      return null;
+    }
+
+    return event(EventName.LIFECYCLE_RESOURCES_RELOADED, current, new JsonObject());
   }
 
   private static ToolkitEvent screenEvent(RuntimeSnapshot previous, RuntimeSnapshot current) {

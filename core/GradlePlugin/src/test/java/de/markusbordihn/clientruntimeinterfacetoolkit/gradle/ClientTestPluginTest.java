@@ -403,6 +403,8 @@ class ClientTestPluginTest {
     Files.setLastModifiedTime(result, FileTime.from(Instant.now().minus(Duration.ofMinutes(61))));
     Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), window));
     Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), Duration.ZERO));
+    Files.setLastModifiedTime(result, FileTime.from(Instant.now().plus(Duration.ofMinutes(5))));
+    Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), window));
   }
 
   @Test

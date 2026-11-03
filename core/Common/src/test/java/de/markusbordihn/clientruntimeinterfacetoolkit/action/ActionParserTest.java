@@ -23,9 +23,11 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.Comman
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
@@ -37,7 +39,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
@@ -55,6 +59,26 @@ import org.junit.jupiter.api.Test;
 class ActionParserTest {
 
   private static final double TOLERANCE = 1.0e-9d;
+  private static final CursorDefaults GLIDING_DEFAULTS =
+      new CursorDefaults(8, CursorPath.NATURAL);
+  private static final CursorMotion UNREQUESTED_JUMP =
+      new CursorMotion(0, Easing.LINEAR, CursorPath.STRAIGHT, false);
+
+  private static ClientAction mouseMove(JsonObject params) {
+    return ActionParser.mouseMove(params, CursorDefaults.NONE);
+  }
+
+  private static ClientAction guiClick(JsonObject params) {
+    return ActionParser.guiClick(params, CursorDefaults.NONE);
+  }
+
+  private static ClientAction guiDrag(JsonObject params) {
+    return ActionParser.guiDrag(params, CursorDefaults.NONE);
+  }
+
+  private static ClientAction guiHover(JsonObject params) {
+    return ActionParser.guiHover(params, CursorDefaults.NONE);
+  }
 
   @Test
   @DisplayName("Reads a key name, lowercases it and resolves its code")
@@ -201,7 +225,7 @@ class ActionParserTest {
   @DisplayName("Reads an absolute mouse move by default")
   void readsAnAbsoluteMouseMove() {
     MouseMoveAction action =
-        (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":12.5,\"y\":34}"));
+        (MouseMoveAction) mouseMove(params("{\"x\":12.5,\"y\":34}"));
 
     Assertions.assertEquals(MoveMode.ABSOLUTE, action.mode());
     Assertions.assertEquals(12.5d, action.x(), TOLERANCE);
@@ -213,10 +237,10 @@ class ActionParserTest {
   void acceptsBothAxisNamesForARelativeMove() {
     MouseMoveAction withDeltaNames =
         (MouseMoveAction)
-            ActionParser.mouseMove(params("{\"mode\":\"relative\",\"dx\":3,\"dy\":-4}"));
+            mouseMove(params("{\"mode\":\"relative\",\"dx\":3,\"dy\":-4}"));
     MouseMoveAction withAxisNames =
         (MouseMoveAction)
-            ActionParser.mouseMove(params("{\"mode\":\"relative\",\"x\":3,\"y\":-4}"));
+            mouseMove(params("{\"mode\":\"relative\",\"x\":3,\"y\":-4}"));
 
     Assertions.assertEquals(withDeltaNames, withAxisNames);
   }
@@ -224,15 +248,60 @@ class ActionParserTest {
   @Test
   @DisplayName("Jumps unless a mouse move asks to glide")
   void jumpsUnlessAMouseMoveGlides() {
-    MouseMoveAction jump = (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":1,\"y\":2}"));
+    MouseMoveAction jump = (MouseMoveAction) mouseMove(params("{\"x\":1,\"y\":2}"));
     MouseMoveAction glide =
         (MouseMoveAction)
-            ActionParser.mouseMove(
+            mouseMove(
                 params("{\"x\":1,\"y\":2,\"durationTicks\":12,\"easing\":\"ease_in_out\"}"));
 
-    Assertions.assertEquals(CursorMotion.JUMP, jump.motion());
+    Assertions.assertEquals(UNREQUESTED_JUMP, jump.motion());
     Assertions.assertEquals(new CursorMotion(12, Easing.EASE_IN_OUT), glide.motion());
     Assertions.assertFalse(glide.batchable());
+  }
+
+  @Test
+  @DisplayName("Glides by the profile defaults when a move gives no duration")
+  void glidesByTheProfileDefaults() {
+    MouseMoveAction action =
+        (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":1,\"y\":2}"), GLIDING_DEFAULTS);
+
+    Assertions.assertEquals(
+        new CursorMotion(8, Easing.EASE_IN_OUT, CursorPath.NATURAL, false), action.motion());
+  }
+
+  @Test
+  @DisplayName("Keeps an explicit duration of 0 as a jump under a gliding profile")
+  void keepsAnExplicitJump() {
+    GuiClickAction action =
+        (GuiClickAction)
+            ActionParser.guiClick(params("{\"id\":\"w:1\",\"durationTicks\":0}"), GLIDING_DEFAULTS);
+
+    Assertions.assertFalse(action.motion().glides());
+    Assertions.assertTrue(action.motion().durationRequested());
+  }
+
+  @Test
+  @DisplayName("Prefers a given path and easing over the profile defaults")
+  void prefersAGivenPathAndEasing() {
+    GuiHoverAction action =
+        (GuiHoverAction)
+            ActionParser.guiHover(
+                params("{\"id\":\"w:1\",\"path\":\"straight\",\"easing\":\"linear\"}"),
+                GLIDING_DEFAULTS);
+
+    Assertions.assertEquals(
+        new CursorMotion(8, Easing.LINEAR, CursorPath.STRAIGHT, false), action.motion());
+  }
+
+  @Test
+  @DisplayName("Eases a natural path in and out unless an easing is given")
+  void easesANaturalPath() {
+    MouseMoveAction action =
+        (MouseMoveAction)
+            mouseMove(params("{\"x\":1,\"y\":2,\"durationTicks\":6,\"path\":\"natural\"}"));
+
+    Assertions.assertEquals(
+        new CursorMotion(6, Easing.EASE_IN_OUT, CursorPath.NATURAL, true), action.motion());
   }
 
   @Test
@@ -240,7 +309,7 @@ class ActionParserTest {
   void readsADragToAPosition() {
     GuiDragAction action =
         (GuiDragAction)
-            ActionParser.guiDrag(
+            guiDrag(
                 params(
                     "{\"from\":{\"id\":\"slider\"},\"to\":{\"x\":40,\"y\":12},"
                         + "\"button\":\"right\"}"));
@@ -248,7 +317,7 @@ class ActionParserTest {
     Assertions.assertEquals(new WidgetTarget.ById("slider"), action.from());
     Assertions.assertEquals(new WidgetTarget.ByPosition(40.0d, 12.0d), action.to());
     Assertions.assertEquals(MouseButton.RIGHT, action.button());
-    Assertions.assertEquals(CursorMotion.JUMP, action.motion());
+    Assertions.assertEquals(UNREQUESTED_JUMP, action.motion());
   }
 
   @Test
@@ -256,7 +325,7 @@ class ActionParserTest {
   void refusesADragWithoutADestination() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiDrag(params("{\"from\":{\"id\":\"slider\"}}")));
+        () -> guiDrag(params("{\"from\":{\"id\":\"slider\"}}")));
   }
 
   @Test
@@ -265,7 +334,7 @@ class ActionParserTest {
     Assertions.assertThrows(
         IllegalArgumentException.class,
         () ->
-            ActionParser.mouseMove(
+            mouseMove(
                 params(
                     "{\"x\":1,\"y\":2,\"durationTicks\":"
                         + (CursorMotion.MAX_DURATION_TICKS + 1)
@@ -276,7 +345,7 @@ class ActionParserTest {
   @DisplayName("Refuses a mouse move without coordinates")
   void refusesAMouseMoveWithoutCoordinates() {
     Assertions.assertThrows(
-        IllegalArgumentException.class, () -> ActionParser.mouseMove(params("{\"x\":1}")));
+        IllegalArgumentException.class, () -> mouseMove(params("{\"x\":1}")));
   }
 
   @Test
@@ -284,7 +353,7 @@ class ActionParserTest {
   void refusesANonFiniteCoordinate() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.mouseMove(params("{\"x\":\"left\",\"y\":2}")));
+        () -> mouseMove(params("{\"x\":\"left\",\"y\":2}")));
   }
 
   @Test
@@ -545,7 +614,7 @@ class ActionParserTest {
   @DisplayName("Reads a click target from a nested target object")
   void readsANestedClickTarget() {
     GuiClickAction action =
-        (GuiClickAction) ActionParser.guiClick(params("{\"target\":{\"text\":\"Done\"}}"));
+        (GuiClickAction) guiClick(params("{\"target\":{\"text\":\"Done\"}}"));
 
     Assertions.assertEquals(
         new WidgetTarget.ByText("Done", WidgetTarget.NO_INDEX), action.target());
@@ -555,7 +624,7 @@ class ActionParserTest {
   @DisplayName("Reads the index picking one of several widgets with the same label")
   void readsTheIndexOfAClickTarget() {
     GuiClickAction action =
-        (GuiClickAction) ActionParser.guiClick(params("{\"text\":\"Reset\",\"index\":1}"));
+        (GuiClickAction) guiClick(params("{\"text\":\"Reset\",\"index\":1}"));
 
     Assertions.assertEquals(new WidgetTarget.ByText("Reset", 1), action.target());
   }
@@ -564,15 +633,15 @@ class ActionParserTest {
   @DisplayName("Reads a role target with an index and refuses an unknown role")
   void readsARoleTarget() {
     GuiClickAction action =
-        (GuiClickAction) ActionParser.guiClick(params("{\"role\":\"checkbox\",\"index\":1}"));
+        (GuiClickAction) guiClick(params("{\"role\":\"checkbox\",\"index\":1}"));
 
     Assertions.assertEquals(new WidgetTarget.ByRole(WidgetRole.CHECKBOX, 1), action.target());
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"role\":\"toggle\"}")));
+        () -> guiClick(params("{\"role\":\"toggle\"}")));
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"role\":\"button\",\"text\":\"Done\"}")));
+        () -> guiClick(params("{\"role\":\"button\",\"text\":\"Done\"}")));
   }
 
   @Test
@@ -580,7 +649,7 @@ class ActionParserTest {
   void refusesAnIndexNextToAnIdentifier() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"id\":\"w:1\",\"index\":1}")));
+        () -> guiClick(params("{\"id\":\"w:1\",\"index\":1}")));
   }
 
   @Test
@@ -588,13 +657,13 @@ class ActionParserTest {
   void refusesANegativeIndex() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"text\":\"Reset\",\"index\":-1}")));
+        () -> guiClick(params("{\"text\":\"Reset\",\"index\":-1}")));
   }
 
   @Test
   @DisplayName("A click without expectScreen expects no screen at all")
   void readsAClickWithoutAnExpectedScreen() {
-    GuiClickAction action = (GuiClickAction) ActionParser.guiClick(params("{\"id\":\"w:1\"}"));
+    GuiClickAction action = (GuiClickAction) guiClick(params("{\"id\":\"w:1\"}"));
 
     Assertions.assertFalse(action.expectsScreen());
     Assertions.assertEquals(GuiClickAction.NO_EXPECTED_SCREEN, action.expectedScreen());
@@ -605,7 +674,7 @@ class ActionParserTest {
   void readsTheExpectedScreenOfAClick() {
     GuiClickAction action =
         (GuiClickAction)
-            ActionParser.guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"minecraft:pause\"}"));
+            guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"minecraft:pause\"}"));
 
     Assertions.assertTrue(action.expectsScreen());
     Assertions.assertEquals("minecraft:pause", action.expectedScreen());
@@ -616,7 +685,7 @@ class ActionParserTest {
   void rejectsABlankExpectedScreen() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"  \"}")));
+        () -> guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"  \"}")));
   }
 
   @Test
@@ -624,7 +693,7 @@ class ActionParserTest {
   void readsAGuiActionWithoutARequiredScreen() {
     Assertions.assertEquals(
         GuiAction.ANY_SCREEN,
-        ((GuiAction) ActionParser.guiHover(params("{\"id\":\"w:1\"}"))).requiredScreen());
+        ((GuiAction) guiHover(params("{\"id\":\"w:1\"}"))).requiredScreen());
   }
 
   @Test
@@ -635,9 +704,9 @@ class ActionParserTest {
         params("{\"id\":\"w:1\",\"text\":\"a\",\"onScreen\":\"minecraft:pause\"}");
 
     Assertions.assertEquals(
-        "minecraft:pause", ((GuiAction) ActionParser.guiClick(request)).requiredScreen());
+        "minecraft:pause", ((GuiAction) guiClick(request)).requiredScreen());
     Assertions.assertEquals(
-        "minecraft:pause", ((GuiAction) ActionParser.guiHover(request)).requiredScreen());
+        "minecraft:pause", ((GuiAction) guiHover(request)).requiredScreen());
     Assertions.assertEquals(
         "minecraft:pause", ((GuiAction) ActionParser.guiType(typeRequest)).requiredScreen());
   }
@@ -647,7 +716,7 @@ class ActionParserTest {
   void rejectsABlankRequiredScreen() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiHover(params("{\"id\":\"w:1\",\"onScreen\":\" \"}")));
+        () -> guiHover(params("{\"id\":\"w:1\",\"onScreen\":\" \"}")));
   }
 
   @Test
@@ -686,7 +755,7 @@ class ActionParserTest {
   void refusesANestedTargetNextToAFlatOne() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"id\":\"w:0\",\"target\":{\"text\":\"Done\"}}")));
+        () -> guiClick(params("{\"id\":\"w:0\",\"target\":{\"text\":\"Done\"}}")));
     Assertions.assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -699,7 +768,7 @@ class ActionParserTest {
   void refusesANestedTargetThatIsNotAnObject() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"target\":\"w:0\"}")));
+        () -> guiClick(params("{\"target\":\"w:0\"}")));
   }
 
   @Test
@@ -708,7 +777,7 @@ class ActionParserTest {
     Assertions.assertThrows(
         IllegalArgumentException.class,
         () ->
-            ActionParser.guiClick(
+            guiClick(
                 params("{\"target\":{\"id\":\"w:0\",\"translationKey\":\"gui.done\"}}")));
   }
 }

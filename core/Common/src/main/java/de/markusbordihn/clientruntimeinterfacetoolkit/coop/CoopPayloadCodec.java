@@ -20,7 +20,14 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDifficultyRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
@@ -41,6 +48,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRevocation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardDisplayRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardObjectiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardScoreRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardTeamRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
@@ -48,10 +62,21 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSav
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardDisplaySlot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardObjectiveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardRenderType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardScoreAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardTeamAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -83,7 +108,12 @@ public final class CoopPayloadCodec {
 
     byte[] payload = bytes.toByteArray();
     if (payload.length > CoopProtocol.MAX_PAYLOAD_BYTES) {
-      throw new IllegalStateException("Cooperation payload is too large: " + payload.length);
+      throw new IllegalStateException(
+          "Cooperation payload is too large: "
+              + payload.length
+              + " bytes, at most "
+              + CoopProtocol.MAX_PAYLOAD_BYTES
+              + " are allowed.");
     }
 
     return payload;
@@ -156,9 +186,92 @@ public final class CoopPayloadCodec {
       case STRUCTURE -> writeStructure(out, (CoopStructureRequest) request);
       case STRUCTURE_SAVE -> writeStructureSave(out, (CoopStructureSaveRequest) request);
       case GAME_RULES -> writeGameRules(out, ((CoopGameRulesRequest) request).gameRules());
-      // Enum#ordinal is on the wire: add GameMode values at the end.
+      // Enum#ordinal is on the wire: add GameMode and Difficulty values at the end.
       case GAME_MODE -> out.writeByte(((CoopGameModeRequest) request).gameMode().ordinal());
+      case DIFFICULTY -> out.writeByte(((CoopDifficultyRequest) request).difficulty().ordinal());
+      case DATA ->
+          writeString(
+              out, ((CoopDataRequest) request).arguments(), CoopDataRequest.MAX_ARGUMENTS_BYTES);
+      case SCOREBOARD_OBJECTIVE ->
+          writeScoreboardObjective(out, (CoopScoreboardObjectiveRequest) request);
+      case SCOREBOARD_DISPLAY ->
+          writeScoreboardDisplay(out, (CoopScoreboardDisplayRequest) request);
+      case SCOREBOARD_SCORE -> writeScoreboardScore(out, (CoopScoreboardScoreRequest) request);
+      case SCOREBOARD_TEAM -> writeScoreboardTeam(out, (CoopScoreboardTeamRequest) request);
+      case WEATHER -> writeWeather(out, (CoopWeatherRequest) request);
+      case ENTITY_CLEAR -> writeEntityClear(out, (CoopEntityClearRequest) request);
+      case SCENE_RESET -> writeSceneReset(out, (CoopSceneResetRequest) request);
+      case COMMAND ->
+          writeString(
+              out,
+              ((CoopCommandRequest) request).command(),
+              CoopCommandRequest.MAX_COMMAND_BYTES);
     }
+  }
+
+  // Enum#ordinal is on the wire: add values of the scoreboard and weather enums at the end.
+  private static void writeScoreboardObjective(
+      DataOutputStream out, CoopScoreboardObjectiveRequest objective) throws IOException {
+    out.writeByte(objective.action().ordinal());
+    writeString(out, objective.name());
+    writeString(out, objective.criterion());
+    writeOptionalString(out, objective.displayName());
+    writeOptionalOrdinal(out, objective.renderType());
+  }
+
+  private static void writeScoreboardDisplay(
+      DataOutputStream out, CoopScoreboardDisplayRequest display) throws IOException {
+    out.writeByte(display.slot().ordinal());
+    writeOptionalOrdinal(out, display.teamColor());
+    writeOptionalString(out, display.objective());
+  }
+
+  private static void writeScoreboardScore(DataOutputStream out, CoopScoreboardScoreRequest score)
+      throws IOException {
+    out.writeByte(score.action().ordinal());
+    writeOptionalString(out, score.objective());
+    writeOptionalString(out, score.target());
+    out.writeInt(score.value());
+  }
+
+  private static void writeScoreboardTeam(DataOutputStream out, CoopScoreboardTeamRequest team)
+      throws IOException {
+    out.writeByte(team.action().ordinal());
+    writeOptionalString(out, team.name());
+    writeStringList(out, team.members());
+    writeOptionalString(out, team.displayName());
+    writeOptionalOrdinal(out, team.color());
+    writeOptionalString(out, team.prefix());
+    writeOptionalString(out, team.suffix());
+    writeOptionalFlag(out, team.friendlyFire());
+    writeOptionalOrdinal(out, team.nameTagVisibility());
+  }
+
+  private static void writeWeather(DataOutputStream out, CoopWeatherRequest weather)
+      throws IOException {
+    out.writeByte(weather.weather().ordinal());
+    out.writeInt(weather.durationTicks());
+  }
+
+  private static void writeEntityClear(DataOutputStream out, CoopEntityClearRequest clear)
+      throws IOException {
+    writeString(out, clear.entityType());
+    out.writeInt(clear.radius());
+  }
+
+  private static void writeSceneReset(DataOutputStream out, CoopSceneResetRequest reset)
+      throws IOException {
+    out.writeInt(reset.radius());
+    out.writeBoolean(reset.entities());
+    writeStringList(out, reset.entityTypes());
+    writeStringList(out, reset.keepTags());
+    out.writeBoolean(reset.items());
+    out.writeBoolean(reset.inventory());
+    out.writeBoolean(reset.effects());
+    out.writeBoolean(reset.fire());
+    out.writeBoolean(reset.health());
+    out.writeBoolean(reset.food());
+    out.writeBoolean(reset.experience());
   }
 
   private static void writeTeleport(DataOutputStream out, CoopTeleportRequest teleport)
@@ -234,7 +347,42 @@ public final class CoopPayloadCodec {
           writeGameRulesAcknowledgement(out, (CoopGameRulesAcknowledgement) response);
       case TIME_ACKNOWLEDGEMENT ->
           writeTimeAcknowledgement(out, (CoopTimeAcknowledgement) response);
+      case DATA_ACKNOWLEDGEMENT ->
+          writeDataAcknowledgement(out, (CoopDataAcknowledgement) response);
+      case CHANGE_ACKNOWLEDGEMENT -> {
+        CoopChangeAcknowledgement acknowledgement = (CoopChangeAcknowledgement) response;
+        out.writeLong(acknowledgement.gameTick());
+        out.writeBoolean(acknowledgement.changed());
+      }
+      case SCORE_ACKNOWLEDGEMENT -> {
+        CoopScoreAcknowledgement acknowledgement = (CoopScoreAcknowledgement) response;
+        out.writeLong(acknowledgement.gameTick());
+        out.writeInt(acknowledgement.score());
+      }
+      case WEATHER_ACKNOWLEDGEMENT -> {
+        CoopWeatherAcknowledgement acknowledgement = (CoopWeatherAcknowledgement) response;
+        out.writeLong(acknowledgement.gameTick());
+        out.writeByte(acknowledgement.previousWeather().ordinal());
+      }
+      case ENTITY_CLEAR_ACKNOWLEDGEMENT -> {
+        CoopEntityClearAcknowledgement acknowledgement = (CoopEntityClearAcknowledgement) response;
+        out.writeLong(acknowledgement.gameTick());
+        out.writeInt(acknowledgement.removed());
+      }
+      case SCENE_RESET_ACKNOWLEDGEMENT -> {
+        CoopSceneResetAcknowledgement acknowledgement = (CoopSceneResetAcknowledgement) response;
+        out.writeLong(acknowledgement.gameTick());
+        out.writeInt(acknowledgement.removedEntities());
+        out.writeInt(acknowledgement.removedItems());
+      }
     }
+  }
+
+  private static void writeDataAcknowledgement(
+      DataOutputStream out, CoopDataAcknowledgement acknowledgement) throws IOException {
+    out.writeLong(acknowledgement.gameTick());
+    out.writeInt(acknowledgement.result());
+    writeString(out, acknowledgement.feedback(), CoopProtocol.MAX_NBT_BYTES);
   }
 
   private static void writeGameRulesAcknowledgement(
@@ -328,6 +476,57 @@ public final class CoopPayloadCodec {
       case GAME_MODE ->
           new CoopGameModeRequest(
               readType(in, GameMode.values(), GameMode::ordinal, "game mode"));
+      case DIFFICULTY ->
+          new CoopDifficultyRequest(
+              readType(in, Difficulty.values(), Difficulty::ordinal, "difficulty"));
+      case DATA -> new CoopDataRequest(readString(in, CoopDataRequest.MAX_ARGUMENTS_BYTES));
+      case SCOREBOARD_OBJECTIVE ->
+          new CoopScoreboardObjectiveRequest(
+              readOrdinal(in, ScoreboardObjectiveAction.values(), "objective action"),
+              readString(in),
+              readString(in),
+              readOptionalString(in),
+              readOptionalOrdinal(in, ScoreboardRenderType.values(), "render type"));
+      case SCOREBOARD_DISPLAY ->
+          new CoopScoreboardDisplayRequest(
+              readOrdinal(in, ScoreboardDisplaySlot.values(), "display slot"),
+              readOptionalOrdinal(in, TeamColor.values(), "team color"),
+              readOptionalString(in));
+      case SCOREBOARD_SCORE ->
+          new CoopScoreboardScoreRequest(
+              readOrdinal(in, ScoreboardScoreAction.values(), "score action"),
+              readOptionalString(in),
+              readOptionalString(in),
+              in.readInt());
+      case SCOREBOARD_TEAM ->
+          new CoopScoreboardTeamRequest(
+              readOrdinal(in, ScoreboardTeamAction.values(), "team action"),
+              readOptionalString(in),
+              readStringList(in),
+              readOptionalString(in),
+              readOptionalOrdinal(in, TeamColor.values(), "team color"),
+              readOptionalString(in),
+              readOptionalString(in),
+              readOptionalFlag(in),
+              readOptionalOrdinal(in, TeamVisibility.values(), "name tag visibility"));
+      case WEATHER ->
+          new CoopWeatherRequest(readOrdinal(in, WeatherKind.values(), "weather"), in.readInt());
+      case ENTITY_CLEAR -> new CoopEntityClearRequest(readString(in), in.readInt());
+      case SCENE_RESET ->
+          new CoopSceneResetRequest(
+              in.readInt(),
+              in.readBoolean(),
+              readStringList(in),
+              readStringList(in),
+              in.readBoolean(),
+              in.readBoolean(),
+              in.readBoolean(),
+              in.readBoolean(),
+              in.readBoolean(),
+              in.readBoolean(),
+              in.readBoolean());
+      case COMMAND ->
+          new CoopCommandRequest(readString(in, CoopCommandRequest.MAX_COMMAND_BYTES));
     };
   }
 
@@ -365,6 +564,18 @@ public final class CoopPayloadCodec {
       case GAME_RULES_ACKNOWLEDGEMENT ->
           new CoopGameRulesAcknowledgement(in.readLong(), readGameRules(in));
       case TIME_ACKNOWLEDGEMENT -> new CoopTimeAcknowledgement(in.readLong(), in.readLong());
+      case DATA_ACKNOWLEDGEMENT ->
+          new CoopDataAcknowledgement(
+              in.readLong(), in.readInt(), readString(in, CoopProtocol.MAX_NBT_BYTES));
+      case CHANGE_ACKNOWLEDGEMENT -> new CoopChangeAcknowledgement(in.readLong(), in.readBoolean());
+      case SCORE_ACKNOWLEDGEMENT -> new CoopScoreAcknowledgement(in.readLong(), in.readInt());
+      case WEATHER_ACKNOWLEDGEMENT ->
+          new CoopWeatherAcknowledgement(
+              in.readLong(), readOrdinal(in, WeatherKind.values(), "weather"));
+      case ENTITY_CLEAR_ACKNOWLEDGEMENT ->
+          new CoopEntityClearAcknowledgement(in.readLong(), in.readInt());
+      case SCENE_RESET_ACKNOWLEDGEMENT ->
+          new CoopSceneResetAcknowledgement(in.readLong(), in.readInt(), in.readInt());
     };
   }
 
@@ -381,6 +592,59 @@ public final class CoopPayloadCodec {
     throw new CoopProtocolException("Unknown cooperation " + kind + " type.");
   }
 
+  private static <E extends Enum<E>> E readOrdinal(DataInputStream in, E[] values, String kind)
+      throws IOException, CoopProtocolException {
+    return readType(in, values, Enum::ordinal, kind);
+  }
+
+  private static void writeOptionalOrdinal(DataOutputStream out, Enum<?> value)
+      throws IOException {
+    out.writeBoolean(value != null);
+    if (value != null) {
+      out.writeByte(value.ordinal());
+    }
+  }
+
+  private static <E extends Enum<E>> E readOptionalOrdinal(
+      DataInputStream in, E[] values, String kind) throws IOException, CoopProtocolException {
+    if (!in.readBoolean()) {
+      return null;
+    }
+
+    return readOrdinal(in, values, kind);
+  }
+
+  private static void writeOptionalFlag(DataOutputStream out, Boolean value) throws IOException {
+    out.writeBoolean(value != null);
+    if (value != null) {
+      out.writeBoolean(value);
+    }
+  }
+
+  private static Boolean readOptionalFlag(DataInputStream in) throws IOException {
+    if (!in.readBoolean()) {
+      return null;
+    }
+
+    return in.readBoolean();
+  }
+
+  private static void writeOptionalString(DataOutputStream out, String value) throws IOException {
+    out.writeBoolean(value != null);
+    if (value != null) {
+      writeString(out, value);
+    }
+  }
+
+  private static String readOptionalString(DataInputStream in)
+      throws IOException, CoopProtocolException {
+    if (!in.readBoolean()) {
+      return null;
+    }
+
+    return readString(in);
+  }
+
   private static void writeString(DataOutputStream out, String value) throws IOException {
     writeString(out, value, CoopProtocol.MAX_STRING_BYTES);
   }
@@ -389,7 +653,12 @@ public final class CoopPayloadCodec {
       throws IOException {
     byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
     if (encoded.length > maximumBytes) {
-      throw new IllegalStateException("Cooperation text is too long: " + encoded.length);
+      throw new IllegalStateException(
+          "Cooperation text is too long: "
+              + encoded.length
+              + " bytes, at most "
+              + maximumBytes
+              + " are allowed.");
     }
 
     out.writeShort(encoded.length);

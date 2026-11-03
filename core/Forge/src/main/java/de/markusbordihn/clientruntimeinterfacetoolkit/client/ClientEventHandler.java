@@ -76,7 +76,10 @@ public final class ClientEventHandler {
                   .map(ModLoadingWarning::formatToString)
                   .toList());
           ClientEvents.handleClientStartedEvent(
-              Minecraft.getInstance(), new LoaderContainerScreenOrigin());
+              Minecraft.getInstance(),
+              new LoaderContainerScreenOrigin(),
+              new LoaderUnclampedOptionWriter(),
+              new LoaderMouseHandlerPositionWriter());
         });
   }
 
@@ -178,6 +181,10 @@ public final class ClientEventHandler {
 
     if (overlayId.equals(VanillaGuiOverlay.RECORD_OVERLAY.id())) {
       return ClientEvents.shouldSkipActionBarRender();
+    }
+
+    if (overlayId.equals(VanillaGuiOverlay.SCOREBOARD.id())) {
+      return ClientEvents.shouldSkipScoreboardRender();
     }
 
     return HUD_OVERLAYS.contains(overlayId) && ClientEvents.shouldSkipHudRender();

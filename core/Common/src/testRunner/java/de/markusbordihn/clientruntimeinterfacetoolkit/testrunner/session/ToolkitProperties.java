@@ -34,6 +34,8 @@ public final class ToolkitProperties {
   public static final String KEY_RUNTIME_PROFILE = "runtime_profile";
   public static final String KEY_BIND_ADDRESS = "bind_address";
   public static final String KEY_PORT = "port";
+  public static final String KEY_RATE_LIMIT_PER_SECOND = "rate_limit_per_second";
+  public static final String KEY_RATE_LIMIT_BURST = "rate_limit_burst";
   public static final String KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND =
       "screenshot_rate_limit_per_second";
   public static final String KEY_WINDOW_WIDTH = "window_width";

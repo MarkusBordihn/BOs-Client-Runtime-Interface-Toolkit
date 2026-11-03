@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
@@ -28,7 +27,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Window
 import java.time.Duration;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -43,22 +41,14 @@ class ScreenStateClientTest {
   private static final Duration GRAB_SAMPLE_INTERVAL = Duration.ofMillis(250);
   private static final int GRAB_SAMPLE_COUNT = 12;
 
-  private static void assumeScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.requested().observableChanges(),
-        "Only a scenario that acts on its own walks into a world and opens a screen there.");
-  }
-
   private static Screen screen() {
     return CLIENT.state().screenGet().screen();
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.NONE)
   @DisplayName("TC-011 At the menu the title screen is reported as a non container screen")
   void titleScreenIsReportedAtTheMenu() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
-
     Screen screen = screen();
 
     Assertions.assertTrue(screen.open(), screen.toString());
@@ -67,10 +57,9 @@ class ScreenStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.OBSERVABLE_CHANGES)
   @DisplayName("TC-011 In a world the scenario client is observed without any screen open")
   void noScreenIsReportedInAWorld() {
-    assumeScenario();
-
     CLIENT.await(OBSERVATION_TIMEOUT, Until.noScreen());
 
     Screen screen = screen();
@@ -81,10 +70,9 @@ class ScreenStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.OBSERVABLE_CHANGES)
   @DisplayName("TC-011 In a world an open inventory is reported as a container screen")
   void containerScreenIsReportedInAWorld() {
-    assumeScenario();
-
     CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(INVENTORY_SCREEN_ID));
 
     Screen screen = screen();
@@ -95,10 +83,9 @@ class ScreenStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.OBSERVABLE_CHANGES)
   @DisplayName("TC-011 An unattended scenario client never captures the desktop mouse")
   void mouseStaysFreeWhileTheScenarioRuns() throws InterruptedException {
-    assumeScenario();
-
     for (int sample = 0; sample < GRAB_SAMPLE_COUNT; sample++) {
       Window window = CLIENT.state().screenGet().window();
 

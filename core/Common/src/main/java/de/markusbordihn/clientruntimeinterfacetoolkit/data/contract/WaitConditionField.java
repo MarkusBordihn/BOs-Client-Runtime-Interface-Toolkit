@@ -29,6 +29,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
 import java.util.Arrays;
 import java.util.stream.Stream;
 
@@ -52,8 +53,24 @@ public enum WaitConditionField implements ShapeField {
           .noting(
               "False until the first state capture and while the resource loading overlay is"
                   + " shown, see loadingOverlay.")),
+  CHUNKS_RENDERED(
+      of(BOOLEAN)
+          .optional()
+          .noting(
+              "True once a world is loaded and no chunk in view waits to be built, see"
+                  + " chunksRendered of the world.")),
   PLAYER_AVAILABLE(of(BOOLEAN).optional()),
   POSITION_WITHIN(object(ShapeName.WAIT_AREA).optional()),
+  MOVED_BEYOND(
+      of(NUMBER)
+          .optional()
+          .noting(
+              "Blocks the player has to get away from the position at the request; needs a"
+                  + " player. Rejected by assert.state.")),
+  ROTATION_WITHIN(
+      object(ShapeName.WAIT_ROTATION)
+          .optional()
+          .noting("Compares yaw across the -180/180 seam, as the shorter way round.")),
   HEALTH_AT_LEAST(of(NUMBER).optional()),
   PLAYER_ON_FIRE(of(BOOLEAN).optional()),
   PLAYER_EFFECT(
@@ -78,6 +95,7 @@ public enum WaitConditionField implements ShapeField {
   DIMENSION(of(STRING).optional()),
   HOTBAR_SLOT(of(INTEGER).optional()),
   TARGET_BLOCK(object(ShapeName.WAIT_TARGET_BLOCK).optional()),
+  TARGET_KIND(of(STRING).optional().allowing(TargetKind.class)),
   BLOCK_STATE(
       object(ShapeName.WAIT_BLOCK_STATE)
           .optional()

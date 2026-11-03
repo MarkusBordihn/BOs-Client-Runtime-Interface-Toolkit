@@ -29,7 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.ParticleLevel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfilePreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
@@ -48,7 +48,6 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -74,6 +73,7 @@ class RenderProfileClientTest {
   private static final String PARAMETER_CLOUDS = "clouds";
   private static final String PARAMETER_FOV = "fov";
   private static final String PARAMETER_KEYS = "keys";
+  private static final String PARAMETER_GUI_SCALE = "guiScale";
   private static final long FIELD_OF_VIEW_DEGREES = 70L;
   private static final double SKY_YAW_DEGREES = 0.0d;
   private static final double SKY_PITCH_DEGREES = -90.0d;
@@ -174,6 +174,10 @@ class RenderProfileClientTest {
     return state.world().orElseThrow();
   }
 
+  private static long guiScale() {
+    return CLIENT.state().screenGet().window().guiScale();
+  }
+
   private static Presentation presentation() {
     return CLIENT.state().screenGet().presentation();
   }
@@ -182,14 +186,7 @@ class RenderProfileClientTest {
     CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(ticks));
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -200,6 +197,28 @@ class RenderProfileClientTest {
     if (!sessionRenderSettings.isEmpty()) {
       applySettings(sessionRenderSettings);
     }
+  }
+
+  @Test
+  @DisplayName("The end of a session puts back the GUI scale it set")
+  void endOfASessionPutsBackItsGuiScale() {
+    long originalGuiScale = guiScale();
+    long otherGuiScale = originalGuiScale == 1L ? 2L : 1L;
+
+    try (GameClient setter = CLIENT.openSession()) {
+      setter.render().settingsSet(Parameters.of().with(PARAMETER_GUI_SCALE, otherGuiScale));
+      CLIENT.awaitValue(
+          "GUI scale " + otherGuiScale,
+          RenderProfileClientTest::guiScale,
+          scale -> scale == otherGuiScale,
+          OBSERVATION_TIMEOUT);
+    }
+
+    CLIENT.awaitValue(
+        "GUI scale back at " + originalGuiScale,
+        RenderProfileClientTest::guiScale,
+        scale -> scale == originalGuiScale,
+        OBSERVATION_TIMEOUT);
   }
 
   @Test
@@ -217,9 +236,10 @@ class RenderProfileClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("Two captures of a frozen scene carry the same bytes")
   void twoCapturesOfAFrozenSceneCarryTheSameBytes() {
-    assumeInputScenario();
+    awaitScenarioWorld();
 
     RenderProfile profile = applyProfile(frozenScene(NOON));
     Assertions.assertTrue(profile.worldApplied(), profile.toString());
@@ -245,9 +265,10 @@ class RenderProfileClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("The requested day time and weather reach the world")
   void requestedDayTimeAndWeatherReachTheWorld() {
-    assumeInputScenario();
+    awaitScenarioWorld();
 
     RenderProfile profile = applyProfile(frozenScene(MIDNIGHT));
     Assertions.assertEquals(Optional.of(MIDNIGHT), profile.dayTime(), profile.toString());
@@ -261,9 +282,10 @@ class RenderProfileClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("The vanilla preset lets the clock run again")
   void vanillaPresetLetsTheClockRunAgain() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     applyProfile(frozenScene(NOON));
     CLIENT.await(OBSERVATION_TIMEOUT, Until.dayTimeWithin(NOON, NOON));
 
@@ -362,9 +384,10 @@ class RenderProfileClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("Hiding the HUD and the crosshair changes the frame and the reset brings it back")
   void hidingHudAndCrosshairChangesTheFrameAndResetBringsItBack() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     applyProfile(frozenScene(NOON));
     lookAtTheSkyWhereNoMobWalksThroughTheFrame();
     Presentation before = presentation();
@@ -390,6 +413,37 @@ class RenderProfileClientTest {
             + save(shown, "with-hud")
             + " and "
             + save(restored, "restored-hud"));
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("Hiding only the crosshair changes the frame while the HUD stays shown")
+  void hidingOnlyTheCrosshairChangesTheFrame() {
+    awaitScenarioWorld();
+    applyProfile(frozenScene(NOON));
+    lookAtTheSkyWhereNoMobWalksThroughTheFrame();
+    Screenshot shown = settledCapture();
+
+    RenderSettings hidden = applySettings(Parameters.of().with(PARAMETER_CROSSHAIR, false));
+    Assertions.assertEquals(Optional.of(false), hidden.crosshair(), hidden.toString());
+    Assertions.assertEquals(Optional.empty(), hidden.hud(), hidden.toString());
+    Screenshot withoutCrosshair = settledCapture();
+    Assertions.assertFalse(
+        Arrays.equals(shown.imageBytes(), withoutCrosshair.imageBytes()),
+        "The frame did not change after hiding the crosshair, see "
+            + save(withoutCrosshair, "without-crosshair"));
+
+    CLIENT
+        .render()
+        .settingsReset(Parameters.of().withStrings(PARAMETER_KEYS, List.of("crosshair")));
+    Screenshot restored = settledCapture();
+    Assertions.assertArrayEquals(
+        shown.imageBytes(),
+        restored.imageBytes(),
+        "The reset did not bring the crosshair back, compare "
+            + save(shown, "with-crosshair")
+            + " and "
+            + save(restored, "restored-crosshair"));
   }
 
   private record CapturePair(Screenshot previous, Screenshot current) {}

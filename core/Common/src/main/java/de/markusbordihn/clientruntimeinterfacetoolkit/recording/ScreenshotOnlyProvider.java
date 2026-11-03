@@ -26,7 +26,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunDescr
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceFileName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceScreenshotSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.evidence.EvidenceWriter;
+import java.nio.file.Path;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -41,6 +44,7 @@ public final class ScreenshotOnlyProvider implements RecordingProvider {
   private final EvidenceScreenshotSource screenshotSource;
   private final EvidenceWriter evidenceWriter;
   private final AtomicInteger markerCounter = new AtomicInteger();
+  private final Set<CompletableFuture<Path>> pendingMarkerWrites = ConcurrentHashMap.newKeySet();
 
   private volatile RunDescriptor descriptor;
 
@@ -91,14 +95,17 @@ public final class ScreenshotOnlyProvider implements RecordingProvider {
 
     String fileName =
         EvidenceFileName.screenshot(FILE_NAME_PREFIX, this.markerCounter.incrementAndGet(), label);
-    this.screenshotSource
-        .captureEvidenceImage()
-        .thenCompose(image -> this.evidenceWriter.writeScreenshot(active, fileName, image))
-        .exceptionally(
-            throwable -> {
-              log.warn("Could not store the screenshot of marker {}.", label, throwable);
-              return null;
-            });
+    CompletableFuture<Path> markerWrite =
+        this.screenshotSource
+            .captureEvidenceImage()
+            .thenCompose(image -> this.evidenceWriter.writeScreenshot(active, fileName, image))
+            .exceptionally(
+                throwable -> {
+                  log.warn("Could not store the screenshot of marker {}.", label, throwable);
+                  return null;
+                });
+    this.pendingMarkerWrites.add(markerWrite);
+    markerWrite.whenComplete((path, throwable) -> this.pendingMarkerWrites.remove(markerWrite));
 
     return CompletableFuture.completedFuture(this.status());
   }
@@ -107,6 +114,7 @@ public final class ScreenshotOnlyProvider implements RecordingProvider {
   public CompletableFuture<RecordingStatus> stop() {
     this.descriptor = null;
 
-    return CompletableFuture.completedFuture(this.status());
+    return CompletableFuture.allOf(this.pendingMarkerWrites.toArray(CompletableFuture[]::new))
+        .handle((ignored, throwable) -> this.status());
   }
 }

@@ -57,7 +57,6 @@ import java.util.Set;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -264,14 +263,7 @@ class ScreenCaptureClientTest {
     return Assertions.fail("The screenshot stayed rate limited for every attempt.");
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -423,9 +415,10 @@ class ScreenCaptureClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("TC-012 A capture with an open screen shows the screen, not the frame below it")
   void captureWithAnOpenScreenShowsTheScreen() throws IOException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     Screenshot withoutScreen = CLIENT.screenshot(params(CoordinateSpace.GUI, ImageTransfer.BASE64));
@@ -571,9 +564,10 @@ class ScreenCaptureClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("TC-012 A comparison with a retained frame reports where the inventory opened")
   void comparisonReportsWhereTheInventoryOpened() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     CaptureImage baseline = retainedGuiFrame();

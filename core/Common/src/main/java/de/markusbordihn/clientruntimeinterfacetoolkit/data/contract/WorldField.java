@@ -39,7 +39,12 @@ public enum WorldField implements ShapeField {
   LEVEL_ID(
       of(STRING)
           .orNull()
-          .noting("The save folder of a singleplayer world, null on a multiplayer server."));
+          .noting("The save folder of a singleplayer world, null on a multiplayer server.")),
+  CHUNKS_RENDERED(
+      of(BOOLEAN)
+          .noting(
+              "False while chunks in view still wait to be built, for example after joining,"
+                  + " teleporting or a render distance change."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WORLD, values());
 

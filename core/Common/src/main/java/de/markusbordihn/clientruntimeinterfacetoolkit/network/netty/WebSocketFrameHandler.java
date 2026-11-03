@@ -148,7 +148,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     }
 
     if (!session.isAuthenticated() && !session.tryAcquireHandshakeBudget()) {
-      session.send(MessageCodec.encode(new ErrorMessage(null, null, ApiError.rateLimited())));
+      session.send(MessageCodec.encode(new ErrorMessage(null, null, session.handshakeBudgetExceeded())));
       this.metrics.recordRequest(startedAtNanos, ApiErrorCode.RATE_LIMITED);
       return;
     }

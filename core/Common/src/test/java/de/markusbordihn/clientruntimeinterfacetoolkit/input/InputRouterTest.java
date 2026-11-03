@@ -41,6 +41,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorGlide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
@@ -392,6 +393,17 @@ class InputRouterTest {
                 MoveMode.RELATIVE, 10.0d, 4.0d, new CursorMotion(10, Easing.LINEAR)),
             InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, plan.refusal().code());
+  }
+
+  @Test
+  @DisplayName("Turns the player for a relative move whose glide only comes from the profile")
+  void turnsThePlayerForAProfileGlide() {
+    CursorMotion profileGlide = new CursorMotion(8, Easing.EASE_IN_OUT, CursorPath.NATURAL, false);
+    InputPlan plan =
+        route(
+            new MouseMoveAction(MoveMode.RELATIVE, 10.0d, 4.0d, profileGlide),
+            InputFixtures.world());
+    Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
   }
 
   @Test

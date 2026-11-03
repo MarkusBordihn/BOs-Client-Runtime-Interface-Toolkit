@@ -20,7 +20,16 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDifficultyRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
@@ -36,6 +45,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveReques
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRevocation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardDisplayRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardObjectiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardScoreRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardTeamRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
@@ -43,10 +57,22 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSav
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardDisplaySlot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardObjectiveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardRenderType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardScoreAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardTeamAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamVisibility;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -149,6 +175,100 @@ class CoopPayloadCodecTest {
             new CoopGameRulesRequest(Map.of("doMobSpawning", "false", "randomTickSpeed", "0"))),
         new CoopRequestEnvelope("secret", 17, new CoopGameModeRequest(GameMode.SPECTATOR)),
         new CoopRequestEnvelope("secret", 18, new CoopTimeRequest(10L * 24_000L + 6_000L)),
+        new CoopRequestEnvelope("secret", 19, new CoopDifficultyRequest(Difficulty.HARD)),
+        new CoopRequestEnvelope(
+            "secret",
+            20,
+            new CoopDataRequest("a".repeat(CoopDataRequest.MAX_ARGUMENTS_BYTES))),
+        new CoopRequestEnvelope(
+            "secret",
+            21,
+            new CoopScoreboardObjectiveRequest(
+                ScoreboardObjectiveAction.ADD,
+                "kills",
+                "minecraft.killed:minecraft.zombie",
+                "Zombie kills",
+                ScoreboardRenderType.HEARTS)),
+        new CoopRequestEnvelope(
+            "secret",
+            21,
+            new CoopScoreboardObjectiveRequest(
+                ScoreboardObjectiveAction.REMOVE, "kills", "dummy", null, null)),
+        new CoopRequestEnvelope(
+            "secret",
+            22,
+            new CoopScoreboardDisplayRequest(
+                ScoreboardDisplaySlot.SIDEBAR, TeamColor.GOLD, "kills")),
+        new CoopRequestEnvelope(
+            "secret",
+            22,
+            new CoopScoreboardDisplayRequest(ScoreboardDisplaySlot.BELOW_NAME, null, null)),
+        new CoopRequestEnvelope(
+            "secret",
+            23,
+            new CoopScoreboardScoreRequest(ScoreboardScoreAction.REMOVE, "kills", "#total", -7)),
+        new CoopRequestEnvelope(
+            "secret",
+            23,
+            new CoopScoreboardScoreRequest(ScoreboardScoreAction.RESET, null, null, 0)),
+        new CoopRequestEnvelope(
+            "secret",
+            24,
+            new CoopScoreboardTeamRequest(
+                ScoreboardTeamAction.ADD,
+                "red",
+                List.of(),
+                "Red team",
+                TeamColor.RED,
+                "",
+                " [R]",
+                false,
+                TeamVisibility.HIDE_FOR_OTHER_TEAMS)),
+        new CoopRequestEnvelope(
+            "secret",
+            24,
+            new CoopScoreboardTeamRequest(
+                ScoreboardTeamAction.JOIN,
+                "red",
+                List.of("Dev", "#total"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null)),
+        new CoopRequestEnvelope(
+            "secret",
+            25,
+            new CoopWeatherRequest(WeatherKind.THUNDER, CoopWeatherRequest.MAX_DURATION_TICKS)),
+        new CoopRequestEnvelope(
+            "secret",
+            26,
+            new CoopEntityClearRequest("minecraft:item", CoopEntityClearRequest.MAX_RADIUS)),
+        new CoopRequestEnvelope(
+            "secret",
+            27,
+            new CoopSceneResetRequest(
+                CoopSceneResetRequest.MAX_RADIUS,
+                true,
+                List.of("minecraft:arrow", "minecraft:zombie"),
+                List.of("keep"),
+                false,
+                true,
+                false,
+                true,
+                false,
+                true,
+                true)),
+        new CoopRequestEnvelope(
+            "secret", 28, new CoopCommandRequest("€".repeat(GameCommandRequest.MAX_LENGTH))),
+        new CoopResponseEnvelope(21, new CoopChangeAcknowledgement(4242L, true)),
+        new CoopResponseEnvelope(27, new CoopSceneResetAcknowledgement(4242L, 5, 9)),
+        new CoopResponseEnvelope(23, new CoopScoreAcknowledgement(4242L, -7)),
+        new CoopResponseEnvelope(25, new CoopWeatherAcknowledgement(4242L, WeatherKind.RAIN)),
+        new CoopResponseEnvelope(26, new CoopEntityClearAcknowledgement(4242L, 12)),
+        new CoopResponseEnvelope(
+            20, new CoopDataAcknowledgement(4242L, 1, "Modified block data of 1, 64, 1")),
         new CoopResponseEnvelope(
             16,
             new CoopGameRulesAcknowledgement(

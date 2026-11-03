@@ -33,7 +33,17 @@ public sealed interface CoopRequest
         CoopStructureSaveRequest,
         CoopInventoryClearRequest,
         CoopGameRulesRequest,
-        CoopGameModeRequest {
+        CoopGameModeRequest,
+        CoopDifficultyRequest,
+        CoopDataRequest,
+        CoopScoreboardObjectiveRequest,
+        CoopScoreboardDisplayRequest,
+        CoopScoreboardScoreRequest,
+        CoopScoreboardTeamRequest,
+        CoopWeatherRequest,
+        CoopEntityClearRequest,
+        CoopSceneResetRequest,
+        CoopCommandRequest {
 
   CoopRequestType type();
 

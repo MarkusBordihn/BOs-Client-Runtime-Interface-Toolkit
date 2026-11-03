@@ -116,6 +116,22 @@ class ResourcePackSelectCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Selecting the loaded packs in their order again skips the reload")
+  void unchangedSelectionSkipsTheReload() throws Exception {
+    this.awaited(CommandFixtures.handled(this.handler, packs(VANILLA, TEST_PACK)));
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.awaited(CommandFixtures.handled(this.handler, packs(VANILLA, TEST_PACK))));
+    this.awaited(CommandFixtures.handled(this.handler, packs(TEST_PACK, VANILLA)));
+
+    Assertions.assertEquals(List.of(VANILLA, TEST_PACK), selectedOf(result));
+    Assertions.assertEquals(
+        List.of(List.of(VANILLA, TEST_PACK), List.of(TEST_PACK, VANILLA)),
+        this.controller.selections);
+  }
+
+  @Test
   @DisplayName("A missing pack list and a pack named twice are refused")
   void missingListAndDuplicatePackAreRefused() {
     Assertions.assertEquals(

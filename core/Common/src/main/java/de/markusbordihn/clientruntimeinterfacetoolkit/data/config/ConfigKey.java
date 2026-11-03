@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
@@ -57,6 +58,9 @@ public enum ConfigKey implements WireNamed {
   REDUCED_GRAPHICS("false"),
   MOVE_WINDOW_TO_OTHER_DESKTOP("false"),
   SHOW_POINTER("false"),
+  SHOW_AUTOSAVE_INDICATOR("true"),
+  CURSOR_GLIDE_TICKS("0"),
+  CURSOR_PATH(CursorPath.STRAIGHT.wireName()),
   WINDOW_WIDTH(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),
   WINDOW_HEIGHT(Integer.toString(ToolkitConfig.WINDOW_SIZE_UNCHANGED)),
   GUI_SCALE(Integer.toString(ToolkitConfig.GUI_SCALE_UNCHANGED)),

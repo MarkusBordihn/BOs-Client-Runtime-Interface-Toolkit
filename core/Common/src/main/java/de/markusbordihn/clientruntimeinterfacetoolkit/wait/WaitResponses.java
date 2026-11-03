@@ -56,6 +56,13 @@ public final class WaitResponses {
     return result;
   }
 
+  public static JsonObject cancelled(int cancelled) {
+    JsonObject result = new JsonObject();
+    result.addProperty("cancelled", cancelled);
+
+    return result;
+  }
+
   public static ApiError timeout(
       RuntimeSnapshot snapshot, long startedSequence, long elapsedMillis) {
     return ApiError.timeout(

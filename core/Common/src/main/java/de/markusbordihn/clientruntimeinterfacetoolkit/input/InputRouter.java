@@ -278,7 +278,7 @@ public final class InputRouter {
           action.motion(),
           context);
     }
-    if (action.motion().glides()) {
+    if (action.motion().glides() && action.motion().durationRequested()) {
       return InputPlan.refusedWith(
           ApiError.invalidParams(
               "A gliding mouse movement needs an open screen, use camera.look with ticks to turn"

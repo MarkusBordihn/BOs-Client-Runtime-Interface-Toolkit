@@ -37,7 +37,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -82,6 +85,8 @@ public final class ScreenshotOverview {
   private static final System.Logger log = System.getLogger(ScreenshotOverview.class.getName());
 
   private static final Map<Path, ScreenshotOverview> OVERVIEWS_OF_RUN = new ConcurrentHashMap<>();
+  private static final ExecutorService OVERVIEW_WRITER =
+      Executors.newSingleThreadExecutor(ScreenshotOverview::overviewWriterThread);
 
   private final ScreenshotFiles screenshotFiles;
   private final List<OverviewTile> tiles = new ArrayList<>();
@@ -94,6 +99,12 @@ public final class ScreenshotOverview {
   static ScreenshotOverview of(ScreenshotFiles screenshotFiles) {
     return OVERVIEWS_OF_RUN.computeIfAbsent(
         screenshotFiles.directory(), directory -> new ScreenshotOverview(screenshotFiles));
+  }
+
+  private static Thread overviewWriterThread(Runnable body) {
+    Thread writer = new Thread(body, "screenshot-overview-writer");
+    writer.setDaemon(true);
+    return writer;
   }
 
   private static void deletePages(Path folder) throws IOException {
@@ -306,14 +317,19 @@ public final class ScreenshotOverview {
     this.outcomes.put(test, outcome);
   }
 
-  public void writeClassOverview(String testClass) {
-    this.writeTiles(
-        this.screenshotFiles.folderOf(TestIdentity.ofClass(testClass)),
-        tile -> tile.test().testClass().equals(testClass));
+  public CompletableFuture<Void> writeClassOverview(String testClass) {
+    return CompletableFuture.runAsync(
+        () ->
+            this.writeTiles(
+                this.screenshotFiles.folderOf(TestIdentity.ofClass(testClass)),
+                tile -> tile.test().testClass().equals(testClass)),
+        OVERVIEW_WRITER);
   }
 
   public void writeRunOverview() {
-    this.writeTiles(this.screenshotFiles.directory(), tile -> true);
+    CompletableFuture.runAsync(
+            () -> this.writeTiles(this.screenshotFiles.directory(), tile -> true), OVERVIEW_WRITER)
+        .join();
   }
 
   private void writeTiles(Path folder, Predicate<OverviewTile> included) {

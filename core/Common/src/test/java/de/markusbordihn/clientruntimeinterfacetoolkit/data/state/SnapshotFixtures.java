@@ -225,10 +225,25 @@ public final class SnapshotFixtures {
 
   public static EntitySnapshot entity(
       String uuid, String type, double distance, boolean onFire, String vehicle) {
+    return entity(uuid, type, null, distance, onFire, vehicle);
+  }
+
+  public static EntitySnapshot namedEntity(
+      String uuid, String type, String customName, double distance) {
+    return entity(uuid, type, customName, distance, false, null);
+  }
+
+  private static EntitySnapshot entity(
+      String uuid,
+      String type,
+      String customName,
+      double distance,
+      boolean onFire,
+      String vehicle) {
     return new EntitySnapshot(
         uuid,
         type,
-        null,
+        customName,
         false,
         new PositionSnapshot(distance, 64.0d, 0.0d),
         new RotationSnapshot(90.0f, 0.0f),
@@ -255,7 +270,8 @@ public final class SnapshotFixtures {
         Difficulty.NORMAL,
         false,
         new BlockPositionSnapshot(0, 64, 0),
-        "New World");
+        "New World",
+        true);
   }
 
   public static ProfileSource profileSource() {

@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorGlide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
@@ -57,6 +58,24 @@ class CursorGlideTrackerTest {
 
     Assertions.assertEquals(4, this.deliveries.size());
     Assertions.assertEquals(new InputDelivery.ScreenMouseMove(40.0d, 20.0d), this.deliveries.get(3));
+    Assertions.assertEquals(TO, this.virtualCursor.position());
+  }
+
+  @Test
+  @DisplayName("Bends a natural glide away from the line and still lands on the target")
+  void bendsANaturalGlide() {
+    CursorMotion motion = new CursorMotion(4, Easing.LINEAR, CursorPath.NATURAL, true);
+    this.tracker.schedule(
+        SESSION_ID, FROM, new CursorGlide(TO, motion, List.of()), this.deliveries::add);
+
+    for (int tick = 0; tick < 4; tick++) {
+      this.tracker.advance(this.deliveries::add);
+    }
+
+    Assertions.assertNotEquals(
+        new InputDelivery.ScreenMouseMove(20.0d, 10.0d), this.deliveries.get(1));
+    Assertions.assertEquals(
+        new InputDelivery.ScreenMouseMove(40.0d, 20.0d), this.deliveries.get(3));
     Assertions.assertEquals(TO, this.virtualCursor.position());
   }
 

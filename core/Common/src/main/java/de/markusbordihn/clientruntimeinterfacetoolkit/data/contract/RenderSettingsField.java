@@ -49,11 +49,13 @@ public enum RenderSettingsField implements ShapeField {
   PERSPECTIVE(of(STRING).orNull().allowing(CameraPerspective.class)),
   POINTER(of(BOOLEAN).orNull()),
   ACTION_BAR(of(BOOLEAN).orNull()),
+  SCOREBOARD(of(BOOLEAN).orNull()),
   BRIGHTNESS(of(INTEGER).orNull()),
   RENDER_DISTANCE(of(INTEGER).orNull()),
   SIMULATION_DISTANCE(of(INTEGER).orNull()),
   SOUND_VOLUME(of(INTEGER).orNull()),
-  SYSTEM_CURSOR(of(BOOLEAN).orNull());
+  SYSTEM_CURSOR(of(BOOLEAN).orNull()),
+  GUI_SCALE(of(INTEGER).orNull());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.RENDER_SETTINGS, values());
 
