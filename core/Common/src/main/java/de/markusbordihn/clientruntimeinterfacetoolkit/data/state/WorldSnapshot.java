@@ -30,7 +30,8 @@ public record WorldSnapshot(
     Difficulty difficulty,
     boolean hardcore,
     BlockPositionSnapshot spawnPosition,
-    String levelId) {
+    String levelId,
+    boolean chunksRendered) {
 
   public static final long TICKS_PER_DAY = 24000L;
   public static final long TICKS_PER_SECOND = 20L;

@@ -24,7 +24,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
@@ -39,7 +38,6 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -106,14 +104,7 @@ class CompanionFeedClientTest {
         .toList();
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -170,9 +161,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("The feed stays within the requested rate while the scene keeps changing")
   void feedStaysWithinTheRequestedRate() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(RATE_PER_SECOND);
 
@@ -191,9 +183,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A companion frame carries the screen and the own player of the session")
   void companionFrameCarriesScreenAndOwnPlayer() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(maximumRatePerSecond());
 
@@ -211,9 +204,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("An ordinary event subscription does not end the companion feed")
   void ordinaryEventSubscriptionDoesNotEndTheFeed() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(maximumRatePerSecond());
 
@@ -231,9 +225,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("Unsubscribing ends the feed")
   void unsubscribingEndsTheFeed() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(maximumRatePerSecond());
 

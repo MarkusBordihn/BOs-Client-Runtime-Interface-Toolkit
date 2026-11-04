@@ -24,11 +24,17 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
 
@@ -40,6 +46,13 @@ public final class CoopResponses {
   public static final String FIELD_TO = "to";
   public static final String FIELD_PREVIOUS_GAME_RULES = "previousGameRules";
   public static final String FIELD_PREVIOUS_DAY_TIME = "previousDayTime";
+  public static final String FIELD_RESULT = "result";
+  public static final String FIELD_FEEDBACK = "feedback";
+  public static final String FIELD_CHANGED = "changed";
+  public static final String FIELD_SCORE = "score";
+  public static final String FIELD_PREVIOUS_WEATHER = "previousWeather";
+  public static final String FIELD_REMOVED = "removed";
+  public static final String FIELD_REMOVED_ITEMS = "removedItems";
 
   private CoopResponses() {}
 
@@ -81,6 +94,44 @@ public final class CoopResponses {
   public static JsonObject time(CoopTimeAcknowledgement acknowledgement) {
     JsonObject result = applied(acknowledgement.gameTick());
     result.addProperty(FIELD_PREVIOUS_DAY_TIME, acknowledgement.previousDayTime());
+    return result;
+  }
+
+  public static JsonObject data(CoopDataAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_RESULT, acknowledgement.result());
+    result.addProperty(FIELD_FEEDBACK, acknowledgement.feedback());
+    return result;
+  }
+
+  public static JsonObject changed(CoopChangeAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_CHANGED, acknowledgement.changed());
+    return result;
+  }
+
+  public static JsonObject score(CoopScoreAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_SCORE, acknowledgement.score());
+    return result;
+  }
+
+  public static JsonObject weather(CoopWeatherAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_PREVIOUS_WEATHER, acknowledgement.previousWeather().wireName());
+    return result;
+  }
+
+  public static JsonObject entityClear(CoopEntityClearAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_REMOVED, acknowledgement.removed());
+    return result;
+  }
+
+  public static JsonObject sceneReset(CoopSceneResetAcknowledgement acknowledgement) {
+    JsonObject result = applied(acknowledgement.gameTick());
+    result.addProperty(FIELD_REMOVED, acknowledgement.removedEntities());
+    result.addProperty(FIELD_REMOVED_ITEMS, acknowledgement.removedItems());
     return result;
   }
 

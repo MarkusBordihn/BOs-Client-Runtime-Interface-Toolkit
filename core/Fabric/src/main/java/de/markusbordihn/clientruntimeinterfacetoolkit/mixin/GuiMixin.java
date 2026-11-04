@@ -24,6 +24,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.PlayerRideableJumping;
+import net.minecraft.world.scores.Objective;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -104,6 +105,14 @@ public class GuiMixin {
   private void clientruntimeinterfacetoolkit$onRenderSavingIndicator(
       GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipAutosaveIndicatorRender()) {
+      callbackInfo.cancel();
+    }
+  }
+
+  @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+  private void clientruntimeinterfacetoolkit$onDisplayScoreboardSidebar(
+      GuiGraphics guiGraphics, Objective objective, CallbackInfo callbackInfo) {
+    if (ClientEvents.shouldSkipScoreboardRender()) {
       callbackInfo.cancel();
     }
   }

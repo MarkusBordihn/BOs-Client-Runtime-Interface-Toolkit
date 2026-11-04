@@ -139,6 +139,28 @@ public final class RenderSettingsService {
     return CommandResult.deferred(result);
   }
 
+  public CommandResult clearChat(boolean sentHistory) {
+    if (this.renderSettingsController == null) {
+      return unavailable(ChatClearCommandHandler.COMMAND);
+    }
+
+    CompletableFuture<CommandResult> result =
+        this.clientTaskExecutor
+            .submit(
+                ThreadAffinity.CLIENT_TICK,
+                ChatClearCommandHandler.COMMAND,
+                () -> {
+                  this.renderSettingsController.clearChat(sentHistory);
+                  return sentHistory;
+                })
+            .thenApply(cleared -> CommandResult.ok(RenderResponses.chatCleared(cleared)))
+            .exceptionally(
+                ClientTaskFailures.failedResult(
+                    "The chat was not cleared before the deadline.", "Clearing the chat failed."));
+
+    return CommandResult.deferred(result);
+  }
+
   public void sessionClosed(String sessionId) {
     if (this.renderSettingsController == null
         || !this.owningSessionId.compareAndSet(sessionId, null)) {
@@ -164,7 +186,7 @@ public final class RenderSettingsService {
 
   private RenderProfileStatus resetProfile() {
     boolean worldApplied = this.renderSettingsController.status().settings().pinsWorld();
-    this.resetAndRelease(EnumSet.allOf(RenderSettingKey.class));
+    this.resetAndRelease(RenderSettingKey.profileBound());
     return RenderProfileStatus.vanilla(worldApplied);
   }
 

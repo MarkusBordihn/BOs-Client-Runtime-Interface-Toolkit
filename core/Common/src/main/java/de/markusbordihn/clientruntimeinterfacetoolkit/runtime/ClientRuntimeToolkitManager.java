@@ -74,7 +74,9 @@ public final class ClientRuntimeToolkitManager {
   private static volatile boolean skipFirstLaunchHints;
   private static volatile boolean confirmExperimentalWorldWarning;
   private static volatile boolean showPointer;
+  private static volatile boolean showAutosaveIndicator = true;
   private static volatile boolean showMinimizedWindowOnAttach;
+  private static volatile boolean sessionAnnounced;
 
   private ClientRuntimeToolkitManager() {}
 
@@ -107,6 +109,7 @@ public final class ClientRuntimeToolkitManager {
     skipFirstLaunchHints = config.skipFirstLaunchHints();
     confirmExperimentalWorldWarning = config.confirmExperimentalWorldWarning();
     showPointer = config.showPointer();
+    showAutosaveIndicator = config.showAutosaveIndicator();
     showMinimizedWindowOnAttach = config.moveWindowToOtherDesktop();
     controlOverlayState.start(
         config.runtimeProfile(), config.controlOverlay(), config.controlAccess());
@@ -158,9 +161,13 @@ public final class ClientRuntimeToolkitManager {
     SessionDiscoveryFile startedDiscoveryFile =
         new SessionDiscoveryFile(toolkitDirectory, sessionPaths);
     startedDiscoveryFile.removeIfStale();
-    startedDiscoveryFile.write(startedTransport.boundPort(), sessionSecretService.current());
+    sessionAnnounced = false;
     sessionSecretService.onRotated(
-        rotated -> startedDiscoveryFile.write(startedTransport.boundPort(), rotated));
+        rotated -> {
+          if (sessionAnnounced) {
+            startedDiscoveryFile.write(startedTransport.boundPort(), rotated);
+          }
+        });
     startedServices
         .originGrantService()
         .onGrantEnded(grant -> startedTransport.sessions().closeGranted(grant.origin()));
@@ -169,6 +176,19 @@ public final class ClientRuntimeToolkitManager {
     shutdownHook = new Thread(ClientRuntimeToolkitManager::stop, Constants.MOD_ID + "-shutdown");
     Runtime.getRuntime().addShutdownHook(shutdownHook);
     return true;
+  }
+
+  public static boolean awaitsSessionAnnouncement() {
+    return transport != null && !sessionAnnounced;
+  }
+
+  public static synchronized void announceSession() {
+    if (transport == null || sessionAnnounced) {
+      return;
+    }
+
+    sessionAnnounced = true;
+    discoveryFile.write(transport.boundPort(), services.sessionSecretService().current());
   }
 
   public static CaptureDemand captureDemand() {
@@ -220,6 +240,10 @@ public final class ClientRuntimeToolkitManager {
 
   public static boolean showPointer() {
     return showPointer;
+  }
+
+  public static boolean showAutosaveIndicator() {
+    return showAutosaveIndicator;
   }
 
   public static boolean showMinimizedWindowOnAttach() {
@@ -290,6 +314,7 @@ public final class ClientRuntimeToolkitManager {
     transport.stop();
     transport = null;
     pauseOnLostFocusDisabled = false;
+    sessionAnnounced = false;
     discoveryFile.delete();
     discoveryFile = null;
 

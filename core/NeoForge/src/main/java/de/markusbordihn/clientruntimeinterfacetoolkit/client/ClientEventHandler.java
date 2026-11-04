@@ -79,7 +79,10 @@ public final class ClientEventHandler {
                   .map(FMLTranslations::translateIssueEnglish)
                   .toList());
           ClientEvents.handleClientStartedEvent(
-              Minecraft.getInstance(), new LoaderContainerScreenOrigin());
+              Minecraft.getInstance(),
+              new LoaderContainerScreenOrigin(),
+              new LoaderUnclampedOptionWriter(),
+              new LoaderMouseHandlerPositionWriter());
         });
   }
 
@@ -183,8 +186,8 @@ public final class ClientEventHandler {
       return ClientEvents.shouldSkipActionBarRender();
     }
 
-    if (layerName.equals(VanillaGuiLayers.SAVING_INDICATOR)) {
-      return ClientEvents.shouldSkipAutosaveIndicatorRender();
+    if (layerName.equals(VanillaGuiLayers.SCOREBOARD_SIDEBAR)) {
+      return ClientEvents.shouldSkipScoreboardRender();
     }
 
     return HUD_LAYERS.contains(layerName) && ClientEvents.shouldSkipHudRender();

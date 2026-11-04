@@ -40,9 +40,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
 import java.util.EnumSet;
@@ -185,6 +187,64 @@ class ConditionEvaluatorTest {
 
     Assertions.assertTrue(this.satisfied(new StateCondition.PositionWithin(center, 2.0)));
     Assertions.assertFalse(this.satisfied(new StateCondition.PositionWithin(center, 1.5)));
+  }
+
+  @Test
+  @DisplayName("A moved distance must exceed the distance from the origin")
+  void movedDistanceMustExceedTheDistanceFromTheOrigin() {
+    PositionSnapshot origin = new PositionSnapshot(10.5, 64.0, -7.25);
+
+    Assertions.assertTrue(this.satisfied(new StateCondition.MovedBeyond(1.5, origin)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.MovedBeyond(2.0, origin)));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.MovedBeyond(0.1, PositionSnapshot.ZERO)),
+            this.atMenu,
+            null,
+            Set.of(),
+            ConditionContext.EMPTY));
+  }
+
+  @Test
+  @DisplayName("A moved distance without a resolved origin fails loudly")
+  void unresolvedMovedDistanceFailsLoudly() {
+    Assertions.assertThrows(
+        IllegalStateException.class,
+        () -> this.satisfied(new StateCondition.MovedBeyond(1.0, null)));
+  }
+
+  @Test
+  @DisplayName("A rotation condition compares yaw across the seam and pitch within the tolerance")
+  void rotationConditionComparesYawAcrossTheSeam() {
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(90F, -12.5F), 1F)));
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(-270F, -12F), 1F)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(80F, -12.5F), 5F)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(90F, 0F), 5F)));
+  }
+
+  @Test
+  @DisplayName("A target kind condition names what the crosshair hits")
+  void targetKindConditionNamesWhatTheCrosshairHits() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.TargetKindIs(TargetKind.BLOCK)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.TargetKindIs(TargetKind.ENTITY)));
+  }
+
+  @Test
+  @DisplayName("Rendered chunks are only reported inside a world")
+  void renderedChunksAreOnlyReportedInsideAWorld() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.ChunksRendered(true)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.ChunksRendered(false)));
+    Assertions.assertFalse(
+        ConditionEvaluator.satisfied(
+            this.all(new StateCondition.ChunksRendered(true)),
+            this.atMenu,
+            null,
+            Set.of(),
+            ConditionContext.EMPTY));
   }
 
   @Test
@@ -701,6 +761,27 @@ class ConditionEvaluatorTest {
     Assertions.assertEquals(
         List.of("00000000-0000-0000-0000-000000000003"),
         EntityInspector.nearest(candidates, new EntityQuery(16, null, null, 8, true, horse))
+            .entities()
+            .stream()
+            .map(EntitySnapshot::uuid)
+            .toList());
+  }
+
+  @Test
+  @DisplayName("An entity query with a custom name keeps only the entity whose name tag matches")
+  void entityQueryFiltersByCustomName() {
+    List<EntitySnapshot> candidates =
+        List.of(
+            SnapshotFixtures.namedEntity(
+                "00000000-0000-0000-0000-000000000001", "minecraft:villager", "Bob", 2.0d),
+            SnapshotFixtures.namedEntity(
+                "00000000-0000-0000-0000-000000000002", "minecraft:villager", "bob", 3.0d),
+            SnapshotFixtures.entity(
+                "00000000-0000-0000-0000-000000000003", "minecraft:villager", 4.0d));
+
+    Assertions.assertEquals(
+        List.of("00000000-0000-0000-0000-000000000001"),
+        EntityInspector.nearest(candidates, new EntityQuery(16, null, null, 8, null, null, "Bob"))
             .entities()
             .stream()
             .map(EntitySnapshot::uuid)

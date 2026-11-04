@@ -432,4 +432,63 @@ class TimelineParserTest {
             + "]}",
         "marker");
   }
+
+  @Test
+  @DisplayName("Without renderSettings or chat the timeline changes no render setting")
+  void renderSettingsDefaultToNone() {
+    Timeline timeline = this.parse(timelineOf(trackOf("a", "{\"waitTicks\":1}")));
+
+    Assertions.assertEquals(new JsonObject(), timeline.renderSettings());
+    Assertions.assertFalse(timeline.clearChat());
+  }
+
+  @Test
+  @DisplayName("chat is short for the chat render setting, shownClean also clears the chat")
+  void chatShortcutSetsTheChatRenderSetting() {
+    String tracks = ",\"tracks\":[" + trackOf("a", "{\"waitTicks\":1}") + "]}";
+
+    Timeline hidden = this.parse("{\"chat\":\"hidden\"" + tracks);
+    Timeline shown = this.parse("{\"chat\":\"shown\",\"renderSettings\":{\"hud\":false}" + tracks);
+    Timeline shownClean = this.parse("{\"chat\":\"shownClean\"" + tracks);
+
+    Assertions.assertFalse(hidden.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertFalse(hidden.clearChat());
+    Assertions.assertTrue(shown.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertFalse(shown.renderSettings().get("hud").getAsBoolean());
+    Assertions.assertFalse(shown.clearChat());
+    Assertions.assertTrue(shownClean.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertTrue(shownClean.clearChat());
+  }
+
+  @Test
+  @DisplayName("Unknown or invalid render settings and a doubled chat are refused")
+  void refusesInvalidRenderSettings() {
+    String tracks = ",\"tracks\":[" + trackOf("a", "{\"waitTicks\":1}") + "]}";
+
+    this.assertRefused("{\"renderSettings\":{\"colour\":true}" + tracks, "renderSettings");
+    this.assertRefused("{\"renderSettings\":{\"hud\":\"no\"}" + tracks, "renderSettings");
+    this.assertRefused("{\"renderSettings\":true" + tracks, "renderSettings");
+    this.assertRefused("{\"chat\":\"loud\"" + tracks, "chat");
+    this.assertRefused(
+        "{\"chat\":\"shown\",\"renderSettings\":{\"chat\":false}" + tracks, "not both");
+  }
+
+  @Test
+  @DisplayName("A file brings its own renderSettings unless the request names some")
+  void requestRenderSettingsReplaceThoseOfTheFile() throws IOException {
+    this.writeTimeline(
+        "scene",
+        "{\"chat\":\"shownClean\",\"renderSettings\":{\"hud\":false},\"tracks\":["
+            + trackOf("a", "{\"waitTicks\":1}")
+            + "]}");
+
+    Timeline fromFile = this.parse("{\"file\":\"scene\"}");
+    Timeline fromRequest = this.parse("{\"file\":\"scene\",\"chat\":\"hidden\"}");
+
+    Assertions.assertFalse(fromFile.renderSettings().get("hud").getAsBoolean());
+    Assertions.assertTrue(fromFile.clearChat());
+    Assertions.assertEquals(1, fromRequest.renderSettings().size());
+    Assertions.assertFalse(fromRequest.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertFalse(fromRequest.clearChat());
+  }
 }

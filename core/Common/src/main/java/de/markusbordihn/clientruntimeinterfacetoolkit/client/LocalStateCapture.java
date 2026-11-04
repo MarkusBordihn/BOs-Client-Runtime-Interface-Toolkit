@@ -65,13 +65,15 @@ public final class LocalStateCapture {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final String TEXTURES_PROPERTY = "textures";
-  private static final int WARMUP_TICKS = 20;
+  private static final int WARMUP_TICKS = 100;
   private static final int MEASURED_TICKS = 100;
   private static final InventoryCapture inventoryCapture = new InventoryCapture();
 
   private static final long[] measuredNanos = new long[MEASURED_TICKS];
 
   private static int capturedTicks;
+  private static IntegratedServer levelIdServer;
+  private static String levelId;
 
   private LocalStateCapture() {}
 
@@ -120,16 +122,22 @@ public final class LocalStateCapture {
         .withWorldState(
             captureInventory(demand, player),
             TargetCapture.capture(level, minecraft.hitResult, player.getEyePosition()),
-            WorldCapture.capture(level, levelIdOf(minecraft)));
+            WorldCapture.capture(
+                level, levelIdOf(minecraft), minecraft.levelRenderer.hasRenderedAllSections()));
   }
 
   private static String levelIdOf(Minecraft minecraft) {
     IntegratedServer server = minecraft.getSingleplayerServer();
     if (server == null) {
+      levelIdServer = null;
       return null;
     }
 
-    return server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
+    if (server != levelIdServer) {
+      levelIdServer = server;
+      levelId = server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
+    }
+    return levelId;
   }
 
   private static InventorySnapshot captureInventory(CaptureDemand demand, LocalPlayer player) {
@@ -170,6 +178,10 @@ public final class LocalStateCapture {
   }
 
   private static List<EffectSnapshot> effectsOf(LocalPlayer player) {
+    if (player.getActiveEffects().isEmpty()) {
+      return List.of();
+    }
+
     return player.getActiveEffects().stream()
         .map(
             effect ->

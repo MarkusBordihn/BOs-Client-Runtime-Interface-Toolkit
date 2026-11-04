@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.ConditionNotMet
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
@@ -35,10 +36,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.Comma
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -56,6 +57,7 @@ class WaitClientTest {
   private static final String LAST_STATE_MARKER = "last state";
   private static final String CHAT_LINE_PREFIX = "toolkit chat probe ";
   private static final String SPEED_EFFECT = "minecraft:speed";
+  private static final String UNKNOWN_COMMAND = "clientruntimeinterfacetoolkit_unknown";
 
   private static final double UNREACHABLE_HEALTH = 1000.0d;
   private static final double TELEPORT_OFFSET_BLOCKS = 1.0d;
@@ -69,14 +71,7 @@ class WaitClientTest {
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -207,9 +202,49 @@ class WaitClientTest {
   }
 
   @Test
+  @DisplayName("Cancelling ends the pending wait of the own session with POLICY_DENIED")
+  void cancelEndsThePendingWaitOfTheOwnSession() {
+    try (GameClient waiter = CLIENT.openSession()) {
+      CompletableFuture<JsonValue> waiting =
+          CompletableFuture.supplyAsync(
+              () -> waiter.await(WAIT_TIMEOUT, Until.healthAtLeast(UNREACHABLE_HEALTH)));
+
+      CLIENT.awaitValue(
+          "the pending wait of the second session cancelled",
+          () -> waiter.api().waits().cancel().cancelled(),
+          cancelled -> cancelled > 0L,
+          OBSERVATION_TIMEOUT);
+
+      CompletionException ended =
+          Assertions.assertThrows(
+              CompletionException.class,
+              () -> waiting.orTimeout(OBSERVATION_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS).join());
+      CommandFailedException cause =
+          Assertions.assertInstanceOf(CommandFailedException.class, ended.getCause());
+      Assertions.assertEquals(
+          Optional.of(ApiErrorCode.POLICY_DENIED), cause.errorCode(), cause.getMessage());
+      Assertions.assertEquals(0L, waiter.api().waits().cancel().cancelled());
+    }
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("A failed command leaves no wait for its effect pending")
+  void failedCommandLeavesNoWaitForItsEffectPending() {
+    awaitScenarioWorld();
+
+    Assertions.assertThrows(
+        CommandFailedException.class,
+        () -> CLIENT.runCommand(UNKNOWN_COMMAND, Until.chatMessage(CHAT_LINE_PREFIX + "never")));
+
+    Assertions.assertEquals(0L, CLIENT.api().waits().cancel().cancelled());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A wait for the dimension of the player holds, another dimension times out")
   void waitForTheDimensionOfThePlayerHolds() {
-    assumeInputScenario();
+    awaitScenarioWorld();
 
     String dimension = CLIENT.state().worldGet().world().orElseThrow().dimension();
     awaitSatisfied(WAIT_TIMEOUT, Until.dimension(dimension));
@@ -220,9 +255,23 @@ class WaitClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("A wait for rendered chunks and the crosshair target holds in the scenario world")
+  void waitForRenderedChunksAndTargetKindHolds() {
+    awaitScenarioWorld();
+
+    awaitSatisfied(WAIT_TIMEOUT, Until.chunksRendered());
+    Assertions.assertTrue(CLIENT.state().worldGet().world().orElseThrow().chunksRendered());
+
+    String targetKind = CLIENT.state().targetGet().target().orElseThrow().type();
+    awaitSatisfied(WAIT_TIMEOUT, Until.targetKind(targetKind));
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A wait for the pause screen resolves once the screen opens")
   void waitForThePauseScreenResolvesOnceTheScreenOpens() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     try {
@@ -233,9 +282,10 @@ class WaitClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A wait for a widget of the pause screen resolves once the screen opens")
   void waitForAWidgetOfThePauseScreenResolves() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     try {
@@ -248,9 +298,10 @@ class WaitClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A wait for a position resolves once the player was teleported")
   void waitForAPositionResolvesOnceThePlayerWasTeleported() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     Position start = playerPosition();
@@ -267,9 +318,10 @@ class WaitClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A wait for a chat message resolves once the line arrives in the chat")
   void waitForAChatMessageResolvesOnceTheLineArrives() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     String line = CHAT_LINE_PREFIX + System.nanoTime();
 
@@ -281,9 +333,26 @@ class WaitClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("A wait for a chat message resolves once a system message arrives in the chat")
+  void waitForAChatMessageResolvesOnceASystemMessageArrives() throws InterruptedException {
+    awaitScenarioWorld();
+    closeOpenScreen();
+    String line = CHAT_LINE_PREFIX + System.nanoTime();
+
+    try {
+      satisfiedInASecondSession(
+          Until.chatMessage(line), () -> runChatCommand("tellraw @s \"" + line + "\""));
+    } finally {
+      closeOpenScreen();
+    }
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A wait for a player effect resolves once given and once cleared again")
   void waitForAPlayerEffectResolvesOnceGivenAndCleared() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     try {

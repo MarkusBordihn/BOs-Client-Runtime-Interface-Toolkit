@@ -24,7 +24,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
@@ -40,7 +39,6 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -59,14 +57,7 @@ class EventsClientTest {
   private static final Duration FLOOD_DURATION =
       Duration.ofSeconds(FLOOD_TICKS).dividedBy(WorldSnapshot.TICKS_PER_SECOND);
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -149,9 +140,10 @@ class EventsClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A screen change reaches a session subscribed to the screen family")
   void screenChangeReachesASubscribedSession() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     subscribe(EventFamily.SCREEN);
 
@@ -169,9 +161,10 @@ class EventsClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A hotbar change reaches a session subscribed to the hotbar family")
   void hotbarChangeReachesASubscribedSession() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     subscribe(EventFamily.HOTBAR);
 
@@ -185,9 +178,10 @@ class EventsClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("An event of a family the session did not subscribe to never arrives")
   void eventOfAnUnsubscribedFamilyNeverArrives() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     subscribe(EventFamily.HOTBAR);
 
@@ -206,9 +200,10 @@ class EventsClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A session subscribed to a single event name is spared its siblings")
   void sessionSubscribedToASingleNameIsSparedItsSiblings() {
-    assumeInputScenario();
+    awaitScenarioWorld();
 
     try (EventRecorder events = CLIENT.record()) {
       EventsSubscribeResult result = subscribe(EventName.WORLD_CHANGED);
@@ -224,9 +219,10 @@ class EventsClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A movement flood leaves the connection usable")
   void movementFloodLeavesTheConnectionUsable() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     subscribe(EventFamily.PLAYER_MOVEMENT);
 

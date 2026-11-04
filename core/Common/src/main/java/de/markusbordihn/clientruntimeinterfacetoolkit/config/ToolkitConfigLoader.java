@@ -26,6 +26,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.RuntimeProfile
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ServerCooperation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
@@ -59,8 +61,9 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  skip_first_launch_hints,
       #                                  confirm_experimental_world_warning, frame_rate_limit,
       #                                  render_distance_limit, render_distance, reduced_graphics,
-      #                                  move_window_to_other_desktop, show_pointer and
-      #                                  recording_preset itself
+      #                                  move_window_to_other_desktop, show_pointer,
+      #                                  show_autosave_indicator, cursor_glide_ticks, cursor_path
+      #                                  and recording_preset itself
       #                                  and writes its values back here.
       #                                  No profile ever changes a port, an origin, a rate limit, a
       #                                  queue size, control_access or allow_multiplayer_control.
@@ -154,6 +157,19 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  cursor to and a fading ring where it clicked, on every open
       #                                  screen, so a recording or a screenshot shows where the input
       #                                  went. render.settings pointer overrides it per session.
+      # show_autosave_indicator          false hides the "Saving world" corner indicator of an
+      #                                  autosave while a session is attached or a client test
+      #                                  runs. render.settings autosaveIndicator overrides it per
+      #                                  session.
+      # cursor_glide_ticks               Ticks a toolkit cursor move on a screen glides when the
+      #                                  caller gives no durationTicks, 0 to 200. 0 jumps. Without
+      #                                  an open screen such a default glide is dropped, so a
+      #                                  relative mouse move still turns the camera at once.
+      # cursor_path                      Path of a gliding cursor when the caller gives no path.
+      #                                  straight moves along the line, natural bends it slightly
+      #                                  like a hand and eases in and out; the bend is seeded from
+      #                                  both end points, so every take of a scene draws the same
+      #                                  curve.
       # window_width                     Width the game window is resized to while the client
       # window_height                    starts, so an unattended run sets up its own window
       #                                  instead of inheriting the one the last player session
@@ -457,6 +473,9 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     normalizeBoolean(properties, ConfigKey.REDUCED_GRAPHICS);
     normalizeBoolean(properties, ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP);
     normalizeBoolean(properties, ConfigKey.SHOW_POINTER);
+    normalizeBoolean(properties, ConfigKey.SHOW_AUTOSAVE_INDICATOR);
+    normalizeInt(properties, ConfigKey.CURSOR_GLIDE_TICKS, 0, CursorMotion.MAX_DURATION_TICKS);
+    normalizeEnum(properties, ConfigKey.CURSOR_PATH, CursorPath.class);
     normalizeInt(
         properties,
         ConfigKey.WINDOW_WIDTH,

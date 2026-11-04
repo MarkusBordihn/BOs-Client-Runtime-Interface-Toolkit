@@ -34,6 +34,7 @@ final class RecordingRenderSettingsController implements RenderSettingsControlle
 
   final List<RenderSettings> applied = new ArrayList<>();
   final List<Set<RenderSettingKey>> resets = new ArrayList<>();
+  final List<Boolean> chatClears = new ArrayList<>();
   boolean remoteServer;
   private RenderSettings active = RenderSettings.EMPTY;
 
@@ -66,5 +67,10 @@ final class RecordingRenderSettingsController implements RenderSettingsControlle
   @Override
   public RenderSettingsStatus status() {
     return new RenderSettingsStatus(this.active, List.of(), null);
+  }
+
+  @Override
+  public void clearChat(boolean sentHistory) {
+    this.chatClears.add(sentHistory);
   }
 }

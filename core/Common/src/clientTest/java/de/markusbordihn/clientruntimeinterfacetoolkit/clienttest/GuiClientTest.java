@@ -22,13 +22,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.CursorPaths;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
@@ -66,11 +67,11 @@ import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+@EnabledInScenario(ScenarioRequirement.INPUT)
 class GuiClientTest {
 
   @RegisterExtension
@@ -99,6 +100,7 @@ class GuiClientTest {
   private static final String PARAMETER_DELTA = "delta";
   private static final String PARAMETER_DURATION_TICKS = "durationTicks";
   private static final String PARAMETER_EASING = "easing";
+  private static final String PARAMETER_PATH = "path";
   private static final String PARAMETER_FROM = "from";
   private static final String PARAMETER_TO = "to";
   private static final String PARAMETER_X = "x";
@@ -143,6 +145,7 @@ class GuiClientTest {
   private static final int GLIDE_SCREENSHOT_SAMPLE = 5;
   private static final int MINIMUM_SAMPLES_ON_THE_WAY = 3;
   private static final double PATH_TOLERANCE_PIXELS = 1.5d;
+  private static final double NATURAL_BEND_MINIMUM_PIXELS = 4.0d;
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
@@ -411,30 +414,19 @@ class GuiClientTest {
     CLIENT.await(OBSERVATION_TIMEOUT, Until.noScreen());
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
   @AfterEach
   void leaveEveryScreenClosed() {
-    if (!ClientScenarios.INPUT.equals(ClientScenarios.requested())) {
-      return;
-    }
-
     closeOpenScreen();
   }
 
   @Test
   @DisplayName("The pause screen lists its buttons with their labels and translation keys")
   void listsTheButtonsOfThePauseScreen() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
 
     StateGuiGetResult gui = guiState();
@@ -455,7 +447,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A click by translation key opens the options and Done returns to the pause")
   void clicksAButtonByItsTranslationKey() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
 
     GuiClickResult clicked = click(target(By.translationKey(OPTIONS_TRANSLATION_KEY)));
@@ -469,7 +461,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A click by the button label leaves the pause screen")
   void clicksAButtonByItsLabel() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
 
     String label =
@@ -482,7 +474,7 @@ class GuiClientTest {
   @Test
   @DisplayName("The open inventory reports every menu slot with the item it carries")
   void listsTheSlotsOfTheOpenInventory() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openInventory();
 
     int filledMenuSlot = menuSlotOfFilledHotbarSlot();
@@ -498,7 +490,7 @@ class GuiClientTest {
   @Test
   @DisplayName("Two slot clicks carry an item into a free slot and back again")
   void carriesAnItemBetweenTwoSlots() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openInventory();
 
     int sourceMenuSlot = menuSlotOfFilledHotbarSlot();
@@ -521,7 +513,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A shift click moves an item out of the hotbar and back again")
   void quickMovesAnItemOutOfTheHotbar() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openInventory();
 
     int menuSlot = menuSlotOfFilledHotbarSlot();
@@ -538,7 +530,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A shift click moves an item between the slots state.inventory.get reports")
   void quickMoveShowsUpInTheInventoryState() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openInventory();
 
     int menuSlot = menuSlotOfFilledHotbarSlot();
@@ -564,7 +556,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A hover carries the virtual cursor onto the widget")
   void hoversAWidget() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
 
     GuiHoverResult hovered = CLIENT.gui().hover(target(By.translationKey(OPTIONS_TRANSLATION_KEY)));
@@ -579,7 +571,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A hover carries the virtual cursor onto the center of a container slot")
   void hoversAContainerSlot() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openInventory();
 
     GuiHoverResult hovered = CLIENT.gui().hover(target(By.slot(FIRST_STORAGE_MENU_SLOT)));
@@ -594,7 +586,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A gliding hover answers after its ticks and ends on the widget")
   void glidesOntoAWidget() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
     long startNanos = System.nanoTime();
 
@@ -617,7 +609,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A drag along the field of view slider changes it, a drag onto its center resets it")
   void dragsTheFieldOfViewSlider() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
     click(target(By.translationKey(OPTIONS_TRANSLATION_KEY)));
     CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(OPTIONS_SCREEN_ID));
@@ -644,7 +636,7 @@ class GuiClientTest {
   @Test
   @DisplayName("The pointer setting draws the pointer where the toolkit moved the cursor")
   void drawsThePointerWhereTheCursorWasMoved() throws IOException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
     CLIENT
         .input()
@@ -668,7 +660,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A click draws a pulse around the clicked point that fades within its ticks")
   void drawsAFadingPulseWhereTheToolkitClicked() throws IOException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openPauseScreen();
     moveCursor(PULSE_X, PULSE_Y);
     try {
@@ -708,7 +700,36 @@ class GuiClientTest {
   @Test
   @DisplayName("An eased gliding move passes along the straight line and starts slowly")
   void glidesEasedAlongTheStraightLineToItsTarget() throws IOException {
-    assumeInputScenario();
+    List<Cursor> samples =
+        sampleGlide(CursorPath.STRAIGHT, Easing.EASE_IN_OUT, "pointer glide");
+
+    assertOnTheGlideLine(samples);
+    assertStartsSlowly(samples);
+    assertArrivedAtTheGlideTarget();
+  }
+
+  @Test
+  @DisplayName("A natural gliding move bends away from the straight line and lands exactly")
+  void glidesNaturallyAlongABendToItsTarget() throws IOException {
+    List<Cursor> samples = sampleGlide(CursorPath.NATURAL, Easing.LINEAR, "natural pointer glide");
+
+    double largestDistanceAside =
+        samples.stream()
+            .mapToDouble(GuiClientTest::distanceAsideTheGlideLine)
+            .max()
+            .orElseThrow();
+    Assertions.assertTrue(
+        largestDistanceAside > NATURAL_BEND_MINIMUM_PIXELS,
+        "The natural glide stayed on the line, " + samples);
+    Assertions.assertTrue(
+        largestDistanceAside <= CursorPaths.MAX_BEND_GUI_PIXELS + PATH_TOLERANCE_PIXELS,
+        "The natural glide bent too far, " + samples);
+    assertArrivedAtTheGlideTarget();
+  }
+
+  private static List<Cursor> sampleGlide(CursorPath path, Easing easing, String screenshotLabel)
+      throws IOException {
+    awaitScenarioWorld();
     openPauseScreen();
     moveCursor(GLIDE_FROM_X, GLIDE_FROM_Y);
     try (GameClient glider = CLIENT.openSession()) {
@@ -723,22 +744,19 @@ class GuiClientTest {
                               .with(PARAMETER_X, GLIDE_TO_X)
                               .with(PARAMETER_Y, GLIDE_TO_Y)
                               .with(PARAMETER_DURATION_TICKS, GLIDE_PATH_TICKS)
-                              .with(PARAMETER_EASING, Easing.EASE_IN_OUT.wireName())));
+                              .with(PARAMETER_EASING, easing.wireName())
+                              .with(PARAMETER_PATH, path.wireName())));
       List<Cursor> samples = new ArrayList<>();
       while (!gliding.isDone()) {
         CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(GLIDE_SAMPLE_TICKS));
         samples.add(cursor());
         if (samples.size() == GLIDE_SCREENSHOT_SAMPLE) {
-          CLIENT.saveScreenshot("pointer glide", guiScreenshot());
+          CLIENT.saveScreenshot(screenshotLabel, guiScreenshot());
         }
       }
       gliding.join();
 
-      assertOnTheGlideLine(samples);
-      assertStartsSlowly(samples);
-      Cursor arrived = cursor();
-      Assertions.assertEquals(GLIDE_TO_X, arrived.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-      Assertions.assertEquals(GLIDE_TO_Y, arrived.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+      return samples;
     } finally {
       CLIENT
           .render()
@@ -747,19 +765,21 @@ class GuiClientTest {
     }
   }
 
+  private static void assertArrivedAtTheGlideTarget() {
+    Cursor arrived = cursor();
+    Assertions.assertEquals(GLIDE_TO_X, arrived.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
+    Assertions.assertEquals(GLIDE_TO_Y, arrived.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+  }
+
   private static void assertOnTheGlideLine(List<Cursor> samples) {
-    double lineX = GLIDE_TO_X - GLIDE_FROM_X;
-    double lineY = GLIDE_TO_Y - GLIDE_FROM_Y;
-    double lineLength = Math.hypot(lineX, lineY);
+    double lineLength = Math.hypot(GLIDE_TO_X - GLIDE_FROM_X, GLIDE_TO_Y - GLIDE_FROM_Y);
     double previousDistanceAlong = 0.0d;
     int samplesOnTheWay = 0;
     for (Cursor sample : samples) {
-      double offsetX = sample.x() - GLIDE_FROM_X;
-      double offsetY = sample.y() - GLIDE_FROM_Y;
       double distanceAlong = distanceAlongTheGlideLine(sample);
-      double distanceAside = Math.abs(offsetX * lineY - offsetY * lineX) / lineLength;
       Assertions.assertTrue(
-          distanceAside <= PATH_TOLERANCE_PIXELS, sample + " left the line, " + samples);
+          distanceAsideTheGlideLine(sample) <= PATH_TOLERANCE_PIXELS,
+          sample + " left the line, " + samples);
       Assertions.assertTrue(
           distanceAlong >= previousDistanceAlong - PATH_TOLERANCE_PIXELS,
           sample + " moved back towards the start, " + samples);
@@ -794,10 +814,17 @@ class GuiClientTest {
         / Math.hypot(lineX, lineY);
   }
 
+  private static double distanceAsideTheGlideLine(Cursor sample) {
+    double lineX = GLIDE_TO_X - GLIDE_FROM_X;
+    double lineY = GLIDE_TO_Y - GLIDE_FROM_Y;
+    return Math.abs((sample.x() - GLIDE_FROM_X) * lineY - (sample.y() - GLIDE_FROM_Y) * lineX)
+        / Math.hypot(lineX, lineY);
+  }
+
   @Test
   @DisplayName("A mouse wheel turn over the language list scrolls other entries into view")
   void scrollsAListWithTheMouseWheel() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openLanguageScreen();
 
     List<String> entriesBefore = visibleListEntries();
@@ -817,7 +844,7 @@ class GuiClientTest {
   @Test
   @DisplayName("A container slot takes only the shift modifier")
   void refusesAControlClickOnAContainerSlot() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     openInventory();
 
     CommandFailedException clicked =
@@ -832,7 +859,7 @@ class GuiClientTest {
   @Test
   @DisplayName("Typing replaces the content of the focused text field without submitting it")
   void typesIntoTheFocusedTextField() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
@@ -857,7 +884,7 @@ class GuiClientTest {
   @Test
   @DisplayName("Typing into a located field appends, and with clear replaces its content")
   void typingIntoLocatedFieldAppendsOrReplaces() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));

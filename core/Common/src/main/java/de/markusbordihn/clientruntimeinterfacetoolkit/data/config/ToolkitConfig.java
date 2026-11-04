@@ -21,6 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
@@ -187,6 +189,22 @@ public final class ToolkitConfig {
 
   public boolean showPointer() {
     return this.booleanValue(ConfigKey.SHOW_POINTER);
+  }
+
+  public boolean showAutosaveIndicator() {
+    return this.booleanValue(ConfigKey.SHOW_AUTOSAVE_INDICATOR);
+  }
+
+  public int cursorGlideTicks() {
+    return this.intValue(ConfigKey.CURSOR_GLIDE_TICKS);
+  }
+
+  public CursorPath cursorPath() {
+    return this.enumValue(ConfigKey.CURSOR_PATH, CursorPath.class);
+  }
+
+  public CursorDefaults cursorDefaults() {
+    return new CursorDefaults(this.cursorGlideTicks(), this.cursorPath());
   }
 
   public RecordingPreset recordingPreset() {

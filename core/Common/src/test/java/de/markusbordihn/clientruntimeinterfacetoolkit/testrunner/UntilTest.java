@@ -49,8 +49,12 @@ class UntilTest {
           Until.screenInstanceOf("net.minecraft.client.gui.screens.PauseScreen"),
           Until.worldLoaded(true),
           Until.resourcesLoaded(),
+          Until.chunksRendered(),
           Until.playerAvailable(true),
           Until.positionWithin(1, 2, 3, 4),
+          Until.movedBeyond(2),
+          Until.rotationWithin(90, -30),
+          Until.rotationWithin(90, -30, 5),
           Until.healthAtLeast(10),
           Until.playerOnFire(true),
           Until.playerEffect("minecraft:speed"),
@@ -69,6 +73,7 @@ class UntilTest {
           Until.hotbarSlot(3),
           Until.targetBlock("minecraft:stone"),
           Until.targetBlockAt(1, 2, 3),
+          Until.targetKind("entity"),
           Until.blockState(1, 2, 3, "minecraft:lever", Map.of("powered", "true")),
           Until.dayTimeWithin(0, 12000),
           Until.itemInSlot(0, "minecraft:stone"),
@@ -194,11 +199,23 @@ class UntilTest {
         Until.entityAbsent(ENTITY_BY_UUID).condition().toJson());
     Assertions.assertEquals("{\"settled\":{\"ticks\":5}}", Until.settled(5).condition().toJson());
     Assertions.assertEquals(
+        "{\"rotationWithin\":{\"yaw\":90.0,\"pitch\":-30.0,\"tolerance\":5.0}}",
+        Until.rotationWithin(90, -30, 5).condition().toJson());
+    Assertions.assertEquals(
         "{\"widgetPresent\":{\"text\":\"Done\",\"enabled\":true}}",
         Until.widgetEnabled(By.text("Done")).condition().toJson());
     Assertions.assertEquals("{\"layoutClean\":{}}", Until.layoutClean().condition().toJson());
     Assertions.assertEquals(
         "{\"layoutClean\":{\"checks\":[\"overlap\"],\"ignore\":[\"w:3\"]}}",
         Until.layoutClean(List.of("overlap"), List.of("w:3")).condition().toJson());
+  }
+
+  @Test
+  @DisplayName("A moved distance counts from the request and only a wait can observe it")
+  void movedBeyondCountsFromTheRequest() {
+    Assertions.assertTrue(Until.movedBeyond(2).countsFromTheRequest());
+    Assertions.assertTrue(Until.movedBeyond(2).isWaitOnly());
+    Assertions.assertFalse(Until.rotationWithin(90, -30).isWaitOnly());
+    Assertions.assertFalse(Until.chunksRendered().isWaitOnly());
   }
 }

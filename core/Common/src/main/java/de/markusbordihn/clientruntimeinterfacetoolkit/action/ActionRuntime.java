@@ -44,8 +44,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
@@ -71,6 +73,8 @@ import java.util.function.LongSupplier;
 public final class ActionRuntime {
 
   public static final int MAX_ACTIONS_PER_TICK = 8;
+
+  private static final String MOUSE_KEY_NAME_PREFIX = "mouse.";
 
   private final ActionQueue queue;
   private final ActionPolicy policy;
@@ -112,12 +116,15 @@ public final class ActionRuntime {
     this.nanoTimeSource = nanoTimeSource;
   }
 
-  private static String resolvedKeyName(ClientAction action) {
-    if (!(action instanceof KeyInputAction keyInput) || keyInput.keySource() != KeySource.BINDING) {
+  private static String resolvedKeyName(KeyBindingResolution keyBinding) {
+    if (keyBinding == null) {
       return null;
     }
+    if (keyBinding.mouseButton() != null) {
+      return MOUSE_KEY_NAME_PREFIX + keyBinding.mouseButton().wireName();
+    }
 
-    return KeyNames.nameOf(keyInput.keyCode());
+    return KeyNames.nameOf(keyBinding.keyCode());
   }
 
   private static int waitTicks(ClientAction action, InputPlan plan) {
@@ -220,13 +227,31 @@ public final class ActionRuntime {
         executed.actionId(), executed.executedAtTick(), published.sequence());
   }
 
-  private static ClientAction withResolvedKeyCode(
+  private static ClientAction withResolvedBinding(
       ClientAction action, KeyBindingResolution keyBinding) {
     if (keyBinding == null) {
       return action;
     }
 
-    return ((KeyInputAction) action).withKeyCode(keyBinding.keyCode());
+    KeyInputAction keyInput = (KeyInputAction) action;
+    if (keyBinding.mouseButton() != null) {
+      return new MouseButtonAction(
+          keyBinding.mouseButton(),
+          mouseActionOf(keyInput.keyAction()),
+          null,
+          null,
+          keyInput.holdTicks());
+    }
+
+    return keyInput.withKeyCode(keyBinding.keyCode());
+  }
+
+  private static MouseAction mouseActionOf(KeyAction keyAction) {
+    return switch (keyAction) {
+      case PRESS -> MouseAction.PRESS;
+      case RELEASE -> MouseAction.RELEASE;
+      case TAP -> MouseAction.CLICK;
+    };
   }
 
   public CommandResult submit(CommandContext context, ClientAction action) {
@@ -343,7 +368,7 @@ public final class ActionRuntime {
     }
 
     KeyBindingResolution keyBinding = this.resolveKeyBinding(pending.action());
-    ClientAction action = withResolvedKeyCode(pending.action(), keyBinding);
+    ClientAction action = withResolvedBinding(pending.action(), keyBinding);
     GuiSnapshot gui = this.inspectedGui(action);
     Optional<ConditionOutcome> missedScreen = missedScreen(action, gui);
     if (missedScreen.isPresent()) {
@@ -397,7 +422,7 @@ public final class ActionRuntime {
             this.toolkitTick + waitTicks(action, plan),
             action instanceof GuiAction,
             plan.target(),
-            resolvedKeyName(action),
+            resolvedKeyName(keyBinding),
             keyBinding == null ? List.of() : keyBinding.sharedWith(),
             expectedScreen(action),
             null,

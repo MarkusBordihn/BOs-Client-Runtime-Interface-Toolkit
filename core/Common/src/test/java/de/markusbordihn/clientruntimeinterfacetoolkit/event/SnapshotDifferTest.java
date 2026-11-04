@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.MovementSnapsho
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerPose;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
@@ -85,6 +86,25 @@ class SnapshotDifferTest {
     Assertions.assertEquals(
         ConnectionMode.MENU.name(), event.data().get("connectionMode").getAsString());
     Assertions.assertNull(event.gameTick());
+  }
+
+  @Test
+  @DisplayName("Only a closing resource loading overlay reports reloaded resources")
+  void closingLoadingOverlayReportsReloadedResources() {
+    ScreenSnapshot titleScreen = SnapshotFixtures.titleScreen();
+    RuntimeSnapshot loading =
+        SnapshotFixtures.snapshot(
+            1L, ConnectionMode.MENU, null, null, titleScreen.withLoadingOverlay(true));
+    RuntimeSnapshot loaded =
+        SnapshotFixtures.snapshot(2L, ConnectionMode.MENU, null, null, titleScreen);
+
+    Assertions.assertEquals(
+        List.of(EventName.LIFECYCLE_RESOURCES_RELOADED, EventName.SCREEN_CHANGED),
+        SnapshotDiffer.diff(loading, loaded).stream().map(ToolkitEvent::name).toList());
+    Assertions.assertEquals(
+        List.of(EventName.SCREEN_CHANGED),
+        SnapshotDiffer.diff(loaded, loading).stream().map(ToolkitEvent::name).toList());
+    Assertions.assertTrue(SnapshotDiffer.diff(loading, loading).isEmpty());
   }
 
   @Test
@@ -260,7 +280,8 @@ class SnapshotDifferTest {
                     world.difficulty(),
                     world.hardcore(),
                     world.spawnPosition(),
-                    world.levelId()));
+                    world.levelId(),
+                    world.chunksRendered()));
 
     ToolkitEvent event = this.single(SnapshotDiffer.diff(SnapshotFixtures.inWorld(), raining));
 
@@ -287,7 +308,8 @@ class SnapshotDifferTest {
                 world.difficulty(),
                 world.hardcore(),
                 world.spawnPosition(),
-                world.levelId()));
+                world.levelId(),
+                world.chunksRendered()));
   }
 
   private ToolkitEvent single(List<ToolkitEvent> events) {

@@ -31,8 +31,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapsh
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -122,12 +124,55 @@ public sealed interface StateCondition {
 
   record ResourcesLoaded(boolean loaded) implements StateCondition {}
 
+  record ChunksRendered(boolean rendered) implements StateCondition {}
+
   record PlayerAvailable(boolean available) implements StateCondition {}
 
   record PositionWithin(PositionSnapshot center, double radius) implements StateCondition {
 
     public PositionWithin {
       Objects.requireNonNull(center, "center");
+    }
+  }
+
+  record MovedBeyond(double distance, PositionSnapshot origin) implements StateCondition {
+
+    @Override
+    public boolean requiresObservation() {
+      return true;
+    }
+
+    public MovedBeyond withOrigin(PositionSnapshot origin) {
+      return new MovedBeyond(this.distance, origin);
+    }
+
+    public double distanceTo(PositionSnapshot position) {
+      if (this.origin == null) {
+        throw new IllegalStateException("The origin is resolved when the wait is submitted.");
+      }
+
+      double deltaX = position.x() - this.origin.x();
+      double deltaY = position.y() - this.origin.y();
+      double deltaZ = position.z() - this.origin.z();
+      return Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
+    }
+
+    public boolean matches(PositionSnapshot position) {
+      return this.distanceTo(position) > this.distance;
+    }
+  }
+
+  record RotationWithin(RotationSnapshot rotation, float tolerance) implements StateCondition {
+
+    public RotationWithin {
+      Objects.requireNonNull(rotation, "rotation");
+    }
+
+    public boolean matches(RotationSnapshot actual) {
+      float yawDifference =
+          Math.abs(RotationSnapshot.normalizeYaw(actual.yaw() - this.rotation.yaw()));
+      float pitchDifference = Math.abs(actual.pitch() - this.rotation.pitch());
+      return yawDifference <= this.tolerance && pitchDifference <= this.tolerance;
     }
   }
 
@@ -257,6 +302,13 @@ public sealed interface StateCondition {
       if (id == null && position == null) {
         throw new IllegalArgumentException("A target block needs an id or a position.");
       }
+    }
+  }
+
+  record TargetKindIs(TargetKind kind) implements StateCondition {
+
+    public TargetKindIs {
+      Objects.requireNonNull(kind, "kind");
     }
   }
 

@@ -37,10 +37,6 @@ public record ApiError(ApiErrorCode code, String message, JsonObject data) {
     return new ApiError(ApiErrorCode.UNAUTHORIZED, "Authentication is required.");
   }
 
-  public static ApiError rateLimited() {
-    return new ApiError(ApiErrorCode.RATE_LIMITED, "Request budget exceeded.");
-  }
-
   public static ApiError unknownCommand(String command) {
     return new ApiError(ApiErrorCode.UNKNOWN_COMMAND, "Unknown command: " + command);
   }

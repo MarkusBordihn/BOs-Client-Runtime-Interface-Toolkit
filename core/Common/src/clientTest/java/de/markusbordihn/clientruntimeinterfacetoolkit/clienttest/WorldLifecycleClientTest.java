@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
@@ -27,13 +26,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
 import java.time.Duration;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 @ResourceLock(GameClientExtension.RESOURCE_KEY)
+@EnabledInScenario(ScenarioRequirement.NONE)
 class WorldLifecycleClientTest {
 
   @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
@@ -44,9 +43,6 @@ class WorldLifecycleClientTest {
   @Test
   @DisplayName("A created world is left back to the title screen, and leaving again finds none")
   void createdWorldIsLeftBackToTheTitleScreen() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
-
     WorldCreateResult created =
         CLIENT.world().create(Parameters.of("name", LEVEL_NAME).with("type", "void"));
     Assertions.assertTrue(created.creating(), created.toString());

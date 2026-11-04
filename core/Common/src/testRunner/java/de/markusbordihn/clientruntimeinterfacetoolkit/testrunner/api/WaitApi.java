@@ -21,16 +21,26 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WaitCancelResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WaitUntilResult;
 
 public final class WaitApi {
 
+  public static final String COMMAND_CANCEL = "wait.cancel";
   public static final String COMMAND_UNTIL = "wait.until";
 
   private final GameClient client;
 
   WaitApi(GameClient client) {
     this.client = client;
+  }
+
+  public WaitCancelResult cancel(Parameters parameters) {
+    return WaitCancelResult.from(this.client.run(COMMAND_CANCEL, parameters));
+  }
+
+  public WaitCancelResult cancel() {
+    return this.cancel(Parameters.of());
   }
 
   public WaitUntilResult until(Parameters parameters) {

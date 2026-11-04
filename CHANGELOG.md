@@ -6,19 +6,21 @@ the [GitHub History][history] instead.
 ### 2.1.0 (beta)
 
 - Fixed minimized game windows not being reported and temporary options saved to `options.txt`.
-- Fixed OBS failing to start right after a stop and `ensureWorld` leaving command feedback in chat.
+- Fixed `input.key` ignoring mouse button bindings and hover effects not following the pointer.
+- Fixed `runCommand` and `clickAndAwait` missing fast replies and `recording.stop` answering early.
+- Fixed client tests timing out while NeoForge loads and `ensureWorld` leaving chat feedback.
 - Changed `recording.start` to refuse a minimized game window; client tests restore it on attach.
 - Changed `ensureWorld` to recreate a loaded world whose difficulty, type or seed differs.
-- Changed toolkit OBS profiles to HEVC "Indistinguishable Quality", 48 kHz stereo and game sound.
-  Remove other game audio sources from the toolkit collection, or the sound plays twice.
-- Removed the ReplayMod recorder from the add-on; record with OBS and the add-on camera instead.
-- Added `addon.timeline` with parallel tracks, pause, resume, `await` and a tick 0 recording marker.
-- Added a screen pointer with a click pulse (`show_pointer`, `pointer`), on in the `movie` profile.
-- Added `gui.drag`, gliding cursor moves and `role` targets such as the second checkbox.
-- Added `window.set`, `window.reset`, `withWindow` and more `render.settings` options.
-  `autosaveIndicator` has no effect on Forge, and the "Saving world" screen stays visible.
-- Added the `chatMessage` wait, chat and extension events, and more player and entity state.
-- Added entity targets, a `follow` mode and `addon.camera.check` to the add-on camera.
+- Changed the cooperation protocol to version 4, so client and server must run the same version.
+- Changed the `movie` profile to show a gliding pointer; it and `test` hide the autosave indicator.
+- Changed client test runs to allow 100 requests per second; errors give `retryAfterMillis`.
+- Added a screen pointer, `gui.drag`, gliding cursor moves and `role` targets for widgets.
+- Added `window.set`, `window.reset` and `render.settings` for GUI scale, scoreboard and autosave.
+- Added control of difficulty, weather, `/data`, scoreboards, entity clearing and scene resets.
+- Added `control.command.run` and `chat.clear`, running commands and clearing chat silently.
+- Added waits such as `chatMessage` and `chunksRendered`, new events and more entity state.
+- Added test runner helpers for the new controls and extension events, and per-run reuse times.
+- Improved screenshots, waits, widget lookups and pack selection to skip needless work.
 
 ### 2.0.0 (beta)
 

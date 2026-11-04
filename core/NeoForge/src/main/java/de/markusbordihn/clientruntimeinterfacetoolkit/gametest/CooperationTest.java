@@ -108,6 +108,21 @@ public class CooperationTest {
   }
 
   @GameTest(template = TEMPLATE)
+  public void testDifficultyRequestSetsTheServerDifficulty(GameTestHelper helper) {
+    CooperationTestHelper.difficultyRequestSetsTheServerDifficulty(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testDataCommandReportsResultAndFeedbackToAnOperator(GameTestHelper helper) {
+    CooperationTestHelper.dataCommandReportsResultAndFeedbackToAnOperator(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testDataCommandIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.dataCommandIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }
@@ -175,5 +190,50 @@ public class CooperationTest {
   @GameTest(template = TEMPLATE)
   public void testStructureSaveIsRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.structureSaveIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testScoreboardObjectiveIsShownAndScored(GameTestHelper helper) {
+    CooperationTestHelper.scoreboardObjectiveIsShownAndScored(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testScoreboardTeamIsJoinedAndLeft(GameTestHelper helper) {
+    CooperationTestHelper.scoreboardTeamIsJoinedAndLeft(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testWeatherRequestSetsAndReportsThePreviousWeather(GameTestHelper helper) {
+    CooperationTestHelper.weatherRequestSetsAndReportsThePreviousWeather(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testEntityClearRemovesOnlyTheGivenTypeNearby(GameTestHelper helper) {
+    CooperationTestHelper.entityClearRemovesOnlyTheGivenTypeNearby(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testEntityClearIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.entityClearIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testSceneResetClearsTheSceneAndRestoresThePlayer(GameTestHelper helper) {
+    CooperationTestHelper.sceneResetClearsTheSceneAndRestoresThePlayer(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testSceneResetIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.sceneResetIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testCommandRunsSilentlyAndReportsItsResult(GameTestHelper helper) {
+    CooperationTestHelper.commandRunsSilentlyAndReportsItsResult(helper);
+  }
+
+  @GameTest(template = TEMPLATE)
+  public void testCommandRunsWithTheGuestsOwnRights(GameTestHelper helper) {
+    CooperationTestHelper.commandRunsWithTheGuestsOwnRights(helper);
   }
 }

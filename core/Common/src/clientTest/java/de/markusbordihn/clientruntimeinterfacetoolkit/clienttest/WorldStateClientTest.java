@@ -25,7 +25,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
@@ -51,11 +50,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+@EnabledInScenario(ScenarioRequirement.INPUT)
 class WorldStateClientTest {
 
   @RegisterExtension
@@ -106,14 +105,7 @@ class WorldStateClientTest {
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
   private static final Duration POLL_INTERVAL = Duration.ofMillis(250);
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -242,7 +234,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("TC-012 Looking down reports the block under the player with its upper side")
   void looksAtTheBlockBelow() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     look(DOWNWARD_PITCH_DEGREES);
 
@@ -261,7 +253,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("TC-012 Looking into the sky reports a miss without any block or entity")
   void looksAtTheSkyAndMisses() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     look(UPWARD_PITCH_DEGREES);
 
@@ -275,7 +267,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("TC-012 Looking at an animal reports it as an entity without any private detail")
   void looksAtAnAnimal() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     runGameCommand(SUMMON_ANIMAL_COMMAND);
     try {
@@ -303,7 +295,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("TC-012 Aiming at a point or a face at negative coordinates targets that block")
   void aimAtNegativeCoordinatesTargetsTheIntendedBlock() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     Position start = playerPosition();
@@ -349,7 +341,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("A block state read reports the powered property of a lever before and after")
   void blockStateReportsTheLeverPowerChange() {
-    assumeInputScenario();
+    awaitScenarioWorld();
 
     Position standing = playerPosition();
     int x = (int) Math.floor(standing.x()) + LEVER_OFFSET_BLOCKS;
@@ -370,7 +362,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("An entity read finds a named entity by type and uuid, and its position aims at it")
   void entitiesReadFindsAndAimsAtANamedEntity() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     runGameCommand(SUMMON_NPC_COMMAND);
     try {
@@ -419,7 +411,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("TC-013 The world state describes the flat scenario level")
   void worldStateDescribesTheScenarioLevel() {
-    assumeInputScenario();
+    awaitScenarioWorld();
 
     World world = worldState();
 
@@ -434,7 +426,7 @@ class WorldStateClientTest {
   @Test
   @DisplayName("TC-013 A time command moves the reported day time with the level")
   void timeCommandMovesTheReportedDayTime() {
-    assumeInputScenario();
+    awaitScenarioWorld();
 
     runGameCommand("time set " + NIGHT_DAY_TIME);
     awaitDayTime(NIGHT_DAY_TIME);

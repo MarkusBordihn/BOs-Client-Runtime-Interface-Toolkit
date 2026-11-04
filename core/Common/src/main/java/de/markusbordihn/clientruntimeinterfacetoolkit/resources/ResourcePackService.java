@@ -192,6 +192,10 @@ public final class ResourcePackService {
               ApiError.invalidParams("Unknown resource packs " + unknownPackIds + ".")));
     }
 
+    if (listing.selectedLowestFirst().equals(packIdsLowestFirst)) {
+      return CompletableFuture.completedFuture(listed(listing));
+    }
+
     this.selectionBeforeFirstChange.compareAndSet(null, listing.selectedLowestFirst());
     return this.resourcePackController
         .selectAndReload(packIdsLowestFirst)

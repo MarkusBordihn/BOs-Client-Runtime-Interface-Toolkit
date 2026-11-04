@@ -87,6 +87,10 @@ still change. Check the [Changelog][changelog] for what a release actually conta
   first and stays in the state `starting` until the recorder confirms it; only then runs tick 0.
   `marker` sends a `recording.marker` with that label on tick 0, and `addon.timeline.get` reports
   its timecode as `marker`. Cancelling during `starting` does not stop the recording.
+- **Clean scene**: `renderSettings` takes the same keys as `render.settings.set` and applies them
+  before tick 0 and before the recording starts. `chat` is a shortcut: `hidden`, `shown`, or
+  `shownClean`, which empties the chat history first. Once the timeline completes, fails or is
+  cancelled, these keys go back to their defaults with `render.settings.reset`.
 - **Fails alone**: a broken file or entry is refused with the reason, and a failing entry ends only
   its own timeline; the next `addon.timeline.start` works as before.
 - **Like a camera path**: the clock stops while the game is paused, for example by the pause menu

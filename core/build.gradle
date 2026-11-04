@@ -133,6 +133,11 @@ tasks.register('clientTestReport') {
         row.counts = 'the run was skipped after an earlier failure'
         return
       }
+      if (testTask.state.skipped) {
+        row.outcome = 'REUSED'
+        row.counts = 'a passed run with unchanged inputs, see its artifacts'
+        return
+      }
 
       def reportFile = new File(testTask.reports.html.outputLocation.get().asFile, 'index.html')
       row.report = new URI('file', '', reportFile.toURI().path, null, null).toString()

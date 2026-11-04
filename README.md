@@ -241,11 +241,17 @@ void skinTabShowsThePreview() {
   vanilla HUD but keeps the crosshair. `hud` leaves the action bar alone, `{"actionBar": false}`
   hides it. `{"pointer": true}` draws a pointer with a click pulse on screens, in screenshots and
   recordings alike; without it the `runtime_profile` decides (`show_pointer`, on for `movie`).
-  `render.settings.reset` puts back the named `keys` or all of them, and the vanilla
-  `render.profile` resets every setting as well.
+  `{"guiScale": 2}` shrinks the HUD for a scene, a larger value enlarges a screen to show it; it
+  never reaches `options.txt`. `hud` leaves the scoreboard sidebar alone, `{"scoreboard": false}`
+  hides it. The `test` and `movie` profiles hide the "Saving world" indicator
+  (`show_autosave_indicator`); `{"autosaveIndicator": true}` shows it again for a session.
+  `render.settings.reset` puts back the named `keys` or all of them, as does the end of the
+  session. The vanilla `render.profile` resets every setting except `guiScale`.
 - `input.mouse.move`, `gui.hover` and `gui.click` take `durationTicks` (up to 200) and `easing`
   (`linear` or `ease_in_out`) to glide the cursor instead of jumping; a click lands on arrival.
-  `gui.drag` presses on `from`, glides to `to` (a widget or `x`/`y`) and releases there. The
+  `path: "natural"` bends the glide slightly to one side like a hand would, `straight` keeps the
+  line. Without `durationTicks` the `runtime_profile` decides (`cursor_glide_ticks`, `cursor_path`;
+  8 ticks along a natural bend for `movie`, a jump elsewhere). `gui.drag` presses on `from`, glides to `to` (a widget or `x`/`y`) and releases there. The
   answer comes once the cursor arrived, so a timeline track waits for it.
 - `Until.chatMessage(text)` and `Until.chatMessageMatching(pattern)` wait for a chat line received
   after the wait started; `overlay: true` in the wire form matches the action bar instead.
@@ -257,6 +263,21 @@ send `control.world.gameRules` with `{"gameRules": {"sendCommandFeedback": false
 lists the old values under `previousGameRules`, send them back the same way afterwards. In a test,
 `setGameRule("sendCommandFeedback", false)` does both, its `TemporaryChange` restores on close.
 
+The game rule only silences success messages; a failure such as "No entity was found" still
+reaches the chat. For a clean scene:
+
+- `runCommandSilently(command, Until...)` (`control.command.run`) runs an allowed command on the
+  server and answers with `result` and `feedback` instead of writing to the chat. A `kill` that
+  finds nothing answers `result` 0.
+- `resetScene()` (`control.world.reset`) clears a scene in one request: entities except players
+  and dropped items within `radius` (64, at most 128), the inventory, effects and fire, and puts
+  health and food back. `resetScene(SceneReset)` picks the parts, entity types, `keepTags` and
+  `experience`. The helper returns once the client shows the result.
+- `clearEntities(type, radius)` (`control.entity.clear`) removes one entity type nearby.
+- A hidden chat still collects lines and shows the last 10 seconds again once it is shown.
+  `clearChat()` (`chat.clear`) empties the history, `withChat(show, clearHistory)` shows or hides
+  the chat for one scene and restores it on close.
+
 #### Waiting until an entity is gone
 
 `Until.entityAbsent(query)`, on the wire `entityPresent` with `present: false`, holds once no
@@ -265,6 +286,19 @@ entity matches the query any more, for example a mob killed by the code under te
 ```java
 CLIENT.await(Until.entityAbsent(Parameters.of("uuid", mob.toString())));
 ```
+
+#### Waiting instead of polling
+
+- `Until.movedBeyond(distance)` holds once the player is more than `distance` blocks away from the
+  position at the request; it needs a player and only works in `await`.
+- `Until.rotationWithin(yaw, pitch)` and `rotationWithin(yaw, pitch, tolerance)` hold while the
+  look direction is within the tolerance (1 degree by default), also across the yaw seam.
+- `Until.targetKind("block" | "entity" | "miss")` names what the crosshair hits.
+- `Until.chunksRendered()` holds once the world renderer has no chunk left to build.
+- The `lifecycle.resources.reloaded` event fires when the resource loading overlay closes.
+- `awaitExtensionEvent(name, trigger)` subscribes to `extension.event`, runs the trigger and returns
+  the first event your mod publishes under `name`, so a mod can report its own readiness. It ends
+  any `extension.event` subscription of the test.
 
 ## Test output
 
@@ -288,12 +322,17 @@ back), `test` and `movie` for unattended runs, `benchmark` for unattended runs a
 not at all.
 
 `control.player.teleport`, `control.player.gameMode`, `control.inventory.give`,
-`control.world.time`, `control.world.gameRules` and `state.server.player.get` need a server that
-runs them. The host of a singleplayer or opened world
-is served right away; every other player needs a server that names it in its own
-`cooperation.properties`. `server_cooperation=reject` refuses every such grant on the client side,
-whatever the server offers. Every command names in `contract.get` where it runs, as `availability`
-`any`, `singleplayer` or `server-granted`.
+`control.world.time`, `control.world.gameRules`, `control.world.difficulty`, `control.world.data`,
+`control.world.weather`, `control.world.reset`, `control.entity.clear`,
+`control.scoreboard.objective`, `control.scoreboard.display`, `control.scoreboard.score`,
+`control.scoreboard.team` and `state.server.player.get` need a server that runs them, but no
+`command_allowlist` entry. `control.world.data` runs `/data` without the 256-character chat limit.
+It, `control.world.reset` and `control.entity.clear` need operator rights or the singleplayer host.
+`control.command.run` needs the server and a `command_allowlist` entry like `command.run`. The host of a singleplayer or opened world is served right away; every
+other player needs a server that names it in its own `cooperation.properties`.
+`server_cooperation=reject` refuses every such grant on the client side, whatever the server
+offers. Every command names in `contract.get` where it runs, as `availability` `any`,
+`singleplayer` or `server-granted`.
 
 ### Request limits
 

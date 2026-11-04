@@ -92,12 +92,6 @@ class ItemCaptureClientTest {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true));
   }
 
-  private static void assumeNoWorld() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(),
-        "A client test scenario drives the client into a world it hosts itself.");
-  }
-
   private static void assertRefusedForMissingWorld(Executable command) {
     CommandFailedException refused = Assertions.assertThrows(CommandFailedException.class, command);
 
@@ -110,10 +104,9 @@ class ItemCaptureClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.NONE)
   @DisplayName("Without a loaded world both item commands are refused")
   void withoutWorldBothItemCommandsAreRefused() {
-    assumeNoWorld();
-
     assertRefusedForMissingWorld(() -> CLIENT.capture().item(itemCapture(DIAMOND, CAPTURE_SIZE)));
     assertRefusedForMissingWorld(
         () -> CLIENT.state().itemModelGet(Parameters.of(PARAMETER_ITEM, DIAMOND)));

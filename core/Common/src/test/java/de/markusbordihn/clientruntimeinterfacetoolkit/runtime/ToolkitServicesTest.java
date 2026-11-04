@@ -29,17 +29,27 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandH
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandRunCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDifficultyCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEntityClearCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardDisplayCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardObjectiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardScoreCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardTeamCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSpawnCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureSaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopWeatherCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
@@ -81,6 +91,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCod
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.ChatClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
@@ -147,6 +158,7 @@ class ToolkitServicesTest {
           RenderSettingsService.SET_COMMAND,
           RenderSettingsService.GET_COMMAND,
           RenderSettingsService.RESET_COMMAND,
+          ChatClearCommandHandler.COMMAND,
           CommandContracts.RESOURCES_PACKS_SELECT.command(),
           CommandContracts.RESOURCES_RELOAD.command(),
           GameWindowService.SET_COMMAND,
@@ -160,11 +172,21 @@ class ToolkitServicesTest {
           CoopInventoryClearCommandHandler.COMMAND,
           CoopTimeCommandHandler.COMMAND,
           CoopGameRulesCommandHandler.COMMAND,
+          CoopDifficultyCommandHandler.COMMAND,
+          CoopDataCommandHandler.COMMAND,
           CoopFillCommandHandler.COMMAND,
           CoopSpawnCommandHandler.COMMAND,
           CoopStructureCommandHandler.COMMAND,
           CoopStructureSaveCommandHandler.COMMAND,
-          CoopRemoveCommandHandler.COMMAND);
+          CoopRemoveCommandHandler.COMMAND,
+          CoopEntityClearCommandHandler.COMMAND,
+          CoopSceneResetCommandHandler.COMMAND,
+          CoopCommandRunCommandHandler.COMMAND,
+          CoopWeatherCommandHandler.COMMAND,
+          CoopScoreboardObjectiveCommandHandler.COMMAND,
+          CoopScoreboardDisplayCommandHandler.COMMAND,
+          CoopScoreboardScoreCommandHandler.COMMAND,
+          CoopScoreboardTeamCommandHandler.COMMAND);
   private static final int PAYLOAD_LIMIT_BYTES = 8 * 1024;
   private static final int INVENTORY_PAYLOAD_LIMIT_BYTES = 12 * 1024;
 
@@ -232,6 +254,7 @@ class ToolkitServicesTest {
             CompanionSubscribeCommandHandler.COMMAND,
             CommandContracts.COMPANION_UNSUBSCRIBE.command(),
             WaitCommandHandler.COMMAND,
+            CommandContracts.WAIT_CANCEL.command(),
             KeyInputAction.COMMAND,
             TextInputAction.COMMAND,
             MouseMoveAction.COMMAND,
@@ -251,6 +274,7 @@ class ToolkitServicesTest {
             RenderSettingsService.SET_COMMAND,
             RenderSettingsService.GET_COMMAND,
             RenderSettingsService.RESET_COMMAND,
+            ChatClearCommandHandler.COMMAND,
             CommandContracts.RESOURCES_PACKS_SELECT.command(),
             CommandContracts.RESOURCES_RELOAD.command(),
             GameWindowService.SET_COMMAND,
@@ -280,11 +304,21 @@ class ToolkitServicesTest {
             CoopInventoryClearCommandHandler.COMMAND,
             CoopTimeCommandHandler.COMMAND,
             CoopGameRulesCommandHandler.COMMAND,
+            CoopDifficultyCommandHandler.COMMAND,
+            CoopDataCommandHandler.COMMAND,
             CoopFillCommandHandler.COMMAND,
             CoopSpawnCommandHandler.COMMAND,
             CoopStructureCommandHandler.COMMAND,
             CoopStructureSaveCommandHandler.COMMAND,
-            CoopRemoveCommandHandler.COMMAND),
+            CoopRemoveCommandHandler.COMMAND,
+            CoopEntityClearCommandHandler.COMMAND,
+            CoopSceneResetCommandHandler.COMMAND,
+            CoopCommandRunCommandHandler.COMMAND,
+            CoopWeatherCommandHandler.COMMAND,
+            CoopScoreboardObjectiveCommandHandler.COMMAND,
+            CoopScoreboardDisplayCommandHandler.COMMAND,
+            CoopScoreboardScoreCommandHandler.COMMAND,
+            CoopScoreboardTeamCommandHandler.COMMAND),
         this.services.commandDispatcher().commands());
   }
 

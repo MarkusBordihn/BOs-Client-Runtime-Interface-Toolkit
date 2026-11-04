@@ -1,6 +1,10 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.xml.XmlSlurper
+import java.math.RoundingMode
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.Duration
 import java.time.Instant
 
 // Keeps the files worth reading in one place, apart from the noise of build/ and run/.
@@ -78,7 +82,7 @@ def copyBinary = { File source, File target ->
   }
 
   target.parentFile.mkdirs()
-  target.bytes = source.bytes
+  Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
   return true
 }
 
@@ -122,8 +126,8 @@ def writeErrorExtract = { File source, File target ->
 
 // Same files and numbers as clientTestReport, so disk and console never disagree.
 def junitResults = { File resultDirectory ->
-  def results =
-      [tests: 0, passed: 0, skipped: 0, failed: 0, failedTests: [], failures: [], files: []]
+  def results = [tests: 0, passed: 0, skipped: 0, failed: 0, failedTests: [], failures: [],
+                 files: [], testTimes: []]
   if (resultDirectory == null || !resultDirectory.isDirectory()) {
     return results
   }
@@ -138,6 +142,10 @@ def junitResults = { File resultDirectory ->
     results.failed += (suite.attributes()['errors'] ?: '0').toInteger()
     results.skipped += (suite.attributes()['skipped'] ?: '0').toInteger()
     suite.testcase.each { testCase ->
+      def attributes = testCase.attributes()
+      def name = "${attributes['classname']}.${attributes['name']}".toString()
+      results.testTimes << [test: name, seconds: (attributes['time'] ?: '0').toBigDecimal()]
+
       def problems = []
       testCase.failure.each { problems << it }
       testCase.error.each { problems << it }
@@ -145,8 +153,6 @@ def junitResults = { File resultDirectory ->
         return
       }
 
-      def attributes = testCase.attributes()
-      def name = "${attributes['classname']}.${attributes['name']}".toString()
       results.failedTests << name
       problems.each { problem ->
         results.failures << [
@@ -169,12 +175,27 @@ def writeSummary = { File runDirectory, Map facts, Map results ->
   if (facts.finishedAt != null) {
     lines << "- Finished: ${facts.finishedAt}"
   }
+  if (facts.reusedAt != null) {
+    lines << "- Reused: ${facts.reusedAt}, a later build found its inputs unchanged"
+  }
   if (facts.scenario != null) {
     lines << "- Scenario: ${facts.scenario.toString().isEmpty() ? 'none' : facts.scenario}"
   }
   if (results.tests > 0) {
     lines << ("- Tests: ${results.tests} run, ${results.passed} passed, ${results.skipped} skipped," +
         " ${results.failed} failed")
+  }
+  if (!results.testTimes.isEmpty()) {
+    def testSeconds = results.testTimes.sum { testTime -> testTime.seconds }
+    def timeLine = "- Time: ${testSeconds.setScale(1, RoundingMode.HALF_UP)} s in test methods"
+    if (facts.startedAt != null && facts.finishedAt != null) {
+      def runSeconds = Duration.between(
+          Instant.parse(facts.startedAt.toString()),
+          Instant.parse(facts.finishedAt.toString())).toMillis() / 1000.0
+      timeLine += ", ${(runSeconds - testSeconds).setScale(1, RoundingMode.HALF_UP)} s outside" +
+          ' (start, class setup, stop)'
+    }
+    lines << timeLine
   }
   if (facts.evidenceBundles != null) {
     lines << "- Evidence: ${facts.evidenceBundles} bundles in evidence/"
@@ -189,6 +210,14 @@ def writeSummary = { File runDirectory, Map facts, Map results ->
     lines << '## Failed'
     lines << ''
     results.failedTests.each { failedTest -> lines << "- ${failedTest}" }
+  }
+
+  def slowestTests = results.testTimes.sort(false) { testTime -> -testTime.seconds }.take(10)
+  if (!slowestTests.isEmpty()) {
+    lines << ''
+    lines << '## Slowest'
+    lines << ''
+    slowestTests.each { testTime -> lines << "- ${testTime.seconds} s ${testTime.test}" }
   }
 
   new File(runDirectory, 'summary.md').text =
@@ -268,11 +297,29 @@ ext.beginRunArtifacts = { String runName, Map facts ->
   }
 }
 
+ext.markRunArtifactsReused = { String runName ->
+  try {
+    def runDirectory = directoryOf(runName)
+    def facts = readRun(runDirectory)
+    if (facts == null) {
+      return
+    }
+
+    facts.reusedAt = Instant.now().toString()
+    writeRun(runDirectory, facts)
+    writeSummary(runDirectory, facts, junitResults(new File(runDirectory, 'results')))
+    writeIndex()
+  } catch (Exception e) {
+    logger.warn("Could not mark the run artifacts of ${runName} as reused: ${e.message}")
+  }
+}
+
 // Collecting artifacts must never decide whether a build passes.
 ext.finishRunArtifacts = { String runName, Map options ->
   def runDirectory = directoryOf(runName)
   def facts = readRun(runDirectory) ?: [run: runName, status: 'incomplete']
-  def results = [tests: 0, passed: 0, skipped: 0, failed: 0, failedTests: [], failures: [], files: []]
+  def results = [tests: 0, passed: 0, skipped: 0, failed: 0, failedTests: [], failures: [],
+                 files: [], testTimes: []]
 
   try {
     runDirectory.mkdirs()

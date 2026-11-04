@@ -31,6 +31,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -122,6 +124,47 @@ class ConditionParserTest {
     this.assertRefused("{\"all\":[{\"itemInSlot\":{\"slot\":0,\"item\":\" \"}}]}");
     this.assertRefused("{\"all\":[{\"ticksElapsed\":0}]}");
     this.assertRefused("{\"all\":[{\"settled\":{\"ticks\":-1}}]}");
+  }
+
+  @Test
+  @DisplayName("Movement, rotation, target kind and rendered chunks are parsed")
+  void movementRotationTargetKindAndChunksAreParsed() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":["
+                + "{\"movedBeyond\":2.5},"
+                + "{\"rotationWithin\":{\"yaw\":90,\"pitch\":-30}},"
+                + "{\"rotationWithin\":{\"yaw\":-45,\"pitch\":10,\"tolerance\":5}},"
+                + "{\"targetKind\":\"entity\"},"
+                + "{\"chunksRendered\":true}]}");
+
+    Assertions.assertEquals(
+        new StateCondition.MovedBeyond(2.5, null), conditions.conditions().get(0));
+    Assertions.assertEquals(
+        new StateCondition.RotationWithin(new RotationSnapshot(90F, -30F), 1F),
+        conditions.conditions().get(1));
+    Assertions.assertEquals(
+        new StateCondition.RotationWithin(new RotationSnapshot(-45F, 10F), 5F),
+        conditions.conditions().get(2));
+    Assertions.assertEquals(
+        new StateCondition.TargetKindIs(TargetKind.ENTITY), conditions.conditions().get(3));
+    Assertions.assertEquals(
+        new StateCondition.ChunksRendered(true), conditions.conditions().get(4));
+    Assertions.assertTrue(conditions.requiresObservation());
+  }
+
+  @Test
+  @DisplayName("A distance, rotation or target kind outside its range is refused")
+  void movementRotationAndTargetKindOutsideTheirRangeAreRefused() {
+    this.assertRefused("{\"all\":[{\"movedBeyond\":0}]}");
+    this.assertRefused("{\"all\":[{\"movedBeyond\":-1}]}");
+    this.assertRefused("{\"all\":[{\"rotationWithin\":{\"yaw\":0}}]}");
+    this.assertRefused("{\"all\":[{\"rotationWithin\":{\"yaw\":0,\"pitch\":91}}]}");
+    this.assertRefused(
+        "{\"all\":[{\"rotationWithin\":{\"yaw\":0,\"pitch\":0,\"tolerance\":0}}]}");
+    this.assertRefused(
+        "{\"all\":[{\"rotationWithin\":{\"yaw\":0,\"pitch\":0,\"tolerance\":181}}]}");
+    this.assertRefused("{\"all\":[{\"targetKind\":\"fluid\"}]}");
   }
 
   @Test

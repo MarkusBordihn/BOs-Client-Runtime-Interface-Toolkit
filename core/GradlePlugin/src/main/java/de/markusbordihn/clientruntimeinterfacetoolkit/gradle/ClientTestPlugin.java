@@ -141,9 +141,11 @@ public class ClientTestPlugin implements Plugin<Project> {
   }
 
   static boolean passedWithin(File resultsDirectory, Duration reuseWindow) {
-    Instant oldestReusable = Instant.now().minus(reuseWindow);
+    Instant now = Instant.now();
+    Instant oldestReusable = now.minus(reuseWindow);
     return RunArtifacts.listSorted(resultsDirectory, File::isFile).stream()
-        .anyMatch(result -> Instant.ofEpochMilli(result.lastModified()).isAfter(oldestReusable));
+        .map(result -> Instant.ofEpochMilli(result.lastModified()))
+        .anyMatch(written -> written.isAfter(oldestReusable) && !written.isAfter(now));
   }
 
   @Override
@@ -360,7 +362,9 @@ public class ClientTestPlugin implements Plugin<Project> {
                                       .get()
                                       .getAsFile(),
                                   Duration.ofMinutes(
-                                      extension.getReusePassedRunMinutes().get())));
+                                      run.getReusePassedRunMinutes()
+                                          .orElse(extension.getReusePassedRunMinutes())
+                                          .get())));
                   task.getTestLogging().events(TestLogEvent.FAILED);
                   task.getTestLogging().setExceptionFormat(TestExceptionFormat.FULL);
                   task.getTestLogging().setShowStandardStreams(true);

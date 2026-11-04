@@ -1,4 +1,7 @@
 import groovy.json.JsonSlurper
+import java.security.MessageDigest
+import java.time.Duration
+import java.time.Instant
 
 evaluationDependsOn(':Common')
 
@@ -21,6 +24,70 @@ def announcedSession = {
   return clientSessionFile.isFile() ? (new JsonSlurper().parse(clientSessionFile) as Map) : null
 }
 
+def fingerprintInputs = [
+    rootProject.file('Common/src'),
+    project.file('src'),
+    rootProject.file('gradle'),
+    rootProject.file('build.gradle'),
+    rootProject.file('settings.gradle'),
+    rootProject.file('gradle.properties'),
+    rootProject.file('Common/build.gradle'),
+    project.file('build.gradle')]
+
+def runFingerprint = { Map parts ->
+  def digest = MessageDigest.getInstance('SHA-256')
+  def update = { String text -> digest.update((text + '\n').getBytes('UTF-8')) }
+  new TreeMap(parts).each { key, value -> update("${key}=${value}") }
+  fingerprintInputs.each { File input ->
+    if (!input.exists()) {
+      throw new GradleException("The fingerprint input ${input} is missing.")
+    }
+
+    def files = input.isFile() ? [input] : project.fileTree(input).files
+    files.collect { File file -> [rootProject.relativePath(file).replace('\\', '/'), file] }
+        .sort { entry -> entry[0] }
+        .each { entry ->
+          update(entry[0])
+          digest.update(entry[1].bytes)
+        }
+  }
+  return digest.digest().encodeHex().toString()
+}
+
+def passedRunRejection = { File artifactDirectory, int reuseMinutes, String fingerprint ->
+  if (reuseMinutes <= 0) {
+    return 'reuse is off for this run'
+  }
+  if (gradle.startParameter.rerunTasks || project.hasProperty('clientruntime.rerun')) {
+    return 'a rerun was requested'
+  }
+  if (gradle.taskGraph.allTasks.any { task -> task.state.failure != null }) {
+    return 'another task of this build failed'
+  }
+
+  def runFile = new File(artifactDirectory, 'run.json')
+  if (!runFile.isFile()) {
+    return 'no earlier run'
+  }
+
+  def facts = new JsonSlurper().parse(runFile) as Map
+  if (facts.status != 'passed' || facts.notes || facts.collectorError
+      || (facts.tests ?: 0) as int <= 0 || (facts.failed ?: 0) as int != 0) {
+    return "the earlier run is ${facts.status}"
+  }
+  if (facts.fingerprint != fingerprint) {
+    return 'an input changed'
+  }
+
+  def finishedAt = Instant.parse(facts.finishedAt.toString())
+  def now = Instant.now()
+  if (finishedAt.isAfter(now) || finishedAt.isBefore(now.minus(Duration.ofMinutes(reuseMinutes)))) {
+    return "the earlier run finished outside the last ${reuseMinutes} min"
+  }
+
+  return null
+}
+
 // All runs share one run directory, so the root project keeps their tasks apart.
 def registerClientRun = {
   String testTaskName, String scenario, Map runWindow, String testDescription,
@@ -30,10 +97,50 @@ def registerClientRun = {
   def artifactDirectory = rootProject.runArtifactsDirectoryOf(runName)
   def consoleLogFile = new File(project.buildDir, "${testTaskName}.log")
 
+  def reuseMinutes = (runSettings.reuseMinutes ?: 0) as int
+  def reuseDecision = null
+  def reusesPassedRun = { ->
+    if (reuseDecision != null) {
+      return reuseDecision.reused
+    }
+
+    def fingerprint = null
+    def rejection = null
+    try {
+      fingerprint = runFingerprint([
+          loader: project.name,
+          task: testTaskName,
+          scenario: scenario,
+          window: runWindow,
+          settings: runSettings.findAll { key, value -> key != 'reuseMinutes' },
+          properties: gradle.startParameter.projectProperties.findAll { key, value ->
+            key != 'clientruntime.rerun'
+          }.sort(),
+          java: "${System.getProperty('java.vendor')} ${System.getProperty('java.version')}",
+          gradle: gradle.gradleVersion,
+          os: "${System.getProperty('os.name')} ${System.getProperty('os.version')}" +
+              " ${System.getProperty('os.arch')}"])
+      rejection = passedRunRejection(artifactDirectory, reuseMinutes, fingerprint)
+    } catch (Exception e) {
+      rejection = "the reuse check failed: ${e.message}"
+    }
+
+    reuseDecision = [reused: rejection == null, fingerprint: fingerprint]
+    if (rejection == null) {
+      rootProject.markRunArtifactsReused(runName)
+      logger.lifecycle("Reusing the passed ${runName} run of the last ${reuseMinutes} min," +
+          " its inputs are unchanged. Pass -Pclientruntime.rerun to run it again.")
+    } else {
+      logger.info("Running ${runName}: ${rejection}.")
+    }
+    return reuseDecision.reused
+  }
+
   def startClient = tasks.register("start${suffix}") {
     group = 'verification'
     description = "Starts the ${project.name} client in the background and waits for its session file."
     outputs.upToDateWhen { false }
+    onlyIf { !reusesPassedRun() }
 
     doLast {
       clientSessionFile.delete()
@@ -47,7 +154,8 @@ def registerClientRun = {
           window: "${window.width}x${window.height}",
           guiScale: window.guiScale,
           minecraftVersion: project.minecraft_version,
-          modVersion: project.version])
+          modVersion: project.version,
+          fingerprint: reuseDecision?.fingerprint])
       project.prepareClientRunDirectory(
           window, runSettings.profileOverrides ?: [:], runSettings.optionOverrides ?: [:])
 
@@ -76,7 +184,7 @@ def registerClientRun = {
               "The ${project.name} client wrote ${crashReport} before it wrote"
                   + " ${clientSessionFile}, see ${consoleLogFile}.")
         }
-        Thread.sleep(1000)
+        Thread.sleep(200)
       }
 
       if (!clientSessionFile.isFile()) {
@@ -99,6 +207,7 @@ def registerClientRun = {
     group = 'verification'
     description = "Stops the ${project.name} client that ${testTaskName} started."
     outputs.upToDateWhen { false }
+    onlyIf { !reusesPassedRun() }
 
     doLast {
       // The detached build hands the client to its own daemon, so it is no child of the launcher.
@@ -132,7 +241,7 @@ def registerClientRun = {
         " no error and no secret in its log."
     outputs.upToDateWhen { false }
     mustRunAfter stopClient
-    onlyIf { project.hasProperty('clientSmokeTestStoppedCleanly') }
+    onlyIf { project.hasProperty('clientSmokeTestStoppedCleanly') && !reusesPassedRun() }
 
     doLast {
       def failures = project.clientShutdownFailures(
@@ -152,6 +261,7 @@ def registerClientRun = {
     group = 'verification'
     description = "Collects the artifacts of ${testTaskName} into ${artifactDirectory}."
     outputs.upToDateWhen { false }
+    onlyIf { !reusesPassedRun() }
     mustRunAfter verifyShutdown
 
     doLast {
@@ -211,6 +321,7 @@ def registerClientRun = {
     classpath = project(':Common').sourceSets.clientTest.runtimeClasspath
     useJUnitPlatform()
     outputs.upToDateWhen { false }
+    onlyIf { !reusesPassedRun() }
     if (runSettings.testFilter != null) {
       filter { includeTestsMatching runSettings.testFilter }
     }
@@ -244,16 +355,23 @@ def registerClientRun = {
 }
 
 // Only the smoke test asserts a capture above the 1 MiB frame limit, which needs a large window.
+// Window focus and the desktop can break a run, and no fingerprint input covers them.
+def stableRunReuseMinutes = 60
+def focusDependentRunReuseMinutes = 10
+
 registerClientRun('clientSmokeTest', '', desktopWindow,
-    "Starts the ${project.name} client, runs the client tests against it and stops it again.")
+    "Starts the ${project.name} client, runs the client tests against it and stops it again.",
+    [reuseMinutes: stableRunReuseMinutes])
 
 registerClientRun('clientScenarioTest', 'hotbar', developmentWindow,
     "Starts the ${project.name} client, lets it create its own world and seed a known hotbar," +
-        " verifies that hotbar through the toolkit and stops it again.")
+        " verifies that hotbar through the toolkit and stops it again.",
+    [reuseMinutes: stableRunReuseMinutes])
 
 registerClientRun('clientInputTest', 'input', developmentWindow,
     "Starts the ${project.name} client, lets it create a world that changes nothing on its own," +
-        " drives it with synthetic input through the toolkit and stops it again.")
+        " drives it with synthetic input through the toolkit and stops it again.",
+    [reuseMinutes: focusDependentRunReuseMinutes])
 
 // The baseline keeps every other value of the test profile, so both runs differ only in the
 // performance limit and the mipmaps.

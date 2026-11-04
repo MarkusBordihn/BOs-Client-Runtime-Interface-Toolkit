@@ -29,6 +29,7 @@ import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.client.event.SystemMessageReceivedEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
 import net.minecraftforge.common.MinecraftForge;
@@ -63,7 +64,10 @@ public final class ClientEventHandler {
                   .map(ModLoadingWarning::formatToString)
                   .toList());
           ClientEvents.handleClientStartedEvent(
-              Minecraft.getInstance(), new LoaderContainerScreenOrigin());
+              Minecraft.getInstance(),
+              new LoaderContainerScreenOrigin(),
+              new LoaderUnclampedOptionWriter(),
+              new LoaderMouseHandlerPositionWriter());
         });
   }
 
@@ -78,9 +82,12 @@ public final class ClientEventHandler {
 
   @SubscribeEvent(priority = EventPriority.LOWEST)
   public static void onChatReceived(ClientChatReceivedEvent event) {
-    ClientEvents.handleChatMessage(
-        event.getMessage(),
-        event instanceof ClientChatReceivedEvent.System system && system.isOverlay());
+    ClientEvents.handleChatMessage(event.getMessage(), false);
+  }
+
+  @SubscribeEvent(priority = EventPriority.LOWEST)
+  public static void onSystemMessageReceived(SystemMessageReceivedEvent event) {
+    ClientEvents.handleChatMessage(event.getMessage(), event.isOverlay());
   }
 
   @SubscribeEvent
@@ -126,6 +133,10 @@ public final class ClientEventHandler {
             ForgeLayeredDraw.POST_SLEEP_STACK,
             ForgeLayeredDraw.CHAT_OVERLAY,
             () -> !ClientEvents.shouldSkipChatRender())
+        .addConditionTo(
+            ForgeLayeredDraw.POST_SLEEP_STACK,
+            ForgeLayeredDraw.SCOREBOARD,
+            () -> !ClientEvents.shouldSkipScoreboardRender())
         .addConditionTo(
             ForgeLayeredDraw.POST_SLEEP_STACK,
             ForgeLayeredDraw.HOTBAR_MESSAGE,

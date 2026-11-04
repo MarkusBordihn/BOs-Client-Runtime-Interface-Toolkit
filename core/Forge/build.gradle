@@ -161,7 +161,8 @@ tasks.jarJar {
         "Implementation-Title"    : project.name,
         "Implementation-Version"  : "${project.version}",
         "Implementation-Vendor"   : "${project.mod_id}",
-        "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+        "MixinConfigs"            : "clientruntimeinterfacetoolkit.mixins.json"
     ])
   }
 }
@@ -195,7 +196,8 @@ jar {
         "Implementation-Title"    : project.name,
         "Implementation-Version"  : "${project.version}",
         "Implementation-Vendor"   : "${project.mod_id}",
-        "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+        "MixinConfigs"            : "clientruntimeinterfacetoolkit.mixins.json"
     ])
   }
 }
@@ -284,4 +286,19 @@ sourceSets.each {
   def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
   it.output.resourcesDir = dir
   it.java.destinationDirectory = dir
+}
+
+// Development runs load this directory instead of the jar, and Mixin only picks up the mixin
+// config from a manifest.
+tasks.register('devManifest') {
+  def manifestFile = layout.buildDirectory.file('sourcesSets/main/META-INF/MANIFEST.MF')
+  mustRunAfter tasks.named('classes')
+  doLast {
+    def target = manifestFile.get().asFile
+    target.parentFile.mkdirs()
+    target.text = "Manifest-Version: 1.0\nMixinConfigs: clientruntimeinterfacetoolkit.mixins.json\n"
+  }
+}
+tasks.matching { it.name.startsWith('run') }.configureEach {
+  dependsOn tasks.named('devManifest')
 }

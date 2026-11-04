@@ -125,13 +125,13 @@ class RenderSettingsCommandHandlerTest {
   }
 
   @Test
-  @DisplayName("Set passes brightness, distances, sound volume and the system cursor")
+  @DisplayName("Set passes brightness, distances, sound volume, system cursor and GUI scale")
   void setPassesClientOptions() throws Exception {
     JsonObject settings =
         settingsOf(
             this.set(
                 "{\"brightness\": 0, \"renderDistance\": 2, \"simulationDistance\": 32,"
-                    + " \"soundVolume\": 100, \"systemCursor\": false}"));
+                    + " \"soundVolume\": 100, \"systemCursor\": false, \"guiScale\": 8}"));
 
     Assertions.assertEquals(
         RenderSettings.EMPTY
@@ -139,13 +139,15 @@ class RenderSettingsCommandHandlerTest {
             .withRenderDistance(2)
             .withSimulationDistance(32)
             .withSoundVolume(100)
-            .withSystemCursor(false),
+            .withSystemCursor(false)
+            .withGuiScale(8),
         this.controller.applied.get(0));
     Assertions.assertEquals(0, settings.get("brightness").getAsInt());
     Assertions.assertEquals(2, settings.get("renderDistance").getAsInt());
     Assertions.assertEquals(32, settings.get("simulationDistance").getAsInt());
     Assertions.assertEquals(100, settings.get("soundVolume").getAsInt());
     Assertions.assertFalse(settings.get("systemCursor").getAsBoolean());
+    Assertions.assertEquals(8, settings.get("guiScale").getAsInt());
   }
 
   @Test
@@ -174,7 +176,9 @@ class RenderSettingsCommandHandlerTest {
             "{\"renderDistance\": 1}",
             "{\"renderDistance\": 33}",
             "{\"simulationDistance\": 4}",
-            "{\"systemCursor\": \"hidden\"}")) {
+            "{\"systemCursor\": \"hidden\"}",
+            "{\"guiScale\": -1}",
+            "{\"guiScale\": 9}")) {
       Assertions.assertEquals(
           ApiErrorCode.INVALID_PARAMS,
           errorCodeOf(CommandFixtures.handled(this.setHandler, params(json))),
@@ -253,6 +257,17 @@ class RenderSettingsCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("The end of the owning session puts the GUI scale back as well")
+  void endOfOwningSessionPutsGuiScaleBack() throws Exception {
+    this.set("{\"crosshair\": false, \"guiScale\": 2}");
+
+    this.renderSettingsService.sessionClosed(CommandFixtures.context().session().id());
+    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+
+    Assertions.assertEquals(RenderSettings.EMPTY, this.controller.status().settings());
+  }
+
+  @Test
   @DisplayName("A client without a controller answers with an unavailable capability")
   void clientWithoutControllerAnswersUnavailable() {
     RenderSettingsService withoutController =
@@ -266,5 +281,27 @@ class RenderSettingsCommandHandlerTest {
                 params("{\"hud\": false}"))));
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE, errorCodeOf(withoutController.get()));
+    Assertions.assertEquals(
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, errorCodeOf(withoutController.clearChat(false)));
+  }
+
+  @Test
+  @DisplayName("Chat clear keeps the sent history unless asked and leaves the settings alone")
+  void chatClearKeepsSentHistoryUnlessAsked() throws Exception {
+    ChatClearCommandHandler chatClearHandler =
+        new ChatClearCommandHandler(this.renderSettingsService);
+
+    JsonObject kept = this.await(CommandFixtures.handled(chatClearHandler, params("{}")));
+    JsonObject cleared =
+        this.await(
+            CommandFixtures.handled(chatClearHandler, params("{\"sentHistory\": true}")));
+
+    Assertions.assertFalse(kept.get(ChatClearCommandHandler.PARAM_SENT_HISTORY).getAsBoolean());
+    Assertions.assertTrue(
+        cleared.get(ChatClearCommandHandler.PARAM_SENT_HISTORY).getAsBoolean());
+    Assertions.assertEquals(List.of(false, true), this.controller.chatClears);
+    Assertions.assertTrue(this.controller.applied.isEmpty());
+    Assertions.assertEquals(
+        ToolkitCapability.RENDER_PROFILE.capability(), chatClearHandler.capability());
   }
 }
