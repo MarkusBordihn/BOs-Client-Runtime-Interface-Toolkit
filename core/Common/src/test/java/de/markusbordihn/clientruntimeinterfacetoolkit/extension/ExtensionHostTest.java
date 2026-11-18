@@ -428,13 +428,13 @@ class ExtensionHostTest {
 
     Assertions.assertEquals(
         ApiErrorCode.INTERNAL,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, beforeConnect).error().code());
+        CommandFixtures.errorCodeOf(beforeConnect));
     Assertions.assertInstanceOf(
         CommandResult.Ok.class,
         captured.get().commandRunner().run(commandContext, "status.get", null));
     Assertions.assertNotEquals(
         ApiErrorCode.INTERNAL,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, unknown).error().code());
+        CommandFixtures.errorCodeOf(unknown));
   }
 
   @Test

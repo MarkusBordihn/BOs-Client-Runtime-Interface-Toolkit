@@ -104,7 +104,7 @@ public final class MinecraftScreenInspector {
               slot.isActive(),
               new WidgetBounds(
                   left + slot.x, top + slot.y, SlotDescriptor.SIZE, SlotDescriptor.SIZE),
-              ItemStackCapture.capture(slot.index, slot.getItem())));
+              ItemStackCapture.captureWithNbt(slot.index, slot.getItem())));
     }
 
     return slots;

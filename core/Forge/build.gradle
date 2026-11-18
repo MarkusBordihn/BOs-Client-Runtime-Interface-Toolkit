@@ -88,7 +88,7 @@ minecraft {
     gameTestServer {
       workingDirectory project.file('run/gametestserver')
       property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
+      property 'forge.logging.console.level', 'info'
       property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
 
       mods {

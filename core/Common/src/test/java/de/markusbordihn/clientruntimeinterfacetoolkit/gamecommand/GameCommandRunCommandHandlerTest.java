@@ -90,7 +90,7 @@ class GameCommandRunCommandHandlerTest {
 
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        CommandFixtures.errorCodeOf(result));
     Assertions.assertEquals(List.of(), this.sentCommands);
   }
 
@@ -137,7 +137,7 @@ class GameCommandRunCommandHandlerTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        CommandFixtures.errorCodeOf(result));
   }
 
   private GameCommandService service(GameCommandSender sender) {

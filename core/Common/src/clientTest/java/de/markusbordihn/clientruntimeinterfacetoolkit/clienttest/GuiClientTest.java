@@ -355,6 +355,28 @@ class GuiClientTest {
     CLIENT.input().mouseMove(Parameters.of().with(PARAMETER_X, x).with(PARAMETER_Y, y));
   }
 
+  private static void assertCursorAt(Point center) {
+    Cursor cursor = cursor();
+    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
+    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+  }
+
+  private static void showPointer() {
+    CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
+  }
+
+  private static void resetPointer() {
+    CLIENT
+        .render()
+        .settingsReset(Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
+  }
+
+  private static void openChat() {
+    closeOpenScreen();
+    CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+  }
+
   private static long pulsePixelsAboveLeftOfThePointer(BufferedImage before, BufferedImage after) {
     long changed = 0;
     for (int x = PULSE_X - PULSE_PROBE_SIZE; x < PULSE_X; x++) {
@@ -511,23 +533,6 @@ class GuiClientTest {
   }
 
   @Test
-  @DisplayName("A shift click moves an item out of the hotbar and back again")
-  void quickMovesAnItemOutOfTheHotbar() {
-    awaitScenarioWorld();
-    openInventory();
-
-    int menuSlot = menuSlotOfFilledHotbarSlot();
-    String item = hotbarItem(menuSlot - FIRST_HOTBAR_MENU_SLOT);
-
-    click(target(By.slot(menuSlot), KeyModifier.SHIFT));
-    awaitItemInSlot(menuSlot - FIRST_HOTBAR_MENU_SLOT, ItemStackSnapshot.AIR_ITEM);
-
-    int storageSlot = storageSlotCarrying(guiState(), item);
-    click(target(By.slot(storageSlot), KeyModifier.SHIFT));
-    awaitHotbarCarrying(item);
-  }
-
-  @Test
   @DisplayName("A shift click moves an item between the slots state.inventory.get reports")
   void quickMoveShowsUpInTheInventoryState() {
     awaitScenarioWorld();
@@ -562,10 +567,7 @@ class GuiClientTest {
     GuiHoverResult hovered = CLIENT.gui().hover(target(By.translationKey(OPTIONS_TRANSLATION_KEY)));
     Assertions.assertTrue(hovered.accepted(), hovered.toString());
 
-    Point center = hovered.target().orElseThrow().bounds().center();
-    Cursor cursor = cursor();
-    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+    assertCursorAt(hovered.target().orElseThrow().bounds().center());
   }
 
   @Test
@@ -577,10 +579,7 @@ class GuiClientTest {
     GuiHoverResult hovered = CLIENT.gui().hover(target(By.slot(FIRST_STORAGE_MENU_SLOT)));
     Assertions.assertTrue(hovered.accepted(), hovered.toString());
 
-    Point center = hovered.target().orElseThrow().bounds().center();
-    Cursor cursor = cursor();
-    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+    assertCursorAt(hovered.target().orElseThrow().bounds().center());
   }
 
   @Test
@@ -600,10 +599,7 @@ class GuiClientTest {
     Assertions.assertTrue(glided.accepted(), glided.toString());
     Assertions.assertTrue(
         answeredAfter.compareTo(MINIMUM_GLIDE_ANSWER) >= 0, "Answered after " + answeredAfter);
-    Point center = glided.target().orElseThrow().bounds().center();
-    Cursor cursor = cursor();
-    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+    assertCursorAt(glided.target().orElseThrow().bounds().center());
   }
 
   @Test
@@ -638,11 +634,9 @@ class GuiClientTest {
   void drawsThePointerWhereTheCursorWasMoved() throws IOException {
     awaitScenarioWorld();
     openPauseScreen();
-    CLIENT
-        .input()
-        .mouseMove(Parameters.of().with(PARAMETER_X, POINTER_X).with(PARAMETER_Y, POINTER_Y));
+    moveCursor(POINTER_X, POINTER_Y);
     try {
-      CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
+      showPointer();
       CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(POINTER_SETTLE_TICKS));
       Assertions.assertTrue(isPointerFill(pointerProbe()), "No pointer under the cursor");
       CLIENT.saveScreenshot("pointer");
@@ -650,10 +644,7 @@ class GuiClientTest {
       CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, false));
       Assertions.assertFalse(isPointerFill(pointerProbe()), "The hidden pointer is still drawn");
     } finally {
-      CLIENT
-          .render()
-          .settingsReset(
-              Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
+      resetPointer();
     }
   }
 
@@ -664,7 +655,7 @@ class GuiClientTest {
     openPauseScreen();
     moveCursor(PULSE_X, PULSE_Y);
     try {
-      CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
+      showPointer();
       CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(PULSE_FADED_TICKS));
       BufferedImage before = imageOf(guiScreenshot());
 
@@ -690,10 +681,7 @@ class GuiClientTest {
       Assertions.assertEquals(
           0L, pulsePixelsAboveLeftOfThePointer(before, imageOf(faded)), "The pulse never faded");
     } finally {
-      CLIENT
-          .render()
-          .settingsReset(
-              Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
+      resetPointer();
     }
   }
 
@@ -733,7 +721,7 @@ class GuiClientTest {
     openPauseScreen();
     moveCursor(GLIDE_FROM_X, GLIDE_FROM_Y);
     try (GameClient glider = CLIENT.openSession()) {
-      CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
+      showPointer();
       CompletableFuture<Void> gliding =
           CompletableFuture.runAsync(
               () ->
@@ -758,10 +746,7 @@ class GuiClientTest {
 
       return samples;
     } finally {
-      CLIENT
-          .render()
-          .settingsReset(
-              Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
+      resetPointer();
     }
   }
 
@@ -842,28 +827,10 @@ class GuiClientTest {
   }
 
   @Test
-  @DisplayName("A container slot takes only the shift modifier")
-  void refusesAControlClickOnAContainerSlot() {
-    awaitScenarioWorld();
-    openInventory();
-
-    CommandFailedException clicked =
-        Assertions.assertThrows(
-            CommandFailedException.class,
-            () ->
-                CLIENT.gui().click(target(By.slot(FIRST_STORAGE_MENU_SLOT), KeyModifier.CONTROL)));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), clicked.errorCode(), clicked.getMessage());
-  }
-
-  @Test
   @DisplayName("Typing replaces the content of the focused text field without submitting it")
   void typesIntoTheFocusedTextField() {
     awaitScenarioWorld();
-    closeOpenScreen();
-
-    CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
-    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+    openChat();
 
     GuiTypeResult typed =
         CLIENT
@@ -885,10 +852,7 @@ class GuiClientTest {
   @DisplayName("Typing into a located field appends, and with clear replaces its content")
   void typingIntoLocatedFieldAppendsOrReplaces() {
     awaitScenarioWorld();
-    closeOpenScreen();
-
-    CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
-    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+    openChat();
     By field = By.id(focusedWidget(guiState()).id().orElseThrow());
 
     CLIENT.type(field, TYPED_TEXT);

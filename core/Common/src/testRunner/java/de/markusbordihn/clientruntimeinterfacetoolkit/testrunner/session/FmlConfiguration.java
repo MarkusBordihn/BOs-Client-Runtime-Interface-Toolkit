@@ -19,13 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 // Forge and NeoForge size their early loading window from fml.toml, never from options.txt.
@@ -36,70 +31,25 @@ public final class FmlConfiguration {
   public static final String KEY_EARLY_WINDOW_HEIGHT = "earlyWindowHeight";
   public static final String KEY_VERSION_CHECK = "versionCheck";
 
-  private final Path file;
+  private final KeyValueFile file;
 
   public FmlConfiguration(Path configDirectory) {
-    this.file = configDirectory.resolve(FILE_NAME);
+    this.file = new KeyValueFile(configDirectory.resolve(FILE_NAME), " = ");
   }
 
   public Path file() {
-    return this.file;
+    return this.file.path();
   }
 
   public void pinForTestRun() {
-    Map<String, String> remaining = new LinkedHashMap<>();
-    remaining.put(KEY_VERSION_CHECK, "false");
-    this.pin(remaining);
+    this.file.merge(Map.of(KEY_VERSION_CHECK, "false"));
   }
 
   public void pinForTestRun(int earlyWindowWidth, int earlyWindowHeight) {
-    Map<String, String> remaining = new LinkedHashMap<>();
-    remaining.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(earlyWindowWidth));
-    remaining.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(earlyWindowHeight));
-    remaining.put(KEY_VERSION_CHECK, "false");
-    this.pin(remaining);
-  }
-
-  private void pin(Map<String, String> remaining) {
-    List<String> pinned = new ArrayList<>();
-    for (String line : this.lines()) {
-      pinned.add(this.replaceValue(line, remaining));
-    }
-    remaining.forEach((key, value) -> pinned.add(key + " = " + value));
-
-    this.write(pinned);
-  }
-
-  private String replaceValue(String line, Map<String, String> remaining) {
-    int separator = line.indexOf('=');
-    if (line.trim().startsWith("#") || separator <= 0) {
-      return line;
-    }
-
-    String key = line.substring(0, separator).trim();
-    String value = remaining.remove(key);
-
-    return value == null ? line : key + " = " + value;
-  }
-
-  private List<String> lines() {
-    if (!Files.isRegularFile(this.file)) {
-      return List.of();
-    }
-
-    try {
-      return Files.readAllLines(this.file, StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      throw new SessionUnavailableException("Unable to read " + this.file + ".", e);
-    }
-  }
-
-  private void write(List<String> lines) {
-    try {
-      Files.createDirectories(this.file.getParent());
-      Files.write(this.file, lines, StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      throw new SessionUnavailableException("Unable to write " + this.file + ".", e);
-    }
+    Map<String, String> pinned = new LinkedHashMap<>();
+    pinned.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(earlyWindowWidth));
+    pinned.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(earlyWindowHeight));
+    pinned.put(KEY_VERSION_CHECK, "false");
+    this.file.merge(pinned);
   }
 }

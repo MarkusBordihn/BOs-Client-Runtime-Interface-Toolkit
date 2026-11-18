@@ -47,6 +47,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
@@ -404,6 +405,10 @@ public final class ActionRuntime {
       this.virtualCursor.moveTo(plan.cursor());
     }
     plan.deliveries().forEach(this::deliver);
+    if (action instanceof MouseButtonAction mouseButton
+        && mouseButton.mouseAction() != MouseAction.PRESS) {
+      this.heldInputs.forget(HeldInputKey.mouseButton(mouseButton.button()));
+    }
     plan.holds().forEach(hold -> this.heldInputs.hold(pending.sessionId(), this.toolkitTick, hold));
     if (plan.turn() != null) {
       this.cameraTurns.schedule(pending.sessionId(), plan.turn(), this::deliver);

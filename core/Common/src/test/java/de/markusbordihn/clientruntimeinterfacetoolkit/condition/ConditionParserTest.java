@@ -168,6 +168,59 @@ class ConditionParserTest {
   }
 
   @Test
+  @DisplayName("A crack stage outside 0 to 9 is refused")
+  void destroyStageOutsideItsRangeIsRefused() {
+    Assertions.assertEquals(
+        new StateCondition.DestroyStageAtLeast(9),
+        this.parse("{\"all\":[{\"destroyStageAtLeast\":9}]}").conditions().get(0));
+    this.assertRefused("{\"all\":[{\"destroyStageAtLeast\":10}]}");
+    this.assertRefused("{\"all\":[{\"destroyStageAtLeast\":-1}]}");
+  }
+
+  @Test
+  @DisplayName("A negated condition wraps one state condition and keeps its demands")
+  void negatedConditionWrapsOneStateCondition() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":[{\"not\":{\"blockState\":{\"position\":{\"x\":1,\"y\":2,\"z\":3},"
+                + "\"id\":\"minecraft:air\"}}}]}");
+
+    Assertions.assertInstanceOf(StateCondition.Not.class, conditions.conditions().get(0));
+    Assertions.assertEquals(1, conditions.blockPositions().size());
+  }
+
+  @Test
+  @DisplayName("A negated condition asks for the same inspections as the inner one")
+  void negatedConditionAsksForTheInnerInspections() {
+    ConditionSet entity =
+        this.parse("{\"all\":[{\"not\":{\"entityPresent\":{\"type\":\"minecraft:pig\"}}}]}");
+    ConditionSet item =
+        this.parse(
+            "{\"all\":[{\"not\":{\"itemCount\":{\"item\":\"minecraft:dirt\",\"atLeast\":1}}}]}");
+    ConditionSet widget =
+        this.parse("{\"all\":[{\"not\":{\"widgetPresent\":{\"text\":\"Done\"}}}]}");
+
+    Assertions.assertTrue(entity.requiresEntityInspection());
+    Assertions.assertEquals(
+        Set.of(new EntityQuery(EntityQuery.DEFAULT_RADIUS, "minecraft:pig", null, 1)),
+        entity.entityQueries());
+    Assertions.assertTrue(item.requiresInventory());
+    Assertions.assertTrue(widget.requiresScreenInspection());
+    Assertions.assertFalse(widget.requiresInventory());
+  }
+
+  @Test
+  @DisplayName("A nested negation or a condition that needs a wait cannot be negated")
+  void nestedOrWaitOnlyNegationIsRefused() {
+    this.assertRefused("{\"all\":[{\"not\":{\"not\":{\"screen\":\"minecraft:pause\"}}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"movedBeyond\":2}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"eventReceived\":\"screen.changed\"}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"chatMessage\":\"joined\"}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"screen\":\"a\",\"noSuch\":\"b\"}}]}");
+  }
+
+  @Test
   @DisplayName("An item count is parsed, asks for the inventory and refuses a negative count")
   void itemCountIsParsedAndAsksForTheInventory() {
     ConditionSet conditions =

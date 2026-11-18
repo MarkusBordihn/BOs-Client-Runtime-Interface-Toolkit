@@ -22,6 +22,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
@@ -80,6 +83,34 @@ class SnapshotJsonGoldenTest {
   void inventoryStateMatchesGoldenFile() {
     Assertions.assertEquals(
         golden("state.inventory.json"), StateResponses.inventory(SnapshotFixtures.inWorld()));
+  }
+
+  @Test
+  @DisplayName("An item stack reports its tag as an object and leaves the field out without one")
+  void itemStackReportsItsTagAsAnObject() {
+    ItemStackSnapshot plain = new ItemStackSnapshot(0, "minecraft:stone", 1, "Stone", 0, 0);
+
+    Assertions.assertFalse(StateResponses.describeItemStack(plain).has("nbt"));
+    Assertions.assertEquals(
+        JsonParser.parseString("{\"energy\":1234}"),
+        StateResponses.describeItemStack(plain.withNbtJson("{\"energy\":1234}")).get("nbt"));
+  }
+
+  @Test
+  @DisplayName("A block target reports its crack stage and leaves it out while not being mined")
+  void blockTargetReportsItsCrackStage() {
+    BlockPositionSnapshot position = new BlockPositionSnapshot(10, 63, -3);
+
+    Assertions.assertEquals(
+        4,
+        StateResponses.describeTarget(
+                new TargetSnapshot.Block("minecraft:stone", position, BlockSide.UP, 3.2d, 4))
+            .get("destroyStage")
+            .getAsInt());
+    Assertions.assertFalse(
+        StateResponses.describeTarget(
+                new TargetSnapshot.Block("minecraft:stone", position, BlockSide.UP, 3.2d))
+            .has("destroyStage"));
   }
 
   @Test

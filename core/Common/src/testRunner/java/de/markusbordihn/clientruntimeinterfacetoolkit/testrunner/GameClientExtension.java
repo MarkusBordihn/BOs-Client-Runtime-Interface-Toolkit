@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestOutcom
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.screenshot.ScreenshotOverview;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionDiscovery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session.SessionUnavailableException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.ConnectionClosedException;
 import java.lang.System.Logger.Level;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
@@ -75,6 +76,8 @@ public final class GameClientExtension extends GameClient
   private static final String SHARED_CLIENT_KEY = "sharedClient";
   private static final String TEST_PROGRESS_KEY = "testProgress";
   private static final String TEST_START_NANOS_KEY = "testStartNanos";
+  private static final String TEST_UNFINISHED_KEY = "testUnfinished";
+  private static final String LOST_CLIENT_KEY = "lostClient";
 
   private final boolean skipWhenUnavailable;
   private final boolean shareLaunchedClient;
@@ -147,6 +150,26 @@ public final class GameClientExtension extends GameClient
     return context.getRequiredTestClass().getSimpleName() + " > " + context.getDisplayName();
   }
 
+  private static String firstLineOf(Throwable failure) {
+    String message = failure.getMessage();
+    if (message == null) {
+      return failure.getClass().getSimpleName();
+    }
+
+    return message.lines().findFirst().orElse(message);
+  }
+
+  private static boolean isCausedByLostConnection(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof ConnectionClosedException
+          || cause instanceof SessionUnavailableException) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   private static void logTestStarted(ExtensionContext context) {
     if (!isTestProgressEnabled()) {
       return;
@@ -202,6 +225,40 @@ public final class GameClientExtension extends GameClient
             progress));
   }
 
+  private Object lostClientKey() {
+    return this.skipWhenUnavailable ? LOST_CLIENT_KEY : this;
+  }
+
+  private void rememberWhenTheClientIsLost(ExtensionContext context) {
+    context
+        .getExecutionException()
+        .filter(failure -> !(failure instanceof TestAbortedException))
+        .filter(failure -> !this.isOpen() && isCausedByLostConnection(failure))
+        .ifPresent(
+            failure ->
+                context
+                    .getRoot()
+                    .getStore(NAMESPACE)
+                    .put(this.lostClientKey(), firstLineOf(failure)));
+  }
+
+  private void finishTest(ExtensionContext context) {
+    if (context.getStore(NAMESPACE).remove(TEST_UNFINISHED_KEY) == null) {
+      return;
+    }
+
+    Optional<Throwable> failure = context.getExecutionException();
+    TestOutcome outcome = outcomeOf(failure);
+    logTestFinished(context, outcome);
+    this.rememberWhenTheClientIsLost(context);
+    this.screenshotOverview().recordOutcome(this.currentTest(), outcome);
+    Optional<String> evidenceNotice = this.runEvidence().end(failure);
+    if (failure.isPresent() && evidenceNotice.isPresent()) {
+      failure.get().addSuppressed(new TestEvidenceNotice(evidenceNotice.get()));
+    }
+    this.closeScreensAndReleaseInput();
+  }
+
   @Override
   public void beforeAll(ExtensionContext context) {
     ScreenshotOverview overview = this.screenshotOverview();
@@ -238,6 +295,12 @@ public final class GameClientExtension extends GameClient
 
   @Override
   public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+    String lostClient =
+        context.getRoot().getStore(NAMESPACE).get(this.lostClientKey(), String.class);
+    if (lostClient != null) {
+      return ConditionEvaluationResult.disabled("The client was lost: " + lostClient);
+    }
+
     if (context.getTestMethod().isEmpty()) {
       return ConditionEvaluationResult.enabled("The client connects only after this check.");
     }
@@ -265,6 +328,7 @@ public final class GameClientExtension extends GameClient
 
   @Override
   public void afterAll(ExtensionContext context) {
+    this.rememberWhenTheClientIsLost(context);
     String testClassName = context.getRequiredTestClass().getSimpleName();
     progressLog.log(Level.INFO, "STATS " + testClassName + ": " + this.takeRequestStatistics());
     this.screenshotOverview().writeClassOverview(testClassName);
@@ -273,6 +337,7 @@ public final class GameClientExtension extends GameClient
 
   @Override
   public void beforeEach(ExtensionContext context) {
+    context.getStore(NAMESPACE).put(TEST_UNFINISHED_KEY, true);
     logTestStarted(context);
     this.beginTest(
         new TestIdentity(
@@ -284,15 +349,7 @@ public final class GameClientExtension extends GameClient
 
   @Override
   public void afterTestExecution(ExtensionContext context) {
-    Optional<Throwable> failure = context.getExecutionException();
-    TestOutcome outcome = outcomeOf(failure);
-    logTestFinished(context, outcome);
-    this.screenshotOverview().recordOutcome(this.currentTest(), outcome);
-    Optional<String> evidenceNotice = this.runEvidence().end(failure);
-    if (failure.isPresent() && evidenceNotice.isPresent()) {
-      failure.get().addSuppressed(new TestEvidenceNotice(evidenceNotice.get()));
-    }
-    this.closeScreensAndReleaseInput();
+    this.finishTest(context);
   }
 
   @Override
@@ -308,6 +365,8 @@ public final class GameClientExtension extends GameClient
   @Override
   public void afterEach(ExtensionContext context) {
     try {
+      // JUnit skips AfterTestExecutionCallback when a @BeforeEach method fails or aborts.
+      this.finishTest(context);
       this.resetBetweenTests();
     } finally {
       this.enterTestClass(context.getRequiredTestClass().getSimpleName());
@@ -342,7 +401,8 @@ public final class GameClientExtension extends GameClient
 
     @Override
     public String toString() {
-      return this.passed + " passed, " + this.failed + " failed, " + this.skipped + " skipped";
+      String counts = this.passed + " passed, " + this.skipped + " skipped";
+      return this.failed.get() == 0 ? counts : counts + ", " + this.failed + " failed";
     }
   }
 
@@ -368,20 +428,11 @@ public final class GameClientExtension extends GameClient
       if (this.startFailure != null) {
         throw new SessionUnavailableException(
             "The shared client failed to start, no test class launches it again: "
-                + this.startFailureFirstLine(),
+                + firstLineOf(this.startFailure),
             this.startFailure);
       }
 
       return this.client;
-    }
-
-    private String startFailureFirstLine() {
-      String message = this.startFailure.getMessage();
-      if (message == null) {
-        return this.startFailure.getClass().getSimpleName();
-      }
-
-      return message.lines().findFirst().orElse(message);
     }
 
     @Override

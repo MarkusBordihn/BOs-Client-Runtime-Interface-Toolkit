@@ -25,6 +25,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -111,5 +112,43 @@ class RuntimeStateServiceTest {
     }
 
     readers.shutdownNow();
+  }
+
+  @Test
+  @DisplayName("A capture without an inventory leaves an inventory read waiting")
+  void captureWithoutInventoryLeavesTheReadWaiting() {
+    CompletableFuture<RuntimeSnapshot> answer = this.runtimeStateService.nextWithInventory();
+
+    this.runtimeStateService.publish(
+        SnapshotFixtures.inWorld()
+            .withWorldState(null, SnapshotFixtures.blockTarget(), SnapshotFixtures.world()));
+    Assertions.assertFalse(answer.isDone());
+
+    RuntimeSnapshot published = this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    Assertions.assertSame(published, answer.getNow(null));
+  }
+
+  @Test
+  @DisplayName("Leaving the world answers an inventory read without an inventory")
+  void leavingTheWorldAnswersTheRead() {
+    CompletableFuture<RuntimeSnapshot> answer = this.runtimeStateService.nextWithInventory();
+
+    RuntimeSnapshot published = this.runtimeStateService.publish(RuntimeSnapshot.EMPTY);
+
+    Assertions.assertSame(published, answer.getNow(null));
+  }
+
+  @Test
+  @DisplayName("Stopping answers an inventory read with the last capture")
+  void stoppingAnswersTheRead() {
+    RuntimeSnapshot published =
+        this.runtimeStateService.publish(
+            SnapshotFixtures.inWorld()
+                .withWorldState(null, SnapshotFixtures.blockTarget(), SnapshotFixtures.world()));
+    CompletableFuture<RuntimeSnapshot> answer = this.runtimeStateService.nextWithInventory();
+
+    this.runtimeStateService.stop();
+
+    Assertions.assertSame(published, answer.getNow(null));
   }
 }

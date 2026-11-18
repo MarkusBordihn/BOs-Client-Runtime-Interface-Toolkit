@@ -543,7 +543,7 @@ class WaitServiceTest {
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        CommandFixtures.errorCodeOf(result));
     Assertions.assertFalse(this.waitService.hasPending());
   }
 }

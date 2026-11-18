@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
 import java.util.List;
 import java.util.Map;
 
@@ -57,6 +58,8 @@ public record Until(Parameters condition) {
   private static final String ENTITY_PRESENT = "entityPresent";
   private static final String TICKS_ELAPSED = "ticksElapsed";
   private static final String SETTLED = "settled";
+  private static final String DESTROY_STAGE_AT_LEAST = "destroyStageAtLeast";
+  private static final String NOT = "not";
   private static final String ENABLED = "enabled";
   private static final String CHECKS = "checks";
   private static final String IGNORE = "ignore";
@@ -215,12 +218,35 @@ public record Until(Parameters condition) {
                     .with("position", Parameters.of().with("x", x).with("y", y).with("z", z))));
   }
 
+  public static Until targetBlockAt(BlockPosition block) {
+    return targetBlockAt(
+        Math.toIntExact(block.x()), Math.toIntExact(block.y()), Math.toIntExact(block.z()));
+  }
+
   public static Until targetKind(String kind) {
     return new Until(Parameters.of(TARGET_KIND, kind));
   }
 
+  public static Until destroyStageAtLeast(int stage) {
+    return new Until(Parameters.of().with(DESTROY_STAGE_AT_LEAST, stage));
+  }
+
   public static Until blockState(int x, int y, int z, String blockId) {
     return blockState(x, y, z, blockId, Map.of());
+  }
+
+  public static Until blockState(BlockPosition block, String blockId) {
+    return blockState(block, blockId, Map.of());
+  }
+
+  public static Until blockState(
+      BlockPosition block, String blockId, Map<String, String> properties) {
+    return blockState(
+        Math.toIntExact(block.x()),
+        Math.toIntExact(block.y()),
+        Math.toIntExact(block.z()),
+        blockId,
+        properties);
   }
 
   public static Until blockState(
@@ -279,6 +305,15 @@ public record Until(Parameters condition) {
 
   public static Until settled(long ticks) {
     return new Until(Parameters.of().with(SETTLED, Parameters.of().with("ticks", ticks)));
+  }
+
+  public static Until not(Until condition) {
+    if (condition.isWaitOnly() || NOT.equals(condition.name())) {
+      throw new IllegalArgumentException(
+          "Until.not takes neither another not nor the wait-only condition " + condition.name());
+    }
+
+    return new Until(Parameters.of().with(NOT, condition.condition()));
   }
 
   public String name() {

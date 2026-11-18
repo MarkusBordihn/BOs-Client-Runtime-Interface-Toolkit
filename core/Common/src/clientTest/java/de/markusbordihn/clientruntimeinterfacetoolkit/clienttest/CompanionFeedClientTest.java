@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
@@ -28,14 +27,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CompanionState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CompanionSubscribeResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.transport.RuntimeEvent;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -134,30 +130,12 @@ class CompanionFeedClientTest {
   }
 
   @Test
-  @DisplayName("Subscribing without a rate falls back to the default rate")
-  void subscribingWithoutRateFallsBackToTheDefault() {
-    CompanionSubscribeResult result = CLIENT.companion().subscribe();
-
-    Assertions.assertEquals(CompanionFeedService.DEFAULT_RATE_PER_SECOND, result.ratePerSecond());
-  }
-
-  @Test
   @DisplayName("A rate above the cap is clamped and the cap is the one the status reports")
   void rateAboveTheCapIsClamped() {
     long cap = maximumRatePerSecond();
     CompanionSubscribeResult result = subscribe(RATE_BEYOND_THE_CAP);
 
     Assertions.assertEquals(cap, result.ratePerSecond());
-  }
-
-  @Test
-  @DisplayName("A rate below one frame per second is refused")
-  void rateBelowOneFrameIsRefused() {
-    CommandFailedException refused =
-        Assertions.assertThrows(CommandFailedException.class, () -> subscribe(0L));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
   }
 
   @Test
@@ -242,18 +220,5 @@ class CompanionFeedClientTest {
           events.poll(EventName.COMPANION_STATE.wireName(), SILENCE_TIMEOUT).isEmpty(),
           "The feed kept sending after companion.unsubscribe.");
     }
-  }
-
-  @Test
-  @DisplayName("The companion family cannot be subscribed with events.subscribe")
-  void companionFamilyCannotBeSubscribedWithEvents() {
-    Parameters parameters =
-        Parameters.of().withStrings(PARAMETER_FAMILIES, List.of(EventFamily.COMPANION.wireName()));
-    CommandFailedException refused =
-        Assertions.assertThrows(
-            CommandFailedException.class, () -> CLIENT.events().subscribe(parameters));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
   }
 }

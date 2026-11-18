@@ -56,7 +56,7 @@ def pinRuntimeProfile = { Map profileOverrides ->
   }
 
   properties.setProperty('runtime_profile', 'test')
-  properties.setProperty('command_allowlist', 'time,summon,kill,setblock,tp')
+  properties.setProperty('command_allowlist', 'time,summon,kill,setblock,tp,damage')
   properties.setProperty('port', '0')
   properties.setProperty('screenshot_rate_limit_per_second', '10')
   properties.setProperty('rate_limit_per_second', '100')

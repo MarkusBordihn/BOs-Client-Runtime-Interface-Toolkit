@@ -36,9 +36,12 @@ public record Entity(
     String pose,
     boolean invisible,
     boolean onFire,
+    Optional<Double> health,
+    Optional<Double> maxHealth,
     Optional<String> vehicle,
     List<String> passengers,
-    double distance) {
+    double distance,
+    boolean targeted) {
 
   public static Entity from(JsonValue value) {
     return new Entity(
@@ -54,8 +57,11 @@ public record Entity(
         value.string("pose"),
         value.flag("invisible"),
         value.flag("onFire"),
+        value.find("health").map(JsonValue::asDouble),
+        value.find("maxHealth").map(JsonValue::asDouble),
         value.optionalString("vehicle"),
         value.list("passengers").stream().map(JsonValue::asString).toList(),
-        value.number("distance"));
+        value.number("distance"),
+        value.flag("targeted"));
   }
 }

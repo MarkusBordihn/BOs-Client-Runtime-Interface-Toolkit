@@ -36,6 +36,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.OBJECT;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
@@ -145,6 +146,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeComm
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.CursorPaths;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputRouter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
@@ -1147,7 +1149,15 @@ public final class CommandContracts {
                           + " mouse.left, mouse.right or mouse.middle."),
               of(ActionParam.ACTION, STRING).optional().allowing(KeyAction.class),
               array(ActionParam.MODIFIERS, STRING).optional().allowing(KeyModifier.class),
-              of(ActionParam.HOLD_TICKS, INTEGER).optional())
+              of(ActionParam.HOLD_TICKS, INTEGER)
+                  .optional()
+                  .noting(
+                      "Ticks until a press is released again, at most "
+                          + ActionParser.MAX_HOLD_TICKS
+                          + ". A binding on a mouse button pressed in the world without it is"
+                          + " released after "
+                          + InputRouter.DEFAULT_WORLD_MOUSE_HOLD_TICKS
+                          + " ticks."))
           .withResult(
               actionResult(
                   of("key", STRING).optional(), array("keySharedWith", STRING).optional()));
@@ -1192,7 +1202,15 @@ public final class CommandContracts {
                           + " whatever the crosshair points at, left attacking and right using the"
                           + " held item."),
               of(ActionParam.Y, NUMBER).optional(),
-              of(ActionParam.HOLD_TICKS, INTEGER).optional())
+              of(ActionParam.HOLD_TICKS, INTEGER)
+                  .optional()
+                  .noting(
+                      "Ticks until a press is released again, at most "
+                          + ActionParser.MAX_HOLD_TICKS
+                          + ". A press in the world without it is released after "
+                          + InputRouter.DEFAULT_WORLD_MOUSE_HOLD_TICKS
+                          + " ticks, so a forgotten release cannot keep the button down; a press"
+                          + " on a screen stays down until its release."))
           .withResult(actionResult());
 
   public static final CommandContract INPUT_MOUSE_SCROLL =

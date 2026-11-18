@@ -67,6 +67,8 @@ import java.util.Set;
 
 public final class InputRouter {
 
+  public static final int DEFAULT_WORLD_MOUSE_HOLD_TICKS = 100;
+
   private static final int NO_SCAN_CODE = 0;
   private static final int NO_MODIFIERS = 0;
   private static final int ESCAPE_KEY_CODE = KeyNames.glfwCodeOf(KeyNames.KEY_ESCAPE);
@@ -404,11 +406,10 @@ public final class InputRouter {
       }
     }
     InputPlan plan = InputPlan.of(deliveries);
-    if (action.mouseAction() == MouseAction.PRESS && action.holdTicks() > 0) {
+    if (action.mouseAction() == MouseAction.PRESS) {
+      int holdTicks = action.holdTicks() > 0 ? action.holdTicks() : DEFAULT_WORLD_MOUSE_HOLD_TICKS;
       return plan.withHolds(
-          List.of(
-              new HeldInput(
-                  HeldInputKey.mouseButton(action.button()), action.holdTicks(), release)));
+          List.of(new HeldInput(HeldInputKey.mouseButton(action.button()), holdTicks, release)));
     }
 
     return plan;

@@ -19,8 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.state;
 
+import com.mojang.serialization.JsonOps;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.ItemStack;
 
 public final class ItemStackCapture {
@@ -40,5 +42,15 @@ public final class ItemStackCapture {
         itemStack.getHoverName().getString(),
         itemStack.getDamageValue(),
         itemStack.getMaxDamage());
+  }
+
+  public static ItemStackSnapshot captureWithNbt(int slot, ItemStack itemStack) {
+    ItemStackSnapshot snapshot = capture(slot, itemStack);
+    if (itemStack.isEmpty() || !itemStack.hasTag()) {
+      return snapshot;
+    }
+
+    return snapshot.withNbtJson(
+        NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, itemStack.getTag()).toString());
   }
 }

@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
@@ -60,10 +62,6 @@ class RunServiceTest {
   private Path evidenceDirectory;
   private EvidenceWriter evidenceWriter;
   private RunService runService;
-
-  private static ApiErrorCode failureOf(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
-  }
 
   private static JsonObject readJson(Path file) throws IOException {
     return JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -108,7 +106,7 @@ class RunServiceTest {
   void aSessionRunsOnlyOneTest() {
     this.begin();
 
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, failureOf(this.begin()));
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, errorCodeOf(this.begin()));
   }
 
   @Test
@@ -116,10 +114,10 @@ class RunServiceTest {
   void checkpointAndEndWithoutARunAreRefused() {
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED,
-        failureOf(this.runService.checkpoint(this.context, "opened", false)));
+        errorCodeOf(this.runService.checkpoint(this.context, "opened", false)));
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED,
-        failureOf(this.runService.end(this.context, RunStatus.PASS, null, false)));
+        errorCodeOf(this.runService.end(this.context, RunStatus.PASS, null, false)));
   }
 
   @Test
@@ -292,7 +290,7 @@ class RunServiceTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        failureOf(disabled.begin(this.context, "hotbar", List.of())));
+        errorCodeOf(disabled.begin(this.context, "hotbar", List.of())));
   }
 
   private CommandResult begin() {

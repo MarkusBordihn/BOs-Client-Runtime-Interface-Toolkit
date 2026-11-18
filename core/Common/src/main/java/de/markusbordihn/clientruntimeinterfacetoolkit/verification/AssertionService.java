@@ -137,7 +137,7 @@ public final class AssertionService {
       return CompletableFuture.completedFuture(snapshot);
     }
 
-    return this.runtimeStateService.next();
+    return this.runtimeStateService.nextWithInventory();
   }
 
   private CommandResult describe(

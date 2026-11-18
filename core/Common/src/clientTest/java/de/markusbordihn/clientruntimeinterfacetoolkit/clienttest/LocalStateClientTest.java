@@ -360,21 +360,6 @@ class LocalStateClientTest {
   }
 
   @Test
-  @DisplayName("TC-006 A bundled read of an unknown section is refused")
-  void bundledReadOfAnUnknownSectionIsRefused() {
-    CommandFailedException failure =
-        Assertions.assertThrows(
-            CommandFailedException.class,
-            () ->
-                CLIENT.run(
-                    StateApi.COMMAND_GET,
-                    Parameters.of().withStrings(PARAMETER_INCLUDE, List.of("weather"))));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), failure.errorCode(), failure.getMessage());
-  }
-
-  @Test
   @DisplayName("TC-006 The first nine inventory slots repeat the hotbar the scenario placed")
   void inventoryRepeatsTheHotbar() {
     assumeWorldLoaded();

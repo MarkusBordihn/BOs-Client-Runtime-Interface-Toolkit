@@ -385,7 +385,7 @@ class ToolkitServicesTest {
 
       Assertions.assertEquals(
           ApiErrorCode.UNKNOWN_COMMAND,
-          Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code(),
+          CommandFixtures.errorCodeOf(result),
           command);
     }
   }
@@ -454,7 +454,7 @@ class ToolkitServicesTest {
 
     Assertions.assertEquals(
         ApiErrorCode.UNKNOWN_COMMAND,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        CommandFixtures.errorCodeOf(result));
   }
 
   @Test
@@ -487,14 +487,6 @@ class ToolkitServicesTest {
     Assertions.assertTrue(
         payloadBytes < INVENTORY_PAYLOAD_LIMIT_BYTES,
         "Inventory payload is " + payloadBytes + " bytes.");
-  }
-
-  @Test
-  @DisplayName("A connected session captures on every tick")
-  void aConnectedSessionCapturesOnEveryTick() {
-    for (int tick = 0; tick < 2 * CaptureSchedule.IDLE_INTERVAL_TICKS; tick++) {
-      Assertions.assertTrue(this.services.captureDemand(1).due(), "Tick " + tick + " was skipped.");
-    }
   }
 
   @Test

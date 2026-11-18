@@ -58,6 +58,16 @@ public final class CommandFixtures {
     return result.result().getAsJsonObject();
   }
 
+  public static CommandResult joined(CommandResult deferredResult) {
+    return Assertions.assertInstanceOf(CommandResult.Deferred.class, deferredResult)
+        .future()
+        .join();
+  }
+
+  public static JsonObject completed(CommandResult deferredResult) {
+    return resultOf(joined(deferredResult));
+  }
+
   public static ApiErrorCode errorCodeOf(CommandResult commandResult) {
     return Assertions.assertInstanceOf(CommandResult.Failed.class, commandResult).error().code();
   }

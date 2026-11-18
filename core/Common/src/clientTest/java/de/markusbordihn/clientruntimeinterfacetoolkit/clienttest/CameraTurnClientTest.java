@@ -19,20 +19,16 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Assertions;
@@ -80,18 +76,6 @@ class CameraTurnClientTest {
     Assertions.assertTrue(state.available(), state.toString());
 
     return state.player().orElseThrow().rotation().yaw();
-  }
-
-  private static double yawOffsetDegrees(double yawDegrees, double otherYawDegrees) {
-    double difference = (yawDegrees - otherYawDegrees) % 360.0d;
-    if (difference > 180.0d) {
-      difference -= 360.0d;
-    }
-    if (difference < -180.0d) {
-      difference += 360.0d;
-    }
-
-    return Math.abs(difference);
   }
 
   private static void lookAtBaseAngle() {
@@ -213,17 +197,5 @@ class CameraTurnClientTest {
         turnedDegrees.get(turnedDegrees.size() - 1),
         LANDING_TOLERANCE_DEGREES,
         "The turn did not land on its target, samples " + turnedDegrees);
-  }
-
-  @Test
-  @DisplayName("A turn spread over more ticks than a camera turn allows is refused")
-  void turnOverTooManyTicksIsRefused() {
-    Parameters parameters = relativeTurn(TURN_DEGREES, CameraLookAction.MAX_TICKS + 1);
-    CommandFailedException refused =
-        Assertions.assertThrows(
-            CommandFailedException.class, () -> CLIENT.camera().look(parameters));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
   }
 }

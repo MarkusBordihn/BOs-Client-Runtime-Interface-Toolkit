@@ -336,6 +336,24 @@ public final class ConditionEvaluator {
           stableTicks + " ticks with " + context.clientQueueDepth() + " queued tasks",
           context.clientQueueDepth() == 0 && stableTicks >= settled.ticks());
     }
+    if (condition instanceof StateCondition.DestroyStageAtLeast destroyStageAtLeast) {
+      int destroyStage = destroyStageOf(snapshot.target());
+      return outcome(
+          WaitConditionField.DESTROY_STAGE_AT_LEAST,
+          "at least " + destroyStageAtLeast.stage(),
+          destroyStage == TargetSnapshot.Block.NOT_DESTROYING
+              ? "not mining"
+              : Integer.toString(destroyStage),
+          destroyStage >= destroyStageAtLeast.stage());
+    }
+    if (condition instanceof StateCondition.Not not) {
+      ConditionOutcome negated = outcome(not.condition(), snapshot, gui, receivedEvents, context);
+      return outcome(
+          WaitConditionField.NOT,
+          "not " + negated.condition() + " " + negated.expected(),
+          negated.actual(),
+          !negated.matched());
+    }
     if (condition instanceof StateCondition.TicksElapsed) {
       throw new IllegalStateException(
           "A ticksElapsed condition is rewritten into a sequence when the wait is submitted.");
@@ -347,6 +365,12 @@ public final class ConditionEvaluator {
   private static ConditionOutcome outcome(
       WaitConditionField field, String expected, String actual, boolean matched) {
     return new ConditionOutcome(field.wireName(), expected, actual, matched);
+  }
+
+  private static int destroyStageOf(TargetSnapshot target) {
+    return target instanceof TargetSnapshot.Block block
+        ? block.destroyStage()
+        : TargetSnapshot.Block.NOT_DESTROYING;
   }
 
   private static String describePosition(PositionSnapshot position) {

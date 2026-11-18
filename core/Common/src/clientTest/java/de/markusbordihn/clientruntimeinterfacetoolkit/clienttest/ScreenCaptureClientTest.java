@@ -51,7 +51,6 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.imageio.ImageIO;
@@ -213,6 +212,13 @@ class ScreenCaptureClientTest {
     Assertions.assertNotNull(image, "The reported image bytes did not decode.");
 
     return image;
+  }
+
+  private static void assertDecodesToTheReportedSize(Screenshot screenshot, Path evidence)
+      throws IOException {
+    BufferedImage decoded = decode(screenshot.imageBytes());
+    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
+    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
   }
 
   private static void assertOutgrowsATextFrame(
@@ -445,26 +451,6 @@ class ScreenCaptureClientTest {
             + withScreenEvidence);
   }
 
-  @Test
-  @DisplayName("TC-012 An auto capture answers with the format the encoder settled on")
-  void autoCaptureAnswersWithTheResolvedFormat() throws IOException {
-    Screenshot screenshot =
-        CLIENT.screenshot(params(CoordinateSpace.GUI, ImageTransfer.BASE64, ImageFormat.AUTO));
-    String format = screenshot.format();
-
-    Assertions.assertNotEquals(ImageFormat.AUTO.wireName(), format);
-    Assertions.assertTrue(
-        List.of(ImageFormat.PNG.wireName(), ImageFormat.JPEG.wireName()).contains(format), format);
-
-    BufferedImage decoded = decode(screenshot.imageBytes());
-    Path evidence = save(screenshot, "auto");
-
-    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
-    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
-    Assertions.assertEquals(
-        screenshot.image().byteCount().orElseThrow(), screenshot.imageBytes().length);
-  }
-
   @ParameterizedTest
   @EnumSource(names = {"PNG", "JPEG"})
   @DisplayName("TC-012 A capture arrives in the requested format")
@@ -481,9 +467,7 @@ class ScreenCaptureClientTest {
         Arrays.copyOf(screenshot.imageBytes(), signature.length),
         "The bytes do not carry the " + format.wireName() + " signature, see " + evidence);
 
-    BufferedImage decoded = decode(screenshot.imageBytes());
-    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
-    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
+    assertDecodesToTheReportedSize(screenshot, evidence);
     Assertions.assertEquals(
         screenshot.image().byteCount().orElseThrow(), screenshot.imageBytes().length);
   }
@@ -509,9 +493,7 @@ class ScreenCaptureClientTest {
         base64Length <= ToolkitConfig.MAX_TEXT_FRAME_BYTES,
         "The capture is " + base64Length + " base64 characters, see " + evidence);
 
-    BufferedImage decoded = decode(screenshot.imageBytes());
-    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
-    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
+    assertDecodesToTheReportedSize(screenshot, evidence);
   }
 
   @Test

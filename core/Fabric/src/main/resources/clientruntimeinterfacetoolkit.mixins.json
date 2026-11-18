@@ -10,6 +10,7 @@
     "FogRendererMixin",
     "GameRendererMixin",
     "GuiMixin",
+    "MinecraftMixin",
     "SpectatorGuiMixin"
   ],
   "server": [],

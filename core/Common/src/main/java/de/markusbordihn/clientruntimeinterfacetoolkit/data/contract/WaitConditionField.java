@@ -57,8 +57,8 @@ public enum WaitConditionField implements ShapeField {
       of(BOOLEAN)
           .optional()
           .noting(
-              "True once a world is loaded and no chunk in view waits to be built, see"
-                  + " chunksRendered of the world.")),
+              "True once a world is loaded, no chunk in view waits to be built and the section of"
+                  + " the player is fully shown, see chunksRendered of the world.")),
   PLAYER_AVAILABLE(of(BOOLEAN).optional()),
   POSITION_WITHIN(object(ShapeName.WAIT_AREA).optional()),
   MOVED_BEYOND(
@@ -131,7 +131,19 @@ public enum WaitConditionField implements ShapeField {
           .optional()
           .noting(
               "Holds once the screen stopped changing for that many ticks and no injected action is"
-                  + " still queued. Rejected by assert.state."));
+                  + " still queued. Rejected by assert.state.")),
+  DESTROY_STAGE_AT_LEAST(
+      of(INTEGER)
+          .optional()
+          .noting(
+              "Takes 0 to 9 and reads destroyStage of the targeted block, so 0 holds as soon as"
+                  + " mining made progress.")),
+  NOT(
+      object(ShapeName.WAIT_CONDITION)
+          .optional()
+          .noting(
+              "Holds while the named condition does not, also while its value is unknown. Takes"
+                  + " no other not and no condition rejected by assert.state."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WAIT_CONDITION, values());
 

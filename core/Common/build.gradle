@@ -61,6 +61,13 @@ test {
   filter {
     excludeTestsMatching '*Benchmark'
   }
+  testLogging {
+    exceptionFormat = 'full'
+    quiet {
+      events 'failed'
+      exceptionFormat = 'full'
+    }
+  }
 }
 
 // Benchmarks only print numbers, a timing assertion would fail elsewhere; never under check.

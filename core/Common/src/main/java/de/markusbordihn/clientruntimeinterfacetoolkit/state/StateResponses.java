@@ -23,6 +23,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockStateField;
@@ -360,6 +361,9 @@ public final class StateResponses {
       described.add(TargetField.POSITION.wireName(), describeBlockPosition(block.position()));
       described.addProperty(TargetField.SIDE.wireName(), block.side().wireName());
       described.addProperty(TargetField.DISTANCE.wireName(), block.distance());
+      if (block.destroyStage() != TargetSnapshot.Block.NOT_DESTROYING) {
+        described.addProperty(TargetField.DESTROY_STAGE.wireName(), block.destroyStage());
+      }
     } else if (target instanceof TargetSnapshot.Entity entity) {
       described.addProperty(TargetField.ID.wireName(), entity.id());
       described.add(TargetField.POSITION.wireName(), describePosition(entity.position()));
@@ -431,11 +435,14 @@ public final class StateResponses {
     described.addProperty(EntityField.POSE.wireName(), entity.pose());
     described.addProperty(EntityField.INVISIBLE.wireName(), entity.invisible());
     described.addProperty(EntityField.ON_FIRE.wireName(), entity.onFire());
+    described.addProperty(EntityField.HEALTH.wireName(), entity.health());
+    described.addProperty(EntityField.MAX_HEALTH.wireName(), entity.maxHealth());
     described.addProperty(EntityField.VEHICLE.wireName(), entity.vehicle());
     JsonArray passengers = new JsonArray();
     entity.passengers().forEach(passengers::add);
     described.add(EntityField.PASSENGERS.wireName(), passengers);
     described.addProperty(EntityField.DISTANCE.wireName(), entity.distance());
+    described.addProperty(EntityField.TARGETED.wireName(), entity.targeted());
     return described;
   }
 
@@ -480,6 +487,9 @@ public final class StateResponses {
     described.addProperty(ItemStackField.DISPLAY_NAME.wireName(), slot.displayName());
     described.addProperty(ItemStackField.DAMAGE.wireName(), slot.damage());
     described.addProperty(ItemStackField.MAX_DAMAGE.wireName(), slot.maxDamage());
+    if (!slot.nbtJson().isEmpty()) {
+      described.add(ItemStackField.NBT.wireName(), JsonParser.parseString(slot.nbtJson()));
+    }
     return described;
   }
 

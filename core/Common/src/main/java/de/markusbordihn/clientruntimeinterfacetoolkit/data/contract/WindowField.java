@@ -33,7 +33,12 @@ public enum WindowField implements ShapeField {
   GUI_HEIGHT(of(INTEGER)),
   FOCUSED(of(BOOLEAN)),
   MINIMIZED(of(BOOLEAN)),
-  MOUSE_GRABBED(of(BOOLEAN));
+  MOUSE_GRABBED(
+      of(BOOLEAN)
+          .noting(
+              "Whether the operating system cursor is grabbed. Stays false while the toolkit "
+                  + "drives the client, also during mining; destroyStage of the target tells "
+                  + "whether a block is being mined."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WINDOW, values());
 

@@ -1229,7 +1229,9 @@
           "name": "modifiers", "type": "array", "itemType": "string", "optional": true,
           "allowedValues": ["shift", "ctrl", "alt", "super"]
         },
-        {"name": "holdTicks", "type": "integer", "optional": true}
+        {
+          "name": "holdTicks", "type": "integer", "optional": true, "notes": "Ticks until a press is released again, at most 600. A binding on a mouse button pressed in the world without it is released after 100 ticks."
+        }
       ],
       "result": [
         {"name": "actionId", "type": "string"},
@@ -1258,7 +1260,9 @@
           "name": "x", "type": "number", "optional": true, "notes": "Needs an open screen. Without x and y in the world the button acts on whatever the crosshair points at, left attacking and right using the held item."
         },
         {"name": "y", "type": "number", "optional": true},
-        {"name": "holdTicks", "type": "integer", "optional": true}
+        {
+          "name": "holdTicks", "type": "integer", "optional": true, "notes": "Ticks until a press is released again, at most 600. A press in the world without it is released after 100 ticks, so a forgotten release cannot keep the button down; a press on a screen stays down until its release."
+        }
       ],
       "result": [
         {"name": "actionId", "type": "string"},
@@ -2284,7 +2288,7 @@
   ],
   "capabilities": [
     {
-      "id": "assert", "version": "1.1", "stability": "stable", "environment": "ANY",
+      "id": "assert", "version": "1.2", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2344,11 +2348,11 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "input.key", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "id": "input.key", "version": "1.1", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "input.mouse", "version": "1.1", "stability": "stable", "environment": "ANY",
+      "id": "input.mouse", "version": "1.2", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2388,11 +2392,11 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "state.entities", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "id": "state.entities", "version": "1.1", "stability": "stable", "environment": "WORLD",
       "scope": "SELF", "source": "server"
     },
     {
-      "id": "state.gui", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "id": "state.gui", "version": "1.1", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2400,7 +2404,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "state.inventory.self", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "id": "state.inventory.self", "version": "1.1", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2428,7 +2432,7 @@
       "scope": "SELF", "source": "server"
     },
     {
-      "id": "state.target.self", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "id": "state.target.self", "version": "1.1", "stability": "stable", "environment": "WORLD",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2436,7 +2440,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "wait", "version": "1.1", "stability": "stable", "environment": "ANY", "scope": "SELF",
+      "id": "wait", "version": "1.2", "stability": "stable", "environment": "ANY", "scope": "SELF",
       "source": "client"
     },
     {
@@ -2524,7 +2528,10 @@
       {"name": "count", "type": "integer"},
       {"name": "displayName", "type": "string"},
       {"name": "damage", "type": "integer"},
-      {"name": "maxDamage", "type": "integer"}
+      {"name": "maxDamage", "type": "integer"},
+      {
+        "name": "nbt", "type": "object", "optional": true, "notes": "The tag as the client knows it, with numeric types lost, so a byte flag reads 1. Only inventory and GUI slots carry it; the hotbar is captured every tick and leaves it out."
+      }
     ],
     "hotbar": [
       {"name": "selectedSlot", "type": "integer"},
@@ -2540,7 +2547,10 @@
       {"name": "id", "type": "string", "optional": true},
       {"name": "position", "type": "object", "shape": "position", "optional": true},
       {"name": "side", "type": "string", "optional": true},
-      {"name": "distance", "type": "number", "optional": true}
+      {"name": "distance", "type": "number", "optional": true},
+      {
+        "name": "destroyStage", "type": "integer", "optional": true, "notes": "The crack stage from 0 to 9 while the player mines a block, missing otherwise. Read from the mining of the player, not from the targeted block."
+      }
     ],
     "blockState": [
       {"name": "position", "type": "object", "shape": "blockPosition"},
@@ -2581,6 +2591,14 @@
       {"name": "invisible", "type": "boolean"},
       {"name": "onFire", "type": "boolean"},
       {
+        "name": "health", "type": "number", "nullable": true,
+        "notes": "Half hearts left; null for an entity that has no health."
+      },
+      {
+        "name": "maxHealth", "type": "number", "nullable": true,
+        "notes": "Null for an entity that has no health."
+      },
+      {
         "name": "vehicle", "type": "string", "nullable": true,
         "notes": "The uuid of the entity this one rides."
       },
@@ -2588,7 +2606,11 @@
         "name": "passengers", "type": "array", "itemType": "string",
         "notes": "The uuids of the entities riding this one."
       },
-      {"name": "distance", "type": "number", "notes": "Blocks between the player and the entity."}
+      {"name": "distance", "type": "number", "notes": "Blocks between the player and the entity."},
+      {
+        "name": "targeted", "type": "boolean",
+        "notes": "Whether the crosshair of the player rests on this entity."
+      }
     ],
     "entityBounds": [
       {"name": "min", "type": "object", "shape": "position"},
@@ -2631,7 +2653,7 @@
         "notes": "The save folder of a singleplayer world, null on a multiplayer server."
       },
       {
-        "name": "chunksRendered", "type": "boolean", "notes": "False while chunks in view still wait to be built, for example after joining, teleporting or a render distance change."
+        "name": "chunksRendered", "type": "boolean", "notes": "False while chunks in view still wait to be built or the section of the player is not fully shown yet, for example after joining, teleporting or a render distance change."
       }
     ],
     "screen": [
@@ -2661,7 +2683,9 @@
       {"name": "guiHeight", "type": "integer"},
       {"name": "focused", "type": "boolean"},
       {"name": "minimized", "type": "boolean"},
-      {"name": "mouseGrabbed", "type": "boolean"}
+      {
+        "name": "mouseGrabbed", "type": "boolean", "notes": "Whether the operating system cursor is grabbed. Stays false while the toolkit drives the client, also during mining; destroyStage of the target tells whether a block is being mined."
+      }
     ],
     "cursor": [
       {"name": "x", "type": "number"},
@@ -3029,7 +3053,7 @@
         "name": "resourcesLoaded", "type": "boolean", "optional": true, "notes": "False until the first state capture and while the resource loading overlay is shown, see loadingOverlay."
       },
       {
-        "name": "chunksRendered", "type": "boolean", "optional": true, "notes": "True once a world is loaded and no chunk in view waits to be built, see chunksRendered of the world."
+        "name": "chunksRendered", "type": "boolean", "optional": true, "notes": "True once a world is loaded, no chunk in view waits to be built and the section of the player is fully shown, see chunksRendered of the world."
       },
       {"name": "playerAvailable", "type": "boolean", "optional": true},
       {"name": "positionWithin", "type": "object", "shape": "waitArea", "optional": true},
@@ -3094,6 +3118,12 @@
       },
       {
         "name": "settled", "type": "object", "shape": "waitSettle", "optional": true, "notes": "Holds once the screen stopped changing for that many ticks and no injected action is still queued. Rejected by assert.state."
+      },
+      {
+        "name": "destroyStageAtLeast", "type": "integer", "optional": true, "notes": "Takes 0 to 9 and reads destroyStage of the targeted block, so 0 holds as soon as mining made progress."
+      },
+      {
+        "name": "not", "type": "object", "shape": "waitCondition", "optional": true, "notes": "Holds while the named condition does not, also while its value is unknown. Takes no other not and no condition rejected by assert.state."
       }
     ],
     "assertOutcome": [

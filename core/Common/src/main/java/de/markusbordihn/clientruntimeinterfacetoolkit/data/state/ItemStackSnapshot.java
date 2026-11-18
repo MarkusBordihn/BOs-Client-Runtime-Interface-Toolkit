@@ -20,11 +20,22 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 public record ItemStackSnapshot(
-    int slot, String item, int count, String displayName, int damage, int maxDamage) {
+    int slot, String item, int count, String displayName, int damage, int maxDamage, String nbtJson) {
 
   public static final String AIR_ITEM = "minecraft:air";
+  public static final String NO_NBT = "";
+
+  public ItemStackSnapshot(
+      int slot, String item, int count, String displayName, int damage, int maxDamage) {
+    this(slot, item, count, displayName, damage, maxDamage, NO_NBT);
+  }
 
   public static ItemStackSnapshot empty(int slot) {
     return new ItemStackSnapshot(slot, AIR_ITEM, 0, "", 0, 0);
+  }
+
+  public ItemStackSnapshot withNbtJson(String json) {
+    return new ItemStackSnapshot(
+        this.slot, this.item, this.count, this.displayName, this.damage, this.maxDamage, json);
   }
 }

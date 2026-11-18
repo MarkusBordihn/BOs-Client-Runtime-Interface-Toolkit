@@ -60,10 +60,17 @@ import org.junit.jupiter.api.io.TempDir;
 
 class GameClientBuilderTest {
 
+  private static final String MISSING_LAUNCH_COMMAND =
+      "client-runtime-interface-toolkit-does-not-exist";
+
   @TempDir Path gameDirectory;
 
   private static ToolkitProperties propertiesOf(GameClientBuilder builder) {
     return new ToolkitProperties(builder.discovery().toolkitDirectory());
+  }
+
+  private Path fmlConfigurationFile() {
+    return this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME);
   }
 
   @Test
@@ -169,7 +176,7 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withResourcePack(zippedPack)
             .withResourcePack(folderPack)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
@@ -354,7 +361,7 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withWindowSize(854, 480)
             .withGuiScale(2)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
@@ -378,12 +385,11 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withLoader(Loader.FORGE)
             .withWindowSize(854, 480)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
-    Assertions.assertTrue(
-        Files.exists(this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+    Assertions.assertTrue(Files.exists(this.fmlConfigurationFile()));
   }
 
   @Test
@@ -393,14 +399,12 @@ class GameClientBuilderTest {
         GameClient.launch()
             .withGameDirectory(this.gameDirectory)
             .withLoader(Loader.FORGE)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
     Assertions.assertEquals(
-        List.of("versionCheck = false"),
-        Files.readAllLines(
-            this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+        List.of("versionCheck = false"), Files.readAllLines(this.fmlConfigurationFile()));
   }
 
   @Test
@@ -411,12 +415,11 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withLoader(Loader.FABRIC)
             .withWindowSize(854, 480)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
-    Assertions.assertFalse(
-        Files.exists(this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+    Assertions.assertFalse(Files.exists(this.fmlConfigurationFile()));
   }
 
   @Test

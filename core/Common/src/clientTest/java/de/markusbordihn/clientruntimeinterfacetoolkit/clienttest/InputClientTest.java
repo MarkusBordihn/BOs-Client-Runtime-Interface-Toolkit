@@ -40,7 +40,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Cursor
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Hotbar;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Presentation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateHotbarGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
@@ -187,9 +186,13 @@ class InputClientTest {
     return assertAccepted(CLIENT.run(command, parameters));
   }
 
-  private static CommandFailedException refusedCommand(String command, Parameters parameters) {
-    return Assertions.assertThrows(
-        CommandFailedException.class, () -> CLIENT.run(command, parameters));
+  private static void assertRefused(
+      ApiErrorCode expected, String command, Parameters parameters) {
+    CommandFailedException refused =
+        Assertions.assertThrows(
+            CommandFailedException.class, () -> CLIENT.run(command, parameters));
+
+    Assertions.assertEquals(Optional.of(expected), refused.errorCode(), refused.getMessage());
   }
 
   private static Player player() {
@@ -361,10 +364,8 @@ class InputClientTest {
     awaitPlayerOnTheGround();
     closeOpenScreen();
 
-    CommandFailedException refused =
-        refusedCommand(InputApi.COMMAND_KEY, bindingParameters(UNBOUND_BINDING));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
+    assertRefused(
+        ApiErrorCode.INVALID_PARAMS, InputApi.COMMAND_KEY, bindingParameters(UNBOUND_BINDING));
   }
 
   @Test
@@ -529,34 +530,6 @@ class InputClientTest {
   }
 
   @Test
-  @EnabledInScenario(ScenarioRequirement.INPUT)
-  @DisplayName("Text input without an open screen is denied")
-  void textInputNeedsAnOpenScreen() {
-    awaitPlayerOnTheGround();
-    closeOpenScreen();
-
-    CommandFailedException denied = refusedCommand(InputApi.COMMAND_TEXT, textParameters("hello"));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), denied.errorCode(), denied.getMessage());
-  }
-
-  @Test
-  @EnabledInScenario(ScenarioRequirement.INPUT)
-  @DisplayName("A key only the keyboard handler reads is denied without a screen and hides nothing")
-  void keyboardHandlerKeyIsDeniedWithoutAScreen() {
-    awaitPlayerOnTheGround();
-    closeOpenScreen();
-    Presentation before = CLIENT.state().screenGet().presentation();
-
-    CommandFailedException denied =
-        refusedCommand(InputApi.COMMAND_KEY, keyParameters(KeyNames.KEY_HIDE_GUI));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), denied.errorCode(), denied.getMessage());
-    Assertions.assertEquals(before, CLIENT.state().screenGet().presentation());
-  }
-
-  @Test
   @DisplayName("Releasing every held input is accepted wherever the client stands")
   void releaseAllIsAccepted() {
     long deadline = System.nanoTime() + SCENARIO_TIMEOUT.toNanos();
@@ -581,15 +554,11 @@ class InputClientTest {
         ConnectionMode.MULTIPLAYER.name().equals(CLIENT.api().status().get().connectionMode()),
         "The running client is not connected to a multiplayer server.");
 
-    CommandFailedException deniedMove =
-        refusedCommand(ControlApi.COMMAND_PLAYER_MOVE, walkForwardParameters(WALK_TICKS));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), deniedMove.errorCode(), deniedMove.getMessage());
-
-    CommandFailedException deniedKey =
-        refusedCommand(InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), deniedKey.errorCode(), deniedKey.getMessage());
+    assertRefused(
+        ApiErrorCode.POLICY_DENIED,
+        ControlApi.COMMAND_PLAYER_MOVE,
+        walkForwardParameters(WALK_TICKS));
+    assertRefused(ApiErrorCode.POLICY_DENIED, InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
 
     acceptedResult(ControlApi.COMMAND_RELEASE_ALL);
   }

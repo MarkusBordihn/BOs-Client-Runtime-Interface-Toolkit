@@ -76,14 +76,18 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Contro
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructurePlaceResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructureSaveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.EntityBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiSlot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.InputMouseButtonResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Inventory;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemStack;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Movement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsSetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Target;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.session.SessionFile;
@@ -219,6 +223,11 @@ public class GameClient implements AutoCloseable {
   private static final String ACTION_RELEASE = "release";
   private static final String ACTION_CLICK = "click";
   private static final String BUTTON_RIGHT = "right";
+  private static final String BUTTON_LEFT = "left";
+  private static final String PARAM_HOLD_TICKS = "holdTicks";
+  private static final String TARGET_KIND_ENTITY = "entity";
+  private static final int ATTACK_ENTITY_SEARCH_RADIUS_BLOCKS = 16;
+  private static final long MILLIS_PER_TICK = 50L;
   private static final String MODE_ABSOLUTE = "absolute";
   private static final String FORMAT_PNG = "png";
   private static final String TRANSFER_BINARY = "binary";
@@ -233,6 +242,7 @@ public class GameClient implements AutoCloseable {
   private static final String RESULT_SCREEN = "screen";
   private static final String RESULT_SCREEN_OPEN = "open";
   private static final String RESULT_SATISFIED = "satisfied";
+  private static final String RESULT_SEQUENCE = "sequence";
   private static final String RESULT_ELAPSED_MILLIS = "elapsedMillis";
   private static final String FIELD_ENABLED = "enabled";
   private static final String FIELD_VISIBLE = "visible";
@@ -261,6 +271,7 @@ public class GameClient implements AutoCloseable {
   private static final System.Logger log = System.getLogger(GameClient.class.getName());
 
   private static volatile CreatedWorld lastCreatedWorld;
+  private static volatile SettledPosition firstSettledPosition;
 
   private final GameClientBuilder builder;
   private final Duration requestTimeout;
@@ -491,10 +502,16 @@ public class GameClient implements AutoCloseable {
 
   private RuntimeException withArmedWaitCancelled(
       RuntimeException failure, Duration timeout, Until... effects) {
+    if (this.armsBeforeTheRequest(timeout, effects)) {
+      return this.withWaitCancelled(failure);
+    }
+
+    return failure;
+  }
+
+  private RuntimeException withWaitCancelled(RuntimeException failure) {
     try {
-      if (this.armsBeforeTheRequest(timeout, effects)) {
-        this.api.waits().cancel();
-      }
+      this.api.waits().cancel();
     } catch (RuntimeException e) {
       failure.addSuppressed(e);
     }
@@ -504,6 +521,14 @@ public class GameClient implements AutoCloseable {
 
   private Supplier<JsonValue> armEffects(Duration timeout, Until... effects) {
     if (!this.armsBeforeTheRequest(timeout, effects)) {
+      return () -> this.await(timeout, effects);
+    }
+
+    return this.armBeforeTheRequest(timeout, effects);
+  }
+
+  private Supplier<JsonValue> armBeforeTheRequest(Duration timeout, Until... effects) {
+    if (timeout.toMillis() > this.maxWaitTimeoutMillis()) {
       return () -> this.await(timeout, effects);
     }
 
@@ -955,26 +980,27 @@ public class GameClient implements AutoCloseable {
   }
 
   public CommandRunResult runCommand(String command, Until... effects) {
-    Runnable awaitEffects = this.armCommandEffects(effects);
-    CommandRunResult result;
-    try {
-      result = this.command().run(Parameters.of(PARAM_COMMAND, command));
-    } catch (CommandFailedException e) {
-      throw this.withArmedWaitCancelled(withAllowlistHint(e, command), this.waitTimeout, effects);
-    } catch (RuntimeException e) {
-      throw this.withArmedWaitCancelled(e, this.waitTimeout, effects);
-    }
-    awaitEffects.run();
-
-    return result;
+    return this.requestCommand(
+        command, () -> this.command().run(Parameters.of(PARAM_COMMAND, command)), effects);
   }
 
   public ControlCommandRunResult runCommandSilently(String command, Until... effects) {
+    return this.requestCommand(
+        command,
+        () -> {
+          ControlCommandRunResult result =
+              this.control().commandRun(Parameters.of(PARAM_COMMAND, command));
+          requireApplied(result.applied(), "run " + command);
+          return result;
+        },
+        effects);
+  }
+
+  private <T> T requestCommand(String command, Supplier<T> request, Until... effects) {
     Runnable awaitEffects = this.armCommandEffects(effects);
-    ControlCommandRunResult result;
+    T result;
     try {
-      result = this.control().commandRun(Parameters.of(PARAM_COMMAND, command));
-      requireApplied(result.applied(), "run " + command);
+      result = request.get();
     } catch (CommandFailedException e) {
       throw this.withArmedWaitCancelled(withAllowlistHint(e, command), this.waitTimeout, effects);
     } catch (RuntimeException e) {
@@ -994,11 +1020,12 @@ public class GameClient implements AutoCloseable {
     if (this.checkState(Until.worldLoaded(true)).passed()
         && this.loadedWorldMatches(completeSetup)) {
       this.alignWorld(completeSetup);
+      this.returnUnsettledPlayerToFirstSettledPosition();
     } else {
       this.leaveWorld();
       this.createWorld(completeSetup);
     }
-    this.awaitPlayerSettled();
+    this.rememberFirstSettledPosition(this.awaitPlayerSettled());
   }
 
   public void recreateWorld() {
@@ -1008,7 +1035,7 @@ public class GameClient implements AutoCloseable {
   public void recreateWorld(WorldSetup worldSetup) {
     this.leaveWorld();
     this.createWorld(withQuietCommandsByDefault(worldSetup));
-    this.awaitPlayerSettled();
+    this.rememberFirstSettledPosition(this.awaitPlayerSettled());
   }
 
   public void leaveWorld() {
@@ -1063,11 +1090,51 @@ public class GameClient implements AutoCloseable {
     }
   }
 
-  private void awaitPlayerSettled() {
-    this.awaitValue(
+  private Player awaitPlayerSettled() {
+    return this.awaitValue(
         "the player standing, swimming or flying",
-        () -> this.player().movement(),
-        movement -> movement.onGround() || movement.swimming() || movement.flying());
+        this::player,
+        player -> isSettled(player.movement()));
+  }
+
+  private static boolean isSettled(Movement movement) {
+    return movement.onGround() || movement.swimming() || movement.flying();
+  }
+
+  private Optional<String> loadedLevelId() {
+    return this.state().worldGet().world().flatMap(World::levelId);
+  }
+
+  // GameClient.cleanUpFixtures may remove the test scene a later settled position stands on.
+  private void rememberFirstSettledPosition(Player player) {
+    Optional<String> levelId = this.loadedLevelId();
+    SettledPosition settledPosition = firstSettledPosition;
+    if (levelId.isEmpty()
+        || (settledPosition != null && settledPosition.levelId().equals(levelId.get()))) {
+      return;
+    }
+
+    firstSettledPosition =
+        new SettledPosition(levelId.get(), player.dimension(), player.position());
+  }
+
+  private void returnUnsettledPlayerToFirstSettledPosition() {
+    SettledPosition settledPosition = firstSettledPosition;
+    Player player = this.player();
+    if (settledPosition == null
+        || isSettled(player.movement())
+        || !player.dimension().equals(settledPosition.dimension())
+        || !this.loadedLevelId().equals(Optional.of(settledPosition.levelId()))) {
+      return;
+    }
+
+    Position position = settledPosition.position();
+    this.control()
+        .playerTeleport(
+            Parameters.of()
+                .with(PARAM_X, position.x())
+                .with(PARAM_Y, position.y())
+                .with(PARAM_Z, position.z()));
   }
 
   void applySessionSetup() {
@@ -1226,6 +1293,88 @@ public class GameClient implements AutoCloseable {
   public void useOnBlock(BlockPosition block) {
     this.lookAt(block);
     this.useHeldItem();
+  }
+
+  public void attack() {
+    this.input()
+        .mouseButton(Parameters.of(PARAM_BUTTON, BUTTON_LEFT).with(PARAM_ACTION, ACTION_CLICK));
+  }
+
+  public HeldInput holdAttack(int holdTicks) {
+    this.pressMouseButton(BUTTON_LEFT, holdTicks);
+
+    return () -> this.releaseMouseButton(BUTTON_LEFT);
+  }
+
+  public HeldInput holdUse(int holdTicks) {
+    this.pressMouseButton(BUTTON_RIGHT, holdTicks);
+
+    return () -> this.releaseMouseButton(BUTTON_RIGHT);
+  }
+
+  private InputMouseButtonResult pressMouseButton(String button, int holdTicks) {
+    return this.input()
+        .mouseButton(
+            Parameters.of(PARAM_BUTTON, button)
+                .with(PARAM_ACTION, ACTION_PRESS)
+                .with(PARAM_HOLD_TICKS, holdTicks));
+  }
+
+  private void releaseMouseButton(String button) {
+    this.input()
+        .mouseButton(Parameters.of(PARAM_BUTTON, button).with(PARAM_ACTION, ACTION_RELEASE));
+  }
+
+  public long mineBlock(int x, int y, int z, int holdTicks) {
+    this.lookAt(x, y, z);
+    Until broken = Until.blockState(x, y, z, BLOCK_AIR);
+    Duration timeout = Duration.ofMillis(holdTicks * MILLIS_PER_TICK).plus(this.waitTimeout);
+    Supplier<JsonValue> awaitBroken = this.armBeforeTheRequest(timeout, broken);
+    long pressedAtSequence;
+    try {
+      pressedAtSequence = this.pressMouseButton(BUTTON_LEFT, holdTicks).sequenceAfter();
+    } catch (RuntimeException e) {
+      throw this.withWaitCancelled(e);
+    }
+
+    try {
+      return awaitBroken.get().integer(RESULT_SEQUENCE) - pressedAtSequence;
+    } finally {
+      this.releaseMouseButton(BUTTON_LEFT);
+    }
+  }
+
+  public long mineBlock(BlockPosition block, int holdTicks) {
+    return this.mineBlock(
+        Math.toIntExact(block.x()),
+        Math.toIntExact(block.y()),
+        Math.toIntExact(block.z()),
+        holdTicks);
+  }
+
+  public void attackEntity(UUID entity) {
+    this.lookAtEntity(entity);
+    this.attack();
+  }
+
+  public void lookAtEntity(UUID entity) {
+    Parameters entityQuery =
+        Parameters.of(PARAM_UUID, entity.toString())
+            .with(PARAM_RADIUS, ATTACK_ENTITY_SEARCH_RADIUS_BLOCKS);
+    EntityBounds bounds = this.awaitEntity(entityQuery, found -> true).boundingBox();
+    this.lookAtPoint(
+        (bounds.min().x() + bounds.max().x()) / 2.0d,
+        (bounds.min().y() + bounds.max().y()) / 2.0d,
+        (bounds.min().z() + bounds.max().z()) / 2.0d);
+    this.await(Until.targetKind(TARGET_KIND_ENTITY));
+    if (this.state().entitiesGet(entityQuery).entities().stream().noneMatch(Entity::targeted)) {
+      throw new IllegalStateException(
+          "A "
+              + this.state().targetGet().target().flatMap(Target::id).orElse("target")
+              + " blocks the line of sight to the entity "
+              + entity
+              + ".");
+    }
   }
 
   public JsonValue openBlockScreen(int x, int y, int z, Until... screenConditions) {
@@ -2689,4 +2838,6 @@ public class GameClient implements AutoCloseable {
   private record LocatedWidget(JsonValue gui, JsonValue widget) {}
 
   private record CreatedWorld(String levelId, WorldType type, long seed) {}
+
+  private record SettledPosition(String levelId, String dimension, Position position) {}
 }

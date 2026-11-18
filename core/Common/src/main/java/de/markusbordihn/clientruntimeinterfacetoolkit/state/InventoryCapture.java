@@ -61,7 +61,7 @@ public final class InventoryCapture {
     }
 
     this.capturedStacks[index] = itemStack.copy();
-    this.capturedSnapshots[index] = ItemStackCapture.capture(slot, itemStack);
+    this.capturedSnapshots[index] = ItemStackCapture.captureWithNbt(slot, itemStack);
     return true;
   }
 }

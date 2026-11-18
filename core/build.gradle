@@ -1,4 +1,6 @@
 import groovy.json.JsonSlurper
+import org.gradle.internal.logging.text.StyledTextOutput
+import org.gradle.internal.logging.text.StyledTextOutputFactory
 
 apply from: rootProject.file('gradle/run-artifacts.gradle')
 
@@ -89,89 +91,151 @@ def clientTestEntryPoints = [
 ]
 
 // The execution plan reads this before taskGraph.whenReady, so only task names can decide it.
-if (gradle.startParameter.taskNames.any { taskName ->
-  clientTestEntryPoints.contains(taskName.tokenize(':').last())
-}) {
+if (!project.hasProperty('clientruntime.failFast')
+    && gradle.startParameter.taskNames.any { taskName ->
+      clientTestEntryPoints.contains(taskName.tokenize(':').last())
+    }) {
   gradle.startParameter.continueOnFailure = true
+}
+
+def reportedRuns = artifactCollectors.collect { collector ->
+  [label: "${collector.project.substring(1)} ${collector.task}", project: collector.project,
+   task: collector.task, artifactRun: collector.run]
+} + clientTestRuns.collect { run ->
+  [label: "${run.loader} ${run.task}", project: ":${run.loader}", task: run.task,
+   artifactRun: artifactRunName(run.loader, run.task),
+   verifyTask: "verify${run.task.capitalize()}Shutdown"]
+}
+
+def reportedLinesOf = { String text, int maximumLines ->
+  return (text ?: '').readLines().findAll { line -> !line.isBlank() }.take(maximumLines)
+      .collect { line -> line.length() > 200 ? "${line.take(200)}..." : line }
+}
+
+def failureLocationOf = { Map failure ->
+  return failure.detail.readLines().collect { line -> line.trim() }.find { line ->
+    def frame = line =~ /^at ([^(]+)\.[^.(]+\(/
+    return frame.find() && failure.test.startsWith("${frame.group(1)}.")
+  }
+}
+
+def taskFailureMessageOf = { Task task ->
+  return task.state.failure?.cause?.message ?: task.state.failure?.message
 }
 
 tasks.register('clientTestReport') {
   group = 'verification'
-  description = 'Prints the result and the report path of every requested client test run.'
+  description = 'Prints the result of every requested test run and the reason of each failure.'
   doLast {
     def rows = []
-    clientTestRuns.each { run ->
-      def testTask = project(":${run.loader}").tasks.getByName(run.task)
-      if (!gradle.taskGraph.hasTask(testTask)) {
+    reportedRuns.each { run ->
+      def task = project(run.project).tasks.findByName(run.task)
+      if (task == null || !gradle.taskGraph.hasTask(task)) {
         return
       }
 
-      def row = [
-          label: "${run.loader} ${run.task}",
-          failedTests: [],
-          report: null,
-          shutdownFailure: null,
-          artifacts: runArtifactsDirectoryOf(artifactRunName(run.loader, run.task))]
+      def row = [label: run.label, failures: [], reasons: [], links: []]
       rows << row
-      if (!testTask.state.executed) {
+      if (!task.state.executed) {
         row.outcome = 'NOT RUN'
         row.counts = 'the run was skipped after an earlier failure'
         return
       }
-      if (testTask.state.skipped) {
+      if (task.state.skipped) {
         row.outcome = 'REUSED'
-        row.counts = 'a passed run with unchanged inputs, see its artifacts'
+        row.counts = 'a passed run with unchanged inputs'
         return
       }
 
-      def reportFile = new File(testTask.reports.html.outputLocation.get().asFile, 'index.html')
-      row.report = new URI('file', '', reportFile.toURI().path, null, null).toString()
+      def artifacts = runArtifactsDirectoryOf(run.artifactRun)
+      if (!(task instanceof Test)) {
+        def failed = task.state.failure != null
+        row.outcome = failed ? 'FAILED' : 'PASSED'
+        row.counts = failed ? 'the game test run failed' : 'all game tests passed'
+        if (failed) {
+          def errorLog = new File(artifacts, 'game-errors.log')
+          row.reasons += reportedLinesOf(taskFailureMessageOf(task), 3)
+          if (errorLog.isFile()) {
+            def errorLines = errorLog.readLines().findAll { line -> line =~ /\b(ERROR|FATAL)\b/ }
+            row.reasons += reportedLinesOf(errorLines.takeRight(5).join('\n'), 5)
+          }
+          row.links << "errors: ${errorLog}"
+          row.links << "artifacts: ${artifacts}"
+        }
+        return
+      }
 
-      def results = junitResultsOf(testTask.reports.junitXml.outputLocation.get().asFile)
-      def tests = results.tests
-      def failed = results.failed
-      def skipped = results.skipped
-      row.failedTests = results.failedTests
+      def results = junitResultsOf(task.reports.junitXml.outputLocation.get().asFile)
+      row.failures = results.failures.collect { failure ->
+        [test: failure.test,
+         reasons: reportedLinesOf(failure.message ?: failure.detail, 3),
+         location: failureLocationOf(failure)]
+      }
 
-      def verifyTask =
-          project(":${run.loader}").tasks.getByName("verify${run.task.capitalize()}Shutdown")
       def notes = []
-      if (failed == 0 && testTask.state.failure != null) {
+      if (results.failed == 0 && task.state.failure != null) {
         notes << 'the run itself failed without reporting a test result'
+        row.reasons += reportedLinesOf(taskFailureMessageOf(task), 10)
       }
-      if (verifyTask.state.failure != null) {
-        notes << 'shutdown verification failed'
-        row.shutdownFailure =
-            verifyTask.state.failure.cause?.message ?: verifyTask.state.failure.message
+      if (run.verifyTask != null) {
+        def verifyTask = project(run.project).tasks.getByName(run.verifyTask)
+        if (verifyTask.state.failure != null) {
+          notes << 'shutdown verification failed'
+          row.reasons += reportedLinesOf(taskFailureMessageOf(verifyTask), 10)
+        }
       }
 
-      row.outcome = failed == 0 && notes.isEmpty() ? 'PASSED' : 'FAILED'
-      row.counts = "${tests} tests, ${tests - failed - skipped} passed, ${skipped} skipped," +
-          " ${failed} failed" + (notes.isEmpty() ? '' : ', ' + notes.join(', '))
+      row.outcome = results.failed == 0 && notes.isEmpty() ? 'PASSED' : 'FAILED'
+      row.counts = "${results.tests} tests, ${results.passed} passed, ${results.skipped} skipped" +
+          (results.failed == 0 ? '' : ", ${results.failed} failed") +
+          (notes.isEmpty() ? '' : ', ' + notes.join(', '))
+      if (row.outcome == 'FAILED') {
+        def reportFile = new File(task.reports.html.outputLocation.get().asFile, 'index.html')
+        if (results.failed > 0) {
+          row.links << "failures: ${new File(artifacts, 'failures.md')}"
+        }
+        row.links << "report: ${new URI('file', '', reportFile.toURI().path, null, null)}"
+        row.links << "artifacts: ${artifacts}"
+      }
     }
 
     if (rows.isEmpty()) {
       return
     }
 
+    def needsAttention = { row -> row.outcome == 'FAILED' || row.outcome == 'NOT RUN' }
+    def outcomeStyles = [
+        'PASSED': StyledTextOutput.Style.SuccessHeader,
+        'FAILED': StyledTextOutput.Style.FailureHeader,
+        'REUSED': StyledTextOutput.Style.Info,
+        'NOT RUN': StyledTextOutput.Style.Info]
+    def outputFactory = project.services.get(StyledTextOutputFactory)
+    def quietOutput = outputFactory.create('clientTestReport', LogLevel.QUIET)
+    def lifecycleOutput = outputFactory.create('clientTestReport', LogLevel.LIFECYCLE)
+    def headlineOutput = rows.any(needsAttention) ? quietOutput : lifecycleOutput
     def labelWidth = rows.collect { row -> row.label.length() }.max()
-    logger.quiet('')
-    logger.quiet('Client test results')
+
+    headlineOutput.println()
+    headlineOutput.println('Test results')
     rows.each { row ->
-      logger.quiet("  ${row.outcome.padRight(7)}  ${row.label.padRight(labelWidth)}  ${row.counts}")
-      row.failedTests.each { failedTest ->
-        logger.quiet("           failed: ${failedTest}")
-      }
-      if (row.shutdownFailure != null) {
-        row.shutdownFailure.readLines().each { failureLine ->
-          logger.quiet("           ${failureLine}")
+      def rowOutput = needsAttention(row) ? quietOutput : lifecycleOutput
+      def failureOutput = rowOutput.withStyle(StyledTextOutput.Style.Failure)
+      rowOutput.text('  ')
+          .style(outcomeStyles[row.outcome]).text(row.outcome.padRight(7))
+          .style(StyledTextOutput.Style.Normal)
+          .println("  ${row.label.padRight(labelWidth)}  ${row.counts}")
+      row.failures.each { failure ->
+        failureOutput.println("           FAILED ${failure.test}")
+        failure.reasons.each { reason -> failureOutput.println("             ${reason}") }
+        if (failure.location != null) {
+          rowOutput.println("             ${failure.location}")
         }
       }
-      if (row.report != null) {
-        logger.quiet("           ${row.report}")
-      }
-      logger.quiet("           ${row.artifacts}")
+      row.reasons.each { reason -> failureOutput.println("           ${reason}") }
+      row.links.each { link -> rowOutput.println("           ${link}") }
     }
+    headlineOutput.println(
+        "Artifacts: ${new File(runArtifactsDirectoryOf('benchmark').parentFile, 'index.md')}")
   }
 }
 
@@ -263,6 +327,7 @@ gradle.projectsEvaluated {
     }
     rootProject.tasks.named('clientTestReport') {
       mustRunAfter project(":${run.loader}").tasks.named("verify${run.task.capitalize()}Shutdown")
+      mustRunAfter project(":${run.loader}").tasks.named("collect${run.task.capitalize()}Artifacts")
     }
   }
 
@@ -296,10 +361,15 @@ gradle.projectsEvaluated {
       }
     }
 
+    rootProject.tasks.named('clientTestReport') {
+      mustRunAfter collectTask
+    }
+
     // ForgeGradle registers runGameTestServer after this listener, so it has no name lookup yet.
     collectedProject.tasks.matching { candidate -> candidate.name == collector.task }
         .configureEach {
           finalizedBy collectTask
+          finalizedBy rootProject.tasks.named('clientTestReport')
           doFirst {
             beginRunArtifacts(collector.run,
                 [loader: collector.project.substring(1), task: collector.task])
@@ -364,7 +434,8 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.14.5'
+    gradleVersion = '8.14.7'
+    distributionSha256Sum = '903bfc4bc7622323124054c10f509246212a1902948bdaf26c379cca8735e856'
     distributionType = Wrapper.DistributionType.BIN
   }
 

@@ -79,12 +79,18 @@ public final class ClientEventHandler {
               Minecraft.getInstance(),
               new LoaderContainerScreenOrigin(),
               new LoaderUnclampedOptionWriter(),
-              new LoaderMouseHandlerPositionWriter());
+              new LoaderMouseHandlerPositionWriter(),
+              new LoaderMouseGrabFlagWriter());
         });
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
     event.register(ClientEvents.disconnectKeyMapping());
+  }
+
+  @SubscribeEvent
+  public static void onScreenOpening(ScreenEvent.Opening event) {
+    ClientEvents.handleScreenOpening();
   }
 
   @SubscribeEvent
@@ -101,7 +107,9 @@ public final class ClientEventHandler {
 
   @SubscribeEvent
   public static void onClientTick(TickEvent.ClientTickEvent event) {
-    if (event.phase == TickEvent.Phase.END) {
+    if (event.phase == TickEvent.Phase.START) {
+      ClientEvents.handleClientTickStartEvent();
+    } else if (event.phase == TickEvent.Phase.END) {
       ClientEvents.handleClientTickEvent();
     }
   }

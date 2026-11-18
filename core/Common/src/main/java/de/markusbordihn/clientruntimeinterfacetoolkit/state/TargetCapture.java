@@ -39,13 +39,14 @@ public final class TargetCapture {
 
   private TargetCapture() {}
 
-  public static TargetSnapshot capture(Level level, HitResult hitResult, Vec3 eyePosition) {
+  public static TargetSnapshot capture(
+      Level level, HitResult hitResult, Vec3 eyePosition, int destroyStage) {
     if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) {
       return TargetSnapshot.MISS;
     }
 
     if (hitResult instanceof BlockHitResult blockHitResult) {
-      return captureBlock(level, blockHitResult, eyePosition);
+      return captureBlock(level, blockHitResult, eyePosition, destroyStage);
     }
 
     if (hitResult instanceof EntityHitResult entityHitResult) {
@@ -57,19 +58,21 @@ public final class TargetCapture {
 
   @SuppressWarnings("deprecation")
   private static TargetSnapshot captureBlock(
-      Level level, BlockHitResult blockHitResult, Vec3 eyePosition) {
+      Level level, BlockHitResult blockHitResult, Vec3 eyePosition, int destroyStage) {
     BlockPos blockPos = blockHitResult.getBlockPos();
     return new TargetSnapshot.Block(
         BuiltInRegistries.BLOCK.getKey(level.getBlockState(blockPos).getBlock()).toString(),
         new BlockPositionSnapshot(blockPos.getX(), blockPos.getY(), blockPos.getZ()),
         blockSide(blockHitResult.getDirection()),
-        distance(eyePosition, blockHitResult.getLocation()));
+        distance(eyePosition, blockHitResult.getLocation()),
+        destroyStage);
   }
 
   private static TargetSnapshot captureEntity(EntityHitResult entityHitResult, Vec3 eyePosition) {
     Entity entity = entityHitResult.getEntity();
     return new TargetSnapshot.Entity(
         BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString(),
+        entity.getId(),
         new PositionSnapshot(entity.getX(), entity.getY(), entity.getZ()),
         distance(eyePosition, entityHitResult.getLocation()));
   }

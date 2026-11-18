@@ -42,13 +42,20 @@ public sealed interface TargetSnapshot {
     }
   }
 
-  record Block(String id, BlockPositionSnapshot position, BlockSide side, double distance)
+  record Block(
+      String id, BlockPositionSnapshot position, BlockSide side, double distance, int destroyStage)
       implements TargetSnapshot {
+
+    public static final int NOT_DESTROYING = -1;
 
     public Block {
       Objects.requireNonNull(id, "id");
       Objects.requireNonNull(position, "position");
       Objects.requireNonNull(side, "side");
+    }
+
+    public Block(String id, BlockPositionSnapshot position, BlockSide side, double distance) {
+      this(id, position, side, distance, NOT_DESTROYING);
     }
 
     @Override
@@ -65,7 +72,8 @@ public sealed interface TargetSnapshot {
     }
   }
 
-  record Entity(String id, PositionSnapshot position, double distance) implements TargetSnapshot {
+  record Entity(String id, int runtimeId, PositionSnapshot position, double distance)
+      implements TargetSnapshot {
 
     public Entity {
       Objects.requireNonNull(id, "id");
@@ -79,7 +87,7 @@ public sealed interface TargetSnapshot {
 
     @Override
     public boolean sameTarget(TargetSnapshot other) {
-      return other instanceof Entity entity && this.id.equals(entity.id);
+      return other instanceof Entity entity && this.runtimeId == entity.runtimeId;
     }
   }
 }

@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryCapture;
@@ -50,7 +51,9 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
@@ -121,9 +124,33 @@ public final class LocalStateCapture {
         .withPresentation(ScreenStateCapture.capturePresentation(minecraft))
         .withWorldState(
             captureInventory(demand, player),
-            TargetCapture.capture(level, minecraft.hitResult, player.getEyePosition()),
+            TargetCapture.capture(
+                level,
+                minecraft.hitResult,
+                player.getEyePosition(),
+                minecraft.gameMode == null
+                    ? TargetSnapshot.Block.NOT_DESTROYING
+                    : minecraft.gameMode.getDestroyStage()),
             WorldCapture.capture(
-                level, levelIdOf(minecraft), minecraft.levelRenderer.hasRenderedAllChunks()));
+                level,
+                levelIdOf(minecraft),
+                chunksRendered(minecraft.levelRenderer, level, player)));
+  }
+
+  // LevelRenderer.hasRenderedAllChunks only checks for an empty build queue, which already holds
+  // after a teleport before the new chunks arrive, and entities in an unbuilt section stay hidden.
+  private static boolean chunksRendered(
+      LevelRenderer levelRenderer, ClientLevel level, LocalPlayer player) {
+    if (!levelRenderer.hasRenderedAllChunks()) {
+      return false;
+    }
+
+    BlockPos playerPosition = player.blockPosition();
+    if (level.isOutsideBuildHeight(playerPosition)) {
+      return true;
+    }
+
+    return levelRenderer.isChunkCompiled(playerPosition);
   }
 
   private static String levelIdOf(Minecraft minecraft) {

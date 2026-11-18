@@ -95,7 +95,7 @@ class WaitClientTest {
     return cause.errorCode();
   }
 
-  private static WaitUntilResult satisfiedInASecondSession(Until condition, Runnable driver)
+  private static void satisfiedInASecondSession(Until condition, Runnable driver)
       throws InterruptedException {
     CountDownLatch submitted = new CountDownLatch(1);
     try (GameClient waiter = CLIENT.openSession()) {
@@ -118,8 +118,16 @@ class WaitClientTest {
 
       Assertions.assertTrue(result.satisfied(), result.toString());
       Assertions.assertTrue(result.elapsedMillis() >= 0L, result.toString());
+    }
+  }
 
-      return result;
+  private static void satisfiedInASecondSessionWithoutScreen(Until condition, Runnable driver)
+      throws InterruptedException {
+    closeOpenScreen();
+    try {
+      satisfiedInASecondSession(condition, driver);
+    } finally {
+      closeOpenScreen();
     }
   }
 
@@ -272,13 +280,9 @@ class WaitClientTest {
   @DisplayName("A wait for the pause screen resolves once the screen opens")
   void waitForThePauseScreenResolvesOnceTheScreenOpens() throws InterruptedException {
     awaitScenarioWorld();
-    closeOpenScreen();
 
-    try {
-      satisfiedInASecondSession(Until.screen(PAUSE_SCREEN_ID), WaitClientTest::openPauseScreen);
-    } finally {
-      closeOpenScreen();
-    }
+    satisfiedInASecondSessionWithoutScreen(
+        Until.screen(PAUSE_SCREEN_ID), WaitClientTest::openPauseScreen);
   }
 
   @Test
@@ -286,15 +290,10 @@ class WaitClientTest {
   @DisplayName("A wait for a widget of the pause screen resolves once the screen opens")
   void waitForAWidgetOfThePauseScreenResolves() throws InterruptedException {
     awaitScenarioWorld();
-    closeOpenScreen();
 
-    try {
-      satisfiedInASecondSession(
-          Until.widgetPresent(By.translationKey(RETURN_TO_GAME_TRANSLATION_KEY)),
-          WaitClientTest::openPauseScreen);
-    } finally {
-      closeOpenScreen();
-    }
+    satisfiedInASecondSessionWithoutScreen(
+        Until.widgetPresent(By.translationKey(RETURN_TO_GAME_TRANSLATION_KEY)),
+        WaitClientTest::openPauseScreen);
   }
 
   @Test
@@ -302,19 +301,14 @@ class WaitClientTest {
   @DisplayName("A wait for a position resolves once the player was teleported")
   void waitForAPositionResolvesOnceThePlayerWasTeleported() throws InterruptedException {
     awaitScenarioWorld();
-    closeOpenScreen();
 
     Position start = playerPosition();
     Until arrived =
         Until.positionWithin(
             start.x() + TELEPORT_OFFSET_BLOCKS, start.y(), start.z(), TELEPORT_RADIUS_BLOCKS);
 
-    try {
-      satisfiedInASecondSession(
-          arrived, () -> runChatCommand(ClientScenarios.STEP_FORWARD_COMMAND));
-    } finally {
-      closeOpenScreen();
-    }
+    satisfiedInASecondSessionWithoutScreen(
+        arrived, () -> runChatCommand(ClientScenarios.STEP_FORWARD_COMMAND));
   }
 
   @Test
@@ -322,14 +316,9 @@ class WaitClientTest {
   @DisplayName("A wait for a chat message resolves once the line arrives in the chat")
   void waitForAChatMessageResolvesOnceTheLineArrives() throws InterruptedException {
     awaitScenarioWorld();
-    closeOpenScreen();
     String line = CHAT_LINE_PREFIX + System.nanoTime();
 
-    try {
-      satisfiedInASecondSession(Until.chatMessage(line), () -> submitInChat(line));
-    } finally {
-      closeOpenScreen();
-    }
+    satisfiedInASecondSessionWithoutScreen(Until.chatMessage(line), () -> submitInChat(line));
   }
 
   @Test
@@ -337,15 +326,10 @@ class WaitClientTest {
   @DisplayName("A wait for a chat message resolves once a system message arrives in the chat")
   void waitForAChatMessageResolvesOnceASystemMessageArrives() throws InterruptedException {
     awaitScenarioWorld();
-    closeOpenScreen();
     String line = CHAT_LINE_PREFIX + System.nanoTime();
 
-    try {
-      satisfiedInASecondSession(
-          Until.chatMessage(line), () -> runChatCommand("tellraw @s \"" + line + "\""));
-    } finally {
-      closeOpenScreen();
-    }
+    satisfiedInASecondSessionWithoutScreen(
+        Until.chatMessage(line), () -> runChatCommand("tellraw @s \"" + line + "\""));
   }
 
   @Test
@@ -353,18 +337,12 @@ class WaitClientTest {
   @DisplayName("A wait for a player effect resolves once given and once cleared again")
   void waitForAPlayerEffectResolvesOnceGivenAndCleared() throws InterruptedException {
     awaitScenarioWorld();
-    closeOpenScreen();
 
-    try {
-      satisfiedInASecondSession(
-          Until.playerEffect(SPEED_EFFECT),
-          () -> runChatCommand("effect give @s " + SPEED_EFFECT + " 30 0 true"));
-      closeOpenScreen();
-      satisfiedInASecondSession(
-          Until.playerEffectAbsent(SPEED_EFFECT),
-          () -> runChatCommand("effect clear @s " + SPEED_EFFECT));
-    } finally {
-      closeOpenScreen();
-    }
+    satisfiedInASecondSessionWithoutScreen(
+        Until.playerEffect(SPEED_EFFECT),
+        () -> runChatCommand("effect give @s " + SPEED_EFFECT + " 30 0 true"));
+    satisfiedInASecondSessionWithoutScreen(
+        Until.playerEffectAbsent(SPEED_EFFECT),
+        () -> runChatCommand("effect clear @s " + SPEED_EFFECT));
   }
 }

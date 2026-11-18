@@ -64,7 +64,7 @@ import java.util.Locale;
 
 public final class ActionParser {
 
-  public static final int MAX_HOLD_TICKS = 200;
+  public static final int MAX_HOLD_TICKS = 600;
 
   private static final String WIDGET_TARGET_PARAMETERS =
       "id, text, translationKey, role, slot or x and y";

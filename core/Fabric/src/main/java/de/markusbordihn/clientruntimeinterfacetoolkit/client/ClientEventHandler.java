@@ -39,7 +39,10 @@ public final class ClientEventHandler {
                 client,
                 new LoaderContainerScreenOrigin(),
                 new LoaderUnclampedOptionWriter(),
-                new LoaderMouseHandlerPositionWriter()));
+                new LoaderMouseHandlerPositionWriter(),
+                new LoaderMouseGrabFlagWriter()));
+    ClientTickEvents.START_CLIENT_TICK.register(
+        client -> ClientEvents.handleClientTickStartEvent());
     ClientTickEvents.END_CLIENT_TICK.register(client -> ClientEvents.handleClientTickEvent());
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
     ClientReceiveMessageEvents.GAME.register(ClientEvents::handleChatMessage);
