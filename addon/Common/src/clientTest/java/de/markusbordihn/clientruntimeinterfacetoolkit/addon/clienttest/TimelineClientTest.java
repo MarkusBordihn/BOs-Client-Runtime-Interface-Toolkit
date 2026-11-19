@@ -223,13 +223,7 @@ class TimelineClientTest {
     Assertions.assertEquals(0L, actor.get(0), timeline.toString());
     Assertions.assertEquals(ACTOR_WAIT_TICKS, actor.get(2) - actor.get(1), timeline.toString());
     Assertions.assertTrue(
-        timeline
-            .list("tracks")
-            .get(1)
-            .list("entryResults")
-            .get(0)
-            .find("player")
-            .isPresent(),
+        timeline.list("tracks").get(1).list("entryResults").get(0).find("player").isPresent(),
         timeline.toString());
     Assertions.assertTrue(
         timeline.integer("elapsedTicks") >= PATH_DURATION_TICKS, timeline.toString());
@@ -402,8 +396,7 @@ class TimelineClientTest {
                       ControlApi.COMMAND_SCOREBOARD_DISPLAY,
                       Parameters.of("objective", SCENE_OBJECTIVE_NAME)),
                   command(
-                      RenderApi.COMMAND_SETTINGS_SET,
-                      Parameters.of().with("scoreboard", false)),
+                      RenderApi.COMMAND_SETTINGS_SET, Parameters.of().with("scoreboard", false)),
                   waitTicks(SETTLE_TICKS),
                   command(StateApi.COMMAND_PLAYER_GET).with("keepResult", true),
                   command(RenderApi.COMMAND_SETTINGS_GET).with("keepResult", true))));

@@ -136,15 +136,14 @@ public final class CaptureStatsCommandHandler implements CommandHandler {
     return CommandResult.deferred(
         this.provider
             .stats()
-            .handle(
-                (stats, throwable) -> {
-                  if (throwable != null) {
-                    return CommandResult.ok(
-                        result(status.provider(), status.state(), messageOf(throwable)));
-                  }
+            .handle((stats, throwable) -> {
+              if (throwable != null) {
+                return CommandResult.ok(
+                    result(status.provider(), status.state(), messageOf(throwable)));
+              }
 
-                  return CommandResult.ok(this.statsResult(status, stats));
-                }));
+              return CommandResult.ok(this.statsResult(status, stats));
+            }));
   }
 
   private JsonObject statsResult(RecordingStatus status, ObsStats stats) {

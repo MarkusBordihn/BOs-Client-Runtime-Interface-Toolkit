@@ -119,18 +119,18 @@ class TimelineServiceTest {
             .getAsJsonObject());
   }
 
-  private CompletableFuture<CommandResult> await(int timeoutMillis) {
-    return Assertions.assertInstanceOf(
-            CommandResult.Deferred.class, this.service.await(timeoutMillis))
-        .future();
-  }
-
   private static RunDescriptor runOf(String sessionId) {
     return new RunDescriptor("101112-abcd", "timeline", List.of(), sessionId, Instant.EPOCH);
   }
 
   private static CommandResult failedWith(ApiErrorCode code) {
     return CommandResult.failed(new ApiError(code, "Refused by the test.", null));
+  }
+
+  private CompletableFuture<CommandResult> await(int timeoutMillis) {
+    return Assertions.assertInstanceOf(
+            CommandResult.Deferred.class, this.service.await(timeoutMillis))
+        .future();
   }
 
   private void start(Timeline timeline) {
@@ -165,12 +165,10 @@ class TimelineServiceTest {
     Assertions.assertEquals(0, this.runner.callOf("marker").tick());
     Assertions.assertEquals(20, this.runner.callOf("second").tick());
     Assertions.assertEquals(60, this.runner.callOf("third").tick());
-    Assertions.assertEquals(
-        Arrays.asList(0L, 0L, 20L), this.status().tracks().get(0).entryTicks());
+    Assertions.assertEquals(Arrays.asList(0L, 0L, 20L), this.status().tracks().get(0).entryTicks());
     Assertions.assertEquals(Arrays.asList(0L, 60L), this.status().tracks().get(1).entryTicks());
     Assertions.assertTrue(this.status().tracks().stream().allMatch(track -> track.finished()));
-    Assertions.assertEquals(
-        List.of("first", "marker", "second", "third"), this.runner.commands());
+    Assertions.assertEquals(List.of("first", "marker", "second", "third"), this.runner.commands());
   }
 
   @Test
@@ -308,8 +306,7 @@ class TimelineServiceTest {
     Assertions.assertEquals(TimelineState.COMPLETED, this.status().state());
     Assertions.assertNull(this.status().failure());
     Assertions.assertEquals(
-        ApiErrorCode.ASSERTION_FAILED,
-        this.status().tracks().get(0).entryErrors().get(0).code());
+        ApiErrorCode.ASSERTION_FAILED, this.status().tracks().get(0).entryErrors().get(0).code());
     Assertions.assertNull(this.status().tracks().get(0).entryResults().get(0));
     Assertions.assertEquals(List.of("bad", "next"), this.runner.commands());
   }

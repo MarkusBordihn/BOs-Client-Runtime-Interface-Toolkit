@@ -37,7 +37,8 @@ class FmlConfigurationTest {
   @Test
   @DisplayName("A missing fml.toml is created with window size and without version check")
   void missingFileIsCreated() throws IOException {
-    FmlConfiguration configuration = new FmlConfiguration(this.configDirectory.resolve("config"), Loader.FORGE);
+    FmlConfiguration configuration =
+        new FmlConfiguration(this.configDirectory.resolve("config"), Loader.FORGE);
 
     configuration.pinForTestRun(854, 480);
 

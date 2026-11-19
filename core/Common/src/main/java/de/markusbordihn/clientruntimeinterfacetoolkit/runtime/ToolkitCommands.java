@@ -42,13 +42,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDifficultyCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEntityClearCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardDisplayCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardObjectiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardScoreCommandHandler;
@@ -65,8 +65,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.window.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsService;
@@ -389,15 +389,14 @@ record ToolkitCommands(
   private void registerActions() {
     this.services
         .actionRuntime()
-        .ifPresent(
-            runtime -> {
-              for (ControlCommand controlCommand : this.controlCommands()) {
-                this.register(
-                    controlCommand.contract(),
-                    new ActionCommandHandler(
-                        controlCommand.capability(), controlCommand.parser(), runtime));
-              }
-            });
+        .ifPresent(runtime -> {
+          for (ControlCommand controlCommand : this.controlCommands()) {
+            this.register(
+                controlCommand.contract(),
+                new ActionCommandHandler(
+                    controlCommand.capability(), controlCommand.parser(), runtime));
+          }
+        });
   }
 
   private void registerControl() {

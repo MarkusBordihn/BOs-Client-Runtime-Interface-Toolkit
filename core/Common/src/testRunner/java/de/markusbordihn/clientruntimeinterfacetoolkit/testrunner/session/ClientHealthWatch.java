@@ -39,12 +39,11 @@ public final class ClientHealthWatch implements AutoCloseable {
     this.failure = failure;
     this.failed = failed;
     this.scheduler =
-        Executors.newSingleThreadScheduledExecutor(
-            runnable -> {
-              Thread thread = new Thread(runnable, "client-health-watch");
-              thread.setDaemon(true);
-              return thread;
-            });
+        Executors.newSingleThreadScheduledExecutor(runnable -> {
+          Thread thread = new Thread(runnable, "client-health-watch");
+          thread.setDaemon(true);
+          return thread;
+        });
   }
 
   public static ClientHealthWatch start(

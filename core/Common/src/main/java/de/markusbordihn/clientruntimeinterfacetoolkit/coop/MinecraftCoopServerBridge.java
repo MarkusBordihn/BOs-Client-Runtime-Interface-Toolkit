@@ -207,11 +207,10 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     long chunkCount = (long) (maxChunk.x - minChunk.x + 1) * (maxChunk.z - minChunk.z + 1);
     if (chunkCount <= CoopProtocol.MAX_LOADED_CHUNKS_PER_REQUEST) {
       ChunkPos.rangeClosed(minChunk, maxChunk)
-          .forEach(
-              chunkPos -> {
-                level.getChunkSource().addRegionTicket(AREA_LOADING_TICKET, chunkPos, 1, chunkPos);
-                level.getChunk(chunkPos.x, chunkPos.z);
-              });
+          .forEach(chunkPos -> {
+            level.getChunkSource().addRegionTicket(AREA_LOADING_TICKET, chunkPos, 1, chunkPos);
+            level.getChunk(chunkPos.x, chunkPos.z);
+          });
     }
 
     return areaRefusal(level, box);
@@ -566,8 +565,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
             .createCommandSourceStack()
             .withSource(feedback)
             .withPermission(OPERATOR_PERMISSION_LEVEL);
-    return this.executeSilently(
-        level, source, feedback, DATA_COMMAND_PREFIX + request.arguments());
+    return this.executeSilently(level, source, feedback, DATA_COMMAND_PREFIX + request.arguments());
   }
 
   private CoopResponse setGameRules(CoopGameRulesRequest request) {
@@ -632,12 +630,6 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
         });
     return setters;
   }
-
-  private record GameRuleSetter(
-      String expectation,
-      Predicate<String> accepts,
-      Supplier<String> current,
-      Consumer<String> apply) {}
 
   private CoopResponse teleport(
       ServerPlayer player, ServerLevel level, CoopTeleportRequest request) {
@@ -754,8 +746,7 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
       for (String key : REFUSED_NBT_KEYS) {
         if (nbt.contains(key)) {
-          return refusal(
-              ApiErrorCode.INVALID_PARAMS, key + " cannot be set on a spawned entity.");
+          return refusal(ApiErrorCode.INVALID_PARAMS, key + " cannot be set on a spawned entity.");
         }
       }
     }
@@ -915,6 +906,12 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
     return player.hasPermissions(OPERATOR_PERMISSION_LEVEL)
         || this.server.isSingleplayerOwner(player.getGameProfile());
   }
+
+  private record GameRuleSetter(
+      String expectation,
+      Predicate<String> accepts,
+      Supplier<String> current,
+      Consumer<String> apply) {}
 
   private static final class CommandFeedbackCollector implements CommandSource {
 

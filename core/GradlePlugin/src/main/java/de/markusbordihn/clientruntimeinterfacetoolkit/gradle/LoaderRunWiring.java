@@ -43,18 +43,17 @@ final class LoaderRunWiring {
 
   static void wireBeforeLoaderPluginsCreateRunTasks(
       Project loaderProject, ClientTestExtension extension) {
-    loaderProject.afterEvaluate(
-        evaluatedProject -> {
-          if (evaluatedProject.getExtensions().findByName(FABRIC_EXTENSION_NAME) != null) {
-            wireFabric(evaluatedProject, extension);
-          } else if (evaluatedProject.getExtensions().findByName(FORGE_DEPENDENCY_EXTENSION_NAME)
-              != null) {
-            wireForge(evaluatedProject, extension);
-          } else if (evaluatedProject.getExtensions().findByName(NEOFORGE_RUNS_EXTENSION_NAME)
-              != null) {
-            wireNeoForge(evaluatedProject, extension);
-          }
-        });
+    loaderProject.afterEvaluate(evaluatedProject -> {
+      if (evaluatedProject.getExtensions().findByName(FABRIC_EXTENSION_NAME) != null) {
+        wireFabric(evaluatedProject, extension);
+      } else if (evaluatedProject.getExtensions().findByName(FORGE_DEPENDENCY_EXTENSION_NAME)
+          != null) {
+        wireForge(evaluatedProject, extension);
+      } else if (evaluatedProject.getExtensions().findByName(NEOFORGE_RUNS_EXTENSION_NAME)
+          != null) {
+        wireNeoForge(evaluatedProject, extension);
+      }
+    });
   }
 
   private static void wireFabric(Project loaderProject, ClientTestExtension extension) {
@@ -138,8 +137,7 @@ final class LoaderRunWiring {
   private static boolean declaresModule(Project loaderProject, String coordinate) {
     return loaderProject.getConfigurations().stream()
         .flatMap(configuration -> configuration.getDependencies().stream())
-        .anyMatch(
-            dependency ->
-                coordinate.startsWith(dependency.getGroup() + ":" + dependency.getName() + ":"));
+        .anyMatch(dependency ->
+            coordinate.startsWith(dependency.getGroup() + ":" + dependency.getName() + ":"));
   }
 }

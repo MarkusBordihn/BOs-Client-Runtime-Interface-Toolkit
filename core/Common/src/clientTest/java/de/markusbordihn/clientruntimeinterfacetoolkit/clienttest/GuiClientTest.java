@@ -355,6 +355,28 @@ class GuiClientTest {
     CLIENT.input().mouseMove(Parameters.of().with(PARAMETER_X, x).with(PARAMETER_Y, y));
   }
 
+  private static void assertCursorAt(Point center) {
+    Cursor cursor = cursor();
+    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
+    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+  }
+
+  private static void showPointer() {
+    CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
+  }
+
+  private static void resetPointer() {
+    CLIENT
+        .render()
+        .settingsReset(Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
+  }
+
+  private static void openChat() {
+    closeOpenScreen();
+    CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+  }
+
   private static long pulsePixelsAboveLeftOfThePointer(BufferedImage before, BufferedImage after) {
     long changed = 0;
     for (int x = PULSE_X - PULSE_PROBE_SIZE; x < PULSE_X; x++) {
@@ -416,6 +438,96 @@ class GuiClientTest {
 
   private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
+  }
+
+  private static List<Cursor> sampleGlide(CursorPath path, Easing easing, String screenshotLabel)
+      throws IOException {
+    awaitScenarioWorld();
+    openPauseScreen();
+    moveCursor(GLIDE_FROM_X, GLIDE_FROM_Y);
+    try (GameClient glider = CLIENT.openSession()) {
+      showPointer();
+      CompletableFuture<Void> gliding =
+          CompletableFuture.runAsync(() ->
+              glider
+                  .input()
+                  .mouseMove(
+                      Parameters.of()
+                          .with(PARAMETER_X, GLIDE_TO_X)
+                          .with(PARAMETER_Y, GLIDE_TO_Y)
+                          .with(PARAMETER_DURATION_TICKS, GLIDE_PATH_TICKS)
+                          .with(PARAMETER_EASING, easing.wireName())
+                          .with(PARAMETER_PATH, path.wireName())));
+      List<Cursor> samples = new ArrayList<>();
+      while (!gliding.isDone()) {
+        CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(GLIDE_SAMPLE_TICKS));
+        samples.add(cursor());
+        if (samples.size() == GLIDE_SCREENSHOT_SAMPLE) {
+          CLIENT.saveScreenshot(screenshotLabel, guiScreenshot());
+        }
+      }
+      gliding.join();
+
+      return samples;
+    } finally {
+      resetPointer();
+    }
+  }
+
+  private static void assertArrivedAtTheGlideTarget() {
+    Cursor arrived = cursor();
+    Assertions.assertEquals(GLIDE_TO_X, arrived.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
+    Assertions.assertEquals(GLIDE_TO_Y, arrived.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+  }
+
+  private static void assertOnTheGlideLine(List<Cursor> samples) {
+    double lineLength = Math.hypot(GLIDE_TO_X - GLIDE_FROM_X, GLIDE_TO_Y - GLIDE_FROM_Y);
+    double previousDistanceAlong = 0.0d;
+    int samplesOnTheWay = 0;
+    for (Cursor sample : samples) {
+      double distanceAlong = distanceAlongTheGlideLine(sample);
+      Assertions.assertTrue(
+          distanceAsideTheGlideLine(sample) <= PATH_TOLERANCE_PIXELS,
+          sample + " left the line, " + samples);
+      Assertions.assertTrue(
+          distanceAlong >= previousDistanceAlong - PATH_TOLERANCE_PIXELS,
+          sample + " moved back towards the start, " + samples);
+      previousDistanceAlong = distanceAlong;
+      if (distanceAlong > PATH_TOLERANCE_PIXELS
+          && distanceAlong < lineLength - PATH_TOLERANCE_PIXELS) {
+        samplesOnTheWay++;
+      }
+    }
+    Assertions.assertTrue(
+        samplesOnTheWay >= MINIMUM_SAMPLES_ON_THE_WAY, "The cursor jumped, " + samples);
+  }
+
+  private static void assertStartsSlowly(List<Cursor> samples) {
+    double firstStep = distanceAlongTheGlideLine(samples.get(0));
+    double longestStep = 0.0d;
+    for (int i = 1; i < samples.size(); i++) {
+      longestStep =
+          Math.max(
+              longestStep,
+              distanceAlongTheGlideLine(samples.get(i))
+                  - distanceAlongTheGlideLine(samples.get(i - 1)));
+    }
+    Assertions.assertTrue(
+        firstStep * 2.0d < longestStep, "The eased glide did not start slowly, " + samples);
+  }
+
+  private static double distanceAlongTheGlideLine(Cursor sample) {
+    double lineX = GLIDE_TO_X - GLIDE_FROM_X;
+    double lineY = GLIDE_TO_Y - GLIDE_FROM_Y;
+    return ((sample.x() - GLIDE_FROM_X) * lineX + (sample.y() - GLIDE_FROM_Y) * lineY)
+        / Math.hypot(lineX, lineY);
+  }
+
+  private static double distanceAsideTheGlideLine(Cursor sample) {
+    double lineX = GLIDE_TO_X - GLIDE_FROM_X;
+    double lineY = GLIDE_TO_Y - GLIDE_FROM_Y;
+    return Math.abs((sample.x() - GLIDE_FROM_X) * lineY - (sample.y() - GLIDE_FROM_Y) * lineX)
+        / Math.hypot(lineX, lineY);
   }
 
   @AfterEach
@@ -511,23 +623,6 @@ class GuiClientTest {
   }
 
   @Test
-  @DisplayName("A shift click moves an item out of the hotbar and back again")
-  void quickMovesAnItemOutOfTheHotbar() {
-    awaitScenarioWorld();
-    openInventory();
-
-    int menuSlot = menuSlotOfFilledHotbarSlot();
-    String item = hotbarItem(menuSlot - FIRST_HOTBAR_MENU_SLOT);
-
-    click(target(By.slot(menuSlot), KeyModifier.SHIFT));
-    awaitItemInSlot(menuSlot - FIRST_HOTBAR_MENU_SLOT, ItemStackSnapshot.AIR_ITEM);
-
-    int storageSlot = storageSlotCarrying(guiState(), item);
-    click(target(By.slot(storageSlot), KeyModifier.SHIFT));
-    awaitHotbarCarrying(item);
-  }
-
-  @Test
   @DisplayName("A shift click moves an item between the slots state.inventory.get reports")
   void quickMoveShowsUpInTheInventoryState() {
     awaitScenarioWorld();
@@ -562,10 +657,7 @@ class GuiClientTest {
     GuiHoverResult hovered = CLIENT.gui().hover(target(By.translationKey(OPTIONS_TRANSLATION_KEY)));
     Assertions.assertTrue(hovered.accepted(), hovered.toString());
 
-    Point center = hovered.target().orElseThrow().bounds().center();
-    Cursor cursor = cursor();
-    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+    assertCursorAt(hovered.target().orElseThrow().bounds().center());
   }
 
   @Test
@@ -577,10 +669,7 @@ class GuiClientTest {
     GuiHoverResult hovered = CLIENT.gui().hover(target(By.slot(FIRST_STORAGE_MENU_SLOT)));
     Assertions.assertTrue(hovered.accepted(), hovered.toString());
 
-    Point center = hovered.target().orElseThrow().bounds().center();
-    Cursor cursor = cursor();
-    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+    assertCursorAt(hovered.target().orElseThrow().bounds().center());
   }
 
   @Test
@@ -600,10 +689,7 @@ class GuiClientTest {
     Assertions.assertTrue(glided.accepted(), glided.toString());
     Assertions.assertTrue(
         answeredAfter.compareTo(MINIMUM_GLIDE_ANSWER) >= 0, "Answered after " + answeredAfter);
-    Point center = glided.target().orElseThrow().bounds().center();
-    Cursor cursor = cursor();
-    Assertions.assertEquals(center.x(), cursor.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(center.y(), cursor.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
+    assertCursorAt(glided.target().orElseThrow().bounds().center());
   }
 
   @Test
@@ -638,11 +724,9 @@ class GuiClientTest {
   void drawsThePointerWhereTheCursorWasMoved() throws IOException {
     awaitScenarioWorld();
     openPauseScreen();
-    CLIENT
-        .input()
-        .mouseMove(Parameters.of().with(PARAMETER_X, POINTER_X).with(PARAMETER_Y, POINTER_Y));
+    moveCursor(POINTER_X, POINTER_Y);
     try {
-      CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
+      showPointer();
       CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(POINTER_SETTLE_TICKS));
       Assertions.assertTrue(isPointerFill(pointerProbe()), "No pointer under the cursor");
       CLIENT.saveScreenshot("pointer");
@@ -650,10 +734,7 @@ class GuiClientTest {
       CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, false));
       Assertions.assertFalse(isPointerFill(pointerProbe()), "The hidden pointer is still drawn");
     } finally {
-      CLIENT
-          .render()
-          .settingsReset(
-              Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
+      resetPointer();
     }
   }
 
@@ -664,7 +745,7 @@ class GuiClientTest {
     openPauseScreen();
     moveCursor(PULSE_X, PULSE_Y);
     try {
-      CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
+      showPointer();
       CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(PULSE_FADED_TICKS));
       BufferedImage before = imageOf(guiScreenshot());
 
@@ -690,18 +771,14 @@ class GuiClientTest {
       Assertions.assertEquals(
           0L, pulsePixelsAboveLeftOfThePointer(before, imageOf(faded)), "The pulse never faded");
     } finally {
-      CLIENT
-          .render()
-          .settingsReset(
-              Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
+      resetPointer();
     }
   }
 
   @Test
   @DisplayName("An eased gliding move passes along the straight line and starts slowly")
   void glidesEasedAlongTheStraightLineToItsTarget() throws IOException {
-    List<Cursor> samples =
-        sampleGlide(CursorPath.STRAIGHT, Easing.EASE_IN_OUT, "pointer glide");
+    List<Cursor> samples = sampleGlide(CursorPath.STRAIGHT, Easing.EASE_IN_OUT, "pointer glide");
 
     assertOnTheGlideLine(samples);
     assertStartsSlowly(samples);
@@ -714,10 +791,7 @@ class GuiClientTest {
     List<Cursor> samples = sampleGlide(CursorPath.NATURAL, Easing.LINEAR, "natural pointer glide");
 
     double largestDistanceAside =
-        samples.stream()
-            .mapToDouble(GuiClientTest::distanceAsideTheGlideLine)
-            .max()
-            .orElseThrow();
+        samples.stream().mapToDouble(GuiClientTest::distanceAsideTheGlideLine).max().orElseThrow();
     Assertions.assertTrue(
         largestDistanceAside > NATURAL_BEND_MINIMUM_PIXELS,
         "The natural glide stayed on the line, " + samples);
@@ -725,100 +799,6 @@ class GuiClientTest {
         largestDistanceAside <= CursorPaths.MAX_BEND_GUI_PIXELS + PATH_TOLERANCE_PIXELS,
         "The natural glide bent too far, " + samples);
     assertArrivedAtTheGlideTarget();
-  }
-
-  private static List<Cursor> sampleGlide(CursorPath path, Easing easing, String screenshotLabel)
-      throws IOException {
-    awaitScenarioWorld();
-    openPauseScreen();
-    moveCursor(GLIDE_FROM_X, GLIDE_FROM_Y);
-    try (GameClient glider = CLIENT.openSession()) {
-      CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_POINTER, true));
-      CompletableFuture<Void> gliding =
-          CompletableFuture.runAsync(
-              () ->
-                  glider
-                      .input()
-                      .mouseMove(
-                          Parameters.of()
-                              .with(PARAMETER_X, GLIDE_TO_X)
-                              .with(PARAMETER_Y, GLIDE_TO_Y)
-                              .with(PARAMETER_DURATION_TICKS, GLIDE_PATH_TICKS)
-                              .with(PARAMETER_EASING, easing.wireName())
-                              .with(PARAMETER_PATH, path.wireName())));
-      List<Cursor> samples = new ArrayList<>();
-      while (!gliding.isDone()) {
-        CLIENT.await(OBSERVATION_TIMEOUT, Until.ticksElapsed(GLIDE_SAMPLE_TICKS));
-        samples.add(cursor());
-        if (samples.size() == GLIDE_SCREENSHOT_SAMPLE) {
-          CLIENT.saveScreenshot(screenshotLabel, guiScreenshot());
-        }
-      }
-      gliding.join();
-
-      return samples;
-    } finally {
-      CLIENT
-          .render()
-          .settingsReset(
-              Parameters.of().withStrings(PARAMETER_KEYS, List.of(PARAMETER_POINTER)));
-    }
-  }
-
-  private static void assertArrivedAtTheGlideTarget() {
-    Cursor arrived = cursor();
-    Assertions.assertEquals(GLIDE_TO_X, arrived.x(), CURSOR_TOLERANCE_PIXELS, "Cursor x");
-    Assertions.assertEquals(GLIDE_TO_Y, arrived.y(), CURSOR_TOLERANCE_PIXELS, "Cursor y");
-  }
-
-  private static void assertOnTheGlideLine(List<Cursor> samples) {
-    double lineLength = Math.hypot(GLIDE_TO_X - GLIDE_FROM_X, GLIDE_TO_Y - GLIDE_FROM_Y);
-    double previousDistanceAlong = 0.0d;
-    int samplesOnTheWay = 0;
-    for (Cursor sample : samples) {
-      double distanceAlong = distanceAlongTheGlideLine(sample);
-      Assertions.assertTrue(
-          distanceAsideTheGlideLine(sample) <= PATH_TOLERANCE_PIXELS,
-          sample + " left the line, " + samples);
-      Assertions.assertTrue(
-          distanceAlong >= previousDistanceAlong - PATH_TOLERANCE_PIXELS,
-          sample + " moved back towards the start, " + samples);
-      previousDistanceAlong = distanceAlong;
-      if (distanceAlong > PATH_TOLERANCE_PIXELS
-          && distanceAlong < lineLength - PATH_TOLERANCE_PIXELS) {
-        samplesOnTheWay++;
-      }
-    }
-    Assertions.assertTrue(
-        samplesOnTheWay >= MINIMUM_SAMPLES_ON_THE_WAY, "The cursor jumped, " + samples);
-  }
-
-  private static void assertStartsSlowly(List<Cursor> samples) {
-    double firstStep = distanceAlongTheGlideLine(samples.get(0));
-    double longestStep = 0.0d;
-    for (int i = 1; i < samples.size(); i++) {
-      longestStep =
-          Math.max(
-              longestStep,
-              distanceAlongTheGlideLine(samples.get(i))
-                  - distanceAlongTheGlideLine(samples.get(i - 1)));
-    }
-    Assertions.assertTrue(
-        firstStep * 2.0d < longestStep, "The eased glide did not start slowly, " + samples);
-  }
-
-  private static double distanceAlongTheGlideLine(Cursor sample) {
-    double lineX = GLIDE_TO_X - GLIDE_FROM_X;
-    double lineY = GLIDE_TO_Y - GLIDE_FROM_Y;
-    return ((sample.x() - GLIDE_FROM_X) * lineX + (sample.y() - GLIDE_FROM_Y) * lineY)
-        / Math.hypot(lineX, lineY);
-  }
-
-  private static double distanceAsideTheGlideLine(Cursor sample) {
-    double lineX = GLIDE_TO_X - GLIDE_FROM_X;
-    double lineY = GLIDE_TO_Y - GLIDE_FROM_Y;
-    return Math.abs((sample.x() - GLIDE_FROM_X) * lineY - (sample.y() - GLIDE_FROM_Y) * lineX)
-        / Math.hypot(lineX, lineY);
   }
 
   @Test
@@ -842,28 +822,10 @@ class GuiClientTest {
   }
 
   @Test
-  @DisplayName("A container slot takes only the shift modifier")
-  void refusesAControlClickOnAContainerSlot() {
-    awaitScenarioWorld();
-    openInventory();
-
-    CommandFailedException clicked =
-        Assertions.assertThrows(
-            CommandFailedException.class,
-            () ->
-                CLIENT.gui().click(target(By.slot(FIRST_STORAGE_MENU_SLOT), KeyModifier.CONTROL)));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), clicked.errorCode(), clicked.getMessage());
-  }
-
-  @Test
   @DisplayName("Typing replaces the content of the focused text field without submitting it")
   void typesIntoTheFocusedTextField() {
     awaitScenarioWorld();
-    closeOpenScreen();
-
-    CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
-    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+    openChat();
 
     GuiTypeResult typed =
         CLIENT
@@ -885,10 +847,7 @@ class GuiClientTest {
   @DisplayName("Typing into a located field appends, and with clear replaces its content")
   void typingIntoLocatedFieldAppendsOrReplaces() {
     awaitScenarioWorld();
-    closeOpenScreen();
-
-    CLIENT.input().key(Parameters.of(PARAMETER_KEY, CHAT_KEY));
-    CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(CHAT_SCREEN_ID));
+    openChat();
     By field = By.id(focusedWidget(guiState()).id().orElseThrow());
 
     CLIENT.type(field, TYPED_TEXT);

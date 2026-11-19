@@ -114,7 +114,7 @@ def registerClientRun = {
           window: runWindow,
           settings: runSettings.findAll { key, value -> key != 'reuseMinutes' },
           properties: gradle.startParameter.projectProperties.findAll { key, value ->
-            key != 'clientruntime.rerun'
+            key != 'clientruntime.rerun' && key != 'clientruntime.failFast'
           }.sort(),
           java: "${System.getProperty('java.vendor')} ${System.getProperty('java.version')}",
           gradle: gradle.gradleVersion,
@@ -214,6 +214,8 @@ def registerClientRun = {
       def session = announcedSession()
       project.ext.clientSmokeTestSecret = session?.secret
       project.ext.clientSmokeTestStoppedCleanly = false
+      project.ext.clientSmokeTestExitedBeforeStop =
+          session != null && ProcessHandle.of(session.pid as long).isEmpty()
 
       if (session != null) {
         ProcessHandle.of(session.pid as long).ifPresent { handle ->
@@ -245,7 +247,9 @@ def registerClientRun = {
 
     doLast {
       def failures = project.clientShutdownFailures(
-          project.clientSmokeTestStoppedCleanly, shutdownTimeoutSeconds)
+          project.clientSmokeTestExitedBeforeStop,
+          project.clientSmokeTestStoppedCleanly,
+          shutdownTimeoutSeconds)
       if (!failures.isEmpty()) {
         throw new GradleException(
             "The ${project.name} client did not shut down cleanly:" + System.lineSeparator()
@@ -267,7 +271,9 @@ def registerClientRun = {
     doLast {
       def testTask = tasks.getByName(testTaskName)
       def notes = []
-      if (project.hasProperty('clientSmokeTestStoppedCleanly')
+      if (project.findProperty('clientSmokeTestExitedBeforeStop')) {
+        notes << 'The client process was already gone before the close request.'
+      } else if (project.hasProperty('clientSmokeTestStoppedCleanly')
           && !project.clientSmokeTestStoppedCleanly) {
         notes << 'The client had to be killed instead of shutting down on its own.'
       }
@@ -326,10 +332,14 @@ def registerClientRun = {
       filter { includeTestsMatching runSettings.testFilter }
     }
 
+    failFast = project.hasProperty('clientruntime.failFast')
     testLogging {
-      events 'failed'
+      events 'passed', 'skipped', 'failed'
       exceptionFormat = 'full'
-      showStandardStreams = true
+      quiet {
+        events 'failed'
+        exceptionFormat = 'full'
+      }
     }
     systemProperty 'java.util.logging.SimpleFormatter.format', '%4$s %5$s%6$s%n'
     systemProperty 'junit.jupiter.execution.timeout.testable.method.default', '60 s'

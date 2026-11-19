@@ -36,7 +36,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
-import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;

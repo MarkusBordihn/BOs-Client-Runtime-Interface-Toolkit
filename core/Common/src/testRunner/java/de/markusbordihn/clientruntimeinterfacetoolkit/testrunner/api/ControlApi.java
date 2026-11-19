@@ -136,7 +136,8 @@ public final class ControlApi {
   }
 
   public ControlScoreboardDisplayResult scoreboardDisplay(Parameters parameters) {
-    return ControlScoreboardDisplayResult.from(this.client.run(COMMAND_SCOREBOARD_DISPLAY, parameters));
+    return ControlScoreboardDisplayResult.from(
+        this.client.run(COMMAND_SCOREBOARD_DISPLAY, parameters));
   }
 
   public ControlScoreboardDisplayResult scoreboardDisplay() {
@@ -144,7 +145,8 @@ public final class ControlApi {
   }
 
   public ControlScoreboardObjectiveResult scoreboardObjective(Parameters parameters) {
-    return ControlScoreboardObjectiveResult.from(this.client.run(COMMAND_SCOREBOARD_OBJECTIVE, parameters));
+    return ControlScoreboardObjectiveResult.from(
+        this.client.run(COMMAND_SCOREBOARD_OBJECTIVE, parameters));
   }
 
   public ControlScoreboardScoreResult scoreboardScore(Parameters parameters) {
@@ -180,11 +182,13 @@ public final class ControlApi {
   }
 
   public ControlWorldStructurePlaceResult worldStructurePlace(Parameters parameters) {
-    return ControlWorldStructurePlaceResult.from(this.client.run(COMMAND_WORLD_STRUCTURE_PLACE, parameters));
+    return ControlWorldStructurePlaceResult.from(
+        this.client.run(COMMAND_WORLD_STRUCTURE_PLACE, parameters));
   }
 
   public ControlWorldStructureSaveResult worldStructureSave(Parameters parameters) {
-    return ControlWorldStructureSaveResult.from(this.client.run(COMMAND_WORLD_STRUCTURE_SAVE, parameters));
+    return ControlWorldStructureSaveResult.from(
+        this.client.run(COMMAND_WORLD_STRUCTURE_SAVE, parameters));
   }
 
   public ControlWorldTimeResult worldTime(Parameters parameters) {

@@ -25,13 +25,17 @@ import org.junit.jupiter.api.Test;
 
 class TargetSnapshotTest {
 
+  private static final int FIRST_COW = 1;
+  private static final int SECOND_COW = 2;
+
   private static TargetSnapshot block(int x, BlockSide side, double distance) {
     return new TargetSnapshot.Block(
         "minecraft:stone", new BlockPositionSnapshot(x, 63, -3), side, distance);
   }
 
-  private static TargetSnapshot entity(String id, double x) {
-    return new TargetSnapshot.Entity(id, new PositionSnapshot(x, 64.0d, -3.5d), 2.1d);
+  private static TargetSnapshot entity(int runtimeId, double x) {
+    return new TargetSnapshot.Entity(
+        "minecraft:cow", runtimeId, new PositionSnapshot(x, 64.0d, -3.5d), 2.1d);
   }
 
   @Test
@@ -39,7 +43,7 @@ class TargetSnapshotTest {
   void everyKindReportsItsOwnWireName() {
     Assertions.assertEquals("miss", TargetSnapshot.MISS.kind().wireName());
     Assertions.assertEquals("block", block(10, BlockSide.UP, 3.2d).kind().wireName());
-    Assertions.assertEquals("entity", entity("minecraft:cow", 10.5d).kind().wireName());
+    Assertions.assertEquals("entity", entity(FIRST_COW, 10.5d).kind().wireName());
   }
 
   @Test
@@ -52,12 +56,23 @@ class TargetSnapshotTest {
   }
 
   @Test
-  @DisplayName("An entity stays the same target while it moves")
+  @DisplayName("A block stays the same target while mining cracks it")
+  void blockStaysTheSameTargetWhileMiningCracksIt() {
+    TargetSnapshot untouched =
+        new TargetSnapshot.Block(
+            "minecraft:stone", new BlockPositionSnapshot(10, 63, -3), BlockSide.UP, 3.2d);
+    TargetSnapshot cracked =
+        new TargetSnapshot.Block(
+            "minecraft:stone", new BlockPositionSnapshot(10, 63, -3), BlockSide.UP, 3.2d, 4);
+
+    Assertions.assertTrue(untouched.sameTarget(cracked));
+  }
+
+  @Test
+  @DisplayName("An entity stays the same target while it moves, another of its type does not")
   void entityStaysTheSameTargetWhileItMoves() {
-    Assertions.assertTrue(
-        entity("minecraft:cow", 10.5d).sameTarget(entity("minecraft:cow", 11.5d)));
-    Assertions.assertFalse(
-        entity("minecraft:cow", 10.5d).sameTarget(entity("minecraft:pig", 10.5d)));
+    Assertions.assertTrue(entity(FIRST_COW, 10.5d).sameTarget(entity(FIRST_COW, 11.5d)));
+    Assertions.assertFalse(entity(FIRST_COW, 10.5d).sameTarget(entity(SECOND_COW, 10.5d)));
   }
 
   @Test
@@ -65,8 +80,7 @@ class TargetSnapshotTest {
   void kindsAreNeverTheSameTargetAsEachOther() {
     Assertions.assertFalse(TargetSnapshot.MISS.sameTarget(block(10, BlockSide.UP, 3.2d)));
     Assertions.assertFalse(block(10, BlockSide.UP, 3.2d).sameTarget(TargetSnapshot.MISS));
-    Assertions.assertFalse(
-        block(10, BlockSide.UP, 3.2d).sameTarget(entity("minecraft:cow", 10.5d)));
+    Assertions.assertFalse(block(10, BlockSide.UP, 3.2d).sameTarget(entity(FIRST_COW, 10.5d)));
     Assertions.assertTrue(TargetSnapshot.MISS.sameTarget(new TargetSnapshot.Miss()));
   }
 }

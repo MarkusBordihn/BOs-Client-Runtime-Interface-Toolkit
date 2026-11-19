@@ -44,6 +44,10 @@ class CursorGlideTrackerTest {
   private final CursorGlideTracker tracker = new CursorGlideTracker(this.virtualCursor);
   private final List<InputDelivery> deliveries = new ArrayList<>();
 
+  private static CursorGlide glide(int durationTicks, List<InputDelivery> arrivalDeliveries) {
+    return new CursorGlide(TO, new CursorMotion(durationTicks, Easing.LINEAR), arrivalDeliveries);
+  }
+
   @Test
   @DisplayName("Moves one step per tick and lands exactly on the target")
   void movesOneStepPerTick() {
@@ -57,7 +61,8 @@ class CursorGlideTrackerTest {
     }
 
     Assertions.assertEquals(4, this.deliveries.size());
-    Assertions.assertEquals(new InputDelivery.ScreenMouseMove(40.0d, 20.0d), this.deliveries.get(3));
+    Assertions.assertEquals(
+        new InputDelivery.ScreenMouseMove(40.0d, 20.0d), this.deliveries.get(3));
     Assertions.assertEquals(TO, this.virtualCursor.position());
   }
 
@@ -128,9 +133,5 @@ class CursorGlideTrackerTest {
     this.tracker.advance(this.deliveries::add);
 
     Assertions.assertEquals(2, this.deliveries.size());
-  }
-
-  private static CursorGlide glide(int durationTicks, List<InputDelivery> arrivalDeliveries) {
-    return new CursorGlide(TO, new CursorMotion(durationTicks, Easing.LINEAR), arrivalDeliveries);
   }
 }

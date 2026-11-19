@@ -93,7 +93,9 @@ public final class ToolkitAddonExtension implements ToolkitExtension {
   @Override
   public List<Capability> capabilities(ExtensionContext context) {
     return List.of(
-        CaptureStatsCommandHandler.CAPABILITY, CameraService.CAPABILITY, TimelineService.CAPABILITY);
+        CaptureStatsCommandHandler.CAPABILITY,
+        CameraService.CAPABILITY,
+        TimelineService.CAPABILITY);
   }
 
   @Override

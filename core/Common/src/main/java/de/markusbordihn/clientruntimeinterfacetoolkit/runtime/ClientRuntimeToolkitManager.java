@@ -162,12 +162,11 @@ public final class ClientRuntimeToolkitManager {
         new SessionDiscoveryFile(toolkitDirectory, sessionPaths);
     startedDiscoveryFile.removeIfStale();
     sessionAnnounced = false;
-    sessionSecretService.onRotated(
-        rotated -> {
-          if (sessionAnnounced) {
-            startedDiscoveryFile.write(startedTransport.boundPort(), rotated);
-          }
-        });
+    sessionSecretService.onRotated(rotated -> {
+      if (sessionAnnounced) {
+        startedDiscoveryFile.write(startedTransport.boundPort(), rotated);
+      }
+    });
     startedServices
         .originGrantService()
         .onGrantEnded(grant -> startedTransport.sessions().closeGranted(grant.origin()));

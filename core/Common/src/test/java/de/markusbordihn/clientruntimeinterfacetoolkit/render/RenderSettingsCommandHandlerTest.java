@@ -293,12 +293,10 @@ class RenderSettingsCommandHandlerTest {
 
     JsonObject kept = this.await(CommandFixtures.handled(chatClearHandler, params("{}")));
     JsonObject cleared =
-        this.await(
-            CommandFixtures.handled(chatClearHandler, params("{\"sentHistory\": true}")));
+        this.await(CommandFixtures.handled(chatClearHandler, params("{\"sentHistory\": true}")));
 
     Assertions.assertFalse(kept.get(ChatClearCommandHandler.PARAM_SENT_HISTORY).getAsBoolean());
-    Assertions.assertTrue(
-        cleared.get(ChatClearCommandHandler.PARAM_SENT_HISTORY).getAsBoolean());
+    Assertions.assertTrue(cleared.get(ChatClearCommandHandler.PARAM_SENT_HISTORY).getAsBoolean());
     Assertions.assertEquals(List.of(false, true), this.controller.chatClears);
     Assertions.assertTrue(this.controller.applied.isEmpty());
     Assertions.assertEquals(

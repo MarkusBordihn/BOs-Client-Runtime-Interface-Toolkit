@@ -102,11 +102,11 @@ public final class ConditionParser {
   private static final String FIELD_EFFECT = WaitPlayerEffectField.EFFECT.wireName();
   private static final String FIELD_EFFECT_PRESENT = WaitPlayerEffectField.PRESENT.wireName();
   private static final String FIELD_SHOULDER_TYPE = WaitPlayerShoulderField.TYPE.wireName();
-  private static final String FIELD_SHOULDER_PRESENT =
-      WaitPlayerShoulderField.PRESENT.wireName();
+  private static final String FIELD_SHOULDER_PRESENT = WaitPlayerShoulderField.PRESENT.wireName();
   private static final String FIELD_TICKS = WaitSettleField.TICKS.wireName();
   private static final String FIELD_CHECKS = WaitLayoutField.CHECKS.wireName();
   private static final String FIELD_IGNORE = WaitLayoutField.IGNORE.wireName();
+  private static final int MAX_DESTROY_STAGE = 9;
 
   private static final String CONDITION_NAMES = WireNamed.wireNames(WaitConditionField.class);
 
@@ -190,7 +190,33 @@ public final class ConditionParser {
           new StateCondition.TicksElapsed(
               positiveTicks(subject, Parameters.wholeNumberOf(subject, value)));
       case SETTLED -> settled(subject, value);
+      case DESTROY_STAGE_AT_LEAST -> destroyStageAtLeast(subject, value);
+      case NOT -> not(name, value);
     };
+  }
+
+  private static StateCondition destroyStageAtLeast(String subject, JsonElement value) {
+    long stage = Parameters.wholeNumberOf(subject, value);
+    if (stage < 0L || stage > MAX_DESTROY_STAGE) {
+      throw new InvalidParameterException(
+          subject + " must be between 0 and " + MAX_DESTROY_STAGE + ".");
+    }
+
+    return new StateCondition.DestroyStageAtLeast((int) stage);
+  }
+
+  private static StateCondition not(String name, JsonElement value) {
+    StateCondition negated = condition(name, value);
+    if (negated instanceof StateCondition.Not || negated.requiresObservation()) {
+      throw new InvalidParameterException(
+          "Condition "
+              + name
+              + " takes neither another "
+              + name
+              + " nor a condition that assert.state rejects.");
+    }
+
+    return new StateCondition.Not(negated);
   }
 
   private static StateCondition positionWithin(String subject, JsonElement value) {

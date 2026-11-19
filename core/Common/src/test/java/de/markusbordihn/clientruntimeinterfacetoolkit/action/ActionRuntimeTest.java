@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
@@ -161,7 +163,7 @@ class ActionRuntimeTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        this.failure(runtime.submit(CommandFixtures.context(), SELECT_SLOT)));
+        errorCodeOf(runtime.submit(CommandFixtures.context(), SELECT_SLOT)));
   }
 
   @Test
@@ -172,7 +174,7 @@ class ActionRuntimeTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        this.failure(runtime.submit(CommandFixtures.context(), new GuiCloseAction(0))));
+        errorCodeOf(runtime.submit(CommandFixtures.context(), new GuiCloseAction(0))));
   }
 
   @Test
@@ -241,7 +243,7 @@ class ActionRuntimeTest {
     runtime.drain();
     runtime.completePublished(published(5L));
 
-    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, errorCodeOf(answer.join()));
   }
 
   @Test
@@ -294,7 +296,7 @@ class ActionRuntimeTest {
     runtime.drain();
     runtime.completePublished(published(5L));
 
-    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -371,7 +373,7 @@ class ActionRuntimeTest {
 
     runtime.drain();
 
-    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -411,7 +413,7 @@ class ActionRuntimeTest {
 
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED,
-        this.failure(
+        errorCodeOf(
             runtime.submit(CommandFixtures.context(ConnectionMode.MULTIPLAYER), SELECT_SLOT)));
   }
 
@@ -440,7 +442,7 @@ class ActionRuntimeTest {
 
     runtime.drain();
 
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -452,7 +454,7 @@ class ActionRuntimeTest {
     this.submit(runtime, SELECT_SLOT);
 
     Assertions.assertEquals(
-        ApiErrorCode.QUEUE_FULL, this.failure(this.submit(runtime, SELECT_SLOT)));
+        ApiErrorCode.QUEUE_FULL, errorCodeOf(this.submit(runtime, SELECT_SLOT)));
   }
 
   @Test
@@ -465,7 +467,7 @@ class ActionRuntimeTest {
 
     runtime.drain();
 
-    Assertions.assertEquals(ApiErrorCode.TIMEOUT, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.TIMEOUT, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -506,6 +508,29 @@ class ActionRuntimeTest {
   }
 
   @Test
+  @DisplayName("An explicit mouse release ends the hold, so its lifetime sends no second release")
+  void anExplicitMouseReleaseEndsTheHold() {
+    ActionRuntime runtime = this.runtime();
+    this.submit(runtime, new MouseButtonAction(MouseButton.LEFT, MouseAction.PRESS, null, null, 2));
+    runtime.drain();
+    this.submit(
+        runtime, new MouseButtonAction(MouseButton.LEFT, MouseAction.RELEASE, null, null, 0));
+    runtime.drain();
+    Assertions.assertEquals(
+        List.of(new InputDelivery.BoundMouseButton(MouseButton.LEFT.code(), false)),
+        this.gateway.deliveries().stream()
+            .filter(InputDelivery.BoundMouseButton.class::isInstance)
+            .filter(delivery -> !((InputDelivery.BoundMouseButton) delivery).pressed())
+            .toList());
+    this.gateway.deliveries().clear();
+
+    runtime.drain();
+    runtime.drain();
+
+    Assertions.assertEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
   @DisplayName("Drags while a screen mouse button is pressed and stops after its release")
   void dragsUntilTheScreenButtonIsReleased() {
     this.gateway.environment(InputFixtures.screen());
@@ -516,7 +541,8 @@ class ActionRuntimeTest {
     this.submit(runtime, moveRight);
     runtime.drain();
     Assertions.assertTrue(
-        this.gateway.deliveries().stream().anyMatch(InputDelivery.ScreenMouseDrag.class::isInstance),
+        this.gateway.deliveries().stream()
+            .anyMatch(InputDelivery.ScreenMouseDrag.class::isInstance),
         this.gateway.deliveries().toString());
     this.gateway.deliveries().clear();
 
@@ -526,7 +552,8 @@ class ActionRuntimeTest {
     this.submit(runtime, moveRight);
     runtime.drain();
     Assertions.assertFalse(
-        this.gateway.deliveries().stream().anyMatch(InputDelivery.ScreenMouseDrag.class::isInstance),
+        this.gateway.deliveries().stream()
+            .anyMatch(InputDelivery.ScreenMouseDrag.class::isInstance),
         this.gateway.deliveries().toString());
   }
 
@@ -566,7 +593,7 @@ class ActionRuntimeTest {
 
     runtime.sessionClosed("s1");
 
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, errorCodeOf(answer.join()));
   }
 
   @Test
@@ -597,7 +624,7 @@ class ActionRuntimeTest {
     runtime.stop();
 
     Assertions.assertEquals(List.of(FORWARD_RELEASED), this.gateway.deliveries());
-    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, errorCodeOf(answer.join()));
   }
 
   @Test
@@ -737,10 +764,6 @@ class ActionRuntimeTest {
 
   private CompletableFuture<CommandResult> deferred(CommandResult result) {
     return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
-  }
-
-  private ApiErrorCode failure(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
   }
 
   private static final class RecordingGateway implements InputGateway {

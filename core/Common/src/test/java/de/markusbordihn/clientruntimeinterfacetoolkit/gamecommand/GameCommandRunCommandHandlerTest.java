@@ -88,9 +88,7 @@ class GameCommandRunCommandHandlerTest {
     CommandResult result = this.handle("stop");
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
 
-    Assertions.assertEquals(
-        ApiErrorCode.POLICY_DENIED,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, CommandFixtures.errorCodeOf(result));
     Assertions.assertEquals(List.of(), this.sentCommands);
   }
 
@@ -136,8 +134,7 @@ class GameCommandRunCommandHandlerTest {
     CommandResult result = CommandFixtures.handled(senderless, params);
 
     Assertions.assertEquals(
-        ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, CommandFixtures.errorCodeOf(result));
   }
 
   private GameCommandService service(GameCommandSender sender) {

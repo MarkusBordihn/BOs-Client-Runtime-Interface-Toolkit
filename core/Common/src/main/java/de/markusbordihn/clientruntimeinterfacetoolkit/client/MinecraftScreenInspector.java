@@ -51,6 +51,7 @@ import net.minecraft.client.gui.narration.NarrationThunk;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 
@@ -97,6 +98,7 @@ public final class MinecraftScreenInspector {
     int top = this.containerScreenOrigin.top(containerScreen);
     List<Slot> menuSlots = containerScreen.getMenu().slots;
     List<SlotDescriptor> slots = new ArrayList<>(menuSlots.size());
+    RegistryAccess registries = Minecraft.getInstance().level.registryAccess();
     for (Slot slot : menuSlots) {
       slots.add(
           new SlotDescriptor(
@@ -104,7 +106,7 @@ public final class MinecraftScreenInspector {
               slot.isActive(),
               new WidgetBounds(
                   left + slot.x, top + slot.y, SlotDescriptor.SIZE, SlotDescriptor.SIZE),
-              ItemStackCapture.capture(slot.index, slot.getItem())));
+              ItemStackCapture.captureWithNbt(slot.index, slot.getItem(), registries)));
     }
 
     return slots;

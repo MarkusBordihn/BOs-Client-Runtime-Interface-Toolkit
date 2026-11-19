@@ -243,10 +243,9 @@ public final class ExtensionHost implements RunLifecycleListener {
 
   public List<ExtensionEventDescriptor> declaredEvents() {
     return this.eventOwners.entrySet().stream()
-        .map(
-            declared ->
-                new ExtensionEventDescriptor(
-                    declared.getKey(), Contributor.extension(declared.getValue())))
+        .map(declared ->
+            new ExtensionEventDescriptor(
+                declared.getKey(), Contributor.extension(declared.getValue())))
         .toList();
   }
 
@@ -269,10 +268,9 @@ public final class ExtensionHost implements RunLifecycleListener {
     List<QueuedEvent> drained = new ArrayList<>();
     this.queuedEvents.drainTo(drained);
     return drained.stream()
-        .map(
-            queued ->
-                new ToolkitEvent(
-                    EventName.EXTENSION_EVENT, queued.name(), sequence, gameTick, queued.data(), false))
+        .map(queued ->
+            new ToolkitEvent(
+                EventName.EXTENSION_EVENT, queued.name(), sequence, gameTick, queued.data(), false))
         .toList();
   }
 

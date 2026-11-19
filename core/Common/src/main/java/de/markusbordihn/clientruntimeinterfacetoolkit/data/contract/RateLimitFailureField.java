@@ -26,9 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
 public enum RateLimitFailureField implements ShapeField {
   RETRY_AFTER_MILLIS(
-      of(INTEGER)
-          .optional()
-          .noting("Missing when a cooperation server refused the request."));
+      of(INTEGER).optional().noting("Missing when a cooperation server refused the request."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.RATE_LIMIT_FAILURE, values());
 

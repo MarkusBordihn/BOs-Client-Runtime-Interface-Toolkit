@@ -484,6 +484,7 @@ class ObsWebSocketProviderTest {
 
     Assertions.assertTrue(this.sender.closed());
   }
+
   @Test
   @DisplayName("A preset records in the toolkit scene collection with its profile and video")
   void presetRecordsInTheToolkitSceneCollection() {

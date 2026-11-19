@@ -42,17 +42,6 @@ class TimelineParserTest {
 
   @TempDir Path timelineDirectory;
 
-  private Timeline parse(String json) {
-    return new TimelineParser(this.timelineDirectory, MAXIMUM_WAIT_MILLIS)
-        .parse(JsonParser.parseString(json).getAsJsonObject());
-  }
-
-  private void assertRefused(String json, String messagePart) {
-    InvalidParameterException exception =
-        Assertions.assertThrows(InvalidParameterException.class, () -> this.parse(json));
-    Assertions.assertTrue(exception.getMessage().contains(messagePart), exception.getMessage());
-  }
-
   private static String trackOf(String id, String entries) {
     return "{\"id\":\"" + id + "\",\"entries\":[" + entries + "]}";
   }
@@ -63,6 +52,17 @@ class TimelineParserTest {
 
   private static String nestedObjectOf(int levels) {
     return "{\"a\":".repeat(levels) + "{}" + "}".repeat(levels);
+  }
+
+  private Timeline parse(String json) {
+    return new TimelineParser(this.timelineDirectory, MAXIMUM_WAIT_MILLIS)
+        .parse(JsonParser.parseString(json).getAsJsonObject());
+  }
+
+  private void assertRefused(String json, String messagePart) {
+    InvalidParameterException exception =
+        Assertions.assertThrows(InvalidParameterException.class, () -> this.parse(json));
+    Assertions.assertTrue(exception.getMessage().contains(messagePart), exception.getMessage());
   }
 
   private void writeTimeline(String fileName, String content) throws IOException {
@@ -201,7 +201,8 @@ class TimelineParserTest {
     this.assertRefused(timelineOf(trackOf("Camera", "{\"waitTicks\":1}")), "must match");
     this.assertRefused(timelineOf(trackOf("a", "")), "needs between 1 and");
     this.assertRefused(
-        timelineOf(trackOf("a", fullTrack), trackOf("b", fullTrack), trackOf("c", "{\"atTick\":1}")),
+        timelineOf(
+            trackOf("a", fullTrack), trackOf("b", fullTrack), trackOf("c", "{\"atTick\":1}")),
         "up to " + Timeline.MAXIMUM_ENTRIES);
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":0}")), "waitTicks");
     this.assertRefused(
@@ -270,7 +271,8 @@ class TimelineParserTest {
   void refusesWrongValueTypes() {
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":\"5\"}")), "must be a number");
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":1.5}")), "whole number");
-    this.assertRefused(timelineOf(trackOf("a", "{\"atTick\":1e30}")), "atTick must be a whole number");
+    this.assertRefused(
+        timelineOf(trackOf("a", "{\"atTick\":1e30}")), "atTick must be a whole number");
     this.assertRefused(timelineOf(trackOf("a", "{\"atTick\":-1}")), "must be between");
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":null}")), "needs the field");
     this.assertRefused(timelineOf(trackOf("a", "{\"command\":null}")), "must be a string");
@@ -382,8 +384,7 @@ class TimelineParserTest {
     JsonObject request =
         JsonParser.parseString(
                 timelineOf(
-                    trackOf(
-                        "a", "{\"command\":\"gui.click\",\"params\":{\"x\":1,\"y\":2}}")))
+                    trackOf("a", "{\"command\":\"gui.click\",\"params\":{\"x\":1,\"y\":2}}")))
             .getAsJsonObject();
     Timeline timeline =
         new TimelineParser(this.timelineDirectory, MAXIMUM_WAIT_MILLIS).parse(request);
@@ -427,7 +428,9 @@ class TimelineParserTest {
     Assertions.assertEquals("intro", timeline.marker());
     Assertions.assertTrue(timeline.startRecording());
     this.assertRefused(
-        "{\"marker\":\"" + "m".repeat(65) + "\",\"tracks\":["
+        "{\"marker\":\""
+            + "m".repeat(65)
+            + "\",\"tracks\":["
             + trackOf("a", "{\"waitTicks\":1}")
             + "]}",
         "marker");

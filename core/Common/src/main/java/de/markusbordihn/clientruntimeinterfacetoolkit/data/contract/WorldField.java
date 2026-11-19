@@ -43,8 +43,9 @@ public enum WorldField implements ShapeField {
   CHUNKS_RENDERED(
       of(BOOLEAN)
           .noting(
-              "False while chunks in view still wait to be built, for example after joining,"
-                  + " teleporting or a render distance change."));
+              "False while chunks in view still wait to be built or the section of the player is"
+                  + " not fully shown yet, for example after joining, teleporting or a render"
+                  + " distance change."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WORLD, values());
 

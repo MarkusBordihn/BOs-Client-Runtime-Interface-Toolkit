@@ -109,21 +109,18 @@ public final class ObsConnectionTestHelper {
     long deadlineNanos = System.nanoTime() + CONNECT_TIMEOUT_NANOS;
     helper
         .startSequence()
-        .thenWaitUntil(
-            () -> {
-              if (System.nanoTime() - deadlineNanos < 0) {
-                condition.run();
-              }
-            })
-        .thenExecute(
-            () -> {
-              condition.run();
-              CompletableFuture.runAsync(
-                  () -> {
-                    connection.close();
-                    server.close();
-                  });
-            })
+        .thenWaitUntil(() -> {
+          if (System.nanoTime() - deadlineNanos < 0) {
+            condition.run();
+          }
+        })
+        .thenExecute(() -> {
+          condition.run();
+          CompletableFuture.runAsync(() -> {
+            connection.close();
+            server.close();
+          });
+        })
         .thenSucceed();
   }
 }

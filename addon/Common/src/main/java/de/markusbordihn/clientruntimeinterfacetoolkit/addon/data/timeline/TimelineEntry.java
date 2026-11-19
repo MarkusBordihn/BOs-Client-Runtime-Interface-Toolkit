@@ -52,7 +52,11 @@ public sealed interface TimelineEntry {
     public WaitTicks {
       if (ticks < 1 || ticks > Timeline.MAXIMUM_TICKS) {
         throw new IllegalArgumentException(
-            "waitTicks must be between 1 and " + Timeline.MAXIMUM_TICKS + " but was " + ticks + ".");
+            "waitTicks must be between 1 and "
+                + Timeline.MAXIMUM_TICKS
+                + " but was "
+                + ticks
+                + ".");
       }
     }
   }

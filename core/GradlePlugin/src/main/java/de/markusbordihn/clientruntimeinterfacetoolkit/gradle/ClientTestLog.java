@@ -41,7 +41,7 @@ import org.gradle.api.tasks.TaskAction;
 
 public abstract class ClientTestLog extends DefaultTask {
 
-  private static final Pattern ERROR_LINE = Pattern.compile("\\bERROR\\b|\\bFATAL\\b");
+  static final Pattern ERROR_LINE = Pattern.compile("\\bERROR\\b|\\bFATAL\\b");
   private static final String MOD_LOADING_WARNING_MARKER = "Mod loading reported a warning:";
 
   // EntityType.Builder.build logs this per modded entity type on Fabric; Forge patches it out.
@@ -52,7 +52,7 @@ public abstract class ClientTestLog extends DefaultTask {
   }
 
   // A log can hold bytes that are no valid UTF-8, which Files.readAllLines would refuse.
-  private static List<String> linesOf(File file) {
+  static List<String> linesOf(File file) {
     if (!file.isFile()) {
       return List.of();
     }

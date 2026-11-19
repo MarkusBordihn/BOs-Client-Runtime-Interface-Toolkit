@@ -64,9 +64,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapsho
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class InputRouterTest {
 
@@ -123,11 +127,39 @@ class InputRouterTest {
             environment, environment.mouseCursor(), Set.of(), null, pressedButton.code()));
   }
 
+  private static InputDelivery.TurnPlayer turnOf(InputPlan plan) {
+    return Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+  }
+
   private static InputPlan routeGui(ClientAction action, GuiSnapshot gui) {
     InputEnvironment environment = InputFixtures.screen();
 
     return InputRouter.route(
         action, new InputContext(environment, environment.mouseCursor(), Set.of(), gui));
+  }
+
+  private static Stream<Named<KeyInputAction>> keysDeniedInTheWorld() {
+    return Stream.of(
+        Named.of(
+            "the fullscreen key, because it recreates the window",
+            key(
+                KeyNames.KEY_FULLSCREEN,
+                KeyNames.glfwCodeOf(KeyNames.KEY_FULLSCREEN),
+                KeyAction.TAP)),
+        Named.of(
+            "the hide gui key, instead of answering a silent ok",
+            key(KeyNames.KEY_HIDE_GUI, KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP)),
+        Named.of(
+            "the screenshot binding",
+            binding("key.screenshot", KeyNames.glfwCodeOf(KeyNames.KEY_SCREENSHOT))));
+  }
+
+  private static Stream<Named<ClientAction>> actionsNeedingAPlayer() {
+    return Stream.of(
+        Named.of("a relative mouse movement", new MouseMoveAction(MoveMode.RELATIVE, 10.0d, 4.0d)),
+        Named.of("a camera look", look(MoveMode.RELATIVE, 30.0d, 0.0d)),
+        Named.of("a player movement", new PlayerMoveAction(1, 0, false, false, false, 1)),
+        Named.of("a hotbar selection", new HotbarSelectAction(4)));
   }
 
   @Test
@@ -157,16 +189,11 @@ class InputRouterTest {
         plan.deliveries());
   }
 
-  @Test
-  @DisplayName("Refuses the fullscreen key because it recreates the window")
-  void refusesTheFullscreenKey() {
-    InputPlan plan =
-        route(
-            key(
-                KeyNames.KEY_FULLSCREEN,
-                KeyNames.glfwCodeOf(KeyNames.KEY_FULLSCREEN),
-                KeyAction.TAP),
-            InputFixtures.world());
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("keysDeniedInTheWorld")
+  @DisplayName("Refuses keys in the world that would act outside the game view")
+  void refusesKeysDeniedInTheWorld(KeyInputAction action) {
+    InputPlan plan = route(action, InputFixtures.world());
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
   }
 
@@ -199,26 +226,6 @@ class InputRouterTest {
                 KeyAction.TAP),
             InputFixtures.world());
     Assertions.assertFalse(plan.isRefused());
-  }
-
-  @Test
-  @DisplayName("Refuses the hide gui key in the world instead of answering a silent ok")
-  void refusesTheHideGuiKeyInTheWorld() {
-    InputPlan plan =
-        route(
-            key(KeyNames.KEY_HIDE_GUI, KeyNames.glfwCodeOf(KeyNames.KEY_HIDE_GUI), KeyAction.TAP),
-            InputFixtures.world());
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
-  }
-
-  @Test
-  @DisplayName("Refuses the screenshot binding in the world")
-  void refusesTheScreenshotBindingInTheWorld() {
-    InputPlan plan =
-        route(
-            binding("key.screenshot", KeyNames.glfwCodeOf(KeyNames.KEY_SCREENSHOT)),
-            InputFixtures.world());
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, plan.refusal().code());
   }
 
   @Test
@@ -457,8 +464,7 @@ class InputRouterTest {
   void turnsThePlayerOnRelativeMovementInTheWorld() {
     InputPlan plan =
         route(new MouseMoveAction(MoveMode.RELATIVE, 10.0d, 4.0d), InputFixtures.world());
-    InputDelivery.TurnPlayer turn =
-        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    InputDelivery.TurnPlayer turn = turnOf(plan);
     Assertions.assertEquals(
         CameraTurn.turnUnitsForMouseDelta(10.0d, InputFixtures.SENSITIVITY),
         turn.yawTurnUnits(),
@@ -469,13 +475,11 @@ class InputRouterTest {
         TOLERANCE);
   }
 
-  @Test
-  @DisplayName("Refuses a relative movement in the world without a player")
-  void refusesRelativeMovementWithoutAPlayer() {
-    InputPlan plan =
-        route(
-            new MouseMoveAction(MoveMode.RELATIVE, 10.0d, 4.0d),
-            InputFixtures.worldWithoutPlayer());
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("actionsNeedingAPlayer")
+  @DisplayName("Refuses an action that needs a player while none is available")
+  void refusesAnActionWithoutAPlayer(ClientAction action) {
+    InputPlan plan = route(action, InputFixtures.worldWithoutPlayer());
     Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, plan.refusal().code());
   }
 
@@ -552,6 +556,32 @@ class InputRouterTest {
   }
 
   @Test
+  @DisplayName("A mouse button pressed in the world without hold ticks still gets released")
+  void limitsAWorldMousePressWithoutHoldTicks() {
+    InputPlan plan =
+        route(
+            new MouseButtonAction(MouseButton.LEFT, MouseAction.PRESS, null, null, 0),
+            InputFixtures.world());
+    Assertions.assertEquals(
+        List.of(
+            new HeldInput(
+                HeldInputKey.mouseButton(MouseButton.LEFT),
+                InputRouter.DEFAULT_WORLD_MOUSE_HOLD_TICKS,
+                new InputDelivery.BoundMouseButton(MouseButton.LEFT.code(), false))),
+        plan.holds());
+  }
+
+  @Test
+  @DisplayName("A mouse button pressed on a screen without hold ticks stays pressed")
+  void keepsAScreenMousePressWithoutHoldTicks() {
+    InputPlan plan =
+        route(
+            new MouseButtonAction(MouseButton.LEFT, MouseAction.PRESS, null, null, 0),
+            InputFixtures.screen());
+    Assertions.assertTrue(plan.holds().isEmpty());
+  }
+
+  @Test
   @DisplayName("Scrolling in the world moves the hotbar selection")
   void scrollingInTheWorldMovesTheHotbar() {
     InputPlan plan = route(new MouseScrollAction(-1.0d), InputFixtures.world());
@@ -570,8 +600,7 @@ class InputRouterTest {
   @DisplayName("Turns by the given degrees for a relative look")
   void turnsByTheGivenDegrees() {
     InputPlan plan = route(look(MoveMode.RELATIVE, 30.0d, -15.0d), InputFixtures.world());
-    InputDelivery.TurnPlayer turn =
-        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    InputDelivery.TurnPlayer turn = turnOf(plan);
     Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(30.0d), turn.yawTurnUnits(), TOLERANCE);
     Assertions.assertEquals(
         CameraTurn.turnUnitsForDegrees(-15.0d), turn.pitchTurnUnits(), TOLERANCE);
@@ -582,8 +611,7 @@ class InputRouterTest {
   void convertsAnAbsoluteLookIntoATurn() {
     InputEnvironment environment = InputFixtures.world(ConnectionMode.SINGLEPLAYER, 30.0d, 10.0d);
     InputPlan plan = route(look(MoveMode.ABSOLUTE, 90.0d, 45.0d), environment);
-    InputDelivery.TurnPlayer turn =
-        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    InputDelivery.TurnPlayer turn = turnOf(plan);
     Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(60.0d), turn.yawTurnUnits(), TOLERANCE);
     Assertions.assertEquals(
         CameraTurn.turnUnitsForDegrees(35.0d), turn.pitchTurnUnits(), TOLERANCE);
@@ -594,8 +622,7 @@ class InputRouterTest {
   void takesTheShorterWayAroundForAnAbsoluteYaw() {
     InputEnvironment environment = InputFixtures.world(ConnectionMode.SINGLEPLAYER, 170.0d, 0.0d);
     InputPlan plan = route(look(MoveMode.ABSOLUTE, -170.0d, 0.0d), environment);
-    InputDelivery.TurnPlayer turn =
-        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    InputDelivery.TurnPlayer turn = turnOf(plan);
     Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(20.0d), turn.yawTurnUnits(), TOLERANCE);
   }
 
@@ -603,20 +630,11 @@ class InputRouterTest {
   @DisplayName("Clamps an absolute pitch before turning")
   void clampsAnAbsolutePitchBeforeTurning() {
     InputPlan plan = route(look(MoveMode.ABSOLUTE, 0.0d, 200.0d), InputFixtures.world());
-    InputDelivery.TurnPlayer turn =
-        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    InputDelivery.TurnPlayer turn = turnOf(plan);
     Assertions.assertEquals(
         CameraTurn.turnUnitsForDegrees(CameraTurn.MAXIMUM_PITCH_DEGREES),
         turn.pitchTurnUnits(),
         TOLERANCE);
-  }
-
-  @Test
-  @DisplayName("Refuses a camera look without a player")
-  void refusesACameraLookWithoutAPlayer() {
-    InputPlan plan =
-        route(look(MoveMode.RELATIVE, 30.0d, 0.0d), InputFixtures.worldWithoutPlayer());
-    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, plan.refusal().code());
   }
 
   @Test
@@ -627,8 +645,7 @@ class InputRouterTest {
             new CameraLookAction(
                 MoveMode.ABSOLUTE, 0.0d, 0.0d, new PositionSnapshot(3.5d, 64.5d, 0.5d), 1),
             InputFixtures.world());
-    InputDelivery.TurnPlayer turn =
-        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    InputDelivery.TurnPlayer turn = turnOf(plan);
     Assertions.assertEquals(CameraTurn.turnUnitsForDegrees(-90.0d), turn.yawTurnUnits(), TOLERANCE);
     Assertions.assertEquals(0.0d, turn.pitchTurnUnits(), TOLERANCE);
   }
@@ -654,8 +671,7 @@ class InputRouterTest {
             new CameraLookAction(
                 MoveMode.ABSOLUTE, 0.0d, 0.0d, new PositionSnapshot(0.5d, 63.5d, 1.5d), 1),
             InputFixtures.world());
-    InputDelivery.TurnPlayer turn =
-        Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, plan.deliveries().get(0));
+    InputDelivery.TurnPlayer turn = turnOf(plan);
     Assertions.assertEquals(0.0d, turn.yawTurnUnits(), TOLERANCE);
     Assertions.assertEquals(
         CameraTurn.turnUnitsForDegrees(45.0d), turn.pitchTurnUnits(), TOLERANCE);
@@ -699,26 +715,10 @@ class InputRouterTest {
   }
 
   @Test
-  @DisplayName("Refuses a movement without a player")
-  void refusesAMovementWithoutAPlayer() {
-    InputPlan plan =
-        route(
-            new PlayerMoveAction(1, 0, false, false, false, 1), InputFixtures.worldWithoutPlayer());
-    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, plan.refusal().code());
-  }
-
-  @Test
   @DisplayName("Selects a hotbar slot when a player is available")
   void selectsAHotbarSlot() {
     InputPlan plan = route(new HotbarSelectAction(4), InputFixtures.world());
     Assertions.assertEquals(List.of(new InputDelivery.SelectHotbarSlot(4)), plan.deliveries());
-  }
-
-  @Test
-  @DisplayName("Refuses a hotbar selection without a player")
-  void refusesAHotbarSelectionWithoutAPlayer() {
-    InputPlan plan = route(new HotbarSelectAction(4), InputFixtures.worldWithoutPlayer());
-    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, plan.refusal().code());
   }
 
   @Test

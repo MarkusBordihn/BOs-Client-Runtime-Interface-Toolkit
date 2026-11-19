@@ -36,6 +36,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Value
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.OBJECT;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.action.ActionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserRevokeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHandler;
@@ -46,16 +47,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandRunCommand
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDifficultyCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEntityClearCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocol;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRequestValidator;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardDisplayCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardObjectiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardScoreCommandHandler;
@@ -92,9 +93,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingSta
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardObjectiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardTeamRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
@@ -145,6 +146,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeComm
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.CursorPaths;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputRouter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
@@ -179,21 +181,6 @@ import java.util.List;
 
 public final class CommandContracts {
 
-  private static final String ALWAYS_EMPTY_REFUSALS =
-      "Always empty, only render.settings.set reports settings it could not apply.";
-  private static final String LOADED_AREA_NOTE =
-      "Unloaded chunks of a box spanning at most "
-          + CoopProtocol.MAX_LOADED_CHUNKS_PER_REQUEST
-          + " chunks are loaded first and stay loaded for 2 seconds; a larger box must be loaded.";
-
-  private static final String SCOREBOARD_NAME_NOTE =
-      "Letters, digits and _ - . + only, at most "
-          + CoopRequestValidator.MAX_SCOREBOARD_NAME_LENGTH
-          + " characters, so slash commands can still address it.";
-
-  private static final String SCOREBOARD_TEXT_NOTE =
-      "Plain text of at most " + CoopRequestValidator.MAX_SCOREBOARD_TEXT_LENGTH + " characters.";
-
   public static final CommandContract STATUS =
       CommandContract.of(
               "status.get",
@@ -218,7 +205,6 @@ public final class CommandContracts {
               object("limits", ShapeName.LIMITS),
               arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN),
               object("cooperation", ShapeName.COOPERATION));
-
   public static final CommandContract CONTRACT =
       CommandContract.of(
               ContractCommandHandler.COMMAND,
@@ -240,7 +226,6 @@ public final class CommandContracts {
               of("shapes", OBJECT),
               of("stateSections", OBJECT))
           .withErrors(INVALID_PARAMS);
-
   public static final CommandContract DIAGNOSTICS =
       CommandContract.of(
               "diagnostics.get",
@@ -253,13 +238,11 @@ public final class CommandContracts {
               object("actions", ShapeName.DIAGNOSTICS_ACTIONS),
               object("events", ShapeName.DIAGNOSTICS_EVENTS),
               object("sessions", ShapeName.DIAGNOSTICS_SESSIONS));
-
   public static final CommandContract SESSION_ROTATE =
       CommandContract.of(
               SessionRotateCommandHandler.COMMAND,
               "Replaces the session secret and rewrites the discovery file.")
           .withResult(of("secret", STRING), of("rotatedAt", STRING));
-
   public static final CommandContract SESSION_LABEL =
       CommandContract.of(
               SessionLabelCommandHandler.COMMAND,
@@ -274,7 +257,6 @@ public final class CommandContracts {
                           + " characters are removed. A granted browser page is refused."))
           .withResult(of(SessionLabelCommandHandler.PARAM_NAME, STRING))
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
-
   public static final CommandContract BROWSER_PAIR =
       CommandContract.of(
               BrowserPairCommandHandler.COMMAND,
@@ -297,7 +279,6 @@ public final class CommandContracts {
               of("token", STRING).orNull(),
               of("accessScope", STRING).orNull().allowing(SessionAccessScope.class))
           .withErrors(INVALID_PARAMS, POLICY_DENIED, RATE_LIMITED);
-
   public static final CommandContract BROWSER_REVOKE =
       CommandContract.of(
               BrowserRevokeCommandHandler.COMMAND,
@@ -308,31 +289,25 @@ public final class CommandContracts {
               of("origin", STRING),
               arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN))
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
-
   public static final CommandContract STATE_PLAYER =
       CommandContract.of("state.player.get", "Reads position, rotation, vitals and movement.")
           .withResult(stateResult(object("player", ShapeName.PLAYER).orNull()));
-
   public static final CommandContract STATE_HOTBAR =
       CommandContract.of("state.hotbar.get", "Reads the nine hotbar slots and the selection.")
           .withResult(stateResult(object("hotbar", ShapeName.HOTBAR).orNull()));
-
   public static final CommandContract STATE_INVENTORY =
       CommandContract.of(
               InventoryStateCommandHandler.COMMAND,
               "Reads all inventory slots and the carried stack.")
           .withResult(stateResult(object("inventory", ShapeName.INVENTORY).orNull()))
           .withErrors(TIMEOUT);
-
   public static final CommandContract STATE_TARGET =
       CommandContract.of("state.target.get", "Reads the block or entity under the crosshair.")
           .withResult(stateResult(object("target", ShapeName.TARGET).orNull()));
-
   public static final CommandContract STATE_WORLD =
       CommandContract.of(
               "state.world.get", "Reads dimension, time, weather, difficulty and spawn point.")
           .withResult(stateResult(object("world", ShapeName.WORLD).orNull()));
-
   public static final CommandContract STATE_BLOCK =
       CommandContract.of(
               BlockStateCommandHandler.COMMAND,
@@ -348,7 +323,6 @@ public final class CommandContracts {
               of(BlockPositionField.Z.wireName(), INTEGER))
           .withResult(stateResult(object("block", ShapeName.BLOCK_STATE)))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract STATE_ENTITIES =
       CommandContract.of(
               EntitiesStateCommandHandler.COMMAND,
@@ -385,7 +359,6 @@ public final class CommandContracts {
               stateResult(
                   of(ResponseField.TRUNCATED, BOOLEAN), arrayOf("entities", ShapeName.ENTITY)))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract STATE_ITEM_MODEL =
       CommandContract.of(
               ItemModelStateCommandHandler.COMMAND,
@@ -396,7 +369,6 @@ public final class CommandContracts {
                   .noting("A registered item id, for example minecraft:diamond."))
           .withResult(stateResult(object("itemModel", ShapeName.ITEM_MODEL)))
           .withErrors(INVALID_PARAMS, TIMEOUT);
-
   public static final CommandContract RESOURCES_PACKS_GET =
       CommandContract.of(
               ResourcePackService.GET_COMMAND,
@@ -404,7 +376,6 @@ public final class CommandContracts {
                   + " for new files in the resourcepacks folder.")
           .withResult(resourcePackListing())
           .withErrors(QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract STATE_SCREEN =
       CommandContract.of(
               "state.screen.get",
@@ -416,7 +387,6 @@ public final class CommandContracts {
                   object("cursor", ShapeName.CURSOR),
                   object("presentation", ShapeName.PRESENTATION)
                       .noting("The HUD and the camera perspective the next frame draws.")));
-
   public static final CommandContract STATE_PROFILE =
       CommandContract.of(
               "state.profile.get", "Reads the local player profile with skin and cape textures.")
@@ -424,7 +394,6 @@ public final class CommandContracts {
               of(ResponseField.AVAILABLE, BOOLEAN),
               of(ResponseField.SCOPE, STRING),
               object("profile", ShapeName.PROFILE).orNull());
-
   public static final CommandContract STATE_BUNDLE =
       CommandContract.of(
               BundledStateCommandHandler.COMMAND, "Reads several state sections in one request.")
@@ -434,7 +403,6 @@ public final class CommandContracts {
                   object(ResponseField.STATE, ShapeName.STATE_BUNDLE),
                   array(ResponseField.UNAVAILABLE, STRING).allowing(StateSection.class)))
           .withErrors(INVALID_PARAMS, TIMEOUT);
-
   public static final CommandContract STATE_GUI =
       CommandContract.of(
               GuiStateCommandHandler.COMMAND,
@@ -458,7 +426,6 @@ public final class CommandContracts {
               arrayOf("widgets", ShapeName.GUI_WIDGET),
               arrayOf("slots", ShapeName.GUI_SLOT))
           .withErrors(INVALID_PARAMS);
-
   public static final CommandContract CAPTURE_SCREENSHOT =
       CommandContract.of(
               ScreenshotCommandHandler.COMMAND, "Captures the current frame as an image.")
@@ -495,7 +462,6 @@ public final class CommandContracts {
               object("window", ShapeName.CAPTURE_WINDOW),
               object("screen", ShapeName.CAPTURE_SCREEN))
           .withErrors(INVALID_PARAMS, PAYLOAD_TOO_LARGE, TIMEOUT);
-
   public static final CommandContract CAPTURE_COMPARE =
       CommandContract.of(
               CompareCommandHandler.COMMAND,
@@ -528,7 +494,6 @@ public final class CommandContracts {
               of(ResponseField.CAPTURED_AT, STRING),
               object("comparison", ShapeName.CAPTURE_COMPARISON))
           .withErrors(INVALID_PARAMS, TIMEOUT);
-
   public static final CommandContract CAPTURE_ITEM =
       CommandContract.of(
               ItemCaptureCommandHandler.COMMAND,
@@ -559,7 +524,6 @@ public final class CommandContracts {
               object("window", ShapeName.CAPTURE_WINDOW),
               object("screen", ShapeName.CAPTURE_SCREEN))
           .withErrors(INVALID_PARAMS, PAYLOAD_TOO_LARGE, TIMEOUT);
-
   public static final CommandContract EVENTS_SUBSCRIBE =
       CommandContract.of(
               EventSubscribeCommandHandler.COMMAND,
@@ -576,7 +540,6 @@ public final class CommandContracts {
           .withResult(
               array("subscribed", STRING), array("events", STRING), of("queueCapacity", INTEGER))
           .withErrors(INVALID_PARAMS);
-
   public static final CommandContract EVENTS_UNSUBSCRIBE =
       CommandContract.of(
               EventUnsubscribeCommandHandler.COMMAND,
@@ -586,7 +549,6 @@ public final class CommandContracts {
               array("events", STRING).optional().allowing(EventName.SUBSCRIBABLE))
           .withResult(array("subscribed", STRING), array("events", STRING))
           .withErrors(INVALID_PARAMS);
-
   public static final CommandContract COMPANION_SUBSCRIBE =
       CommandContract.of(
               CompanionSubscribeCommandHandler.COMMAND,
@@ -602,13 +564,11 @@ public final class CommandContracts {
               of("ratePerSecond", INTEGER).noting("The rate the feed actually runs at."),
               of("queueCapacity", INTEGER))
           .withErrors(INVALID_PARAMS);
-
   public static final CommandContract COMPANION_UNSUBSCRIBE =
       CommandContract.of(
               "companion.unsubscribe",
               "Stops the companion feed of this session and leaves an event subscription alone.")
           .withResult(of("event", STRING));
-
   public static final CommandContract WAIT_UNTIL =
       CommandContract.of(
               WaitCommandHandler.COMMAND, "Waits until the given conditions hold or time runs out.")
@@ -636,14 +596,12 @@ public final class CommandContracts {
               object(ResponseField.STATE, ShapeName.STATE_BUNDLE).optional(),
               array(ResponseField.UNAVAILABLE, STRING).optional().allowing(StateSection.class))
           .withErrors(INVALID_PARAMS, TIMEOUT);
-
   public static final CommandContract WAIT_CANCEL =
       CommandContract.of(
               "wait.cancel",
               "Ends every wait.until of this session that still waits; each of them answers"
                   + " POLICY_DENIED.")
           .withResult(of("cancelled", INTEGER));
-
   public static final CommandContract ASSERT_STATE =
       CommandContract.of(
               AssertStateCommandHandler.COMMAND,
@@ -659,7 +617,6 @@ public final class CommandContracts {
           .withResult(
               of(ResponseField.SEQUENCE, INTEGER), arrayOf("conditions", ShapeName.ASSERT_OUTCOME))
           .withErrors(INVALID_PARAMS, ASSERTION_FAILED, TIMEOUT);
-
   public static final CommandContract RUN_BEGIN =
       CommandContract.of(
               RunBeginCommandHandler.COMMAND,
@@ -676,7 +633,6 @@ public final class CommandContracts {
               array("tags", STRING),
               of("startedAt", STRING))
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
-
   public static final CommandContract RUN_CHECKPOINT =
       CommandContract.of(
               RunCheckpointCommandHandler.COMMAND, "Marks a named point of the running test.")
@@ -692,7 +648,6 @@ public final class CommandContracts {
               of(ResponseField.GAME_TICK, INTEGER).orNull(),
               of("screenshot", STRING).optional())
           .withErrors(INVALID_PARAMS, POLICY_DENIED, TIMEOUT);
-
   public static final CommandContract RUN_END =
       CommandContract.of(RunEndCommandHandler.COMMAND, "Ends the test run.")
           .withParams(
@@ -715,7 +670,6 @@ public final class CommandContracts {
                           + " under GET /api/v1/evidence/, which reads a file of it without a shared"
                           + " file system."))
           .withErrors(INVALID_PARAMS, POLICY_DENIED, TIMEOUT);
-
   public static final CommandContract RECORDING_PROVIDERS =
       CommandContract.of(
               "recording.providers",
@@ -729,7 +683,6 @@ public final class CommandContracts {
                   .orNull()
                   .noting("Null while recording.start falls back to builtIn."),
               of("builtIn", STRING));
-
   public static final CommandContract RECORDING_SELECT =
       CommandContract.of(
               RecordingSelectCommandHandler.COMMAND,
@@ -741,7 +694,6 @@ public final class CommandContracts {
                           + " its tool is not running."))
           .withResult(recordingResult())
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
-
   public static final CommandContract RECORDING_START =
       CommandContract.of(
               RecordingStartCommandHandler.COMMAND,
@@ -774,7 +726,6 @@ public final class CommandContracts {
                       .allowing(RecordingDisplayMode.class)
                       .noting("How the game window is shown while recording; null for unchanged.")))
           .withErrors(INVALID_PARAMS, POLICY_DENIED, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract RECORDING_MARKER =
       CommandContract.of(
               RecordingMarkerCommandHandler.COMMAND,
@@ -792,7 +743,6 @@ public final class CommandContracts {
                           "The position in the recording at the marker, as the provider reports"
                               + " it. Null when the provider keeps no timecode.")))
           .withErrors(INVALID_PARAMS, POLICY_DENIED);
-
   public static final CommandContract RECORDING_STOP =
       CommandContract.of("recording.stop", "Stops the running recording provider.")
           .withResult(
@@ -802,7 +752,6 @@ public final class CommandContracts {
                       .noting(
                           "The file the provider wrote, as the provider reports it. Null when the"
                               + " provider writes no single file or does not report one.")));
-
   public static final CommandContract COMMAND_RUN =
       CommandContract.of(
               GameCommandRunCommandHandler.COMMAND, "Sends a game command as the local player.")
@@ -817,7 +766,6 @@ public final class CommandContracts {
               of("releasedBy", STRING).orNull(),
               of(ResponseField.SEQUENCE, INTEGER))
           .withErrors(INVALID_PARAMS);
-
   public static final CommandContract CLIENT_QUIT =
       CommandContract.of(
               ClientQuitCommandHandler.COMMAND,
@@ -829,7 +777,6 @@ public final class CommandContracts {
                           + " so a runner tells an ordinary quit from a client that crashed or was"
                           + " killed."))
           .withErrors(POLICY_DENIED, QUEUE_FULL);
-
   public static final CommandContract WORLD_CREATE =
       CommandContract.of(
               WorldCreateCommandHandler.COMMAND,
@@ -881,7 +828,6 @@ public final class CommandContracts {
                           + " numbered folder instead."),
               of(WorldCreateCommandHandler.FIELD_SEED, INTEGER))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract WORLD_LEAVE =
       CommandContract.of(
               WorldLeaveCommandHandler.COMMAND,
@@ -893,7 +839,6 @@ public final class CommandContracts {
                       "False when no world was loaded, so a test teardown may call it every time."
                           + " A world that is still loading counts as not loaded."))
           .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract RENDER_PROFILE =
       CommandContract.of(
               RenderProfileCommandHandler.COMMAND,
@@ -937,7 +882,6 @@ public final class CommandContracts {
                           + " presentation and not the world, so a frame that has to repeat byte"
                           + " for byte points somewhere no mob walks through."))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract RENDER_SETTINGS_SET =
       CommandContract.of(
               RenderSettingsService.SET_COMMAND,
@@ -1048,28 +992,6 @@ public final class CommandContracts {
                       + " world, a server owns the simulation distance, a distance this client does"
                       + " not offer stays as it is, every other setting still applies."))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
-
-  public static final CommandContract RENDER_SETTINGS_GET =
-      CommandContract.of(
-              RenderSettingsService.GET_COMMAND,
-              "Lists the presentation settings the toolkit currently holds, from render.settings.set"
-                  + " and render.profile alike.")
-          .withResult(renderSettingsListing(ALWAYS_EMPTY_REFUSALS))
-          .withErrors(QUEUE_FULL, TIMEOUT);
-
-  public static final CommandContract RENDER_SETTINGS_RESET =
-      CommandContract.of(
-              RenderSettingsService.RESET_COMMAND,
-              "Puts the named presentation settings back to the values they had before the"
-                  + " toolkit changed them.")
-          .withParams(
-              array(RenderSettingsResetCommandHandler.PARAM_KEYS, STRING)
-                  .optional()
-                  .allowing(RenderSettingKey.class)
-                  .noting("Without it every setting goes back."))
-          .withResult(renderSettingsListing(ALWAYS_EMPTY_REFUSALS))
-          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract CHAT_CLEAR =
       CommandContract.of(
               ChatClearCommandHandler.COMMAND,
@@ -1081,7 +1003,6 @@ public final class CommandContracts {
                   .noting("Also forgets the messages this player sent, recalled with the up key."))
           .withResult(of(ChatClearCommandHandler.PARAM_SENT_HISTORY, BOOLEAN))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract RESOURCES_PACKS_SELECT =
       CommandContract.of(
               ResourcePackService.SELECT_COMMAND,
@@ -1099,7 +1020,6 @@ public final class CommandContracts {
                           + " even when the list leaves them out."))
           .withResult(resourcePackListing())
           .withErrors(INVALID_PARAMS, POLICY_DENIED, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract RESOURCES_RELOAD =
       CommandContract.of(
               ResourcePackService.RELOAD_COMMAND,
@@ -1107,7 +1027,6 @@ public final class CommandContracts {
                   + " reload finished.")
           .withResult(resourcePackListing())
           .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract WINDOW_SET =
       CommandContract.of(
               GameWindowService.SET_COMMAND,
@@ -1121,14 +1040,12 @@ public final class CommandContracts {
                           + " can lag one frame behind the answer."))
           .withResult(windowListing())
           .withErrors(INVALID_PARAMS, POLICY_DENIED, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract WINDOW_RESET =
       CommandContract.of(
               GameWindowService.RESET_COMMAND,
               "Puts the game window back the way it was before the first window.set.")
           .withResult(windowListing())
           .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
-
   public static final CommandContract INPUT_KEY =
       action(KeyInputAction.COMMAND, "Presses, releases or taps a key or a client key binding.")
           .withParams(
@@ -1147,11 +1064,18 @@ public final class CommandContracts {
                           + " mouse.left, mouse.right or mouse.middle."),
               of(ActionParam.ACTION, STRING).optional().allowing(KeyAction.class),
               array(ActionParam.MODIFIERS, STRING).optional().allowing(KeyModifier.class),
-              of(ActionParam.HOLD_TICKS, INTEGER).optional())
+              of(ActionParam.HOLD_TICKS, INTEGER)
+                  .optional()
+                  .noting(
+                      "Ticks until a press is released again, at most "
+                          + ActionParser.MAX_HOLD_TICKS
+                          + ". A binding on a mouse button pressed in the world without it is"
+                          + " released after "
+                          + InputRouter.DEFAULT_WORLD_MOUSE_HOLD_TICKS
+                          + " ticks."))
           .withResult(
               actionResult(
                   of("key", STRING).optional(), array("keySharedWith", STRING).optional()));
-
   public static final CommandContract INPUT_TEXT =
       action(
               TextInputAction.COMMAND,
@@ -1163,7 +1087,6 @@ public final class CommandContracts {
                   .optional()
                   .noting("Confirms the text with an enter key press."))
           .withResult(actionResult());
-
   public static final CommandContract INPUT_MOUSE_MOVE =
       action(
               MouseMoveAction.COMMAND,
@@ -1179,7 +1102,6 @@ public final class CommandContracts {
               easingParam(),
               pathParam())
           .withResult(actionResult());
-
   public static final CommandContract INPUT_MOUSE_BUTTON =
       action(MouseButtonAction.COMMAND, "Presses, releases or clicks a mouse button.")
           .withParams(
@@ -1192,14 +1114,20 @@ public final class CommandContracts {
                           + " whatever the crosshair points at, left attacking and right using the"
                           + " held item."),
               of(ActionParam.Y, NUMBER).optional(),
-              of(ActionParam.HOLD_TICKS, INTEGER).optional())
+              of(ActionParam.HOLD_TICKS, INTEGER)
+                  .optional()
+                  .noting(
+                      "Ticks until a press is released again, at most "
+                          + ActionParser.MAX_HOLD_TICKS
+                          + ". A press in the world without it is released after "
+                          + InputRouter.DEFAULT_WORLD_MOUSE_HOLD_TICKS
+                          + " ticks, so a forgotten release cannot keep the button down; a press"
+                          + " on a screen stays down until its release."))
           .withResult(actionResult());
-
   public static final CommandContract INPUT_MOUSE_SCROLL =
       action(MouseScrollAction.COMMAND, "Scrolls the mouse wheel.")
           .withParams(of(ActionParam.DELTA, NUMBER))
           .withResult(actionResult());
-
   public static final CommandContract CAMERA_LOOK =
       action(CameraLookAction.COMMAND, "Turns the camera to or by the given angles or at a point.")
           .withParams(
@@ -1238,7 +1166,6 @@ public final class CommandContracts {
                   of("pitch", NUMBER)
                       .optional()
                       .noting("The pitch the turn ends at, in degrees, clamped to -90 and 90.")));
-
   public static final CommandContract CONTROL_PLAYER_MOVE =
       action(PlayerMoveAction.COMMAND, "Holds movement input for a number of ticks.")
           .withParams(
@@ -1249,18 +1176,15 @@ public final class CommandContracts {
               of(ActionParam.SPRINT, BOOLEAN).optional(),
               of(ActionParam.TICKS, INTEGER).optional())
           .withResult(actionResult());
-
   public static final CommandContract CONTROL_HOTBAR_SELECT =
       action(HotbarSelectAction.COMMAND, "Selects a hotbar slot.")
           .withParams(of(ActionParam.SLOT, INTEGER))
           .withResult(actionResult());
-
   public static final CommandContract CONTROL_RELEASE_ALL =
       action(
               ReleaseAllAction.COMMAND,
               "Releases every key and button the toolkit holds and stops a running camera turn.")
           .withResult(actionResult());
-
   public static final CommandContract GUI_CLICK =
       guiAction(GuiClickAction.COMMAND, "Clicks a widget or container slot of the open screen.")
           .withParams(
@@ -1296,7 +1220,6 @@ public final class CommandContracts {
                   .noting(
                       "Names the screen the click has to lead to, none the closed screen; another"
                           + " screen answers ASSERTION_FAILED instead of a result."));
-
   public static final CommandContract GUI_DRAG =
       guiAction(
               GuiDragAction.COMMAND,
@@ -1316,7 +1239,6 @@ public final class CommandContracts {
               easingParam(),
               pathParam(),
               onScreenParam());
-
   public static final CommandContract GUI_HOVER =
       guiAction(GuiHoverAction.COMMAND, "Moves the virtual cursor onto a widget or slot.")
           .withParams(
@@ -1337,7 +1259,6 @@ public final class CommandContracts {
               easingParam(),
               pathParam(),
               onScreenParam());
-
   public static final CommandContract GUI_TYPE =
       guiAction(GuiTypeAction.COMMAND, "Types text into an edit box of the open screen.")
           .withParams(
@@ -1359,10 +1280,8 @@ public final class CommandContracts {
               of(ActionParam.CLEAR, BOOLEAN).optional(),
               of(ActionParam.SUBMIT, BOOLEAN).optional(),
               onScreenParam());
-
   public static final CommandContract GUI_CLOSE =
       action(GuiCloseAction.COMMAND, "Closes the open screen.").withResult(guiResult());
-
   public static final CommandContract STATE_SERVER_PLAYER_GET =
       CommandContract.of(
               "state.server.player.get",
@@ -1384,7 +1303,6 @@ public final class CommandContracts {
               of("gameMode", STRING),
               of(ResponseField.GAME_TICK, INTEGER))
           .withErrors(POLICY_DENIED, RATE_LIMITED, TIMEOUT);
-
   public static final CommandContract CONTROL_PLAYER_TELEPORT =
       worldSetup(
               CoopTeleportCommandHandler.COMMAND,
@@ -1394,7 +1312,6 @@ public final class CommandContracts {
               of(CoopTeleportCommandHandler.PARAM_Y, NUMBER),
               of(CoopTeleportCommandHandler.PARAM_Z, NUMBER))
           .withResult(coopResult());
-
   public static final CommandContract CONTROL_INVENTORY_GIVE =
       worldSetup(
               CoopGiveCommandHandler.COMMAND,
@@ -1413,13 +1330,11 @@ public final class CommandContracts {
                           + CoopGiveRequest.LAST_INVENTORY_SLOT
                           + "."))
           .withResult(coopResult());
-
   public static final CommandContract CONTROL_INVENTORY_CLEAR =
       worldSetup(
               CoopInventoryClearCommandHandler.COMMAND,
               "Asks the server to empty the inventory of the local player, as /clear does.")
           .withResult(coopResult());
-
   public static final CommandContract CONTROL_WORLD_TIME =
       worldSetup(
               CoopTimeCommandHandler.COMMAND,
@@ -1434,7 +1349,6 @@ public final class CommandContracts {
                       .noting(
                           "The absolute day time before, day count included, ready to send back"
                               + " as dayTime to restore it.")));
-
   public static final CommandContract CONTROL_WORLD_GAME_RULES =
       worldSetup(
               CoopGameRulesCommandHandler.COMMAND,
@@ -1452,7 +1366,6 @@ public final class CommandContracts {
                       .noting(
                           "The values the changed rules held before, ready to send back as"
                               + " gameRules to restore them.")));
-
   public static final CommandContract CONTROL_WORLD_DIFFICULTY =
       worldSetup(
               CoopDifficultyCommandHandler.COMMAND,
@@ -1462,7 +1375,6 @@ public final class CommandContracts {
                   .allowing(Difficulty.class)
                   .noting("A world with a locked difficulty refuses the request."))
           .withResult(coopResult());
-
   public static final CommandContract CONTROL_WORLD_DATA =
       worldSetup(
               CoopDataCommandHandler.COMMAND,
@@ -1486,7 +1398,6 @@ public final class CommandContracts {
                           "The feedback lines of the command, joined by line breaks and cut to "
                               + CoopProtocol.MAX_NBT_BYTES
                               + " bytes.")));
-
   public static final CommandContract CONTROL_COMMAND_RUN =
       worldSetup(
               CoopCommandRunCommandHandler.COMMAND,
@@ -1509,7 +1420,6 @@ public final class CommandContracts {
                               + " cut to "
                               + CoopProtocol.MAX_NBT_BYTES
                               + " bytes.")));
-
   public static final CommandContract CONTROL_PLAYER_GAME_MODE =
       worldSetup(
               CoopGameModeCommandHandler.COMMAND,
@@ -1517,50 +1427,6 @@ public final class CommandContracts {
           .withParams(
               of(CoopGameModeCommandHandler.PARAM_GAME_MODE, STRING).allowing(GameMode.class))
           .withResult(coopResult());
-
-  public static final CommandContract CONTROL_WORLD_FILL =
-      worldSetup(
-              CoopFillCommandHandler.COMMAND,
-              "Asks the server to fill a box in the dimension of the local player with one block.")
-          .withParams(
-              object(CoopFillCommandHandler.PARAM_FROM, ShapeName.BLOCK_POSITION),
-              object(CoopFillCommandHandler.PARAM_TO, ShapeName.BLOCK_POSITION)
-                  .noting(
-                      "Both corners belong to the box, which holds at most "
-                          + CoopProtocol.MAX_BLOCKS_PER_REQUEST
-                          + " blocks. "
-                          + LOADED_AREA_NOTE),
-              of(CoopFillCommandHandler.PARAM_BLOCK, STRING)
-                  .noting(
-                      "A block state such as minecraft:oak_stairs[facing=east], without NBT."
-                          + " Containers in the box are emptied before they are replaced, and"
-                          + " entities left in it afterwards are removed, except players and"
-                          + " entities spawned by control.entity.spawn."))
-          .withResult(coopResult());
-
-  public static final CommandContract CONTROL_WORLD_STRUCTURE_PLACE =
-      worldSetup(
-              CoopStructureCommandHandler.COMMAND,
-              "Asks the server to place a structure template in the dimension of the local player.")
-          .withParams(
-              of(CoopStructureCommandHandler.PARAM_STRUCTURE, STRING)
-                  .noting(
-                      "A template id such as minecraft:igloo/top, read from the data packs, the mods"
-                          + " and the generated folder of the world. Entities in it are left out,"
-                          + " and entities left in the placed box are removed, except players and"
-                          + " entities spawned by control.entity.spawn."),
-              object(CoopStructureCommandHandler.PARAM_POSITION, ShapeName.BLOCK_POSITION)
-                  .noting(
-                      "The template corner that rotation and mirror turn around. "
-                          + LOADED_AREA_NOTE),
-              of(CoopStructureCommandHandler.PARAM_ROTATION, STRING)
-                  .optional()
-                  .allowing(StructureRotation.class),
-              of(CoopStructureCommandHandler.PARAM_MIRROR, STRING)
-                  .optional()
-                  .allowing(StructureMirror.class))
-          .withResult(structureResult());
-
   public static final CommandContract CONTROL_WORLD_STRUCTURE_SAVE =
       CommandContract.of(
               CoopStructureSaveCommandHandler.COMMAND,
@@ -1590,7 +1456,6 @@ public final class CommandContracts {
               object(CoopResponses.FIELD_TO, ShapeName.BLOCK_POSITION)
                   .noting("The box that was saved, both corners included."))
           .withErrors(INVALID_PARAMS, POLICY_DENIED, RATE_LIMITED, TIMEOUT);
-
   public static final CommandContract CONTROL_ENTITY_SPAWN =
       worldSetup(
               CoopSpawnCommandHandler.COMMAND,
@@ -1625,7 +1490,6 @@ public final class CommandContracts {
                       "Applies to mobs only, NoAI in nbt is kept. A spawned mob never despawns"
                           + " on its own."))
           .withResult(spawnResult());
-
   public static final CommandContract CONTROL_ENTITY_REMOVE =
       worldSetup(
               CoopRemoveCommandHandler.COMMAND,
@@ -1636,7 +1500,6 @@ public final class CommandContracts {
               of(CoopRemoveCommandHandler.PARAM_UUID, STRING)
                   .noting("An entity that is already gone counts as removed."))
           .withResult(coopResult());
-
   public static final CommandContract CONTROL_ENTITY_CLEAR =
       worldSetup(
               CoopEntityClearCommandHandler.COMMAND,
@@ -1659,7 +1522,6 @@ public final class CommandContracts {
               coopResultWith(
                   of(CoopResponses.FIELD_REMOVED, INTEGER)
                       .noting("How many entities were removed.")));
-
   public static final CommandContract CONTROL_WORLD_RESET =
       worldSetup(
               CoopSceneResetCommandHandler.COMMAND,
@@ -1717,7 +1579,6 @@ public final class CommandContracts {
                       .noting("How many entities other than dropped items were removed."),
                   of(CoopResponses.FIELD_REMOVED_ITEMS, INTEGER)
                       .noting("How many dropped items were removed.")));
-
   public static final CommandContract CONTROL_WORLD_WEATHER =
       worldSetup(
               CoopWeatherCommandHandler.COMMAND,
@@ -1738,7 +1599,125 @@ public final class CommandContracts {
                   of(CoopResponses.FIELD_PREVIOUS_WEATHER, STRING)
                       .allowing(WeatherKind.class)
                       .noting("The weather before, ready to send back as weather to restore it.")));
-
+  public static final CommandContract CONTROL_SCOREBOARD_DISPLAY =
+      worldSetup(
+              CoopScoreboardDisplayCommandHandler.COMMAND,
+              "Asks the server to show an objective in a display slot, or to empty the slot, as"
+                  + " /scoreboard objectives setdisplay does.")
+          .withParams(
+              of(CoopScoreboardDisplayCommandHandler.PARAM_SLOT, STRING)
+                  .optional()
+                  .allowing(ScoreboardDisplaySlot.class)
+                  .noting("Default sidebar."),
+              of(CoopScoreboardDisplayCommandHandler.PARAM_TEAM_COLOR, STRING)
+                  .optional()
+                  .allowing(TeamColor.class)
+                  .noting(
+                      "Only with sidebar: the sidebar that only members of that team color see."),
+              of(CoopScoreboardDisplayCommandHandler.PARAM_OBJECTIVE, STRING)
+                  .optional()
+                  .noting(
+                      "Without an objective the slot is emptied. render.settings.set scoreboard"
+                          + " false hides the sidebar on this client only."))
+          .withResult(changedResult());
+  public static final CommandContract CONTROL_SCOREBOARD_SCORE =
+      worldSetup(
+              CoopScoreboardScoreCommandHandler.COMMAND,
+              "Asks the server to change a score, as /scoreboard players does.")
+          .withParams(
+              of(CoopScoreboardScoreCommandHandler.PARAM_ACTION, STRING)
+                  .allowing(ScoreboardScoreAction.class),
+              of(CoopScoreboardScoreCommandHandler.PARAM_OBJECTIVE, STRING)
+                  .optional()
+                  .noting(
+                      "Required unless the action is reset, which without an objective resets"
+                          + " every score of the target. A read-only criterion such as health"
+                          + " refuses set, add and remove."),
+              of(CoopScoreboardScoreCommandHandler.PARAM_TARGET, STRING)
+                  .optional()
+                  .noting(
+                      "A player name or any other score holder name without whitespace, at most "
+                          + CoopRequestValidator.MAX_SCORE_HOLDER_LENGTH
+                          + " characters, default the local player."),
+              of(CoopScoreboardScoreCommandHandler.PARAM_VALUE, INTEGER)
+                  .optional()
+                  .noting("Required unless the action is reset."))
+          .withResult(
+              coopResultWith(
+                  of(CoopResponses.FIELD_SCORE, INTEGER)
+                      .noting("The score afterwards, 0 after reset.")));
+  private static final String ALWAYS_EMPTY_REFUSALS =
+      "Always empty, only render.settings.set reports settings it could not apply.";
+  public static final CommandContract RENDER_SETTINGS_GET =
+      CommandContract.of(
+              RenderSettingsService.GET_COMMAND,
+              "Lists the presentation settings the toolkit currently holds, from render.settings.set"
+                  + " and render.profile alike.")
+          .withResult(renderSettingsListing(ALWAYS_EMPTY_REFUSALS))
+          .withErrors(QUEUE_FULL, TIMEOUT);
+  public static final CommandContract RENDER_SETTINGS_RESET =
+      CommandContract.of(
+              RenderSettingsService.RESET_COMMAND,
+              "Puts the named presentation settings back to the values they had before the"
+                  + " toolkit changed them.")
+          .withParams(
+              array(RenderSettingsResetCommandHandler.PARAM_KEYS, STRING)
+                  .optional()
+                  .allowing(RenderSettingKey.class)
+                  .noting("Without it every setting goes back."))
+          .withResult(renderSettingsListing(ALWAYS_EMPTY_REFUSALS))
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+  private static final String LOADED_AREA_NOTE =
+      "Unloaded chunks of a box spanning at most "
+          + CoopProtocol.MAX_LOADED_CHUNKS_PER_REQUEST
+          + " chunks are loaded first and stay loaded for 2 seconds; a larger box must be loaded.";
+  public static final CommandContract CONTROL_WORLD_FILL =
+      worldSetup(
+              CoopFillCommandHandler.COMMAND,
+              "Asks the server to fill a box in the dimension of the local player with one block.")
+          .withParams(
+              object(CoopFillCommandHandler.PARAM_FROM, ShapeName.BLOCK_POSITION),
+              object(CoopFillCommandHandler.PARAM_TO, ShapeName.BLOCK_POSITION)
+                  .noting(
+                      "Both corners belong to the box, which holds at most "
+                          + CoopProtocol.MAX_BLOCKS_PER_REQUEST
+                          + " blocks. "
+                          + LOADED_AREA_NOTE),
+              of(CoopFillCommandHandler.PARAM_BLOCK, STRING)
+                  .noting(
+                      "A block state such as minecraft:oak_stairs[facing=east], without NBT."
+                          + " Containers in the box are emptied before they are replaced, and"
+                          + " entities left in it afterwards are removed, except players and"
+                          + " entities spawned by control.entity.spawn."))
+          .withResult(coopResult());
+  public static final CommandContract CONTROL_WORLD_STRUCTURE_PLACE =
+      worldSetup(
+              CoopStructureCommandHandler.COMMAND,
+              "Asks the server to place a structure template in the dimension of the local player.")
+          .withParams(
+              of(CoopStructureCommandHandler.PARAM_STRUCTURE, STRING)
+                  .noting(
+                      "A template id such as minecraft:igloo/top, read from the data packs, the mods"
+                          + " and the generated folder of the world. Entities in it are left out,"
+                          + " and entities left in the placed box are removed, except players and"
+                          + " entities spawned by control.entity.spawn."),
+              object(CoopStructureCommandHandler.PARAM_POSITION, ShapeName.BLOCK_POSITION)
+                  .noting(
+                      "The template corner that rotation and mirror turn around. "
+                          + LOADED_AREA_NOTE),
+              of(CoopStructureCommandHandler.PARAM_ROTATION, STRING)
+                  .optional()
+                  .allowing(StructureRotation.class),
+              of(CoopStructureCommandHandler.PARAM_MIRROR, STRING)
+                  .optional()
+                  .allowing(StructureMirror.class))
+          .withResult(structureResult());
+  private static final String SCOREBOARD_NAME_NOTE =
+      "Letters, digits and _ - . + only, at most "
+          + CoopRequestValidator.MAX_SCOREBOARD_NAME_LENGTH
+          + " characters, so slash commands can still address it.";
+  private static final String SCOREBOARD_TEXT_NOTE =
+      "Plain text of at most " + CoopRequestValidator.MAX_SCOREBOARD_TEXT_LENGTH + " characters.";
   public static final CommandContract CONTROL_SCOREBOARD_OBJECTIVE =
       worldSetup(
               CoopScoreboardObjectiveCommandHandler.COMMAND,
@@ -1767,56 +1746,6 @@ public final class CommandContracts {
                   .allowing(ScoreboardRenderType.class)
                   .noting("modify needs displayName or renderType, remove takes neither."))
           .withResult(changedResult());
-
-  public static final CommandContract CONTROL_SCOREBOARD_DISPLAY =
-      worldSetup(
-              CoopScoreboardDisplayCommandHandler.COMMAND,
-              "Asks the server to show an objective in a display slot, or to empty the slot, as"
-                  + " /scoreboard objectives setdisplay does.")
-          .withParams(
-              of(CoopScoreboardDisplayCommandHandler.PARAM_SLOT, STRING)
-                  .optional()
-                  .allowing(ScoreboardDisplaySlot.class)
-                  .noting("Default sidebar."),
-              of(CoopScoreboardDisplayCommandHandler.PARAM_TEAM_COLOR, STRING)
-                  .optional()
-                  .allowing(TeamColor.class)
-                  .noting(
-                      "Only with sidebar: the sidebar that only members of that team color see."),
-              of(CoopScoreboardDisplayCommandHandler.PARAM_OBJECTIVE, STRING)
-                  .optional()
-                  .noting(
-                      "Without an objective the slot is emptied. render.settings.set scoreboard"
-                          + " false hides the sidebar on this client only."))
-          .withResult(changedResult());
-
-  public static final CommandContract CONTROL_SCOREBOARD_SCORE =
-      worldSetup(
-              CoopScoreboardScoreCommandHandler.COMMAND,
-              "Asks the server to change a score, as /scoreboard players does.")
-          .withParams(
-              of(CoopScoreboardScoreCommandHandler.PARAM_ACTION, STRING)
-                  .allowing(ScoreboardScoreAction.class),
-              of(CoopScoreboardScoreCommandHandler.PARAM_OBJECTIVE, STRING)
-                  .optional()
-                  .noting(
-                      "Required unless the action is reset, which without an objective resets"
-                          + " every score of the target. A read-only criterion such as health"
-                          + " refuses set, add and remove."),
-              of(CoopScoreboardScoreCommandHandler.PARAM_TARGET, STRING)
-                  .optional()
-                  .noting(
-                      "A player name or any other score holder name without whitespace, at most "
-                          + CoopRequestValidator.MAX_SCORE_HOLDER_LENGTH
-                          + " characters, default the local player."),
-              of(CoopScoreboardScoreCommandHandler.PARAM_VALUE, INTEGER)
-                  .optional()
-                  .noting("Required unless the action is reset."))
-          .withResult(
-              coopResultWith(
-                  of(CoopResponses.FIELD_SCORE, INTEGER)
-                      .noting("The score afterwards, 0 after reset.")));
-
   public static final CommandContract CONTROL_SCOREBOARD_TEAM =
       worldSetup(
               CoopScoreboardTeamCommandHandler.COMMAND,

@@ -48,28 +48,16 @@ public record ConditionContext(
 
   public ConditionContext withBlocks(Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {
     return new ConditionContext(
-        this.screenStableSince,
-        this.clientQueueDepth,
-        blocks,
-        this.entities,
-        this.chatMessages);
+        this.screenStableSince, this.clientQueueDepth, blocks, this.entities, this.chatMessages);
   }
 
   public ConditionContext withEntities(Map<EntityQuery, EntityListSnapshot> entities) {
     return new ConditionContext(
-        this.screenStableSince,
-        this.clientQueueDepth,
-        this.blocks,
-        entities,
-        this.chatMessages);
+        this.screenStableSince, this.clientQueueDepth, this.blocks, entities, this.chatMessages);
   }
 
   public ConditionContext withChatMessages(List<ChatMessage> chatMessages) {
     return new ConditionContext(
-        this.screenStableSince,
-        this.clientQueueDepth,
-        this.blocks,
-        this.entities,
-        chatMessages);
+        this.screenStableSince, this.clientQueueDepth, this.blocks, this.entities, chatMessages);
   }
 }

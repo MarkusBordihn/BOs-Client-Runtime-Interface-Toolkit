@@ -83,8 +83,7 @@ public final class TimelineParser {
   static final Pattern FILE_NAME_PATTERN = Pattern.compile("[a-z0-9_-]{1,64}");
   static final long MAXIMUM_FILE_BYTES = 1024L * 1024L;
   static final int MAXIMUM_NESTING_DEPTH = 64;
-  static final String TIMELINE_COMMAND_PREFIX =
-      ToolkitAddonExtension.COMMAND_PREFIX + ".timeline.";
+  static final String TIMELINE_COMMAND_PREFIX = ToolkitAddonExtension.COMMAND_PREFIX + ".timeline.";
   static final Set<String> REFUSED_COMMANDS =
       Set.of(
           WaitCommandHandler.COMMAND,
@@ -117,90 +116,6 @@ public final class TimelineParser {
   public TimelineParser(Path timelineDirectory, int maximumWaitMillis) {
     this.timelineDirectory = Objects.requireNonNull(timelineDirectory, "timelineDirectory");
     this.maximumWaitMillis = maximumWaitMillis;
-  }
-
-  public Timeline parse(JsonObject params) {
-    boolean fromFile = !Parameters.isAbsent(params, PARAM_FILE);
-    if (fromFile == !Parameters.isAbsent(params, PARAM_TRACKS)) {
-      throw new InvalidParameterException(
-          "Exactly one of the parameters " + PARAM_TRACKS + " and " + PARAM_FILE + " is required.");
-    }
-
-    String name = Parameters.optionalText(params, PARAM_NAME, Timeline.MAXIMUM_NAME_LENGTH);
-    String marker =
-        Parameters.optionalText(
-            params, PARAM_MARKER, RecordingMarkerCommandHandler.MAXIMUM_LABEL_LENGTH);
-    boolean startRecording = Parameters.optionalFlag(params, PARAM_START_RECORDING, false);
-    Presentation presentation = presentationOf(params);
-    if (!fromFile) {
-      requireNestingWithinLimit("Parameter " + PARAM_TRACKS, params.get(PARAM_TRACKS));
-      return this.timelineOf(
-          name, params.get(PARAM_TRACKS), marker, startRecording, presentation);
-    }
-
-    String fileName = Parameters.requiredString(params, PARAM_FILE);
-    JsonObject content = this.contentOf(fileName);
-    try {
-      for (String field : content.keySet()) {
-        if (!FILE_FIELDS.contains(field)) {
-          throw new InvalidParameterException("The field " + field + " is unknown.");
-        }
-      }
-      String fileTimelineName =
-          Parameters.optionalText(content, PARAM_NAME, Timeline.MAXIMUM_NAME_LENGTH);
-      if (Parameters.isAbsent(content, PARAM_TRACKS)) {
-        throw new InvalidParameterException("The field " + PARAM_TRACKS + " is required.");
-      }
-
-      return this.timelineOf(
-          Objects.requireNonNullElse(name, Objects.requireNonNullElse(fileTimelineName, fileName)),
-          content.get(PARAM_TRACKS),
-          marker,
-          startRecording,
-          presentation.renderSettings().size() == 0 ? presentationOf(content) : presentation);
-    } catch (InvalidParameterException e) {
-      throw new InvalidParameterException(
-          "Timeline file " + fileName + ".json: " + e.getMessage());
-    }
-  }
-
-  private JsonObject contentOf(String fileName) {
-    if (!FILE_NAME_PATTERN.matcher(fileName).matches()) {
-      throw new InvalidParameterException(
-          "Parameter "
-              + PARAM_FILE
-              + " must match "
-              + FILE_NAME_PATTERN.pattern()
-              + " but was \""
-              + fileName
-              + "\".");
-    }
-
-    Path file = this.timelineDirectory.resolve(fileName + ".json");
-    try {
-      if (!Files.isRegularFile(file)) {
-        throw new InvalidParameterException(
-            "There is no timeline file " + fileName + ".json in the timelines folder.");
-      }
-      if (Files.size(file) > MAXIMUM_FILE_BYTES) {
-        throw new InvalidParameterException(
-            "Timeline file " + fileName + ".json is larger than " + MAXIMUM_FILE_BYTES + " bytes.");
-      }
-      JsonElement content = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
-      if (!content.isJsonObject()) {
-        throw new InvalidParameterException(
-            "Timeline file " + fileName + ".json must hold a JSON object.");
-      }
-
-      requireNestingWithinLimit("Timeline file " + fileName + ".json", content);
-      return content.getAsJsonObject();
-    } catch (IOException e) {
-      throw new InvalidParameterException(
-          "Timeline file " + fileName + ".json could not be read: " + e.getMessage());
-    } catch (JsonParseException e) {
-      throw new InvalidParameterException(
-          "Timeline file " + fileName + ".json is not valid JSON: " + e.getMessage());
-    }
   }
 
   private static void requireNestingWithinLimit(String subject, JsonElement root) {
@@ -260,6 +175,122 @@ public final class TimelineParser {
     return new Presentation(renderSettings, chat == TimelineChat.SHOWN_CLEAN);
   }
 
+  private static TimelineEntry commandOf(String subject, JsonObject entry) {
+    String command =
+        Parameters.stringOf(subject + "." + FIELD_COMMAND, entry.get(FIELD_COMMAND)).trim();
+    if (command.isEmpty()) {
+      throw new InvalidParameterException(subject + "." + FIELD_COMMAND + " must not be empty.");
+    }
+    if (command.equals(WaitCommandHandler.COMMAND)) {
+      throw new InvalidParameterException(
+          subject + " cannot run " + command + ", use a " + FIELD_WAIT_UNTIL + " entry instead.");
+    }
+    if (command.startsWith(TIMELINE_COMMAND_PREFIX) || REFUSED_COMMANDS.contains(command)) {
+      throw new InvalidParameterException(subject + " cannot run " + command + " in a timeline.");
+    }
+
+    JsonObject commandParams =
+        Parameters.isAbsent(entry, FIELD_PARAMS)
+            ? null
+            : Parameters.objectOf(subject + "." + FIELD_PARAMS, entry.get(FIELD_PARAMS));
+
+    return new TimelineEntry.Command(
+        command,
+        commandParams,
+        flagOf(subject, entry, FIELD_KEEP_RESULT),
+        flagOf(subject, entry, FIELD_CONTINUE_ON_FAILURE));
+  }
+
+  private static boolean flagOf(String subject, JsonObject entry, String field) {
+    if (Parameters.isAbsent(entry, field)) {
+      return false;
+    }
+
+    return Parameters.flagOf(subject + "." + field, entry.get(field));
+  }
+
+  public Timeline parse(JsonObject params) {
+    boolean fromFile = !Parameters.isAbsent(params, PARAM_FILE);
+    if (fromFile == !Parameters.isAbsent(params, PARAM_TRACKS)) {
+      throw new InvalidParameterException(
+          "Exactly one of the parameters " + PARAM_TRACKS + " and " + PARAM_FILE + " is required.");
+    }
+
+    String name = Parameters.optionalText(params, PARAM_NAME, Timeline.MAXIMUM_NAME_LENGTH);
+    String marker =
+        Parameters.optionalText(
+            params, PARAM_MARKER, RecordingMarkerCommandHandler.MAXIMUM_LABEL_LENGTH);
+    boolean startRecording = Parameters.optionalFlag(params, PARAM_START_RECORDING, false);
+    Presentation presentation = presentationOf(params);
+    if (!fromFile) {
+      requireNestingWithinLimit("Parameter " + PARAM_TRACKS, params.get(PARAM_TRACKS));
+      return this.timelineOf(name, params.get(PARAM_TRACKS), marker, startRecording, presentation);
+    }
+
+    String fileName = Parameters.requiredString(params, PARAM_FILE);
+    JsonObject content = this.contentOf(fileName);
+    try {
+      for (String field : content.keySet()) {
+        if (!FILE_FIELDS.contains(field)) {
+          throw new InvalidParameterException("The field " + field + " is unknown.");
+        }
+      }
+      String fileTimelineName =
+          Parameters.optionalText(content, PARAM_NAME, Timeline.MAXIMUM_NAME_LENGTH);
+      if (Parameters.isAbsent(content, PARAM_TRACKS)) {
+        throw new InvalidParameterException("The field " + PARAM_TRACKS + " is required.");
+      }
+
+      return this.timelineOf(
+          Objects.requireNonNullElse(name, Objects.requireNonNullElse(fileTimelineName, fileName)),
+          content.get(PARAM_TRACKS),
+          marker,
+          startRecording,
+          presentation.renderSettings().size() == 0 ? presentationOf(content) : presentation);
+    } catch (InvalidParameterException e) {
+      throw new InvalidParameterException("Timeline file " + fileName + ".json: " + e.getMessage());
+    }
+  }
+
+  private JsonObject contentOf(String fileName) {
+    if (!FILE_NAME_PATTERN.matcher(fileName).matches()) {
+      throw new InvalidParameterException(
+          "Parameter "
+              + PARAM_FILE
+              + " must match "
+              + FILE_NAME_PATTERN.pattern()
+              + " but was \""
+              + fileName
+              + "\".");
+    }
+
+    Path file = this.timelineDirectory.resolve(fileName + ".json");
+    try {
+      if (!Files.isRegularFile(file)) {
+        throw new InvalidParameterException(
+            "There is no timeline file " + fileName + ".json in the timelines folder.");
+      }
+      if (Files.size(file) > MAXIMUM_FILE_BYTES) {
+        throw new InvalidParameterException(
+            "Timeline file " + fileName + ".json is larger than " + MAXIMUM_FILE_BYTES + " bytes.");
+      }
+      JsonElement content = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+      if (!content.isJsonObject()) {
+        throw new InvalidParameterException(
+            "Timeline file " + fileName + ".json must hold a JSON object.");
+      }
+
+      requireNestingWithinLimit("Timeline file " + fileName + ".json", content);
+      return content.getAsJsonObject();
+    } catch (IOException e) {
+      throw new InvalidParameterException(
+          "Timeline file " + fileName + ".json could not be read: " + e.getMessage());
+    } catch (JsonParseException e) {
+      throw new InvalidParameterException(
+          "Timeline file " + fileName + ".json is not valid JSON: " + e.getMessage());
+    }
+  }
+
   private Timeline timelineOf(
       String name,
       JsonElement value,
@@ -277,15 +308,14 @@ public final class TimelineParser {
       tracks.add(this.trackOf(PARAM_TRACKS + "[" + i + "]", trackValues.get(i)));
     }
 
-    return InvalidParameterException.rejecting(
-        () ->
-            new Timeline(
-                name,
-                tracks,
-                marker,
-                startRecording,
-                presentation.renderSettings(),
-                presentation.clearChat()));
+    return InvalidParameterException.rejecting(() ->
+        new Timeline(
+            name,
+            tracks,
+            marker,
+            startRecording,
+            presentation.renderSettings(),
+            presentation.clearChat()));
   }
 
   private TimelineTrack trackOf(String subject, JsonElement value) {
@@ -339,32 +369,6 @@ public final class TimelineParser {
     };
   }
 
-  private static TimelineEntry commandOf(String subject, JsonObject entry) {
-    String command =
-        Parameters.stringOf(subject + "." + FIELD_COMMAND, entry.get(FIELD_COMMAND)).trim();
-    if (command.isEmpty()) {
-      throw new InvalidParameterException(subject + "." + FIELD_COMMAND + " must not be empty.");
-    }
-    if (command.equals(WaitCommandHandler.COMMAND)) {
-      throw new InvalidParameterException(
-          subject + " cannot run " + command + ", use a " + FIELD_WAIT_UNTIL + " entry instead.");
-    }
-    if (command.startsWith(TIMELINE_COMMAND_PREFIX) || REFUSED_COMMANDS.contains(command)) {
-      throw new InvalidParameterException(subject + " cannot run " + command + " in a timeline.");
-    }
-
-    JsonObject commandParams =
-        Parameters.isAbsent(entry, FIELD_PARAMS)
-            ? null
-            : Parameters.objectOf(subject + "." + FIELD_PARAMS, entry.get(FIELD_PARAMS));
-
-    return new TimelineEntry.Command(
-        command,
-        commandParams,
-        flagOf(subject, entry, FIELD_KEEP_RESULT),
-        flagOf(subject, entry, FIELD_CONTINUE_ON_FAILURE));
-  }
-
   private TimelineEntry waitUntilOf(String subject, JsonObject entry) {
     String conditionsSubject = subject + "." + FIELD_WAIT_UNTIL;
     JsonObject conditions = Parameters.objectOf(conditionsSubject, entry.get(FIELD_WAIT_UNTIL));
@@ -387,14 +391,6 @@ public final class TimelineParser {
         timeoutMillis,
         flagOf(subject, entry, FIELD_KEEP_RESULT),
         flagOf(subject, entry, FIELD_CONTINUE_ON_FAILURE));
-  }
-
-  private static boolean flagOf(String subject, JsonObject entry, String field) {
-    if (Parameters.isAbsent(entry, field)) {
-      return false;
-    }
-
-    return Parameters.flagOf(subject + "." + field, entry.get(field));
   }
 
   private record NestedValue(JsonElement value, int depth) {}

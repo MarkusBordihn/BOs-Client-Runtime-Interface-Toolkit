@@ -402,8 +402,7 @@ public final class CooperationTestHelper {
                 dayTime,
                 acknowledgement.previousDayTime());
 
-            bridge.apply(
-                guest.getUUID(), new CoopTimeRequest(acknowledgement.previousDayTime()));
+            bridge.apply(guest.getUUID(), new CoopTimeRequest(acknowledgement.previousDayTime()));
             GameTestHelpers.assertEquals(
                 helper,
                 "Sending the previous day time back did not restore it!",
@@ -579,9 +578,7 @@ public final class CooperationTestHelper {
           GameTestHelpers.assertEquals(
               helper, "A failed data command reported a result!", 0, failed.result());
           GameTestHelpers.assertFalse(
-              helper,
-              "A failed data command reported no message!",
-              failed.feedback().isEmpty());
+              helper, "A failed data command reported no message!", failed.feedback().isEmpty());
         });
 
     helper.succeed();
@@ -826,8 +823,7 @@ public final class CooperationTestHelper {
         helper,
         (bridge, operator) -> {
           for (String nbt :
-              List.of(
-                  "{Passengers:[{id:\"minecraft:pig\"}]}", "{UUID:[I;1,2,3,4]}", "{Color:")) {
+              List.of("{Passengers:[{id:\"minecraft:pig\"}]}", "{UUID:[I;1,2,3,4]}", "{Color:")) {
             assertRefusal(
                 helper,
                 bridge.apply(operator.getUUID(), sheepWithNbt(helper, nbt)),
@@ -1065,8 +1061,7 @@ public final class CooperationTestHelper {
 
             bridge.apply(
                 guest.getUUID(),
-                new CoopScoreboardScoreRequest(
-                    ScoreboardScoreAction.SET, OBJECTIVE_NAME, null, 5));
+                new CoopScoreboardScoreRequest(ScoreboardScoreAction.SET, OBJECTIVE_NAME, null, 5));
             CoopScoreAcknowledgement added =
                 assertResponse(
                     helper,
@@ -1246,8 +1241,7 @@ public final class CooperationTestHelper {
                   guest.getUUID(),
                   new CoopEntityClearRequest(PLAYER_ENTITY_ID, ENTITY_CLEAR_RADIUS)),
               ApiErrorCode.POLICY_DENIED);
-          GameTestHelpers.assertFalse(
-              helper, "The clear removed the player!", guest.isRemoved());
+          GameTestHelpers.assertFalse(helper, "The clear removed the player!", guest.isRemoved());
         });
 
     helper.succeed();
@@ -1296,8 +1290,7 @@ public final class CooperationTestHelper {
               assertResponse(
                   helper,
                   bridge.apply(
-                      guest.getUUID(),
-                      sceneReset(List.of(ALLAY_ENTITY_ID), List.of(KEEP_TAG))),
+                      guest.getUUID(), sceneReset(List.of(ALLAY_ENTITY_ID), List.of(KEEP_TAG))),
                   CoopSceneResetAcknowledgement.class);
           GameTestHelpers.assertEquals(
               helper,
@@ -1337,8 +1330,7 @@ public final class CooperationTestHelper {
               helper,
               bridge.apply(guest.getUUID(), sceneReset(List.of(UNKNOWN_ENTITY_ID), List.of())),
               ApiErrorCode.INVALID_PARAMS);
-          GameTestHelpers.assertFalse(
-              helper, "The reset removed the player!", guest.isRemoved());
+          GameTestHelpers.assertFalse(helper, "The reset removed the player!", guest.isRemoved());
         });
 
     helper.succeed();
@@ -1428,8 +1420,7 @@ public final class CooperationTestHelper {
     return "kill @e[type=" + entityType + ",distance=.." + ENTITY_CLEAR_RADIUS + "]";
   }
 
-  private static CoopSceneResetRequest sceneReset(
-      List<String> entityTypes, List<String> keepTags) {
+  private static CoopSceneResetRequest sceneReset(List<String> entityTypes, List<String> keepTags) {
     return new CoopSceneResetRequest(
         ENTITY_CLEAR_RADIUS,
         true,

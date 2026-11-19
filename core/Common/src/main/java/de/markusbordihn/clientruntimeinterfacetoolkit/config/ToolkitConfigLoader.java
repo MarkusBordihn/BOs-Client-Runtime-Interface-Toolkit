@@ -147,7 +147,8 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  while a session is attached or a client test runs, and
       #                                  restores the player's choice when the session ends.
       # move_window_to_other_desktop     Moves the game window to another existing virtual desktop
-      #                                  on Windows while the client starts and hands the focus back
+      #                                  on Windows while the client starts, desktop 2 unless it
+      #                                  already sits there, and hands the focus back
       #                                  to the window that had it, so a client test neither covers
       #                                  nor interrupts the desktop you work on. Without a second
       #                                  desktop the window stays where it is; no desktop is ever

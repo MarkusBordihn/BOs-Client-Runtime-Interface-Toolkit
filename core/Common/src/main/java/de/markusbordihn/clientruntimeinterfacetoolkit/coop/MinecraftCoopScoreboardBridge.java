@@ -239,18 +239,22 @@ final class MinecraftCoopScoreboardBridge {
     if (request.displayName() != null) {
       changed |=
           update(
-              team.getDisplayName(), Component.literal(request.displayName()), team::setDisplayName);
+              team.getDisplayName(),
+              Component.literal(request.displayName()),
+              team::setDisplayName);
     }
     if (request.color() != null) {
       changed |= update(team.getColor(), chatFormattingOf(request.color()), team::setColor);
     }
     if (request.prefix() != null) {
       changed |=
-          update(team.getPlayerPrefix(), Component.literal(request.prefix()), team::setPlayerPrefix);
+          update(
+              team.getPlayerPrefix(), Component.literal(request.prefix()), team::setPlayerPrefix);
     }
     if (request.suffix() != null) {
       changed |=
-          update(team.getPlayerSuffix(), Component.literal(request.suffix()), team::setPlayerSuffix);
+          update(
+              team.getPlayerSuffix(), Component.literal(request.suffix()), team::setPlayerSuffix);
     }
     if (request.friendlyFire() != null) {
       changed |=

@@ -197,9 +197,8 @@ public final class RecordingRegistry {
     this.activeProvider = provider;
     this.ownerSessionId = descriptor.sessionId();
 
-    return previousStopped.thenCompose(
-        stoppedStatus ->
-            this.call(provider, startingProvider -> startingProvider.start(descriptor, preset)));
+    return previousStopped.thenCompose(stoppedStatus ->
+        this.call(provider, startingProvider -> startingProvider.start(descriptor, preset)));
   }
 
   public CompletableFuture<RecordingStatus> marker(String label) {
@@ -287,14 +286,13 @@ public final class RecordingRegistry {
     return answer
         .copy()
         .orTimeout(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .handle(
-            (status, throwable) -> {
-              if (throwable != null) {
-                return this.failed(provider, throwable);
-              }
+        .handle((status, throwable) -> {
+          if (throwable != null) {
+            return this.failed(provider, throwable);
+          }
 
-              return status == null ? RecordingStatus.idle(provider.id()) : status;
-            })
+          return status == null ? RecordingStatus.idle(provider.id()) : status;
+        })
         .thenApply(status -> this.announce(provider, status));
   }
 

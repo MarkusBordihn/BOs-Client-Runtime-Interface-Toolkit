@@ -96,12 +96,11 @@ public final class CommandDispatcher {
   public List<CommandDescriptor> describe() {
     return new TreeMap<>(this.registrations)
         .values().stream()
-            .map(
-                registration ->
-                    new CommandDescriptor(
-                        registration.contract(),
-                        registration.handler().capability(),
-                        registration.contributor()))
+            .map(registration ->
+                new CommandDescriptor(
+                    registration.contract(),
+                    registration.handler().capability(),
+                    registration.contributor()))
             .toList();
   }
 

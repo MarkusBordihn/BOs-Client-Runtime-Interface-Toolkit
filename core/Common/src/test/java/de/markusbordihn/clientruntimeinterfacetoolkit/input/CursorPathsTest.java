@@ -32,6 +32,13 @@ class CursorPathsTest {
   private static final CursorSnapshot TO = new CursorSnapshot(310.0d, 120.0d, CoordinateSpace.GUI);
   private static final int STEPS = 50;
 
+  private static double distanceFromLine(CursorSnapshot point) {
+    double deltaX = TO.x() - FROM.x();
+    double deltaY = TO.y() - FROM.y();
+    double cross = deltaX * (point.y() - FROM.y()) - deltaY * (point.x() - FROM.x());
+    return Math.abs(cross) / Math.hypot(deltaX, deltaY);
+  }
+
   @Test
   @DisplayName("A natural path starts and ends exactly on the end points")
   void naturalPathHitsTheEndPoints() {
@@ -79,12 +86,5 @@ class CursorPathsTest {
   @DisplayName("A natural path without distance stays on the point")
   void naturalPathWithoutDistanceStays() {
     Assertions.assertEquals(FROM, CursorPaths.positionAt(CursorPath.NATURAL, FROM, FROM, 0.5d));
-  }
-
-  private static double distanceFromLine(CursorSnapshot point) {
-    double deltaX = TO.x() - FROM.x();
-    double deltaY = TO.y() - FROM.y();
-    double cross = deltaX * (point.y() - FROM.y()) - deltaY * (point.x() - FROM.x());
-    return Math.abs(cross) / Math.hypot(deltaX, deltaY);
   }
 }

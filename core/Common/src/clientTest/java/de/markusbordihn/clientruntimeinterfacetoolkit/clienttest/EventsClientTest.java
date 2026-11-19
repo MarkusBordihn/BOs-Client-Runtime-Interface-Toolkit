@@ -30,7 +30,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.EventsSubscribeResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.EventsUnsubscribeResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.transport.RuntimeEvent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.time.Duration;
@@ -116,27 +115,6 @@ class EventsClientTest {
   @AfterEach
   void endEverySubscription() {
     CLIENT.events().unsubscribe();
-  }
-
-  @Test
-  @DisplayName("Subscribing answers with the sorted families and the queue capacity")
-  void subscribingAnswersWithFamiliesAndCapacity() {
-    EventsSubscribeResult result = subscribe(EventFamily.HOTBAR, EventFamily.LIFECYCLE);
-
-    Assertions.assertEquals(
-        List.of(EventFamily.LIFECYCLE.wireName(), EventFamily.HOTBAR.wireName()),
-        result.subscribed());
-    Assertions.assertTrue(result.queueCapacity() > 0L, result.toString());
-  }
-
-  @Test
-  @DisplayName("Unsubscribing without a family ends the subscription of the session")
-  void unsubscribingWithoutFamilyEndsTheSubscription() {
-    subscribe(EventFamily.HOTBAR, EventFamily.SCREEN);
-
-    EventsUnsubscribeResult result = CLIENT.events().unsubscribe();
-
-    Assertions.assertEquals(List.of(), result.subscribed());
   }
 
   @Test

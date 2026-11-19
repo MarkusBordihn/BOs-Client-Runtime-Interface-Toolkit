@@ -20,13 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.session;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 // Forge and NeoForge size their early loading window from fml.toml, never from options.txt.
@@ -38,81 +33,44 @@ public final class FmlConfiguration {
   public static final String KEY_VERSION_CHECK = "versionCheck";
   public static final String KEY_DEPENDENCY_OVERRIDES = "dependencyOverrides";
 
-  private final Path file;
+  private final KeyValueFile file;
   private final Loader loader;
 
   public FmlConfiguration(Path configDirectory, Loader loader) {
-    this.file = configDirectory.resolve(FILE_NAME);
+    this.file = new KeyValueFile(configDirectory.resolve(FILE_NAME), " = ");
     this.loader = loader;
   }
 
   public Path file() {
-    return this.file;
+    return this.file.path();
   }
 
   public void pinForTestRun() {
-    Map<String, String> remaining = new LinkedHashMap<>();
-    remaining.put(KEY_VERSION_CHECK, "false");
-    this.pin(remaining);
+    Map<String, String> pinned = new LinkedHashMap<>();
+    pinned.put(KEY_VERSION_CHECK, "false");
+    this.pin(pinned);
   }
 
   public void pinForTestRun(int earlyWindowWidth, int earlyWindowHeight) {
-    Map<String, String> remaining = new LinkedHashMap<>();
-    remaining.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(earlyWindowWidth));
-    remaining.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(earlyWindowHeight));
-    remaining.put(KEY_VERSION_CHECK, "false");
-    this.pin(remaining);
+    Map<String, String> pinned = new LinkedHashMap<>();
+    pinned.put(KEY_EARLY_WINDOW_WIDTH, Integer.toString(earlyWindowWidth));
+    pinned.put(KEY_EARLY_WINDOW_HEIGHT, Integer.toString(earlyWindowHeight));
+    pinned.put(KEY_VERSION_CHECK, "false");
+    this.pin(pinned);
   }
 
-  private void pin(Map<String, String> remaining) {
+  private void pin(Map<String, String> pinned) {
     // NeoForge 21.1 reports an fml.toml without this key as incorrect on every start, because its
     // correction never adds the key back.
-    Map<String, String> missing = new LinkedHashMap<>();
-    if (this.loader == Loader.NEOFORGE) {
-      missing.put(KEY_DEPENDENCY_OVERRIDES, "{}");
+    if (this.loader == Loader.NEOFORGE && !this.declaresDependencyOverrides()) {
+      pinned.put(KEY_DEPENDENCY_OVERRIDES, "{}");
     }
-
-    List<String> pinned = new ArrayList<>();
-    for (String line : this.lines()) {
-      String declaration = line.trim().replaceFirst("^\\[+", "");
-      missing.keySet().removeIf(declaration::startsWith);
-      String key = this.keyOf(line);
-      String value = remaining.remove(key);
-      pinned.add(value == null ? line : key + " = " + value);
-    }
-    remaining.forEach((key, value) -> pinned.add(key + " = " + value));
-    missing.forEach((key, value) -> pinned.add(key + " = " + value));
-
-    this.write(pinned);
+    this.file.merge(pinned);
   }
 
-  private String keyOf(String line) {
-    int separator = line.indexOf('=');
-    if (line.trim().startsWith("#") || separator <= 0) {
-      return null;
-    }
-
-    return line.substring(0, separator).trim();
-  }
-
-  private List<String> lines() {
-    if (!Files.isRegularFile(this.file)) {
-      return List.of();
-    }
-
-    try {
-      return Files.readAllLines(this.file, StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      throw new SessionUnavailableException("Unable to read " + this.file + ".", e);
-    }
-  }
-
-  private void write(List<String> lines) {
-    try {
-      Files.createDirectories(this.file.getParent());
-      Files.write(this.file, lines, StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      throw new SessionUnavailableException("Unable to write " + this.file + ".", e);
-    }
+  private boolean declaresDependencyOverrides() {
+    return this.file.lines().stream()
+        .map(line -> line.trim().replaceFirst("^\\[+", ""))
+        .anyMatch(declaration -> declaration.startsWith(KEY_DEPENDENCY_OVERRIDES));
   }
 }

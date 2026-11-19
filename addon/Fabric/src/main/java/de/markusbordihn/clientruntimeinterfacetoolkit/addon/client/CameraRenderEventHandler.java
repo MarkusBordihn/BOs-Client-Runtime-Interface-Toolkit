@@ -26,11 +26,10 @@ public final class CameraRenderEventHandler {
 
   // Vanilla skips the local player unless it is the camera entity; Forge and NeoForge patch that.
   public static void register(MinecraftCameraView cameraView) {
-    WorldRenderEvents.AFTER_ENTITIES.register(
-        context ->
-            cameraView.renderPlayerInView(
-                context.matrixStack(),
-                context.camera(),
-                context.tickCounter().getGameTimeDeltaPartialTick(false)));
+    WorldRenderEvents.AFTER_ENTITIES.register(context ->
+        cameraView.renderPlayerInView(
+            context.matrixStack(),
+            context.camera(),
+            context.tickCounter().getGameTimeDeltaPartialTick(false)));
   }
 }

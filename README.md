@@ -28,7 +28,7 @@ toolkit and writes ordinary JUnit 5 tests - no external runner, no scenario form
 
 ```groovy
 testImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-    name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '2.1.0'
+    name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '2.2.0'
 ```
 
 ```java
@@ -62,19 +62,19 @@ class. It reads the run task from system properties, so the test task names it o
 // Fabric Loom
 dependencies {
   modImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-      name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '2.1.0'
+      name: 'client_runtime_interface_toolkit-fabric-1.21.1', version: '2.2.0'
 }
 
 // ForgeGradle
 dependencies {
   implementation fg.deobf('de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-forge-1.21.1:2.1.0')
+      + 'client_runtime_interface_toolkit-forge-1.21.1:2.2.0')
 }
 
 // NeoGradle
 dependencies {
   implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-neoforge-1.21.1:2.1.0'
+      + 'client_runtime_interface_toolkit-neoforge-1.21.1:2.2.0'
 }
 
 test {
@@ -83,7 +83,10 @@ test {
   systemProperty 'clientruntime.runTask', 'runClient'
   systemProperty 'clientruntime.gameDirectory', file('run').absolutePath
   systemProperty 'clientruntime.loader', 'fabric' // or 'forge', 'neoforge'
-  testLogging.showStandardStreams = true
+  testLogging {
+    events 'passed', 'skipped', 'failed'
+    exceptionFormat = 'full'
+  }
 }
 ```
 
@@ -121,14 +124,22 @@ stands, swims or flies. Without its own value, the runner turns `sendCommandFeed
 `By.fromPackage` matches widgets by their class, so it only works with `click`, `hover` and
 `widget`, not inside a raw `target`.
 
+The client test Gradle plugin prints one `PASSED`, `SKIPPED` or `FAILED` line per test with the full
+stack trace of a failure, and ends the build with a `Test results` block: one row per run, the
+reason and location of every failed test, and the path of its artifacts. With `-q`, only failures
+are printed. These lines decide the result, a word like `Error` elsewhere in the output does not.
+Failures do not stop the remaining tests; `-Pclientruntime.failFast` stops at the first one, and
+`-Pclientruntime.rerun` runs a passed run again that would otherwise be reused.
+
 The extension logs every finished test with its duration and the running counts through
 `System.Logger` (`GameClientExtension.progress`): passed and skipped as info, failed as error, and a
 test over `clientruntime.slowTestSeconds` (default 10) as warning. The start of a test is logged as
-debug. Gradle only shows this with `showStandardStreams`; `clientruntime.testProgress=false` turns
-it off. A wait gives up after 30 seconds unless it names its own timeout. The client test Gradle
-plugin ends every test method after `testTimeoutSeconds` (default 60); a longer test raises it with
-`@Timeout`. A request the client leaves unanswered drops the connection, so the remaining tests fail
-at once instead of each waiting for its own timeout.
+debug. These lines stay in the test report; `testLogging.showStandardStreams = true` also prints
+them, and `clientruntime.testProgress=false` turns them off. A wait gives up after 30 seconds unless
+it names its own timeout. The client test Gradle plugin ends every test method after
+`testTimeoutSeconds` (default 60); a longer test raises it with `@Timeout`. A request the client
+leaves unanswered drops the connection. The test that noticed fails with the reason, and the
+remaining tests are skipped with `The client was lost: ...` instead of failing one by one.
 
 ### What the extension does around every test
 
@@ -151,6 +162,21 @@ at once instead of each waiting for its own timeout.
   by default). A refusal by the allowlist names the root to allow.
 - `pressKey`, `pressBinding`, `holdKey` and `holdBinding` (both released by `close()`) and
   `pressBindingAndAwaitScreen` send synthetic keys.
+- `mineBlock` aims at a block, holds the attack button until it breaks and returns the ticks that
+  took. A block mined right after another one takes up to 5 ticks longer, as in vanilla.
+- `holdAttack` and `holdUse` hold a button for the given ticks (at most 600), `attack` hits what the
+  crosshair is on. `lookAtEntity` and `attackEntity` aim at the given entity first and fail if
+  another entity blocks the view. A mouse button pressed in the world without `holdTicks` is
+  released after 100 ticks.
+- `Until.destroyStageAtLeast` waits for a crack stage (0 to 9), and the target's `destroyStage`
+  reads
+  it (empty while the block is not being mined), so an aborted mining can be measured.
+  `mouseGrabbed` says nothing about mining: it stays false while the toolkit drives the client.
+- `Until.not` negates a state condition, `Until.blockState` and `Until.targetBlockAt` also take a
+  `BlockPosition`.
+- `inventory()` and GUI slots report an item's `nbt()` as the client knows it: numeric types are
+  lost, so a byte flag reads 1, and data the server does not send (Forge capabilities, stripped
+  share tags) is missing. The hotbar leaves it out.
 - `lookAt`, `useHeldItem`, `useOnBlock` and `openBlockScreen` aim at a block and use it;
   `teleport` moves the player and waits until it arrived. `pressBindingAndAwaitScreen` and
   `openBlockScreen` take extra conditions for the new screen, such as `Until.screenInstanceOf`.
@@ -251,7 +277,8 @@ void skinTabShowsThePreview() {
   (`linear` or `ease_in_out`) to glide the cursor instead of jumping; a click lands on arrival.
   `path: "natural"` bends the glide slightly to one side like a hand would, `straight` keeps the
   line. Without `durationTicks` the `runtime_profile` decides (`cursor_glide_ticks`, `cursor_path`;
-  8 ticks along a natural bend for `movie`, a jump elsewhere). `gui.drag` presses on `from`, glides to `to` (a widget or `x`/`y`) and releases there. The
+  8 ticks along a natural bend for `movie`, a jump elsewhere). `gui.drag` presses on `from`, glides
+  to `to` (a widget or `x`/`y`) and releases there. The
   answer comes once the cursor arrived, so a timeline track waits for it.
 - `Until.chatMessage(text)` and `Until.chatMessageMatching(pattern)` wait for a chat line received
   after the wait started; `overlay: true` in the wire form matches the action bar instead.
@@ -294,7 +321,8 @@ CLIENT.await(Until.entityAbsent(Parameters.of("uuid", mob.toString())));
 - `Until.rotationWithin(yaw, pitch)` and `rotationWithin(yaw, pitch, tolerance)` hold while the
   look direction is within the tolerance (1 degree by default), also across the yaw seam.
 - `Until.targetKind("block" | "entity" | "miss")` names what the crosshair hits.
-- `Until.chunksRendered()` holds once the world renderer has no chunk left to build.
+- `Until.chunksRendered()` holds once the world renderer has no chunk left to build and shows the
+  section of the player fully.
 - The `lifecycle.resources.reloaded` event fires when the resource loading overlay closes.
 - `awaitExtensionEvent(name, trigger)` subscribes to `extension.event`, runs the trigger and returns
   the first event your mod publishes under `name`, so a mod can report its own readiness. It ends
@@ -328,7 +356,8 @@ not at all.
 `control.scoreboard.team` and `state.server.player.get` need a server that runs them, but no
 `command_allowlist` entry. `control.world.data` runs `/data` without the 256-character chat limit.
 It, `control.world.reset` and `control.entity.clear` need operator rights or the singleplayer host.
-`control.command.run` needs the server and a `command_allowlist` entry like `command.run`. The host of a singleplayer or opened world is served right away; every
+`control.command.run` needs the server and a `command_allowlist` entry like `command.run`. The host
+of a singleplayer or opened world is served right away; every
 other player needs a server that names it in its own `cooperation.properties`.
 `server_cooperation=reject` refuses every such grant on the client side, whatever the server
 offers. Every command names in `contract.get` where it runs, as `availability` `any`,
@@ -365,7 +394,7 @@ assets are explicitly excluded.
 Builds for Minecraft versions that do not ship Netty's HTTP and WebSocket codec embed an unmodified
 [`netty-codec-http`](https://netty.io/) in the version of the game's own Netty core; see
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for which versions do. It is licensed under the
-Apache License 2.0 and contains parts under the BSD License (Webbit) and the MIT License
-(Bjoern Hoehrmann's UTF-8 decoder). These builds carry the license texts and Netty's notice in
+Apache License 2.0 and contains parts under the BSD License (Webbit) and the MIT License (Bjoern
+Hoehrmann's UTF-8 decoder). These builds carry the license texts and Netty's notice in
 `META-INF/licenses/netty-codec-http/` inside the mod jar; their sources are in
 [core/licenses/netty-codec-http/](core/licenses/netty-codec-http/).

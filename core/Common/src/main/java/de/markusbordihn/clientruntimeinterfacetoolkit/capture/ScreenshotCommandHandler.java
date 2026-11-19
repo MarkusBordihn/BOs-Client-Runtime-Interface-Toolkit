@@ -95,13 +95,12 @@ public final class ScreenshotCommandHandler implements CommandHandler {
       return null;
     }
 
-    return InvalidParameterException.rejecting(
-        () ->
-            new CropRegion(
-                regionValue(region, name, CaptureCropField.X),
-                regionValue(region, name, CaptureCropField.Y),
-                regionValue(region, name, CaptureCropField.WIDTH),
-                regionValue(region, name, CaptureCropField.HEIGHT)));
+    return InvalidParameterException.rejecting(() ->
+        new CropRegion(
+            regionValue(region, name, CaptureCropField.X),
+            regionValue(region, name, CaptureCropField.Y),
+            regionValue(region, name, CaptureCropField.WIDTH),
+            regionValue(region, name, CaptureCropField.HEIGHT)));
   }
 
   private static int regionValue(JsonObject region, String name, CaptureCropField field) {

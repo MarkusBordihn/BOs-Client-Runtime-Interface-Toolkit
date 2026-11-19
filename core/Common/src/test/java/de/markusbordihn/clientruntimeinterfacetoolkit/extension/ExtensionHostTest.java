@@ -426,15 +426,11 @@ class ExtensionHostTest {
     CommandResult unknown =
         captured.get().commandRunner().run(commandContext, "missing.command", null);
 
-    Assertions.assertEquals(
-        ApiErrorCode.INTERNAL,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, beforeConnect).error().code());
+    Assertions.assertEquals(ApiErrorCode.INTERNAL, CommandFixtures.errorCodeOf(beforeConnect));
     Assertions.assertInstanceOf(
         CommandResult.Ok.class,
         captured.get().commandRunner().run(commandContext, "status.get", null));
-    Assertions.assertNotEquals(
-        ApiErrorCode.INTERNAL,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, unknown).error().code());
+    Assertions.assertNotEquals(ApiErrorCode.INTERNAL, CommandFixtures.errorCodeOf(unknown));
   }
 
   @Test

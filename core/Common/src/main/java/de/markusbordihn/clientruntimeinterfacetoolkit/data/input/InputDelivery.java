@@ -21,16 +21,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 public sealed interface InputDelivery {
 
-  record ScreenKey(int keyCode, int scanCode, int glfwModifiers, boolean pressed)
-      implements InputDelivery {}
-
-  record ScreenCharacter(int codePoint, int glfwModifiers) implements InputDelivery {}
-
   sealed interface ScreenPointer extends InputDelivery {
     double guiX();
 
     double guiY();
   }
+
+  record ScreenKey(int keyCode, int scanCode, int glfwModifiers, boolean pressed)
+      implements InputDelivery {}
+
+  record ScreenCharacter(int codePoint, int glfwModifiers) implements InputDelivery {}
 
   record ScreenMouseMove(double guiX, double guiY) implements ScreenPointer {}
 

@@ -72,22 +72,27 @@ public final class ClientEventHandler {
   // FML skips this stage after any earlier loading error, and then never starts the NeoForge event
   // bus that drives the toolkit, so announcing a session before it would leave a dead session.
   private static void onLoadComplete(FMLLoadCompleteEvent event) {
-    event.enqueueWork(
-        () -> {
-          ClientEvents.handleModLoadingWarnings(
-              ModLoader.getLoadingWarnings().stream()
-                  .map(FMLTranslations::translateIssueEnglish)
-                  .toList());
-          ClientEvents.handleClientStartedEvent(
-              Minecraft.getInstance(),
-              new LoaderContainerScreenOrigin(),
-              new LoaderUnclampedOptionWriter(),
-              new LoaderMouseHandlerPositionWriter());
-        });
+    event.enqueueWork(() -> {
+      ClientEvents.handleModLoadingWarnings(
+          ModLoader.getLoadingWarnings().stream()
+              .map(FMLTranslations::translateIssueEnglish)
+              .toList());
+      ClientEvents.handleClientStartedEvent(
+          Minecraft.getInstance(),
+          new LoaderContainerScreenOrigin(),
+          new LoaderUnclampedOptionWriter(),
+          new LoaderMouseHandlerPositionWriter(),
+          new LoaderMouseGrabFlagWriter());
+    });
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
     event.register(ClientEvents.disconnectKeyMapping());
+  }
+
+  @SubscribeEvent
+  public static void onScreenOpening(ScreenEvent.Opening event) {
+    ClientEvents.handleScreenOpening();
   }
 
   @SubscribeEvent
@@ -100,6 +105,11 @@ public final class ClientEventHandler {
     ClientEvents.handleChatMessage(
         event.getMessage(),
         event instanceof ClientChatReceivedEvent.System system && system.isOverlay());
+  }
+
+  @SubscribeEvent
+  public static void onClientTickStart(ClientTickEvent.Pre event) {
+    ClientEvents.handleClientTickStartEvent();
   }
 
   @SubscribeEvent

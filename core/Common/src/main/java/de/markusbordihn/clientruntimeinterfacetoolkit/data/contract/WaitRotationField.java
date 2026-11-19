@@ -28,9 +28,7 @@ public enum WaitRotationField implements ShapeField {
   YAW(of(NUMBER)),
   PITCH(of(NUMBER)),
   TOLERANCE(
-      of(NUMBER)
-          .optional()
-          .noting("Degrees each angle may differ, 1 by default and at most 180."));
+      of(NUMBER).optional().noting("Degrees each angle may differ, 1 by default and at most 180."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WAIT_ROTATION, values());
 

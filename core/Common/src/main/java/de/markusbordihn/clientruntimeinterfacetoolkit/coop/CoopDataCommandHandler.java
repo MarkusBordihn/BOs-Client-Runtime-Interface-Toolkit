@@ -50,8 +50,7 @@ public final class CoopDataCommandHandler implements CommandHandler {
   public CommandResult handle(CommandContext context, JsonObject params) {
     CoopDataRequest request =
         new CoopDataRequest(
-            Parameters.requiredText(
-                params, PARAM_ARGUMENTS, CoopDataRequest.MAX_ARGUMENTS_BYTES));
+            Parameters.requiredText(params, PARAM_ARGUMENTS, CoopDataRequest.MAX_ARGUMENTS_BYTES));
 
     return this.coopCommandService.dispatch(
         request, CoopDataAcknowledgement.class, CoopResponses::data);

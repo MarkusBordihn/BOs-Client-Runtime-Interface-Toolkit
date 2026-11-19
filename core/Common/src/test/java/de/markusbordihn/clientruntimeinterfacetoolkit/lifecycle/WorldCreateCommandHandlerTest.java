@@ -116,8 +116,7 @@ class WorldCreateCommandHandlerTest {
             this.handler, CommandFixtures.context(ConnectionMode.SINGLEPLAYER), new JsonObject());
 
     Assertions.assertEquals(
-        ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, CommandFixtures.errorCodeOf(result));
   }
 
   @Test
@@ -168,8 +167,7 @@ class WorldCreateCommandHandlerTest {
             new JsonObject());
 
     Assertions.assertEquals(
-        ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, CommandFixtures.errorCodeOf(result));
   }
 
   private JsonObject createdWith(JsonObject params) {
@@ -187,6 +185,6 @@ class WorldCreateCommandHandlerTest {
     CommandResult result =
         CommandFixtures.handled(this.handler, CommandFixtures.context(ConnectionMode.MENU), params);
 
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
+    return CommandFixtures.errorCodeOf(result);
   }
 }

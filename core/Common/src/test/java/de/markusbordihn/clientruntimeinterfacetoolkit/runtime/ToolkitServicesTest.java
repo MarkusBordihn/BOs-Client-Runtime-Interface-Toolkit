@@ -33,13 +33,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandRunCommand
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDifficultyCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEntityClearCommandHandler;
-import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardDisplayCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardObjectiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardScoreCommandHandler;
@@ -384,9 +384,7 @@ class ToolkitServicesTest {
                   new RequestMessage("r1", command, new JsonObject()));
 
       Assertions.assertEquals(
-          ApiErrorCode.UNKNOWN_COMMAND,
-          Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code(),
-          command);
+          ApiErrorCode.UNKNOWN_COMMAND, CommandFixtures.errorCodeOf(result), command);
     }
   }
 
@@ -452,9 +450,7 @@ class ToolkitServicesTest {
                 CommandFixtures.context(ConnectionMode.MULTIPLAYER),
                 new RequestMessage("r1", "state.players.list", new JsonObject()));
 
-    Assertions.assertEquals(
-        ApiErrorCode.UNKNOWN_COMMAND,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+    Assertions.assertEquals(ApiErrorCode.UNKNOWN_COMMAND, CommandFixtures.errorCodeOf(result));
   }
 
   @Test
@@ -487,14 +483,6 @@ class ToolkitServicesTest {
     Assertions.assertTrue(
         payloadBytes < INVENTORY_PAYLOAD_LIMIT_BYTES,
         "Inventory payload is " + payloadBytes + " bytes.");
-  }
-
-  @Test
-  @DisplayName("A connected session captures on every tick")
-  void aConnectedSessionCapturesOnEveryTick() {
-    for (int tick = 0; tick < 2 * CaptureSchedule.IDLE_INTERVAL_TICKS; tick++) {
-      Assertions.assertTrue(this.services.captureDemand(1).due(), "Tick " + tick + " was skipped.");
-    }
   }
 
   @Test

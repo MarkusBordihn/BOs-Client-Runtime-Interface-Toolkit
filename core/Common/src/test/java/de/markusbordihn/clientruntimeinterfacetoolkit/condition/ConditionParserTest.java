@@ -160,11 +160,63 @@ class ConditionParserTest {
     this.assertRefused("{\"all\":[{\"movedBeyond\":-1}]}");
     this.assertRefused("{\"all\":[{\"rotationWithin\":{\"yaw\":0}}]}");
     this.assertRefused("{\"all\":[{\"rotationWithin\":{\"yaw\":0,\"pitch\":91}}]}");
-    this.assertRefused(
-        "{\"all\":[{\"rotationWithin\":{\"yaw\":0,\"pitch\":0,\"tolerance\":0}}]}");
+    this.assertRefused("{\"all\":[{\"rotationWithin\":{\"yaw\":0,\"pitch\":0,\"tolerance\":0}}]}");
     this.assertRefused(
         "{\"all\":[{\"rotationWithin\":{\"yaw\":0,\"pitch\":0,\"tolerance\":181}}]}");
     this.assertRefused("{\"all\":[{\"targetKind\":\"fluid\"}]}");
+  }
+
+  @Test
+  @DisplayName("A crack stage outside 0 to 9 is refused")
+  void destroyStageOutsideItsRangeIsRefused() {
+    Assertions.assertEquals(
+        new StateCondition.DestroyStageAtLeast(9),
+        this.parse("{\"all\":[{\"destroyStageAtLeast\":9}]}").conditions().get(0));
+    this.assertRefused("{\"all\":[{\"destroyStageAtLeast\":10}]}");
+    this.assertRefused("{\"all\":[{\"destroyStageAtLeast\":-1}]}");
+  }
+
+  @Test
+  @DisplayName("A negated condition wraps one state condition and keeps its demands")
+  void negatedConditionWrapsOneStateCondition() {
+    ConditionSet conditions =
+        this.parse(
+            "{\"all\":[{\"not\":{\"blockState\":{\"position\":{\"x\":1,\"y\":2,\"z\":3},"
+                + "\"id\":\"minecraft:air\"}}}]}");
+
+    Assertions.assertInstanceOf(StateCondition.Not.class, conditions.conditions().get(0));
+    Assertions.assertEquals(1, conditions.blockPositions().size());
+  }
+
+  @Test
+  @DisplayName("A negated condition asks for the same inspections as the inner one")
+  void negatedConditionAsksForTheInnerInspections() {
+    ConditionSet entity =
+        this.parse("{\"all\":[{\"not\":{\"entityPresent\":{\"type\":\"minecraft:pig\"}}}]}");
+    ConditionSet item =
+        this.parse(
+            "{\"all\":[{\"not\":{\"itemCount\":{\"item\":\"minecraft:dirt\",\"atLeast\":1}}}]}");
+    ConditionSet widget =
+        this.parse("{\"all\":[{\"not\":{\"widgetPresent\":{\"text\":\"Done\"}}}]}");
+
+    Assertions.assertTrue(entity.requiresEntityInspection());
+    Assertions.assertEquals(
+        Set.of(new EntityQuery(EntityQuery.DEFAULT_RADIUS, "minecraft:pig", null, 1)),
+        entity.entityQueries());
+    Assertions.assertTrue(item.requiresInventory());
+    Assertions.assertTrue(widget.requiresScreenInspection());
+    Assertions.assertFalse(widget.requiresInventory());
+  }
+
+  @Test
+  @DisplayName("A nested negation or a condition that needs a wait cannot be negated")
+  void nestedOrWaitOnlyNegationIsRefused() {
+    this.assertRefused("{\"all\":[{\"not\":{\"not\":{\"screen\":\"minecraft:pause\"}}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"movedBeyond\":2}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"eventReceived\":\"screen.changed\"}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"chatMessage\":\"joined\"}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{}}]}");
+    this.assertRefused("{\"all\":[{\"not\":{\"screen\":\"a\",\"noSuch\":\"b\"}}]}");
   }
 
   @Test
@@ -318,18 +370,14 @@ class ConditionParserTest {
   void chatMessageConditionTakesTextOrPattern() {
     Assertions.assertEquals(
         new StateCondition.ChatMessageReceived("joined", null, null),
-        this.parse("{\"all\":[{\"chatMessage\":{\"contains\":\"joined\"}}]}")
-            .conditions()
-            .get(0));
+        this.parse("{\"all\":[{\"chatMessage\":{\"contains\":\"joined\"}}]}").conditions().get(0));
     Assertions.assertEquals(
         new StateCondition.ChatMessageReceived(null, "^<\\w+> hi$", true),
-        this.parse(
-                "{\"all\":[{\"chatMessage\":{\"pattern\":\"^<\\\\w+> hi$\",\"overlay\":true}}]}")
+        this.parse("{\"all\":[{\"chatMessage\":{\"pattern\":\"^<\\\\w+> hi$\",\"overlay\":true}}]}")
             .conditions()
             .get(0));
     Assertions.assertTrue(
-        this.parse("{\"all\":[{\"chatMessage\":{\"contains\":\"a\"}}]}")
-            .requiresObservation());
+        this.parse("{\"all\":[{\"chatMessage\":{\"contains\":\"a\"}}]}").requiresObservation());
   }
 
   @Test
@@ -340,8 +388,7 @@ class ConditionParserTest {
     this.assertRefused("{\"all\":[{\"chatMessage\":{\"contains\":\" \"}}]}");
     this.assertRefused("{\"all\":[{\"chatMessage\":{\"pattern\":\"(\"}}]}");
     this.assertRefused("{\"all\":[{\"chatMessage\":{\"pattern\":\"\"}}]}");
-    this.assertRefused(
-        "{\"all\":[{\"chatMessage\":{\"pattern\":\"" + "a".repeat(257) + "\"}}]}");
+    this.assertRefused("{\"all\":[{\"chatMessage\":{\"pattern\":\"" + "a".repeat(257) + "\"}}]}");
   }
 
   @Test

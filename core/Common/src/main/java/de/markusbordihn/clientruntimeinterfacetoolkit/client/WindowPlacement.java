@@ -21,8 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import org.lwjgl.glfw.GLFW;
 
-record WindowPlacement(
-    boolean decorated, boolean maximized, int x, int y, int width, int height) {
+record WindowPlacement(boolean decorated, boolean maximized, int x, int y, int width, int height) {
 
   static WindowPlacement of(long handle) {
     int[] x = new int[1];

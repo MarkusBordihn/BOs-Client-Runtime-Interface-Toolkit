@@ -135,7 +135,8 @@ final class ObsProfileSwitcher {
       boolean testPreset = preset == RecordingPreset.TEST;
       wantedValues.put(OUTPUT_MODE, SIMPLE_OUTPUT_MODE);
       wantedValues.put(
-          RECORDING_QUALITY, testPreset ? HIGH_QUALITY_MEDIUM_FILE_SIZE : INDISTINGUISHABLE_QUALITY);
+          RECORDING_QUALITY,
+          testPreset ? HIGH_QUALITY_MEDIUM_FILE_SIZE : INDISTINGUISHABLE_QUALITY);
       wantedValues.put(NVENC_PRESET, testPreset ? TEST_NVENC_PRESET : RECORDING_NVENC_PRESET);
       wantedValues.put(RECORDING_FORMAT, supportsHybridMp4(obsVersion) ? "hybrid_mp4" : "mkv");
       wantedValues.put(AUDIO_SAMPLE_RATE, RECORDING_SAMPLE_RATE);
@@ -200,16 +201,15 @@ final class ObsProfileSwitcher {
     }
 
     return this.setCurrentProfile(previousProfileName)
-        .handle(
-            (response, throwable) -> {
-              if (throwable != null) {
-                log.warn("OBS did not switch back to profile {}.", previousProfileName, throwable);
-                return null;
-              }
+        .handle((response, throwable) -> {
+          if (throwable != null) {
+            log.warn("OBS did not switch back to profile {}.", previousProfileName, throwable);
+            return null;
+          }
 
-              log.info("OBS switched back to profile {}.", previousProfileName);
-              return null;
-            });
+          log.info("OBS switched back to profile {}.", previousProfileName);
+          return null;
+        });
   }
 
   private CompletableFuture<?> switchFrom(JsonObject profileList, RecordingPreset preset) {
@@ -233,14 +233,10 @@ final class ObsProfileSwitcher {
             ? CompletableFuture.completedFuture(Map.of())
             : this.parameterValues(COPIED_PARAMETERS);
 
-    return takenOverValuesFuture
-        .thenCompose(
-            takenOverValues ->
-                this.switchOrCreate(profileName, profileExists)
-                    .thenCompose(
-                        switched ->
-                            this.updateProfile(
-                                preset, profileName, currentProfileName, takenOverValues)));
+    return takenOverValuesFuture.thenCompose(takenOverValues ->
+        this.switchOrCreate(profileName, profileExists)
+            .thenCompose(switched ->
+                this.updateProfile(preset, profileName, currentProfileName, takenOverValues)));
   }
 
   private CompletableFuture<JsonObject> switchOrCreate(String profileName, boolean profileExists) {
@@ -253,12 +249,11 @@ final class ObsProfileSwitcher {
 
     return this.sender
         .request(REQUEST_CREATE_PROFILE, createRequest)
-        .thenApply(
-            created -> {
-              log.info("OBS created profile {}.", profileName);
+        .thenApply(created -> {
+          log.info("OBS created profile {}.", profileName);
 
-              return created;
-            });
+          return created;
+        });
   }
 
   private CompletableFuture<?> updateProfile(
@@ -275,21 +270,19 @@ final class ObsProfileSwitcher {
                     takenOverValues,
                     profileValues,
                     ObsProtocolHandler.responseString(versionResponse, FIELD_OBS_VERSION)))
-        .thenCompose(
-            changedValues -> {
-              if (changedValues.isEmpty()) {
-                return CompletableFuture.completedFuture(null);
-              }
+        .thenCompose(changedValues -> {
+          if (changedValues.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+          }
 
-              log.info(
-                  "OBS updates {} of profile {}.",
-                  changedValues.keySet().stream().map(ObsProfileParameter::name).toList(),
-                  profileName);
-              return this.setParameters(changedValues)
-                  .thenCompose(
-                      parametersSet ->
-                          this.reloadToApplyOutputSettings(profileName, previousProfileName));
-            });
+          log.info(
+              "OBS updates {} of profile {}.",
+              changedValues.keySet().stream().map(ObsProfileParameter::name).toList(),
+              profileName);
+          return this.setParameters(changedValues)
+              .thenCompose(parametersSet ->
+                  this.reloadToApplyOutputSettings(profileName, previousProfileName));
+        });
   }
 
   private CompletableFuture<JsonObject> reloadToApplyOutputSettings(
@@ -304,17 +297,15 @@ final class ObsProfileSwitcher {
         CompletableFuture.completedFuture(new LinkedHashMap<>());
     for (ObsProfileParameter parameter : parameters) {
       parameterValues =
-          parameterValues.thenCompose(
-              values ->
-                  this.parameterValue(parameter)
-                      .thenApply(
-                          value -> {
-                            if (value != null) {
-                              values.put(parameter, value);
-                            }
+          parameterValues.thenCompose(values ->
+              this.parameterValue(parameter)
+                  .thenApply(value -> {
+                    if (value != null) {
+                      values.put(parameter, value);
+                    }
 
-                            return values;
-                          }));
+                    return values;
+                  }));
     }
 
     return parameterValues;
@@ -327,15 +318,14 @@ final class ObsProfileSwitcher {
 
     return this.sender
         .request(REQUEST_GET_PROFILE_PARAMETER, request)
-        .handle(
-            (response, throwable) -> {
-              if (throwable != null) {
-                log.debug("OBS did not report profile parameter {}.", parameter, throwable);
-                return null;
-              }
+        .handle((response, throwable) -> {
+          if (throwable != null) {
+            log.debug("OBS did not report profile parameter {}.", parameter, throwable);
+            return null;
+          }
 
-              return ObsProtocolHandler.responseString(response, FIELD_PARAMETER_VALUE);
-            });
+          return ObsProtocolHandler.responseString(response, FIELD_PARAMETER_VALUE);
+        });
   }
 
   private CompletableFuture<Void> setParameters(Map<ObsProfileParameter, String> values) {
@@ -346,11 +336,10 @@ final class ObsProfileSwitcher {
       request.addProperty(FIELD_PARAMETER_NAME, value.getKey().name());
       request.addProperty(FIELD_PARAMETER_VALUE, value.getValue());
       parametersSet =
-          parametersSet.thenCompose(
-              previousSet ->
-                  this.sender
-                      .request(REQUEST_SET_PROFILE_PARAMETER, request)
-                      .thenApply(response -> null));
+          parametersSet.thenCompose(previousSet ->
+              this.sender
+                  .request(REQUEST_SET_PROFILE_PARAMETER, request)
+                  .thenApply(response -> null));
     }
 
     return parametersSet;

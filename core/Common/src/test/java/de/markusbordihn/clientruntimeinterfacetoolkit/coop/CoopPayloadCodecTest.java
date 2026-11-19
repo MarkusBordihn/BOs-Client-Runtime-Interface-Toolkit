@@ -28,8 +28,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDifficultyRe
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
@@ -45,6 +43,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveReques
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRevocation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardDisplayRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardObjectiveRequest;
@@ -177,9 +177,7 @@ class CoopPayloadCodecTest {
         new CoopRequestEnvelope("secret", 18, new CoopTimeRequest(10L * 24_000L + 6_000L)),
         new CoopRequestEnvelope("secret", 19, new CoopDifficultyRequest(Difficulty.HARD)),
         new CoopRequestEnvelope(
-            "secret",
-            20,
-            new CoopDataRequest("a".repeat(CoopDataRequest.MAX_ARGUMENTS_BYTES))),
+            "secret", 20, new CoopDataRequest("a".repeat(CoopDataRequest.MAX_ARGUMENTS_BYTES))),
         new CoopRequestEnvelope(
             "secret",
             21,
@@ -286,6 +284,17 @@ class CoopPayloadCodecTest {
         new CoopResponseEnvelope(9, SNAPSHOT));
   }
 
+  private static Map<String, String> gameRules(int count) {
+    Map<String, String> gameRules = new HashMap<>();
+    for (int i = 0; i < count; i++) {
+      String index = String.valueOf(i);
+      gameRules.put(
+          index + "r".repeat(CoopGameRulesRequest.MAX_NAME_BYTES - index.length()),
+          "1".repeat(CoopGameRulesRequest.MAX_VALUE_BYTES));
+    }
+    return gameRules;
+  }
+
   @ParameterizedTest
   @MethodSource("messages")
   @DisplayName("Every message survives a round trip through the wire codec")
@@ -361,8 +370,7 @@ class CoopPayloadCodecTest {
         new CoopRequestEnvelope(
             "secret", 16, new CoopGameRulesRequest(gameRules(CoopGameRulesRequest.MAX_GAME_RULES)));
 
-    Assertions.assertEquals(
-        envelope, CoopPayloadCodec.decode(CoopPayloadCodec.encode(envelope)));
+    Assertions.assertEquals(envelope, CoopPayloadCodec.decode(CoopPayloadCodec.encode(envelope)));
   }
 
   @Test
@@ -375,17 +383,6 @@ class CoopPayloadCodecTest {
         () ->
             CoopPayloadCodec.encode(
                 new CoopRequestEnvelope("secret", 16, new CoopGameRulesRequest(tooMany))));
-  }
-
-  private static Map<String, String> gameRules(int count) {
-    Map<String, String> gameRules = new HashMap<>();
-    for (int i = 0; i < count; i++) {
-      String index = String.valueOf(i);
-      gameRules.put(
-          index + "r".repeat(CoopGameRulesRequest.MAX_NAME_BYTES - index.length()),
-          "1".repeat(CoopGameRulesRequest.MAX_VALUE_BYTES));
-    }
-    return gameRules;
   }
 
   @Test

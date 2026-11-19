@@ -170,11 +170,10 @@ public final class ResourcePackService {
         .submit(
             ThreadAffinity.CLIENT_TICK, RESTORE_TASK_NAME, () -> this.restore(selectionToRestore))
         .thenCompose(Function.identity())
-        .exceptionally(
-            throwable -> {
-              log.warn("Unable to restore the resource packs {}.", selectionToRestore, throwable);
-              return null;
-            });
+        .exceptionally(throwable -> {
+          log.warn("Unable to restore the resource packs {}.", selectionToRestore, throwable);
+          return null;
+        });
   }
 
   public void stop() {

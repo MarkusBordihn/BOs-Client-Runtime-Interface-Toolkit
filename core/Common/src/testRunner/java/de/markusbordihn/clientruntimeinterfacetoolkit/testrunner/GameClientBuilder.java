@@ -466,12 +466,11 @@ public final class GameClientBuilder {
     }
 
     return SessionDiscovery.fromSystemProperty()
-        .orElseThrow(
-            () ->
-                new IllegalStateException(
-                    "A game directory, a session file or the system property "
-                        + SessionDiscovery.SESSION_FILE_PROPERTY
-                        + " is required."));
+        .orElseThrow(() ->
+            new IllegalStateException(
+                "A game directory, a session file or the system property "
+                    + SessionDiscovery.SESSION_FILE_PROPERTY
+                    + " is required."));
   }
 
   public GameClient start() {
@@ -493,9 +492,8 @@ public final class GameClientBuilder {
     this.validateLaunch();
     discovery
         .find()
-        .ifPresent(
-            leftoverSession ->
-                ClientProcess.stop(leftoverSession.processId(), this.shutdownTimeout));
+        .ifPresent(leftoverSession ->
+            ClientProcess.stop(leftoverSession.processId(), this.shutdownTimeout));
     new ToolkitProperties(discovery.toolkitDirectory()).merge(this.configuration);
     this.pinFmlConfiguration(discovery);
     this.copyResourcePacks(discovery);
@@ -538,7 +536,8 @@ public final class GameClientBuilder {
       return;
     }
 
-    FmlConfiguration fmlConfiguration = new FmlConfiguration(discovery.configDirectory(), this.loader);
+    FmlConfiguration fmlConfiguration =
+        new FmlConfiguration(discovery.configDirectory(), this.loader);
     String width = this.configuration.get(ToolkitProperties.KEY_WINDOW_WIDTH);
     String height = this.configuration.get(ToolkitProperties.KEY_WINDOW_HEIGHT);
     if (width == null || height == null) {

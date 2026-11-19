@@ -94,6 +94,49 @@ final class TimelinePlayback {
     this.prepared = timeline.renderSettings().size() == 0;
   }
 
+  private static boolean isMissing(CommandResult result) {
+    return result == null
+        || result instanceof CommandResult.Deferred deferred && deferred.future() == null;
+  }
+
+  private static boolean isActiveRecording(JsonElement recording) {
+    return recording instanceof JsonObject object
+        && object.get(RecordingStatusField.STATE.wireName()) instanceof JsonPrimitive state
+        && RecordingState.ACTIVE.wireName().equals(state.getAsString());
+  }
+
+  private static String commandOf(TimelineEntry entry) {
+    if (entry instanceof TimelineEntry.Command command) {
+      return command.command();
+    }
+
+    return WaitCommandHandler.COMMAND;
+  }
+
+  private static JsonElement resultValueOf(CommandResult result) {
+    if (result instanceof CommandResult.Ok ok) {
+      return ok.result();
+    }
+    if (result instanceof CommandResult.OkWithBinaryFrame okWithBinaryFrame) {
+      return okWithBinaryFrame.result();
+    }
+
+    return null;
+  }
+
+  private static CommandResult resultOf(CompletableFuture<CommandResult> future) {
+    try {
+      return future.join();
+    } catch (CompletionException | CancellationException e) {
+      return internalFailureOf(e);
+    }
+  }
+
+  private static CommandResult internalFailureOf(RuntimeException exception) {
+    return CommandResult.failed(
+        new ApiError(ApiErrorCode.INTERNAL, String.valueOf(exception.getMessage()), null));
+  }
+
   void tick() {
     if (!this.prepared) {
       this.prepare();
@@ -407,49 +450,6 @@ final class TimelinePlayback {
     this.state = TimelineState.FAILED;
     this.failure = timelineFailure;
     this.detail = timelineFailure.message();
-  }
-
-  private static boolean isMissing(CommandResult result) {
-    return result == null
-        || result instanceof CommandResult.Deferred deferred && deferred.future() == null;
-  }
-
-  private static boolean isActiveRecording(JsonElement recording) {
-    return recording instanceof JsonObject object
-        && object.get(RecordingStatusField.STATE.wireName()) instanceof JsonPrimitive state
-        && RecordingState.ACTIVE.wireName().equals(state.getAsString());
-  }
-
-  private static String commandOf(TimelineEntry entry) {
-    if (entry instanceof TimelineEntry.Command command) {
-      return command.command();
-    }
-
-    return WaitCommandHandler.COMMAND;
-  }
-
-  private static JsonElement resultValueOf(CommandResult result) {
-    if (result instanceof CommandResult.Ok ok) {
-      return ok.result();
-    }
-    if (result instanceof CommandResult.OkWithBinaryFrame okWithBinaryFrame) {
-      return okWithBinaryFrame.result();
-    }
-
-    return null;
-  }
-
-  private static CommandResult resultOf(CompletableFuture<CommandResult> future) {
-    try {
-      return future.join();
-    } catch (CompletionException | CancellationException e) {
-      return internalFailureOf(e);
-    }
-  }
-
-  private static CommandResult internalFailureOf(RuntimeException exception) {
-    return CommandResult.failed(
-        new ApiError(ApiErrorCode.INTERNAL, String.valueOf(exception.getMessage()), null));
   }
 
   private record AsideCommand(String command, CompletableFuture<CommandResult> future) {}

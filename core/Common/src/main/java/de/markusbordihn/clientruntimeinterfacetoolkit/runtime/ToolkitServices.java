@@ -210,8 +210,7 @@ public record ToolkitServices(
     CommandDispatcher commandDispatcher =
         new CommandDispatcher(accessPolicy, new RunActionRecorder(runService));
     ContractCatalog contractCatalog =
-        new ContractCatalog(
-            commandDispatcher, capabilityRegistry, extensionHost.declaredEvents());
+        new ContractCatalog(commandDispatcher, capabilityRegistry, extensionHost.declaredEvents());
     SessionSecretService sessionSecretService = new SessionSecretService();
     SessionLabelService sessionLabelService = new SessionLabelService();
     Optional<ActionRuntime> actionRuntime =

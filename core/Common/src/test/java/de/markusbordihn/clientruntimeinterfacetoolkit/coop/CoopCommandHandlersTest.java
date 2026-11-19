@@ -27,9 +27,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
@@ -502,8 +502,7 @@ class CoopCommandHandlersTest {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(
-            this.weather(
-                CommandFixtures.params(CoopWeatherCommandHandler.PARAM_WEATHER, "snow"))));
+            this.weather(CommandFixtures.params(CoopWeatherCommandHandler.PARAM_WEATHER, "snow"))));
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(
@@ -552,8 +551,7 @@ class CoopCommandHandlersTest {
                 new CoopDataAcknowledgement(GAME_TICK, 1, "Modified block data of 0, 64, 0")));
     Assertions.assertEquals(1, result.get(CoopResponses.FIELD_RESULT).getAsInt());
     Assertions.assertEquals(
-        "Modified block data of 0, 64, 0",
-        result.get(CoopResponses.FIELD_FEEDBACK).getAsString());
+        "Modified block data of 0, 64, 0", result.get(CoopResponses.FIELD_FEEDBACK).getAsString());
   }
 
   @Test
@@ -597,8 +595,7 @@ class CoopCommandHandlersTest {
   void malformedDataAndDifficultyNeverReachTheServer() {
     this.connectAndGrant();
 
-    for (String arguments :
-        List.of(" ", "a".repeat(CoopDataRequest.MAX_ARGUMENTS_BYTES + 1))) {
+    for (String arguments : List.of(" ", "a".repeat(CoopDataRequest.MAX_ARGUMENTS_BYTES + 1))) {
       Assertions.assertEquals(
           ApiErrorCode.INVALID_PARAMS,
           errorCodeOf(
@@ -609,7 +606,8 @@ class CoopCommandHandlersTest {
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(
             this.difficulty(
-                CommandFixtures.params(CoopDifficultyCommandHandler.PARAM_DIFFICULTY, "hardcore"))));
+                CommandFixtures.params(
+                    CoopDifficultyCommandHandler.PARAM_DIFFICULTY, "hardcore"))));
     Assertions.assertTrue(this.sent.isEmpty(), this.sent.toString());
   }
 
@@ -632,8 +630,7 @@ class CoopCommandHandlersTest {
                 pending,
                 new CoopGameRulesAcknowledgement(
                     GAME_TICK, Map.of("doMobSpawning", "true", "randomTickSpeed", "3"))));
-    JsonObject previousGameRules =
-        result.getAsJsonObject(CoopResponses.FIELD_PREVIOUS_GAME_RULES);
+    JsonObject previousGameRules = result.getAsJsonObject(CoopResponses.FIELD_PREVIOUS_GAME_RULES);
     Assertions.assertTrue(result.get(CoopResponses.FIELD_APPLIED).getAsBoolean());
     Assertions.assertTrue(previousGameRules.get("doMobSpawning").getAsBoolean());
     Assertions.assertEquals(3, previousGameRules.get("randomTickSpeed").getAsInt());

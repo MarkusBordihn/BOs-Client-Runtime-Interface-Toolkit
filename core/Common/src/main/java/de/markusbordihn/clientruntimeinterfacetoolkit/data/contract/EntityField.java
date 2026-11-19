@@ -35,16 +35,18 @@ public enum EntityField implements ShapeField {
   CUSTOM_NAME_VISIBLE(of(BOOLEAN)),
   POSITION(object(ShapeName.POSITION)),
   ROTATION(object(ShapeName.ROTATION)),
-  HEAD_YAW(
-      of(NUMBER).noting("Degrees the head faces, which may differ from the body yaw.")),
+  HEAD_YAW(of(NUMBER).noting("Degrees the head faces, which may differ from the body yaw.")),
   BOUNDING_BOX(object(ShapeName.ENTITY_BOUNDS)),
   EYE_HEIGHT(of(NUMBER).noting("Blocks between the entity position and its eyes.")),
   POSE(of(STRING).noting("The lower-case pose name, for example standing or crouching.")),
   INVISIBLE(of(BOOLEAN)),
   ON_FIRE(of(BOOLEAN)),
+  HEALTH(of(NUMBER).orNull().noting("Half hearts left; null for an entity that has no health.")),
+  MAX_HEALTH(of(NUMBER).orNull().noting("Null for an entity that has no health.")),
   VEHICLE(of(STRING).orNull().noting("The uuid of the entity this one rides.")),
   PASSENGERS(array(STRING).noting("The uuids of the entities riding this one.")),
-  DISTANCE(of(NUMBER).noting("Blocks between the player and the entity."));
+  DISTANCE(of(NUMBER).noting("Blocks between the player and the entity.")),
+  TARGETED(of(BOOLEAN).noting("Whether the crosshair of the player rests on this entity."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.ENTITY, values());
 

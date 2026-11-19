@@ -110,8 +110,7 @@ public final class ScreenshotService {
 
   private static Thread imageWorkerThread(Runnable body) {
     Thread worker =
-        new Thread(
-            body, Constants.MOD_ID + "-image-worker-" + imageWorkerNumber.incrementAndGet());
+        new Thread(body, Constants.MOD_ID + "-image-worker-" + imageWorkerNumber.incrementAndGet());
     worker.setDaemon(true);
     return worker;
   }
@@ -266,11 +265,10 @@ public final class ScreenshotService {
       String taskName,
       Callable<CapturedFrame> render,
       Function<CapturedFrame, CommandResult> encode) {
-    return this.throttled(
-        () ->
-            this.clientTaskExecutor
-                .submit(ThreadAffinity.RENDER_FRAME, taskName, render)
-                .thenApplyAsync(encode, this.imageWorker));
+    return this.throttled(() ->
+        this.clientTaskExecutor
+            .submit(ThreadAffinity.RENDER_FRAME, taskName, render)
+            .thenApplyAsync(encode, this.imageWorker));
   }
 
   private CommandResult throttled(Supplier<CompletableFuture<CommandResult>> capture) {
@@ -368,13 +366,12 @@ public final class ScreenshotService {
     }
 
     ScreenshotRequest retainedRequest = request.withSpace(retained.request().space());
-    return this.throttled(
-        () ->
-            CompletableFuture.supplyAsync(
-                () ->
-                    this.encodeScaled(
-                        context, retainedRequest, retained.frame(), retained.sourceWidth()),
-                this.imageWorker));
+    return this.throttled(() ->
+        CompletableFuture.supplyAsync(
+            () ->
+                this.encodeScaled(
+                    context, retainedRequest, retained.frame(), retained.sourceWidth()),
+            this.imageWorker));
   }
 
   private RetainedFrame retain(

@@ -73,13 +73,12 @@ public final class SessionDiscovery {
   private static boolean isAnnouncingProcessAlive(SessionFile session) {
     return ProcessHandle.of(session.processId())
         .filter(ProcessHandle::isAlive)
-        .filter(
-            handle ->
-                handle
-                    .info()
-                    .startInstant()
-                    .map(processStart -> startedBeforeAnnouncing(processStart, session.startedAt()))
-                    .orElse(true))
+        .filter(handle ->
+            handle
+                .info()
+                .startInstant()
+                .map(processStart -> startedBeforeAnnouncing(processStart, session.startedAt()))
+                .orElse(true))
         .isPresent();
   }
 

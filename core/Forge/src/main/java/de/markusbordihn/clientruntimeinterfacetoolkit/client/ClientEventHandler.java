@@ -57,22 +57,25 @@ public final class ClientEventHandler {
   // FML skips this stage after any earlier loading error, and then never starts the Forge event
   // bus that drives the toolkit, so announcing a session before it would leave a dead session.
   private static void onLoadComplete(FMLLoadCompleteEvent event) {
-    event.enqueueWork(
-        () -> {
-          ClientEvents.handleModLoadingWarnings(
-              ModLoader.get().getWarnings().stream()
-                  .map(ModLoadingWarning::formatToString)
-                  .toList());
-          ClientEvents.handleClientStartedEvent(
-              Minecraft.getInstance(),
-              new LoaderContainerScreenOrigin(),
-              new LoaderUnclampedOptionWriter(),
-              new LoaderMouseHandlerPositionWriter());
-        });
+    event.enqueueWork(() -> {
+      ClientEvents.handleModLoadingWarnings(
+          ModLoader.get().getWarnings().stream().map(ModLoadingWarning::formatToString).toList());
+      ClientEvents.handleClientStartedEvent(
+          Minecraft.getInstance(),
+          new LoaderContainerScreenOrigin(),
+          new LoaderUnclampedOptionWriter(),
+          new LoaderMouseHandlerPositionWriter(),
+          new LoaderMouseGrabFlagWriter());
+    });
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
     event.register(ClientEvents.disconnectKeyMapping());
+  }
+
+  @SubscribeEvent
+  public static void onScreenOpening(ScreenEvent.Opening event) {
+    ClientEvents.handleScreenOpening();
   }
 
   @SubscribeEvent
@@ -92,7 +95,9 @@ public final class ClientEventHandler {
 
   @SubscribeEvent
   public static void onClientTick(TickEvent.ClientTickEvent event) {
-    if (event.phase == TickEvent.Phase.END) {
+    if (event.phase == TickEvent.Phase.START) {
+      ClientEvents.handleClientTickStartEvent();
+    } else if (event.phase == TickEvent.Phase.END) {
       ClientEvents.handleClientTickEvent();
     }
   }

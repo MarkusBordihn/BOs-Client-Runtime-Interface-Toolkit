@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSe
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +75,8 @@ class UntilTest {
           Until.targetBlock("minecraft:stone"),
           Until.targetBlockAt(1, 2, 3),
           Until.targetKind("entity"),
+          Until.destroyStageAtLeast(0),
+          Until.not(Until.screen("minecraft:pause")),
           Until.blockState(1, 2, 3, "minecraft:lever", Map.of("powered", "true")),
           Until.dayTimeWithin(0, 12000),
           Until.itemInSlot(0, "minecraft:stone"),
@@ -89,6 +92,28 @@ class UntilTest {
         Parameters.of().withObjects(mode, conditions.stream().map(Until::condition).toList());
 
     return JsonParser.parseString(parameters.toJson()).getAsJsonObject();
+  }
+
+  @Test
+  @DisplayName("A block position builds the same condition as its coordinates")
+  void blockPositionBuildsTheSameConditionAsItsCoordinates() {
+    BlockPosition position = new BlockPosition(1L, 2L, 3L);
+
+    Assertions.assertEquals(
+        Until.blockState(1, 2, 3, "minecraft:air").condition().toJson(),
+        Until.blockState(position, "minecraft:air").condition().toJson());
+    Assertions.assertEquals(
+        Until.targetBlockAt(1, 2, 3).condition().toJson(),
+        Until.targetBlockAt(position).condition().toJson());
+  }
+
+  @Test
+  @DisplayName("A negation refuses what the client would refuse")
+  void negationRefusesWhatTheClientWouldRefuse() {
+    Until negated = Until.not(Until.screen("minecraft:pause"));
+
+    Assertions.assertThrows(IllegalArgumentException.class, () -> Until.not(negated));
+    Assertions.assertThrows(IllegalArgumentException.class, () -> Until.not(Until.movedBeyond(2)));
   }
 
   @Test

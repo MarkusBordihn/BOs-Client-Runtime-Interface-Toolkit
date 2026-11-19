@@ -96,10 +96,9 @@ public final class RecordingDisplayService {
               this.recordingDisplayController.release();
               return null;
             })
-        .exceptionally(
-            throwable -> {
-              log.warn("Unable to restore the game window after the recording.", throwable);
-              return null;
-            });
+        .exceptionally(throwable -> {
+          log.warn("Unable to restore the game window after the recording.", throwable);
+          return null;
+        });
   }
 }

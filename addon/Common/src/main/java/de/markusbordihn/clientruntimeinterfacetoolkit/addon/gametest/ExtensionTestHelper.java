@@ -65,7 +65,9 @@ public final class ExtensionTestHelper {
   private static final Contributor ADDON = Contributor.extension(Constants.MOD_ID);
   private static final List<Capability> ADDON_CAPABILITIES =
       List.of(
-          CaptureStatsCommandHandler.CAPABILITY, CameraService.CAPABILITY, TimelineService.CAPABILITY);
+          CaptureStatsCommandHandler.CAPABILITY,
+          CameraService.CAPABILITY,
+          TimelineService.CAPABILITY);
   private static final Set<String> ADDON_COMMANDS =
       Set.of(
           CaptureStatsCommandHandler.CONTRACT.command(),

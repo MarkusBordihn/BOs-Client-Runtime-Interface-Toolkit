@@ -21,7 +21,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
 import com.sun.net.httpserver.HttpServer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.Api;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CameraApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CommandApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.InputApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StatusApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WaitApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
@@ -32,6 +34,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -47,6 +50,13 @@ import org.mockito.Mockito;
 class GameClientCommandEffectsTest {
 
   private static final String CONTRACT_PATH = "/api/v1/contract";
+  private static final long PRESSED_AT_SEQUENCE = 42L;
+  private static final long BROKEN_AT_SEQUENCE = 57L;
+  private static final int DIRT_HOLD_TICKS = 40;
+  private static final String ACTION_RESPONSE =
+      "{\"actionId\": \"action-1\", \"accepted\": true, \"sequenceAfter\": "
+          + PRESSED_AT_SEQUENCE
+          + "}";
   private static final String STATUS_RESPONSE =
       """
       {"apiVersion": "1", "toolkitVersion": "2.1.0", "minecraftVersion": "1.21.1",
@@ -62,11 +72,16 @@ class GameClientCommandEffectsTest {
           StatusApi.COMMAND_GET,
           STATUS_RESPONSE,
           WaitApi.COMMAND_UNTIL,
-          "{\"satisfied\": true, \"elapsedMillis\": 0}",
+          "{\"satisfied\": true, \"elapsedMillis\": 0, \"sequence\": " + BROKEN_AT_SEQUENCE + "}",
           CommandApi.COMMAND_RUN,
-          "{\"sent\": true, \"command\": \"summon\", \"root\": \"summon\", \"sequence\": 1}");
+          "{\"sent\": true, \"command\": \"summon\", \"root\": \"summon\", \"sequence\": 1}",
+          CameraApi.COMMAND_LOOK,
+          ACTION_RESPONSE,
+          InputApi.COMMAND_MOUSE_BUTTON,
+          ACTION_RESPONSE);
 
   private final List<String> submittedCommands = new CopyOnWriteArrayList<>();
+  private final Map<String, String> responses = new HashMap<>(RESPONSES);
   private final RuntimeConnection connection = Mockito.mock(RuntimeConnection.class);
   private HttpServer contractServer;
 
@@ -115,9 +130,57 @@ class GameClientCommandEffectsTest {
         this.submittedCommands);
   }
 
+  @Test
+  @DisplayName("mineBlock waits for the broken block before it presses and returns the ticks taken")
+  void mineBlockArmsTheBreakWaitBeforeThePress() {
+    GameClient client = new GameClient(GameClient.attach());
+    client.connect(this.session(), null, this.connection, null, null);
+
+    long miningTicks = client.mineBlock(1, 64, 2, DIRT_HOLD_TICKS);
+
+    Assertions.assertEquals(BROKEN_AT_SEQUENCE - PRESSED_AT_SEQUENCE, miningTicks);
+    Assertions.assertEquals(
+        List.of(
+            CameraApi.COMMAND_LOOK,
+            WaitApi.COMMAND_UNTIL,
+            WaitApi.COMMAND_UNTIL,
+            InputApi.COMMAND_MOUSE_BUTTON,
+            InputApi.COMMAND_MOUSE_BUTTON),
+        this.submittedCommandsWithoutStatus());
+  }
+
+  @Test
+  @DisplayName("mineBlock waits after the press when the hold outlasts one wait of the client")
+  void mineBlockWaitsAfterThePressBeyondTheWaitLimit() {
+    this.responses.put(
+        StatusApi.COMMAND_GET,
+        STATUS_RESPONSE.replace(
+            "\"maxWaitTimeoutMillis\": 600000", "\"maxWaitTimeoutMillis\": 1000"));
+    GameClient client = new GameClient(GameClient.attach());
+    client.connect(this.session(), null, this.connection, null, null);
+
+    long miningTicks = client.mineBlock(1, 64, 2, DIRT_HOLD_TICKS);
+
+    Assertions.assertEquals(BROKEN_AT_SEQUENCE - PRESSED_AT_SEQUENCE, miningTicks);
+    Assertions.assertEquals(
+        List.of(
+            CameraApi.COMMAND_LOOK,
+            WaitApi.COMMAND_UNTIL,
+            InputApi.COMMAND_MOUSE_BUTTON,
+            WaitApi.COMMAND_UNTIL,
+            InputApi.COMMAND_MOUSE_BUTTON),
+        this.submittedCommandsWithoutStatus());
+  }
+
+  private List<String> submittedCommandsWithoutStatus() {
+    return this.submittedCommands.stream()
+        .filter(command -> !command.equals(StatusApi.COMMAND_GET))
+        .toList();
+  }
+
   private Supplier<JsonValue> answer(String command) {
     this.submittedCommands.add(command);
-    JsonValue response = JsonValue.parse(RESPONSES.get(command));
+    JsonValue response = JsonValue.parse(this.responses.get(command));
 
     return () -> response;
   }

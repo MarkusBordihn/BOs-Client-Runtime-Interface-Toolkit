@@ -66,11 +66,7 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
         Parameters.optionalText(params, PARAM_TYPE, MAXIMUM_TYPE_LENGTH),
         Objects.toString(Parameters.optionalUuid(params, PARAM_UUID), null),
         Parameters.optionalBoundedInt(
-            params,
-            PARAM_MAX_RESULTS,
-            EntityQuery.DEFAULT_RESULTS,
-            1,
-            EntityQuery.MAXIMUM_RESULTS),
+            params, PARAM_MAX_RESULTS, EntityQuery.DEFAULT_RESULTS, 1, EntityQuery.MAXIMUM_RESULTS),
         null,
         null,
         Parameters.optionalText(params, PARAM_CUSTOM_NAME, MAXIMUM_CUSTOM_NAME_LENGTH));
@@ -92,10 +88,9 @@ public final class EntitiesStateCommandHandler implements CommandHandler {
     CompletableFuture<CommandResult> result =
         this.clientTaskExecutor
             .submit(ThreadAffinity.CLIENT_TICK, COMMAND, () -> this.entityInspector.inspect(query))
-            .thenApply(
-                entities ->
-                    CommandResult.ok(
-                        StateResponses.entities(this.runtimeStateService.latest(), entities)))
+            .thenApply(entities ->
+                CommandResult.ok(
+                    StateResponses.entities(this.runtimeStateService.latest(), entities)))
             .exceptionally(
                 ClientTaskFailures.failedResult(
                     "The entities were not read before the deadline.",

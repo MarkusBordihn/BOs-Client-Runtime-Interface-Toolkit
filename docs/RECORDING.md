@@ -38,7 +38,8 @@ window again; it is refused while a recording preset holds the window.
 
 While recording, the game frame limit is lowered to the value in the table if it was higher. The
 GUI scale stays as it is; `render.settings.set` with `guiScale` changes it, for example to give
-the HUD at `1440p` the share of the picture it has at 1080p, and the session end puts it back. Once the recording ends, stops on its
+the HUD at `1440p` the share of the picture it has at 1080p, and the session end puts it back. Once
+the recording ends, stops on its
 own or the session closes, the toolkit restores the window position, size, frame, maximized and
 fullscreen state and the frame limit. A frame limit you changed yourself during the recording is
 kept.
@@ -57,7 +58,8 @@ For every preset the add-on keeps its own OBS profile, so you configure nothing:
 - A missing profile is created on its first use from the profile that is active at that moment.
   It takes over the recording path and the recording encoder.
 - On its first use the profile is set to simple output mode with "Indistinguishable Quality, Large
-  File Size" and the NVENC preset P6, stereo audio at 48 kHz, and records as hybrid MP4 from OBS 30.2
+  File Size" and the NVENC preset P6, stereo audio at 48 kHz, and records as hybrid MP4 from OBS
+  30.2
   on and as MKV before. The `test` profile uses "High Quality, Medium File Size" and P5 instead,
   for small files at medium quality. A slower preset than P6 brought no visible gain in a 2160p
   comparison, only a higher GPU load and dropped frames.
@@ -74,7 +76,8 @@ For every preset the add-on keeps its own OBS profile, so you configure nothing:
   profile is switched to without delay.
 - Every recording sets the canvas and output resolution of the profile to the preset and its frame
   rate to the recorded FPS. Everything else in the profile stays as you tuned it.
-- A bitrate based VBR needs advanced output mode, whose encoder settings the OBS WebSocket API cannot
+- A bitrate based VBR needs advanced output mode, whose encoder settings the OBS WebSocket API
+  cannot
   write. Set it up in the toolkit profile in OBS yourself; the marker keeps it.
 - After the recording OBS switches back to the profile that was active before. OBS refuses a profile
   switch while it is still recording, so the switch waits until OBS reports the recording stopped.
@@ -96,7 +99,8 @@ scenes are never touched:
   such as an Application Audio Capture, records the sound twice; remove it.
 - OBS keeps the position and size of a source in canvas pixels, so a source set up at 1080p covers
   only the top-left quarter of a 2160p canvas. Before every preset recording the add-on therefore
-  fits every Game Capture and Window Capture of the toolkit scene into the canvas. Other sources keep
+  fits every Game Capture and Window Capture of the toolkit scene into the canvas. Other sources
+  keep
   their position and size.
 - OBS saves the open scene collection before it loads another one, so unsaved changes in your own
   collection are kept. After the recording OBS switches back to the profile and the collection that

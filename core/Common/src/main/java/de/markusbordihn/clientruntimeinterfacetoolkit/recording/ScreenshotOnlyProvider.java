@@ -99,11 +99,10 @@ public final class ScreenshotOnlyProvider implements RecordingProvider {
         this.screenshotSource
             .captureEvidenceImage()
             .thenCompose(image -> this.evidenceWriter.writeScreenshot(active, fileName, image))
-            .exceptionally(
-                throwable -> {
-                  log.warn("Could not store the screenshot of marker {}.", label, throwable);
-                  return null;
-                });
+            .exceptionally(throwable -> {
+              log.warn("Could not store the screenshot of marker {}.", label, throwable);
+              return null;
+            });
     this.pendingMarkerWrites.add(markerWrite);
     markerWrite.whenComplete((path, throwable) -> this.pendingMarkerWrites.remove(markerWrite));
 

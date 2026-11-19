@@ -40,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
@@ -404,6 +405,10 @@ public final class ActionRuntime {
       this.virtualCursor.moveTo(plan.cursor());
     }
     plan.deliveries().forEach(this::deliver);
+    if (action instanceof MouseButtonAction mouseButton
+        && mouseButton.mouseAction() != MouseAction.PRESS) {
+      this.heldInputs.forget(HeldInputKey.mouseButton(mouseButton.button()));
+    }
     plan.holds().forEach(hold -> this.heldInputs.hold(pending.sessionId(), this.toolkitTick, hold));
     if (plan.turn() != null) {
       this.cameraTurns.schedule(pending.sessionId(), plan.turn(), this::deliver);

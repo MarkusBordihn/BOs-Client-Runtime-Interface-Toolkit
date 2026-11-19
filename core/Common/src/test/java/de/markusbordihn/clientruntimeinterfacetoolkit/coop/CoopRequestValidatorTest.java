@@ -115,8 +115,7 @@ class CoopRequestValidatorTest {
 
   private static CoopScoreboardTeamRequest team(
       ScoreboardTeamAction action, String name, List<String> members) {
-    return new CoopScoreboardTeamRequest(
-        action, name, members, null, null, null, null, null, null);
+    return new CoopScoreboardTeamRequest(action, name, members, null, null, null, null, null, null);
   }
 
   private static CoopScoreboardTeamRequest coloredTeam(ScoreboardTeamAction action, String name) {
@@ -167,9 +166,7 @@ class CoopRequestValidatorTest {
             true),
         spawn(-180.0f, -CoopRequestValidator.MAX_PITCH_DEGREES, "{Color:14b,Sheared:1b}"),
         spawn(
-            540.0f,
-            CoopRequestValidator.MAX_PITCH_DEGREES,
-            "a".repeat(CoopProtocol.MAX_NBT_BYTES)),
+            540.0f, CoopRequestValidator.MAX_PITCH_DEGREES, "a".repeat(CoopProtocol.MAX_NBT_BYTES)),
         new CoopRemoveRequest(new UUID(0L, 1L)),
         structure("minecraft:igloo/top", 0, 64, 0),
         structure("minecraft:igloo/top", -MAX_HORIZONTAL, MAX_VERTICAL, MAX_HORIZONTAL),
@@ -198,8 +195,7 @@ class CoopRequestValidatorTest {
         new CoopEntityClearRequest("minecraft:item", 1),
         new CoopEntityClearRequest("minecraft:item", CoopEntityClearRequest.MAX_RADIUS),
         sceneReset(CoopSceneResetRequest.DEFAULT_RADIUS, List.of(), List.of()),
-        sceneReset(
-            CoopSceneResetRequest.MAX_RADIUS, List.of("minecraft:arrow"), List.of("keep")));
+        sceneReset(CoopSceneResetRequest.MAX_RADIUS, List.of("minecraft:arrow"), List.of("keep")));
   }
 
   private static CoopSceneResetRequest sceneReset(

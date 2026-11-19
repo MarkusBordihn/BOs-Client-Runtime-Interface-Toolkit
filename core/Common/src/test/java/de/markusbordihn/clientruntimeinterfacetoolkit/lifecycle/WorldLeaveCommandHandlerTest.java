@@ -89,9 +89,7 @@ class WorldLeaveCommandHandlerTest {
             CommandFixtures.context(ConnectionMode.MULTIPLAYER),
             new JsonObject());
 
-    Assertions.assertEquals(
-        ApiErrorCode.POLICY_DENIED,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, denied).error().code());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, CommandFixtures.errorCodeOf(denied));
     Assertions.assertInstanceOf(
         CommandResult.Deferred.class,
         CommandFixtures.handled(
@@ -111,8 +109,7 @@ class WorldLeaveCommandHandlerTest {
             new JsonObject());
 
     Assertions.assertEquals(
-        ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, CommandFixtures.errorCodeOf(result));
   }
 
   private CommandResult.Deferred deferred(

@@ -69,6 +69,10 @@ public sealed interface StateCondition {
     return false;
   }
 
+  default StateCondition withoutNegation() {
+    return this;
+  }
+
   record SequenceAbove(long sequence) implements StateCondition {}
 
   record ScreenIs(String id) implements StateCondition {
@@ -410,6 +414,45 @@ public sealed interface StateCondition {
     @Override
     public boolean requiresObservation() {
       return true;
+    }
+  }
+
+  record DestroyStageAtLeast(int stage) implements StateCondition {}
+
+  record Not(StateCondition condition) implements StateCondition {
+
+    public Not {
+      Objects.requireNonNull(condition, "condition");
+    }
+
+    @Override
+    public boolean requiresScreenInspection() {
+      return this.condition.requiresScreenInspection();
+    }
+
+    @Override
+    public boolean requiresInventory() {
+      return this.condition.requiresInventory();
+    }
+
+    @Override
+    public boolean requiresObservation() {
+      return this.condition.requiresObservation();
+    }
+
+    @Override
+    public boolean requiresBlockInspection() {
+      return this.condition.requiresBlockInspection();
+    }
+
+    @Override
+    public boolean requiresEntityInspection() {
+      return this.condition.requiresEntityInspection();
+    }
+
+    @Override
+    public StateCondition withoutNegation() {
+      return this.condition;
     }
   }
 }

@@ -74,8 +74,10 @@ public final class ClientEvents {
       Minecraft client,
       ContainerScreenOrigin containerScreenOrigin,
       UnclampedOptionWriter unclampedOptionWriter,
-      MouseHandlerPositionWriter mouseHandlerPositionWriter) {
+      MouseHandlerPositionWriter mouseHandlerPositionWriter,
+      MouseGrabFlagWriter mouseGrabFlagWriter) {
     GuiScaleOverride.install(unclampedOptionWriter);
+    HeldAttackMouseGrab.install(mouseGrabFlagWriter);
     if (!ClientRuntimeToolkitManager.start(
         new PlatformBindings(
             RenderFrameCapture::capture,
@@ -100,7 +102,16 @@ public final class ClientEvents {
     ClientScenarioRunner.start();
   }
 
+  public static void handleClientTickStartEvent() {
+    HeldAttackMouseGrab.beginTick(isToolkitAttached());
+  }
+
+  public static void handleScreenOpening() {
+    HeldAttackMouseGrab.beforeScreenOpens();
+  }
+
   public static void handleClientTickEvent() {
+    HeldAttackMouseGrab.endTick();
     if (DisconnectKeyMapping.consumePhysicalPress()) {
       disconnectByPlayer();
     }

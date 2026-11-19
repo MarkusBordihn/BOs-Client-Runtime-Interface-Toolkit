@@ -172,12 +172,10 @@ public final class RenderSettingsService {
             ThreadAffinity.CLIENT_TICK,
             RESET_COMMAND,
             () -> this.renderSettingsController.reset(EnumSet.allOf(RenderSettingKey.class)))
-        .exceptionally(
-            throwable -> {
-              log.warn(
-                  "Unable to restore the render settings of session {}.", sessionId, throwable);
-              return null;
-            });
+        .exceptionally(throwable -> {
+          log.warn("Unable to restore the render settings of session {}.", sessionId, throwable);
+          return null;
+        });
   }
 
   public void stop() {

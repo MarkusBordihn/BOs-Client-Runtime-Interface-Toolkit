@@ -57,10 +57,9 @@ public final class CapabilityRegistry {
 
   public List<CapabilityDescriptor> describe() {
     return this.capabilities.values().stream()
-        .map(
-            capability ->
-                new CapabilityDescriptor(
-                    capability, this.contributors.getOrDefault(capability.id(), Contributor.CORE)))
+        .map(capability ->
+            new CapabilityDescriptor(
+                capability, this.contributors.getOrDefault(capability.id(), Contributor.CORE)))
         .toList();
   }
 
@@ -72,11 +71,10 @@ public final class CapabilityRegistry {
     List<String> activated =
         ids.stream()
             .distinct()
-            .filter(
-                id ->
-                    this.find(id)
-                        .filter(capability -> capability.source() == CapabilitySource.SERVER)
-                        .isPresent())
+            .filter(id ->
+                this.find(id)
+                    .filter(capability -> capability.source() == CapabilitySource.SERVER)
+                    .isPresent())
             .toList();
     this.grantedServerCapabilities.clear();
     this.grantedServerCapabilities.addAll(activated);

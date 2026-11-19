@@ -78,7 +78,8 @@ public final class CameraService
     return positions;
   }
 
-  private static List<PositionSnapshot> positionsOf(CameraPlacement placement, CameraTarget lookAt) {
+  private static List<PositionSnapshot> positionsOf(
+      CameraPlacement placement, CameraTarget lookAt) {
     List<PositionSnapshot> positions = new ArrayList<>();
     positions.add(eyeOf(placement));
     addPointOf(lookAt, positions);

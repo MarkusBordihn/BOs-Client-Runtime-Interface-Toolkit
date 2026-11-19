@@ -253,8 +253,7 @@ class WaitServiceTest {
     CompletableFuture<CommandResult> future =
         this.deferred(
             this.submit(
-                StateCondition.EventReceived.of(EventName.of(EventFamily.HOTBAR)),
-                TIMEOUT_MILLIS));
+                StateCondition.EventReceived.of(EventName.of(EventFamily.HOTBAR)), TIMEOUT_MILLIS));
 
     this.evaluate(List.of(EventFixtures.screenChanged(2L)));
     Assertions.assertNull(future.getNow(null));
@@ -490,17 +489,6 @@ class WaitServiceTest {
     Assertions.assertEquals(code, failed.error().code());
   }
 
-  private static final class CountingScreenInspector implements ScreenInspector {
-
-    private int inspections;
-
-    @Override
-    public GuiSnapshot inspect(GuiQuery query) {
-      this.inspections++;
-      return GuiFixtures.screen();
-    }
-  }
-
   @Test
   @DisplayName("An extension event condition completes on the declared event or its family")
   void extensionEventConditionCompletesOnTheDeclaredEvent() {
@@ -541,9 +529,18 @@ class WaitServiceTest {
         this.submit(
             new StateCondition.EventReceived(Set.of("sample_addon.unknown")), TIMEOUT_MILLIS);
 
-    Assertions.assertEquals(
-        ApiErrorCode.INVALID_PARAMS,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, CommandFixtures.errorCodeOf(result));
     Assertions.assertFalse(this.waitService.hasPending());
+  }
+
+  private static final class CountingScreenInspector implements ScreenInspector {
+
+    private int inspections;
+
+    @Override
+    public GuiSnapshot inspect(GuiQuery query) {
+      this.inspections++;
+      return GuiFixtures.screen();
+    }
   }
 }

@@ -74,9 +74,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamVisibility;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -203,9 +203,7 @@ public final class CoopPayloadCodec {
       case SCENE_RESET -> writeSceneReset(out, (CoopSceneResetRequest) request);
       case COMMAND ->
           writeString(
-              out,
-              ((CoopCommandRequest) request).command(),
-              CoopCommandRequest.MAX_COMMAND_BYTES);
+              out, ((CoopCommandRequest) request).command(), CoopCommandRequest.MAX_COMMAND_BYTES);
     }
   }
 
@@ -474,8 +472,7 @@ public final class CoopPayloadCodec {
               readString(in), readBlockPosition(in), readBlockPosition(in));
       case GAME_RULES -> new CoopGameRulesRequest(readGameRules(in));
       case GAME_MODE ->
-          new CoopGameModeRequest(
-              readType(in, GameMode.values(), GameMode::ordinal, "game mode"));
+          new CoopGameModeRequest(readType(in, GameMode.values(), GameMode::ordinal, "game mode"));
       case DIFFICULTY ->
           new CoopDifficultyRequest(
               readType(in, Difficulty.values(), Difficulty::ordinal, "difficulty"));
@@ -525,8 +522,7 @@ public final class CoopPayloadCodec {
               in.readBoolean(),
               in.readBoolean(),
               in.readBoolean());
-      case COMMAND ->
-          new CoopCommandRequest(readString(in, CoopCommandRequest.MAX_COMMAND_BYTES));
+      case COMMAND -> new CoopCommandRequest(readString(in, CoopCommandRequest.MAX_COMMAND_BYTES));
     };
   }
 
@@ -597,8 +593,7 @@ public final class CoopPayloadCodec {
     return readType(in, values, Enum::ordinal, kind);
   }
 
-  private static void writeOptionalOrdinal(DataOutputStream out, Enum<?> value)
-      throws IOException {
+  private static void writeOptionalOrdinal(DataOutputStream out, Enum<?> value) throws IOException {
     out.writeBoolean(value != null);
     if (value != null) {
       out.writeByte(value.ordinal());

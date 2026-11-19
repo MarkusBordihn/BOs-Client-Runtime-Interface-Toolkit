@@ -191,8 +191,7 @@ class CoopClientSessionTest {
         Assertions.assertInstanceOf(
             CoopRefusal.class,
             this.session
-                .request(
-                    new CoopGiveRequest("ä".repeat(CoopProtocol.MAX_STRING_BYTES), 1, 0))
+                .request(new CoopGiveRequest("ä".repeat(CoopProtocol.MAX_STRING_BYTES), 1, 0))
                 .get());
 
     Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS.name(), refusal.errorCode());

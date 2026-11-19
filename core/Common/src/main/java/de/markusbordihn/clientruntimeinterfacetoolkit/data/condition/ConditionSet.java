@@ -55,6 +55,7 @@ public record ConditionSet(List<StateCondition> conditions, boolean requireAll) 
 
   public Set<BlockPositionSnapshot> blockPositions() {
     return this.conditions.stream()
+        .map(StateCondition::withoutNegation)
         .filter(StateCondition.BlockStateIs.class::isInstance)
         .map(condition -> ((StateCondition.BlockStateIs) condition).position())
         .collect(Collectors.toUnmodifiableSet());
@@ -66,6 +67,7 @@ public record ConditionSet(List<StateCondition> conditions, boolean requireAll) 
 
   public Set<EntityQuery> entityQueries() {
     return this.conditions.stream()
+        .map(StateCondition::withoutNegation)
         .filter(StateCondition.EntityPresent.class::isInstance)
         .map(condition -> ((StateCondition.EntityPresent) condition).query())
         .collect(Collectors.toUnmodifiableSet());

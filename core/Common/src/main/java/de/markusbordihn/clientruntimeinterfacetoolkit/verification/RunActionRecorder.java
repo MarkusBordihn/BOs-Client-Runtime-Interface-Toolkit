@@ -59,10 +59,9 @@ public final class RunActionRecorder implements ActionRecorder {
           sessionId, request.id(), request.command(), RecordedAction.OUTCOME_PENDING);
       deferred
           .future()
-          .whenComplete(
-              (completed, throwable) ->
-                  this.runService.recordAction(
-                      sessionId, request.id(), request.command(), outcomeOf(completed, throwable)));
+          .whenComplete((completed, throwable) ->
+              this.runService.recordAction(
+                  sessionId, request.id(), request.command(), outcomeOf(completed, throwable)));
 
       return;
     }

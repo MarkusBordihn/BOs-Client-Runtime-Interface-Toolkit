@@ -74,9 +74,8 @@ public final class VanillaClassNames {
       Properties properties = new Properties();
       properties.load(stream);
       Map<String, String> officialNames = new HashMap<>(properties.size());
-      properties.forEach(
-          (intermediaryName, officialName) ->
-              officialNames.put(String.valueOf(intermediaryName), String.valueOf(officialName)));
+      properties.forEach((intermediaryName, officialName) ->
+          officialNames.put(String.valueOf(intermediaryName), String.valueOf(officialName)));
       log.info("Translating {} vanilla GUI class names to official names.", officialNames.size());
       return Map.copyOf(officialNames);
     } catch (IOException e) {

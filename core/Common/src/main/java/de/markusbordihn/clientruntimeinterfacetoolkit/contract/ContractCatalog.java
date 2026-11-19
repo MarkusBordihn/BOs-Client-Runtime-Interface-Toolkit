@@ -73,10 +73,9 @@ public final class ContractCatalog {
         this.capabilityRegistry.describe().stream()
             .filter(descriptor -> descriptor.capability().id().equals(capabilityId))
             .findFirst()
-            .orElseThrow(
-                () ->
-                    new InvalidParameterException(
-                        "This client does not offer the capability " + capabilityId + "."));
+            .orElseThrow(() ->
+                new InvalidParameterException(
+                    "This client does not offer the capability " + capabilityId + "."));
 
     List<CommandDescriptor> commands =
         this.commandDispatcher.describe().stream()

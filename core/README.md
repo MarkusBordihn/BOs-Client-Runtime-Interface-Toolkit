@@ -24,9 +24,9 @@ hand, which took hours. Now the tests do that, and I see right away when somethi
 |                                       | Unit tests | Game tests       | Client tests (this toolkit) |
 |---------------------------------------|------------|------------------|-----------------------------|
 | Runs in                               | plain JVM  | dedicated server | real client with a window   |
-| Sees screens, widgets and buttons     | ❌          | ❌                | ✅                           |
-| Sees rendered entities and effects    | ❌          | ❌                | ✅                           |
-| Checks keys, clicks and client events | ❌          | ❌                | ✅                           |
+| Sees screens, widgets and buttons     | ❌         | ❌               | ✅                          |
+| Sees rendered entities and effects    | ❌         | ❌               | ✅                          |
+| Checks keys, clicks and client events | ❌         | ❌               | ✅                          |
 
 Unit tests and game tests stay the right tool for logic and server behavior. This toolkit closes
 the gap they leave on the client side.

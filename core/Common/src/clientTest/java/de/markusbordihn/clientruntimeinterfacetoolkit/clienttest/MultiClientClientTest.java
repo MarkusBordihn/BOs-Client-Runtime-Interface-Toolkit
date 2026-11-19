@@ -107,12 +107,11 @@ class MultiClientClientTest {
     CountDownLatch pauseScreenSeen = new CountDownLatch(1);
     try (GameClient observer = CLIENT.openSession()) {
       observer.subscribe(SCREEN_CHANGED);
-      observer.onEvent(
-          event -> {
-            if (opensScreen(event, PAUSE_SCREEN_ID)) {
-              pauseScreenSeen.countDown();
-            }
-          });
+      observer.onEvent(event -> {
+        if (opensScreen(event, PAUSE_SCREEN_ID)) {
+          pauseScreenSeen.countDown();
+        }
+      });
 
       openPauseScreen();
 

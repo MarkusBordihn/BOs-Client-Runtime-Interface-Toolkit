@@ -115,10 +115,9 @@ public final class WaitService {
 
   private static ConditionSet resolvedAgainst(ConditionSet conditions, RuntimeSnapshot snapshot) {
     if (conditions.conditions().stream()
-        .noneMatch(
-            condition ->
-                condition instanceof StateCondition.TicksElapsed
-                    || condition instanceof StateCondition.MovedBeyond)) {
+        .noneMatch(condition ->
+            condition instanceof StateCondition.TicksElapsed
+                || condition instanceof StateCondition.MovedBeyond)) {
       return conditions;
     }
 
@@ -220,10 +219,9 @@ public final class WaitService {
     return conditions.conditions().stream()
         .filter(StateCondition.EventReceived.class::isInstance)
         .flatMap(condition -> ((StateCondition.EventReceived) condition).events().stream())
-        .filter(
-            name ->
-                WireNamed.fromWireName(EventName.class, name) == null
-                    && !this.declaredExtensionEvent.test(name))
+        .filter(name ->
+            WireNamed.fromWireName(EventName.class, name) == null
+                && !this.declaredExtensionEvent.test(name))
         .findFirst();
   }
 

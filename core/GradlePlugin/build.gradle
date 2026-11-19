@@ -33,6 +33,13 @@ processResources {
 
 test {
   useJUnitPlatform()
+  testLogging {
+    exceptionFormat = 'full'
+    quiet {
+      events 'failed'
+      exceptionFormat = 'full'
+    }
+  }
 }
 
 publishing {

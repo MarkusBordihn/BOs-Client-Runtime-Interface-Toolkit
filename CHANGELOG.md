@@ -3,6 +3,27 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 2.2.0 (beta)
+
+- Fixed a held attack not mining blocks while the toolkit drives the client.
+- Fixed `target.changed` not firing between two mobs of the same type.
+- Fixed a client test with a failed setup blocking the evidence run of the next test.
+- Fixed animals wandering through client test scenario worlds.
+- Fixed the first inventory read after a client start sometimes answering without an inventory.
+- Fixed client tests on Windows leaving the game window on your desktop instead of desktop 2.
+- Fixed each client test class waiting for the player to fall from a removed test scene.
+- Fixed `Until.chunksRendered` passing after a teleport before the player's chunk is shown.
+- Changed `holdTicks` to allow 600 ticks; without it, a held mouse button releases after 100.
+- Changed `ensureWorld` to put a falling player back on the first spot it stood on.
+- Changed client tests to skip the remaining tests once the client is lost, naming the reason.
+- Changed client test runs to print one line per test and a `Test results` block with failures.
+  Slow test warnings and start progress only stay in the run's `results`.
+- Added `mineBlock`, `holdAttack`, `holdUse`, `attack`, `lookAtEntity` and `attackEntity` helpers.
+- Added `destroyStage` to block targets and the waits `destroyStageAtLeast` and `Until.not`.
+- Added `nbt` to inventory and GUI item stacks, with the data components the client knows.
+- Added `targeted`, `health` and `maxHealth` to `state.entities.get`.
+- Added `-Pclientruntime.failFast` and `-Pclientruntime.rerun` to stop early or rerun reused runs.
+
 ### 2.1.0 (beta)
 
 - Fixed minimized game windows not being reported and temporary options saved to `options.txt`.
