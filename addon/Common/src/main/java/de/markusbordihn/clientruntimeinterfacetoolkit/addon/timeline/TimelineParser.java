@@ -26,6 +26,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ToolkitAddonExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.timeline.Timeline;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.timeline.TimelineChat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.timeline.TimelineEntry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.timeline.TimelineTrack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.browser.BrowserPairCommandHandler;
@@ -34,12 +35,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterEx
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionParser;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsSetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.SessionLabelCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionRotateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunBeginCommandHandler;
@@ -65,6 +68,8 @@ public final class TimelineParser {
   static final String PARAM_FILE = "file";
   static final String PARAM_MARKER = "marker";
   static final String PARAM_START_RECORDING = "startRecording";
+  static final String PARAM_RENDER_SETTINGS = "renderSettings";
+  static final String PARAM_CHAT = "chat";
   static final String FIELD_ID = "id";
   static final String FIELD_ENTRIES = "entries";
   static final String FIELD_COMMAND = "command";
@@ -78,8 +83,7 @@ public final class TimelineParser {
   static final Pattern FILE_NAME_PATTERN = Pattern.compile("[a-z0-9_-]{1,64}");
   static final long MAXIMUM_FILE_BYTES = 1024L * 1024L;
   static final int MAXIMUM_NESTING_DEPTH = 64;
-  static final String TIMELINE_COMMAND_PREFIX =
-      ToolkitAddonExtension.COMMAND_PREFIX + ".timeline.";
+  static final String TIMELINE_COMMAND_PREFIX = ToolkitAddonExtension.COMMAND_PREFIX + ".timeline.";
   static final Set<String> REFUSED_COMMANDS =
       Set.of(
           WaitCommandHandler.COMMAND,
@@ -103,7 +107,8 @@ public final class TimelineParser {
           Set.of(FIELD_PARAMS, FIELD_KEEP_RESULT, FIELD_CONTINUE_ON_FAILURE),
           FIELD_WAIT_UNTIL,
           Set.of(FIELD_TIMEOUT_MILLIS, FIELD_KEEP_RESULT, FIELD_CONTINUE_ON_FAILURE));
-  private static final Set<String> FILE_FIELDS = Set.of(PARAM_NAME, PARAM_TRACKS);
+  private static final Set<String> FILE_FIELDS =
+      Set.of(PARAM_NAME, PARAM_TRACKS, PARAM_RENDER_SETTINGS, PARAM_CHAT);
 
   private final Path timelineDirectory;
   private final int maximumWaitMillis;
@@ -111,6 +116,97 @@ public final class TimelineParser {
   public TimelineParser(Path timelineDirectory, int maximumWaitMillis) {
     this.timelineDirectory = Objects.requireNonNull(timelineDirectory, "timelineDirectory");
     this.maximumWaitMillis = maximumWaitMillis;
+  }
+
+  private static void requireNestingWithinLimit(String subject, JsonElement root) {
+    Deque<NestedValue> pending = new ArrayDeque<>();
+    pending.push(new NestedValue(root, 1));
+    while (!pending.isEmpty()) {
+      NestedValue nested = pending.pop();
+      if (nested.depth() > MAXIMUM_NESTING_DEPTH) {
+        throw new InvalidParameterException(
+            subject + " is nested deeper than " + MAXIMUM_NESTING_DEPTH + " levels.");
+      }
+      int childDepth = nested.depth() + 1;
+      if (nested.value().isJsonObject()) {
+        nested
+            .value()
+            .getAsJsonObject()
+            .entrySet()
+            .forEach(member -> pending.push(new NestedValue(member.getValue(), childDepth)));
+      } else if (nested.value().isJsonArray()) {
+        nested
+            .value()
+            .getAsJsonArray()
+            .forEach(element -> pending.push(new NestedValue(element, childDepth)));
+      }
+    }
+  }
+
+  private static Presentation presentationOf(JsonObject source) {
+    JsonObject renderSettings =
+        Parameters.isAbsent(source, PARAM_RENDER_SETTINGS)
+            ? new JsonObject()
+            : Parameters.objectOf(PARAM_RENDER_SETTINGS, source.get(PARAM_RENDER_SETTINGS))
+                .deepCopy();
+    TimelineChat chat = Parameters.boxedEnum(source, PARAM_CHAT, TimelineChat.class);
+    String chatSetting = RenderSettingKey.CHAT.wireName();
+    if (chat != null) {
+      if (renderSettings.has(chatSetting)) {
+        throw new InvalidParameterException(
+            "Set the chat with "
+                + PARAM_CHAT
+                + " or with "
+                + PARAM_RENDER_SETTINGS
+                + "."
+                + chatSetting
+                + ", not both.");
+      }
+      renderSettings.addProperty(chatSetting, chat != TimelineChat.HIDDEN);
+    }
+    if (renderSettings.size() > 0) {
+      try {
+        RenderSettingsSetCommandHandler.settingsOf(renderSettings);
+      } catch (InvalidParameterException e) {
+        throw new InvalidParameterException(PARAM_RENDER_SETTINGS + ": " + e.getMessage());
+      }
+    }
+
+    return new Presentation(renderSettings, chat == TimelineChat.SHOWN_CLEAN);
+  }
+
+  private static TimelineEntry commandOf(String subject, JsonObject entry) {
+    String command =
+        Parameters.stringOf(subject + "." + FIELD_COMMAND, entry.get(FIELD_COMMAND)).trim();
+    if (command.isEmpty()) {
+      throw new InvalidParameterException(subject + "." + FIELD_COMMAND + " must not be empty.");
+    }
+    if (command.equals(WaitCommandHandler.COMMAND)) {
+      throw new InvalidParameterException(
+          subject + " cannot run " + command + ", use a " + FIELD_WAIT_UNTIL + " entry instead.");
+    }
+    if (command.startsWith(TIMELINE_COMMAND_PREFIX) || REFUSED_COMMANDS.contains(command)) {
+      throw new InvalidParameterException(subject + " cannot run " + command + " in a timeline.");
+    }
+
+    JsonObject commandParams =
+        Parameters.isAbsent(entry, FIELD_PARAMS)
+            ? null
+            : Parameters.objectOf(subject + "." + FIELD_PARAMS, entry.get(FIELD_PARAMS));
+
+    return new TimelineEntry.Command(
+        command,
+        commandParams,
+        flagOf(subject, entry, FIELD_KEEP_RESULT),
+        flagOf(subject, entry, FIELD_CONTINUE_ON_FAILURE));
+  }
+
+  private static boolean flagOf(String subject, JsonObject entry, String field) {
+    if (Parameters.isAbsent(entry, field)) {
+      return false;
+    }
+
+    return Parameters.flagOf(subject + "." + field, entry.get(field));
   }
 
   public Timeline parse(JsonObject params) {
@@ -125,9 +221,10 @@ public final class TimelineParser {
         Parameters.optionalText(
             params, PARAM_MARKER, RecordingMarkerCommandHandler.MAXIMUM_LABEL_LENGTH);
     boolean startRecording = Parameters.optionalFlag(params, PARAM_START_RECORDING, false);
+    Presentation presentation = presentationOf(params);
     if (!fromFile) {
       requireNestingWithinLimit("Parameter " + PARAM_TRACKS, params.get(PARAM_TRACKS));
-      return this.timelineOf(name, params.get(PARAM_TRACKS), marker, startRecording);
+      return this.timelineOf(name, params.get(PARAM_TRACKS), marker, startRecording, presentation);
     }
 
     String fileName = Parameters.requiredString(params, PARAM_FILE);
@@ -148,10 +245,10 @@ public final class TimelineParser {
           Objects.requireNonNullElse(name, Objects.requireNonNullElse(fileTimelineName, fileName)),
           content.get(PARAM_TRACKS),
           marker,
-          startRecording);
+          startRecording,
+          presentation.renderSettings().size() == 0 ? presentationOf(content) : presentation);
     } catch (InvalidParameterException e) {
-      throw new InvalidParameterException(
-          "Timeline file " + fileName + ".json: " + e.getMessage());
+      throw new InvalidParameterException("Timeline file " + fileName + ".json: " + e.getMessage());
     }
   }
 
@@ -194,33 +291,12 @@ public final class TimelineParser {
     }
   }
 
-  private static void requireNestingWithinLimit(String subject, JsonElement root) {
-    Deque<NestedValue> pending = new ArrayDeque<>();
-    pending.push(new NestedValue(root, 1));
-    while (!pending.isEmpty()) {
-      NestedValue nested = pending.pop();
-      if (nested.depth() > MAXIMUM_NESTING_DEPTH) {
-        throw new InvalidParameterException(
-            subject + " is nested deeper than " + MAXIMUM_NESTING_DEPTH + " levels.");
-      }
-      int childDepth = nested.depth() + 1;
-      if (nested.value().isJsonObject()) {
-        nested
-            .value()
-            .getAsJsonObject()
-            .entrySet()
-            .forEach(member -> pending.push(new NestedValue(member.getValue(), childDepth)));
-      } else if (nested.value().isJsonArray()) {
-        nested
-            .value()
-            .getAsJsonArray()
-            .forEach(element -> pending.push(new NestedValue(element, childDepth)));
-      }
-    }
-  }
-
   private Timeline timelineOf(
-      String name, JsonElement value, String marker, boolean startRecording) {
+      String name,
+      JsonElement value,
+      String marker,
+      boolean startRecording,
+      Presentation presentation) {
     if (!value.isJsonArray()) {
       throw new InvalidParameterException(
           "Parameter " + PARAM_TRACKS + " must be an array of tracks.");
@@ -232,8 +308,14 @@ public final class TimelineParser {
       tracks.add(this.trackOf(PARAM_TRACKS + "[" + i + "]", trackValues.get(i)));
     }
 
-    return InvalidParameterException.rejecting(
-        () -> new Timeline(name, tracks, marker, startRecording));
+    return InvalidParameterException.rejecting(() ->
+        new Timeline(
+            name,
+            tracks,
+            marker,
+            startRecording,
+            presentation.renderSettings(),
+            presentation.clearChat()));
   }
 
   private TimelineTrack trackOf(String subject, JsonElement value) {
@@ -287,32 +369,6 @@ public final class TimelineParser {
     };
   }
 
-  private static TimelineEntry commandOf(String subject, JsonObject entry) {
-    String command =
-        Parameters.stringOf(subject + "." + FIELD_COMMAND, entry.get(FIELD_COMMAND)).trim();
-    if (command.isEmpty()) {
-      throw new InvalidParameterException(subject + "." + FIELD_COMMAND + " must not be empty.");
-    }
-    if (command.equals(WaitCommandHandler.COMMAND)) {
-      throw new InvalidParameterException(
-          subject + " cannot run " + command + ", use a " + FIELD_WAIT_UNTIL + " entry instead.");
-    }
-    if (command.startsWith(TIMELINE_COMMAND_PREFIX) || REFUSED_COMMANDS.contains(command)) {
-      throw new InvalidParameterException(subject + " cannot run " + command + " in a timeline.");
-    }
-
-    JsonObject commandParams =
-        Parameters.isAbsent(entry, FIELD_PARAMS)
-            ? null
-            : Parameters.objectOf(subject + "." + FIELD_PARAMS, entry.get(FIELD_PARAMS));
-
-    return new TimelineEntry.Command(
-        command,
-        commandParams,
-        flagOf(subject, entry, FIELD_KEEP_RESULT),
-        flagOf(subject, entry, FIELD_CONTINUE_ON_FAILURE));
-  }
-
   private TimelineEntry waitUntilOf(String subject, JsonObject entry) {
     String conditionsSubject = subject + "." + FIELD_WAIT_UNTIL;
     JsonObject conditions = Parameters.objectOf(conditionsSubject, entry.get(FIELD_WAIT_UNTIL));
@@ -337,13 +393,7 @@ public final class TimelineParser {
         flagOf(subject, entry, FIELD_CONTINUE_ON_FAILURE));
   }
 
-  private static boolean flagOf(String subject, JsonObject entry, String field) {
-    if (Parameters.isAbsent(entry, field)) {
-      return false;
-    }
-
-    return Parameters.flagOf(subject + "." + field, entry.get(field));
-  }
-
   private record NestedValue(JsonElement value, int depth) {}
+
+  private record Presentation(JsonObject renderSettings, boolean clearChat) {}
 }

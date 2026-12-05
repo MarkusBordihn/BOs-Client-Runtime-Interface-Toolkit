@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.network;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionAccessScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import java.util.Objects;
@@ -86,8 +87,16 @@ public final class Session {
     return this.requestLimiter.tryAcquire();
   }
 
+  public ApiError requestBudgetExceeded() {
+    return this.requestLimiter.exceeded();
+  }
+
   public boolean tryAcquireHandshakeBudget() {
     return this.handshakeLimiter.tryAcquire();
+  }
+
+  public ApiError handshakeBudgetExceeded() {
+    return this.handshakeLimiter.exceeded();
   }
 
   public void send(String message) {

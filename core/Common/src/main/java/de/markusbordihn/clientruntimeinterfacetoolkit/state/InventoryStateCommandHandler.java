@@ -57,7 +57,7 @@ public final class InventoryStateCommandHandler implements CommandHandler {
 
     return CommandResult.deferred(
         this.runtimeStateService
-            .next()
+            .nextWithInventory()
             .thenApply(published -> CommandResult.ok(StateResponses.inventory(published))));
   }
 }

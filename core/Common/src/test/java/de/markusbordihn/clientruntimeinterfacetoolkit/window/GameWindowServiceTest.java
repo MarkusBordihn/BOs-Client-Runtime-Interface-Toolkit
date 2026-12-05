@@ -37,8 +37,6 @@ class GameWindowServiceTest {
 
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final List<WindowState> appliedStates = new ArrayList<>();
-  private int resetCalls;
-
   private final GameWindowController recordingController =
       new GameWindowController() {
         @Override
@@ -51,6 +49,7 @@ class GameWindowServiceTest {
           GameWindowServiceTest.this.resetCalls++;
         }
       };
+  private int resetCalls;
 
   @Test
   @DisplayName("A window state is applied on the client tick and reported back")

@@ -27,8 +27,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDifficultyRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
@@ -44,6 +53,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequestEnvelope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponseEnvelope;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardDisplayRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardObjectiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardScoreRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardTeamRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
@@ -51,11 +67,23 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSav
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardDisplaySlot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardObjectiveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardScoreAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardTeamAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamVisibility;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.GameMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandGrants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandPolicy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -172,6 +200,417 @@ class CoopCommandHandlersTest {
     return CommandFixtures.handled(new CoopGameModeCommandHandler(this.coopCommandService), params);
   }
 
+  private CommandResult difficulty(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopDifficultyCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult data(JsonObject params) {
+    return CommandFixtures.handled(new CoopDataCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult commandRun(ToolkitConfig config, String command) {
+    return CommandFixtures.handled(
+        new CoopCommandRunCommandHandler(
+            this.coopCommandService,
+            new GameCommandPolicy(config, GameCommandGrants.INSTANCE, () -> false)),
+        CommandFixtures.params(CoopCommandRunCommandHandler.PARAM_COMMAND, command));
+  }
+
+  private CommandResult scoreboardObjective(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopScoreboardObjectiveCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult scoreboardDisplay(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopScoreboardDisplayCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult scoreboardScore(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopScoreboardScoreCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult scoreboardTeam(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopScoreboardTeamCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult weather(JsonObject params) {
+    return CommandFixtures.handled(new CoopWeatherCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult entityClear(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopEntityClearCommandHandler(this.coopCommandService), params);
+  }
+
+  @Test
+  @DisplayName("An objective request defaults to the dummy criterion and answers a change")
+  void scoreboardObjectiveRequestDefaultsToDummy() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.scoreboardObjective(
+            CommandFixtures.params("{\"action\": \"add\", \"name\": \"kills\"}"));
+
+    Assertions.assertEquals(
+        new CoopScoreboardObjectiveRequest(
+            ScoreboardObjectiveAction.ADD, "kills", "dummy", null, null),
+        this.sentRequest());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(
+                this.answered(pending, new CoopChangeAcknowledgement(GAME_TICK, true)))
+            .get(CoopResponses.FIELD_CHANGED)
+            .getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A display request without slot or objective clears the sidebar")
+  void scoreboardDisplayRequestDefaultsToTheSidebar() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending = this.scoreboardDisplay(CommandFixtures.params("{}"));
+
+    Assertions.assertEquals(
+        new CoopScoreboardDisplayRequest(ScoreboardDisplaySlot.SIDEBAR, null, null),
+        this.sentRequest());
+    Assertions.assertFalse(
+        CommandFixtures.resultOf(
+                this.answered(pending, new CoopChangeAcknowledgement(GAME_TICK, false)))
+            .get(CoopResponses.FIELD_CHANGED)
+            .getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A display request carries the team color and objective it names")
+  void scoreboardDisplayRequestCarriesTeamColor() {
+    this.connectAndGrant();
+
+    this.scoreboardDisplay(
+        CommandFixtures.params(
+            "{\"slot\": \"belowName\", \"teamColor\": \"gold\", \"objective\": \"kills\"}"));
+
+    Assertions.assertEquals(
+        new CoopScoreboardDisplayRequest(ScoreboardDisplaySlot.BELOW_NAME, TeamColor.GOLD, "kills"),
+        this.sentRequest());
+  }
+
+  @Test
+  @DisplayName("A score request answers the score the target holds afterwards")
+  void scoreboardScoreRequestAnswersTheScore() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.scoreboardScore(
+            CommandFixtures.params(
+                "{\"action\": \"add\", \"objective\": \"kills\","
+                    + " \"target\": \"#total\", \"value\": -2}"));
+
+    Assertions.assertEquals(
+        new CoopScoreboardScoreRequest(ScoreboardScoreAction.ADD, "kills", "#total", -2),
+        this.sentRequest());
+    Assertions.assertEquals(
+        5,
+        CommandFixtures.resultOf(this.answered(pending, new CoopScoreAcknowledgement(GAME_TICK, 5)))
+            .get(CoopResponses.FIELD_SCORE)
+            .getAsInt());
+  }
+
+  @Test
+  @DisplayName("A score reset needs no value and no objective")
+  void scoreboardScoreResetNeedsNoValue() {
+    this.connectAndGrant();
+
+    this.scoreboardScore(
+        CommandFixtures.params(CoopScoreboardScoreCommandHandler.PARAM_ACTION, "reset"));
+
+    Assertions.assertEquals(
+        new CoopScoreboardScoreRequest(ScoreboardScoreAction.RESET, null, null, 0),
+        this.sentRequest());
+  }
+
+  @Test
+  @DisplayName("A team request carries members and every option it names")
+  void scoreboardTeamRequestCarriesMembersAndOptions() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.scoreboardTeam(
+            CommandFixtures.params(
+                "{\"action\": \"join\", \"name\": \"red\", \"members\": [\"Dev\", \"#total\"]}"));
+    Assertions.assertEquals(
+        new CoopScoreboardTeamRequest(
+            ScoreboardTeamAction.JOIN,
+            "red",
+            List.of("Dev", "#total"),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null),
+        this.sentRequest());
+    this.answered(pending, new CoopChangeAcknowledgement(GAME_TICK, true));
+    this.sent.clear();
+
+    this.scoreboardTeam(
+        CommandFixtures.params(
+            "{\"action\": \"modify\", \"name\": \"red\", \"color\": \"gold\", \"prefix\": \"\","
+                + " \"friendlyFire\": false, \"nameTagVisibility\": \"hideForOtherTeams\"}"));
+    Assertions.assertEquals(
+        new CoopScoreboardTeamRequest(
+            ScoreboardTeamAction.MODIFY,
+            "red",
+            List.of(),
+            null,
+            TeamColor.GOLD,
+            "",
+            null,
+            false,
+            TeamVisibility.HIDE_FOR_OTHER_TEAMS),
+        this.sentRequest());
+  }
+
+  @Test
+  @DisplayName("A weather request lasts half a day unless a duration is named")
+  void weatherRequestAnswersThePreviousWeather() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.weather(CommandFixtures.params(CoopWeatherCommandHandler.PARAM_WEATHER, "thunder"));
+
+    Assertions.assertEquals(
+        new CoopWeatherRequest(WeatherKind.THUNDER, CoopWeatherRequest.DEFAULT_DURATION_TICKS),
+        this.sentRequest());
+    Assertions.assertEquals(
+        "rain",
+        CommandFixtures.resultOf(
+                this.answered(pending, new CoopWeatherAcknowledgement(GAME_TICK, WeatherKind.RAIN)))
+            .get(CoopResponses.FIELD_PREVIOUS_WEATHER)
+            .getAsString());
+  }
+
+  @Test
+  @DisplayName("An entity clear request uses the default radius and answers the removed count")
+  void entityClearRequestAnswersTheRemovedCount() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.entityClear(
+            CommandFixtures.params(CoopEntityClearCommandHandler.PARAM_TYPE, "minecraft:item"));
+
+    Assertions.assertEquals(
+        new CoopEntityClearRequest("minecraft:item", CoopEntityClearRequest.DEFAULT_RADIUS),
+        this.sentRequest());
+    Assertions.assertEquals(
+        3,
+        CommandFixtures.resultOf(
+                this.answered(pending, new CoopEntityClearAcknowledgement(GAME_TICK, 3)))
+            .get(CoopResponses.FIELD_REMOVED)
+            .getAsInt());
+  }
+
+  @Test
+  @DisplayName("A scene reset clears everything but experience unless told otherwise")
+  void sceneResetRequestUsesItsDefaults() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        CommandFixtures.handled(
+            new CoopSceneResetCommandHandler(this.coopCommandService),
+            CommandFixtures.params("{}"));
+
+    Assertions.assertEquals(
+        new CoopSceneResetRequest(
+            CoopSceneResetRequest.DEFAULT_RADIUS,
+            true,
+            List.of(),
+            List.of(),
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false),
+        this.sentRequest());
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(pending, new CoopSceneResetAcknowledgement(GAME_TICK, 2, 7)));
+    Assertions.assertEquals(2, result.get(CoopResponses.FIELD_REMOVED).getAsInt());
+    Assertions.assertEquals(7, result.get(CoopResponses.FIELD_REMOVED_ITEMS).getAsInt());
+  }
+
+  @Test
+  @DisplayName("A scene reset carries entity types, kept tags and disabled parts")
+  void sceneResetRequestCarriesItsOptions() {
+    this.connectAndGrant();
+
+    CommandFixtures.handled(
+        new CoopSceneResetCommandHandler(this.coopCommandService),
+        CommandFixtures.params(
+            "{\"radius\": 16, \"entityTypes\": [\"minecraft:arrow\"], \"keepTags\": [\"stage\"],"
+                + " \"items\": false, \"inventory\": false, \"experience\": true}"));
+
+    Assertions.assertEquals(
+        new CoopSceneResetRequest(
+            16,
+            true,
+            List.of("minecraft:arrow"),
+            List.of("stage"),
+            false,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true),
+        this.sentRequest());
+  }
+
+  @Test
+  @DisplayName("Malformed scoreboard, weather and entity clear parameters never reach the server")
+  void malformedScoreboardWeatherAndEntityClearNeverReachTheServer() {
+    this.connectAndGrant();
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(this.scoreboardObjective(CommandFixtures.params("{\"action\": \"add\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.scoreboardObjective(
+                CommandFixtures.params("{\"action\": \"rename\", \"name\": \"kills\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.scoreboardScore(
+                CommandFixtures.params("{\"action\": \"set\", \"objective\": \"kills\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(this.scoreboardDisplay(CommandFixtures.params("{\"teamColor\": \"pink\"}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.scoreboardTeam(
+                CommandFixtures.params(
+                    "{\"action\": \"join\", \"name\": \"red\", \"members\": [\""
+                        + "a".repeat(CoopRequestValidator.MAX_SCORE_HOLDER_LENGTH + 1)
+                        + "\"]}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.weather(CommandFixtures.params(CoopWeatherCommandHandler.PARAM_WEATHER, "snow"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.weather(CommandFixtures.params("{\"weather\": \"rain\", \"durationTicks\": 0}"))));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.entityClear(
+                CommandFixtures.params(
+                    "{\"type\": \"minecraft:item\", \"radius\": "
+                        + (CoopEntityClearRequest.MAX_RADIUS + 1)
+                        + "}"))));
+    Assertions.assertTrue(this.sent.isEmpty(), this.sent.toString());
+  }
+
+  @Test
+  @DisplayName("A difficulty request carries the difficulty by its wire name")
+  void difficultyRequestCarriesTheDifficulty() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.difficulty(
+            CommandFixtures.params(CoopDifficultyCommandHandler.PARAM_DIFFICULTY, "hard"));
+
+    Assertions.assertEquals(new CoopDifficultyRequest(Difficulty.HARD), this.sentRequest());
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(this.answered(pending, ACKNOWLEDGEMENT))
+            .get(CoopResponses.FIELD_APPLIED)
+            .getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A data request longer than a chat command answers result and feedback")
+  void dataRequestAnswersResultAndFeedback() throws Exception {
+    this.connectAndGrant();
+    String arguments = "merge block 0 64 0 {Command:\"" + "a".repeat(400) + "\"}";
+
+    CommandResult pending =
+        this.data(CommandFixtures.params(CoopDataCommandHandler.PARAM_ARGUMENTS, arguments));
+    Assertions.assertEquals(new CoopDataRequest(arguments), this.sentRequest());
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(
+                pending,
+                new CoopDataAcknowledgement(GAME_TICK, 1, "Modified block data of 0, 64, 0")));
+    Assertions.assertEquals(1, result.get(CoopResponses.FIELD_RESULT).getAsInt());
+    Assertions.assertEquals(
+        "Modified block data of 0, 64, 0", result.get(CoopResponses.FIELD_FEEDBACK).getAsString());
+  }
+
+  @Test
+  @DisplayName("A released command runs on the server and answers result and feedback")
+  void releasedCommandAnswersResultAndFeedback() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.commandRun(
+            ToolkitConfig.DEFAULT.with(ConfigKey.COMMAND_ALLOWLIST, "kill"),
+            "/kill @e[type=minecraft:arrow]");
+    Assertions.assertEquals(
+        new CoopCommandRequest("kill @e[type=minecraft:arrow]"), this.sentRequest());
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(
+                pending, new CoopDataAcknowledgement(GAME_TICK, 0, "No entity was found")));
+    Assertions.assertEquals(0, result.get(CoopResponses.FIELD_RESULT).getAsInt());
+    Assertions.assertEquals(
+        "No entity was found", result.get(CoopResponses.FIELD_FEEDBACK).getAsString());
+  }
+
+  @Test
+  @DisplayName("A command no mod or allowlist released never reaches the server")
+  void unreleasedCommandNeverReachesTheServer() {
+    this.connectAndGrant();
+
+    Assertions.assertEquals(
+        ApiErrorCode.POLICY_DENIED,
+        errorCodeOf(this.commandRun(ToolkitConfig.DEFAULT, "kill @e[type=minecraft:arrow]")));
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.commandRun(ToolkitConfig.DEFAULT.with(ConfigKey.COMMAND_ALLOWLIST, "kill"), " ")));
+    Assertions.assertTrue(this.sent.isEmpty(), this.sent.toString());
+  }
+
+  @Test
+  @DisplayName("Blank or oversized data arguments and unknown difficulties never reach the server")
+  void malformedDataAndDifficultyNeverReachTheServer() {
+    this.connectAndGrant();
+
+    for (String arguments : List.of(" ", "a".repeat(CoopDataRequest.MAX_ARGUMENTS_BYTES + 1))) {
+      Assertions.assertEquals(
+          ApiErrorCode.INVALID_PARAMS,
+          errorCodeOf(
+              this.data(
+                  CommandFixtures.params(CoopDataCommandHandler.PARAM_ARGUMENTS, arguments))));
+    }
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.difficulty(
+                CommandFixtures.params(
+                    CoopDifficultyCommandHandler.PARAM_DIFFICULTY, "hardcore"))));
+    Assertions.assertTrue(this.sent.isEmpty(), this.sent.toString());
+  }
+
   @Test
   @DisplayName("A game rules request carries every rule and answers the values they held before")
   void gameRulesRequestAnswersThePreviousValues() throws Exception {
@@ -191,8 +630,7 @@ class CoopCommandHandlersTest {
                 pending,
                 new CoopGameRulesAcknowledgement(
                     GAME_TICK, Map.of("spawn_mobs", "true", "random_tick_speed", "3"))));
-    JsonObject previousGameRules =
-        result.getAsJsonObject(CoopResponses.FIELD_PREVIOUS_GAME_RULES);
+    JsonObject previousGameRules = result.getAsJsonObject(CoopResponses.FIELD_PREVIOUS_GAME_RULES);
     Assertions.assertTrue(result.get(CoopResponses.FIELD_APPLIED).getAsBoolean());
     Assertions.assertTrue(previousGameRules.get("spawn_mobs").getAsBoolean());
     Assertions.assertEquals(3, previousGameRules.get("random_tick_speed").getAsInt());
@@ -279,6 +717,30 @@ class CoopCommandHandlersTest {
     Assertions.assertEquals(
         ToolkitCapability.WORLD_SETUP.capability(),
         new CoopGameModeCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopDifficultyCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopDataCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopScoreboardObjectiveCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopScoreboardDisplayCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopScoreboardScoreCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopScoreboardTeamCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopWeatherCommandHandler(this.coopCommandService).capability());
+    Assertions.assertEquals(
+        ToolkitCapability.WORLD_SETUP.capability(),
+        new CoopEntityClearCommandHandler(this.coopCommandService).capability());
   }
 
   @Test

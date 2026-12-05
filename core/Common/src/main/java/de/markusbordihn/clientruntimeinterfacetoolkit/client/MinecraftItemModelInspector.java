@@ -70,7 +70,9 @@ public final class MinecraftItemModelInspector {
             itemId.toString(),
             renderState.missingModel(),
             sprites,
-            particle == null ? null : textureOf(resourceManager, particle.sprite().contents().name()),
+            particle == null
+                ? null
+                : textureOf(resourceManager, particle.sprite().contents().name()),
             sourcesOf(resourceManager, stack.get(DataComponents.ITEM_MODEL))));
   }
 

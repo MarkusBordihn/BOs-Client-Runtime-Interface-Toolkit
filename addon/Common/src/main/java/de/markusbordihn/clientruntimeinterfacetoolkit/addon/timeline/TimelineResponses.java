@@ -91,8 +91,7 @@ final class TimelineResponses {
     result.addProperty(FIELD_STATE, status.state().wireName());
     result.addProperty(FIELD_ELAPSED_TICKS, status.elapsedTicks());
     int entryCount = status.tracks().stream().mapToInt(TimelineTrackStatus::entryCount).sum();
-    int completedEntries =
-        status.tracks().stream().mapToInt(TimelineTrackStatus::entryIndex).sum();
+    int completedEntries = status.tracks().stream().mapToInt(TimelineTrackStatus::entryIndex).sum();
     result.addProperty(FIELD_ENTRY_COUNT, entryCount);
     result.addProperty(FIELD_COMPLETED_ENTRIES, completedEntries);
     result.addProperty(FIELD_PROGRESS_PERCENT, completedEntries * 100 / entryCount);

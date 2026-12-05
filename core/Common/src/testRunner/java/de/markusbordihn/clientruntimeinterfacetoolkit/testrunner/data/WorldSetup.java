@@ -66,6 +66,14 @@ public record WorldSetup(
     return DEFAULT.withGameMode(GameMode.SPECTATOR);
   }
 
+  private static String requireRuleName(String name) {
+    if (name == null || name.isBlank()) {
+      throw new IllegalArgumentException("A game rule needs a name.");
+    }
+
+    return name;
+  }
+
   public WorldSetup withType(WorldType type) {
     return new WorldSetup(type, this.gameMode, this.difficulty, this.seed, this.gameRules);
   }
@@ -93,14 +101,6 @@ public record WorldSetup(
 
   private WorldSetup withGameRules(Parameters gameRules) {
     return new WorldSetup(this.type, this.gameMode, this.difficulty, this.seed, gameRules);
-  }
-
-  private static String requireRuleName(String name) {
-    if (name == null || name.isBlank()) {
-      throw new IllegalArgumentException("A game rule needs a name.");
-    }
-
-    return name;
   }
 
   public Parameters toWorldCreate() {

@@ -33,6 +33,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public final class RuntimeConnection implements AutoCloseable {
 
@@ -118,6 +119,10 @@ public final class RuntimeConnection implements AutoCloseable {
   }
 
   public JsonValue send(String command, Parameters parameters, Duration timeout) {
+    return this.submit(command, parameters, timeout).get();
+  }
+
+  public Supplier<JsonValue> submit(String command, Parameters parameters, Duration timeout) {
     String requestId = this.router.nextRequestId();
     CompletableFuture<JsonValue> result = this.router.expect(requestId, command);
     Parameters frame = requestFrame(requestId, command, parameters);
@@ -127,16 +132,31 @@ public final class RuntimeConnection implements AutoCloseable {
       synchronized (this.sendLock) {
         await(this.webSocket.sendText(frame.toJson(), true), timeout, "send " + command);
       }
+    } catch (ConnectionClosedException e) {
+      this.router.forget(requestId);
+      throw this.failWhenFrozen(e);
+    }
 
+    return () -> this.awaitResponse(requestId, result, command, timeout);
+  }
+
+  private JsonValue awaitResponse(
+      String requestId, CompletableFuture<JsonValue> result, String command, Duration timeout) {
+    try {
       return await(result, timeout, "run " + command);
     } catch (ConnectionClosedException e) {
-      if (e.getCause() instanceof TimeoutException) {
-        this.fail("The client is frozen: " + e.getMessage());
-      }
-      throw e;
+      throw this.failWhenFrozen(e);
     } finally {
       this.router.forget(requestId);
     }
+  }
+
+  private ConnectionClosedException failWhenFrozen(ConnectionClosedException closed) {
+    if (closed.getCause() instanceof TimeoutException) {
+      this.fail("The client is frozen: " + closed.getMessage());
+    }
+
+    return closed;
   }
 
   public BinaryFrame binaryFrame(String frameId, Duration timeout) {

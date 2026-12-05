@@ -9,7 +9,8 @@
     "EntityRendererMixin",
     "FogRendererMixin",
     "GameRendererMixin",
-    "GuiMixin"
+    "GuiMixin",
+    "MinecraftMixin"
   ],
   "server": [],
   "injectors": {

@@ -92,8 +92,7 @@ final class ObsToolkitScene {
   static JsonObject gameCaptureSettings(String executable) {
     JsonObject settings = new JsonObject();
     settings.addProperty("capture_mode", "window");
-    settings.addProperty(
-        "window", windowSetting(GAME_WINDOW_TITLE, GAME_WINDOW_CLASS, executable));
+    settings.addProperty("window", windowSetting(GAME_WINDOW_TITLE, GAME_WINDOW_CLASS, executable));
     settings.addProperty("priority", WINDOW_PRIORITY_EXECUTABLE);
     settings.addProperty("hook_rate", HOOK_RATE_FASTEST);
     settings.addProperty("capture_audio", true);
@@ -107,8 +106,7 @@ final class ObsToolkitScene {
           inputKinds.stream()
               .filter(inputKind -> inputKind.startsWith(prefix))
               .max(
-                  Comparator.comparingInt(String::length)
-                      .thenComparing(Comparator.naturalOrder()));
+                  Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
       if (newestVersion.isPresent()) {
         return newestVersion;
       }
@@ -137,17 +135,14 @@ final class ObsToolkitScene {
         .request(REQUEST_GET_SCENE_LIST, new JsonObject())
         .thenCompose(this::createSceneIfMissing)
         .thenCompose(sceneReady -> this.sender.request(REQUEST_GET_INPUT_LIST, new JsonObject()))
-        .thenCompose(
-            inputList ->
-                this.sender
-                    .request(REQUEST_GET_INPUT_KIND_LIST, new JsonObject())
-                    .thenCompose(
-                        inputKindList ->
-                            this.prepareInputs(
-                                ObsProtocolHandler.responseObjectStrings(
-                                    inputList, FIELD_INPUTS, FIELD_INPUT_NAME),
-                                ObsProtocolHandler.responseStrings(
-                                    inputKindList, FIELD_INPUT_KINDS))));
+        .thenCompose(inputList ->
+            this.sender
+                .request(REQUEST_GET_INPUT_KIND_LIST, new JsonObject())
+                .thenCompose(inputKindList ->
+                    this.prepareInputs(
+                        ObsProtocolHandler.responseObjectStrings(
+                            inputList, FIELD_INPUTS, FIELD_INPUT_NAME),
+                        ObsProtocolHandler.responseStrings(inputKindList, FIELD_INPUT_KINDS))));
   }
 
   CompletableFuture<Void> show(int canvasWidth, int canvasHeight) {

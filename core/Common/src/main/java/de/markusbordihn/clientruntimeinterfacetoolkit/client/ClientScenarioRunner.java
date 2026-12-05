@@ -35,6 +35,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -45,6 +46,8 @@ public final class ClientScenarioRunner {
 
   private static final int SETTLE_TICKS = 40;
   private static final int CHANGE_INTERVAL_TICKS = 40;
+  private static final Map<String, String> NO_MOB_SPAWNING_RULES =
+      Map.of(GameRules.SPAWN_MOBS.id(), "false");
 
   private static ClientScenario scenario = ClientScenario.EMPTY;
   private static Stage stage = Stage.DISABLED;
@@ -111,7 +114,7 @@ public final class ClientScenarioRunner {
             Difficulty.PEACEFUL,
             scenario.levelSeed(),
             true,
-            Map.of()));
+            NO_MOB_SPAWNING_RULES));
   }
 
   private static void deletePreviousScenarioLevel(Minecraft minecraft) {

@@ -33,6 +33,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.RequiredEn
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CapabilityDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
@@ -206,6 +208,31 @@ class ExtensionHostTest {
     Assertions.assertFalse(this.commandDispatcher.commands().contains("status.extra"));
     Assertions.assertTrue(this.commandDispatcher.commands().contains("shared.first"));
     Assertions.assertFalse(this.commandDispatcher.commands().contains("shared.second"));
+  }
+
+  @Test
+  @DisplayName("A read only toolkit installs no extension command or capability")
+  void readOnlyInstallsNoExtensionCommand() {
+    ToolkitExtension extension =
+        new SampleExtension(MOD_ID) {
+          @Override
+          public List<Capability> capabilities(ExtensionContext context) {
+            return List.of(EXTENSION_CAPABILITY);
+          }
+
+          @Override
+          public List<ExtensionCommand> commands(ExtensionContext context) {
+            return List.of(command("sample_addon.ping"));
+          }
+        };
+    ToolkitConfig readOnly =
+        ToolkitConfig.DEFAULT.with(ConfigKey.CONTROL_ACCESS, ControlAccess.NONE.wireName());
+
+    new ExtensionHost(List.of(extension), readOnly, new ClientTaskExecutor(), Path.of("config"))
+        .installCommands(this.commandDispatcher, this.capabilityRegistry);
+
+    Assertions.assertFalse(this.commandDispatcher.commands().contains("sample_addon.ping"));
+    Assertions.assertFalse(this.capabilityRegistry.find("sample_addon.ping").isPresent());
   }
 
   @Test
@@ -426,15 +453,11 @@ class ExtensionHostTest {
     CommandResult unknown =
         captured.get().commandRunner().run(commandContext, "missing.command", null);
 
-    Assertions.assertEquals(
-        ApiErrorCode.INTERNAL,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, beforeConnect).error().code());
+    Assertions.assertEquals(ApiErrorCode.INTERNAL, CommandFixtures.errorCodeOf(beforeConnect));
     Assertions.assertInstanceOf(
         CommandResult.Ok.class,
         captured.get().commandRunner().run(commandContext, "status.get", null));
-    Assertions.assertNotEquals(
-        ApiErrorCode.INTERNAL,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, unknown).error().code());
+    Assertions.assertNotEquals(ApiErrorCode.INTERNAL, CommandFixtures.errorCodeOf(unknown));
   }
 
   @Test

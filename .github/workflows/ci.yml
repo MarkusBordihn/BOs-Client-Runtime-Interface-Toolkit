@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    paths-ignore: [ '**.md', 'docs/**', 'demo/**', '.github/ISSUE_TEMPLATE/**' ]
+    paths-ignore: [ '**.md', 'demo/**', '.github/ISSUE_TEMPLATE/**' ]
   pull_request:
-    paths-ignore: [ '**.md', 'docs/**', 'demo/**', '.github/ISSUE_TEMPLATE/**' ]
+    paths-ignore: [ '**.md', 'demo/**', '.github/ISSUE_TEMPLATE/**' ]
   workflow_dispatch:
     inputs:
       client-tests:

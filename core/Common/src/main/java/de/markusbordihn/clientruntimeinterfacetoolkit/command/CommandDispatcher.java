@@ -96,12 +96,11 @@ public final class CommandDispatcher {
   public List<CommandDescriptor> describe() {
     return new TreeMap<>(this.registrations)
         .values().stream()
-            .map(
-                registration ->
-                    new CommandDescriptor(
-                        registration.contract(),
-                        registration.handler().capability(),
-                        registration.contributor()))
+            .map(registration ->
+                new CommandDescriptor(
+                    registration.contract(),
+                    registration.handler().capability(),
+                    registration.contributor()))
             .toList();
   }
 
@@ -114,7 +113,7 @@ public final class CommandDispatcher {
 
   private CommandResult handle(CommandContext context, RequestMessage request) {
     if (!context.session().tryAcquireRequestBudget()) {
-      return CommandResult.failed(ApiError.rateLimited());
+      return CommandResult.failed(context.session().requestBudgetExceeded());
     }
 
     Registration registration = this.registrations.get(request.command());

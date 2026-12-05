@@ -78,10 +78,8 @@ public final class BlockStateCommandHandler implements CommandHandler {
         this.clientTaskExecutor
             .submit(
                 ThreadAffinity.CLIENT_TICK, COMMAND, () -> this.blockInspector.inspect(position))
-            .thenApply(
-                block ->
-                    CommandResult.ok(
-                        StateResponses.block(this.runtimeStateService.latest(), block)))
+            .thenApply(block ->
+                CommandResult.ok(StateResponses.block(this.runtimeStateService.latest(), block)))
             .exceptionally(
                 ClientTaskFailures.failedResult(
                     "The block was not read before the deadline.", "Reading the block failed."));

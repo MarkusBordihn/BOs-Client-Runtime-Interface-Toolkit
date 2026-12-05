@@ -1,0 +1,17 @@
+# Lets players who run the Client Runtime Interface Toolkit mod drive their own player on this
+# server: input, camera, menus and the server-side state of their player. Commands that change the
+# world (control.*) stay refused; they need the toolkit mod on a modded server.
+#
+# Off by default. A player is granted only while listed and only after the client asks for it.
+cooperation_enabled: false
+
+# Player names or UUIDs, for example:
+# cooperation_allowed_players:
+#   - Steve
+#   - 069a79f4-44e9-4726-a5be-fca90e38aaf5
+cooperation_allowed_players: [ ]
+
+# In offline mode (online-mode=false) a player name proves nothing, so listed players are refused
+# there unless this is true. Set it only on a test server nobody else can reach, or behind a proxy
+# that checks the accounts itself.
+cooperation_allow_offline_mode: false

@@ -30,8 +30,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.resources.ResourcePackDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.resources.ResourcePackListing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.resources.ResourcePackSource;
@@ -56,8 +54,7 @@ class ResourcePackSelectCommandHandlerTest {
 
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final RecordingController controller = new RecordingController();
-  private final ResourcePackService resourcePackService =
-      this.service(ToolkitConfig.DEFAULT, () -> false);
+  private final ResourcePackService resourcePackService = this.service(() -> false);
   private final ResourcePackSelectCommandHandler handler =
       new ResourcePackSelectCommandHandler(this.resourcePackService);
 
@@ -79,9 +76,9 @@ class ResourcePackSelectCommandHandlerTest {
     return selected;
   }
 
-  private ResourcePackService service(ToolkitConfig config, BooleanSupplier coopControlGranted) {
+  private ResourcePackService service(BooleanSupplier multiplayerControlConsented) {
     return new ResourcePackService(
-        config, this.clientTaskExecutor, this.controller, coopControlGranted);
+        this.clientTaskExecutor, this.controller, multiplayerControlConsented);
   }
 
   private CommandResult awaited(CommandResult result) throws Exception {
@@ -116,6 +113,22 @@ class ResourcePackSelectCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Selecting the loaded packs in their order again skips the reload")
+  void unchangedSelectionSkipsTheReload() throws Exception {
+    this.awaited(CommandFixtures.handled(this.handler, packs(VANILLA, TEST_PACK)));
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.awaited(CommandFixtures.handled(this.handler, packs(VANILLA, TEST_PACK))));
+    this.awaited(CommandFixtures.handled(this.handler, packs(TEST_PACK, VANILLA)));
+
+    Assertions.assertEquals(List.of(VANILLA, TEST_PACK), selectedOf(result));
+    Assertions.assertEquals(
+        List.of(List.of(VANILLA, TEST_PACK), List.of(TEST_PACK, VANILLA)),
+        this.controller.selections);
+  }
+
+  @Test
   @DisplayName("A missing pack list and a pack named twice are refused")
   void missingListAndDuplicatePackAreRefused() {
     Assertions.assertEquals(
@@ -143,8 +156,8 @@ class ResourcePackSelectCommandHandlerTest {
   }
 
   @Test
-  @DisplayName("A multiplayer server refuses a change unless control was allowed or granted")
-  void multiplayerServerRefusesUnlessAllowed() throws Exception {
+  @DisplayName("A multiplayer server refuses a change unless it consents")
+  void multiplayerServerRefusesUnlessItConsents() throws Exception {
     CommandContext multiplayer = CommandFixtures.context(ConnectionMode.MULTIPLAYER);
 
     Assertions.assertEquals(
@@ -153,15 +166,10 @@ class ResourcePackSelectCommandHandlerTest {
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED, errorCodeOf(this.resourcePackService.reload(multiplayer)));
     Assertions.assertInstanceOf(
-        CommandResult.Ok.class,
-        this.awaited(this.service(ToolkitConfig.DEFAULT, () -> true).reload(multiplayer)));
+        CommandResult.Ok.class, this.awaited(this.service(() -> true).reload(multiplayer)));
     Assertions.assertInstanceOf(
         CommandResult.Ok.class,
-        this.awaited(
-            this.service(
-                    ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true),
-                    () -> false)
-                .select(multiplayer, List.of(VANILLA))));
+        this.awaited(this.service(() -> true).select(multiplayer, List.of(VANILLA))));
   }
 
   @Test
@@ -222,7 +230,7 @@ class ResourcePackSelectCommandHandlerTest {
   @DisplayName("A client without a controller answers with an unavailable capability")
   void clientWithoutControllerAnswersUnavailable() {
     ResourcePackService withoutController =
-        new ResourcePackService(ToolkitConfig.DEFAULT, this.clientTaskExecutor, null, () -> false);
+        new ResourcePackService(this.clientTaskExecutor, null, () -> false);
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,

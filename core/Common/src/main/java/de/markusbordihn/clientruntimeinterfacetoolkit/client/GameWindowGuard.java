@@ -54,7 +54,8 @@ public final class GameWindowGuard {
     }
     appliedState = state;
     placementOnceLeftFullscreen = null;
-    // Window.toggleFullScreen only flips the flag, the window leaves the monitor with the next frame.
+    // Window.toggleFullScreen only flips the flag, the window leaves the monitor with the next
+    // frame.
     if (state != WindowState.FULLSCREEN && window.isFullscreen()) {
       placementOnceLeftFullscreen = () -> place(window, state);
       window.toggleFullScreen();

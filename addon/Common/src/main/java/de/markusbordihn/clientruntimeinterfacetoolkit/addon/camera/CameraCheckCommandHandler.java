@@ -58,9 +58,6 @@ public final class CameraCheckCommandHandler implements CommandHandler {
   static final int MAXIMUM_SAMPLES = 200;
   static final String FIELD_BLOCKED_SAMPLES = "blockedSamples";
   static final String FIELD_SAMPLES = "samples";
-  static final String FIELD_TICK = "tick";
-  static final String FIELD_BLOCKS = "blocks";
-  static final String FIELD_BLOCK = "block";
   public static final CommandContract CONTRACT =
       CommandContract.of(
               COMMAND,
@@ -95,6 +92,9 @@ public final class CameraCheckCommandHandler implements CommandHandler {
                       "Each as tick, position as x, y and z and blocks, the blocks whose outline"
                           + " the sight line crosses as x, y, z and block id, nearest first."))
           .withErrors(INVALID_PARAMS, CAPABILITY_UNAVAILABLE, QUEUE_FULL, TIMEOUT);
+  static final String FIELD_TICK = "tick";
+  static final String FIELD_BLOCKS = "blocks";
+  static final String FIELD_BLOCK = "block";
   private final CameraService cameraService;
   private final ClientTaskExecutor clientTaskExecutor;
 

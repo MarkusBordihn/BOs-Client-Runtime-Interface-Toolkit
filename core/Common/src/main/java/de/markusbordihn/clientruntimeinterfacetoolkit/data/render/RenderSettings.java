@@ -44,21 +44,24 @@ public record RenderSettings(
     CameraPerspective perspective,
     Boolean pointer,
     Boolean actionBar,
+    Boolean scoreboard,
     Integer brightness,
     Integer renderDistance,
     Integer simulationDistance,
     Integer soundVolume,
-    Boolean systemCursor) {
+    Boolean systemCursor,
+    Integer guiScale) {
 
   public static final int MAXIMUM_PERCENT = 100;
   public static final int MINIMUM_RENDER_DISTANCE = 2;
   public static final int MINIMUM_SIMULATION_DISTANCE = 5;
   public static final int MAXIMUM_DISTANCE = 32;
+  public static final int MAXIMUM_GUI_SCALE = 8;
 
   public static final RenderSettings EMPTY =
       new RenderSettings(
           null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null);
+          null, null, null, null, null, null, null, null, null, null);
 
   public RenderSettings {
     RenderProfile.requireDayTimeInRange(dayTime);
@@ -84,11 +87,13 @@ public record RenderSettings(
         (CameraPerspective) values.get(RenderSettingKey.PERSPECTIVE),
         (Boolean) values.get(RenderSettingKey.POINTER),
         (Boolean) values.get(RenderSettingKey.ACTION_BAR),
+        (Boolean) values.get(RenderSettingKey.SCOREBOARD),
         (Integer) values.get(RenderSettingKey.BRIGHTNESS),
         (Integer) values.get(RenderSettingKey.RENDER_DISTANCE),
         (Integer) values.get(RenderSettingKey.SIMULATION_DISTANCE),
         (Integer) values.get(RenderSettingKey.SOUND_VOLUME),
-        (Boolean) values.get(RenderSettingKey.SYSTEM_CURSOR));
+        (Boolean) values.get(RenderSettingKey.SYSTEM_CURSOR),
+        (Integer) values.get(RenderSettingKey.GUI_SCALE));
   }
 
   public Object value(RenderSettingKey key) {
@@ -111,11 +116,13 @@ public record RenderSettings(
       case PERSPECTIVE -> this.perspective;
       case POINTER -> this.pointer;
       case ACTION_BAR -> this.actionBar;
+      case SCOREBOARD -> this.scoreboard;
       case BRIGHTNESS -> this.brightness;
       case RENDER_DISTANCE -> this.renderDistance;
       case SIMULATION_DISTANCE -> this.simulationDistance;
       case SOUND_VOLUME -> this.soundVolume;
       case SYSTEM_CURSOR -> this.systemCursor;
+      case GUI_SCALE -> this.guiScale;
     };
   }
 
@@ -223,6 +230,10 @@ public record RenderSettings(
     return this.with(RenderSettingKey.ACTION_BAR, actionBar);
   }
 
+  public RenderSettings withScoreboard(Boolean scoreboard) {
+    return this.with(RenderSettingKey.SCOREBOARD, scoreboard);
+  }
+
   public RenderSettings withBrightness(Integer brightness) {
     return this.with(RenderSettingKey.BRIGHTNESS, brightness);
   }
@@ -241,6 +252,10 @@ public record RenderSettings(
 
   public RenderSettings withSystemCursor(Boolean systemCursor) {
     return this.with(RenderSettingKey.SYSTEM_CURSOR, systemCursor);
+  }
+
+  public RenderSettings withGuiScale(Integer guiScale) {
+    return this.with(RenderSettingKey.GUI_SCALE, guiScale);
   }
 
   private RenderSettings with(RenderSettingKey key, Object value) {

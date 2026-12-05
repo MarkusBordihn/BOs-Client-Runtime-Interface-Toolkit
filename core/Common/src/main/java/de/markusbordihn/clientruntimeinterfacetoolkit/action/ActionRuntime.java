@@ -40,12 +40,15 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.HeldInputKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputPlan;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
@@ -72,6 +75,8 @@ public final class ActionRuntime {
 
   public static final int MAX_ACTIONS_PER_TICK = 8;
 
+  private static final String MOUSE_KEY_NAME_PREFIX = "mouse.";
+
   private final ActionQueue queue;
   private final ActionPolicy policy;
   private final HeldInputTracker heldInputs = new HeldInputTracker();
@@ -93,18 +98,18 @@ public final class ActionRuntime {
       ToolkitConfig config,
       InputGateway gateway,
       ScreenInspector screenInspector,
-      BooleanSupplier coopControlGranted) {
-    this(config, gateway, screenInspector, coopControlGranted, System::nanoTime);
+      BooleanSupplier multiplayerControlConsented) {
+    this(config, gateway, screenInspector, multiplayerControlConsented, System::nanoTime);
   }
 
   public ActionRuntime(
       ToolkitConfig config,
       InputGateway gateway,
       ScreenInspector screenInspector,
-      BooleanSupplier coopControlGranted,
+      BooleanSupplier multiplayerControlConsented,
       LongSupplier nanoTimeSource) {
     this.queue = new ActionQueue(config.actionQueueCapacity());
-    this.policy = new ActionPolicy(config.allowMultiplayerControl(), coopControlGranted);
+    this.policy = new ActionPolicy(multiplayerControlConsented);
     this.deadlineNanos = TimeUnit.MILLISECONDS.toNanos(config.actionDeadlineMillis());
     this.gateway = gateway;
     this.screenInspector = screenInspector;
@@ -112,12 +117,15 @@ public final class ActionRuntime {
     this.nanoTimeSource = nanoTimeSource;
   }
 
-  private static String resolvedKeyName(ClientAction action) {
-    if (!(action instanceof KeyInputAction keyInput) || keyInput.keySource() != KeySource.BINDING) {
+  private static String resolvedKeyName(KeyBindingResolution keyBinding) {
+    if (keyBinding == null) {
       return null;
     }
+    if (keyBinding.mouseButton() != null) {
+      return MOUSE_KEY_NAME_PREFIX + keyBinding.mouseButton().wireName();
+    }
 
-    return KeyNames.nameOf(keyInput.keyCode());
+    return KeyNames.nameOf(keyBinding.keyCode());
   }
 
   private static int waitTicks(ClientAction action, InputPlan plan) {
@@ -220,13 +228,31 @@ public final class ActionRuntime {
         executed.actionId(), executed.executedAtTick(), published.sequence());
   }
 
-  private static ClientAction withResolvedKeyCode(
+  private static ClientAction withResolvedBinding(
       ClientAction action, KeyBindingResolution keyBinding) {
     if (keyBinding == null) {
       return action;
     }
 
-    return ((KeyInputAction) action).withKeyCode(keyBinding.keyCode());
+    KeyInputAction keyInput = (KeyInputAction) action;
+    if (keyBinding.mouseButton() != null) {
+      return new MouseButtonAction(
+          keyBinding.mouseButton(),
+          mouseActionOf(keyInput.keyAction()),
+          null,
+          null,
+          keyInput.holdTicks());
+    }
+
+    return keyInput.withKeyCode(keyBinding.keyCode());
+  }
+
+  private static MouseAction mouseActionOf(KeyAction keyAction) {
+    return switch (keyAction) {
+      case PRESS -> MouseAction.PRESS;
+      case RELEASE -> MouseAction.RELEASE;
+      case TAP -> MouseAction.CLICK;
+    };
   }
 
   public CommandResult submit(CommandContext context, ClientAction action) {
@@ -343,7 +369,7 @@ public final class ActionRuntime {
     }
 
     KeyBindingResolution keyBinding = this.resolveKeyBinding(pending.action());
-    ClientAction action = withResolvedKeyCode(pending.action(), keyBinding);
+    ClientAction action = withResolvedBinding(pending.action(), keyBinding);
     GuiSnapshot gui = this.inspectedGui(action);
     Optional<ConditionOutcome> missedScreen = missedScreen(action, gui);
     if (missedScreen.isPresent()) {
@@ -379,6 +405,10 @@ public final class ActionRuntime {
       this.virtualCursor.moveTo(plan.cursor());
     }
     plan.deliveries().forEach(this::deliver);
+    if (action instanceof MouseButtonAction mouseButton
+        && mouseButton.mouseAction() != MouseAction.PRESS) {
+      this.heldInputs.forget(HeldInputKey.mouseButton(mouseButton.button()));
+    }
     plan.holds().forEach(hold -> this.heldInputs.hold(pending.sessionId(), this.toolkitTick, hold));
     if (plan.turn() != null) {
       this.cameraTurns.schedule(pending.sessionId(), plan.turn(), this::deliver);
@@ -397,7 +427,7 @@ public final class ActionRuntime {
             this.toolkitTick + waitTicks(action, plan),
             action instanceof GuiAction,
             plan.target(),
-            resolvedKeyName(action),
+            resolvedKeyName(keyBinding),
             keyBinding == null ? List.of() : keyBinding.sharedWith(),
             expectedScreen(action),
             null,

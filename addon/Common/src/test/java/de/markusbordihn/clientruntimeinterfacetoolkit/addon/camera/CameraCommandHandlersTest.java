@@ -250,7 +250,8 @@ class CameraCommandHandlersTest {
   void playWithShowPlayerShowsThePlayer() {
     JsonObject state =
         resultOf(
-            this.play("{\"keyframes\":" + KEYFRAMES + ",\"durationTicks\":20,\"showPlayer\":true}"));
+            this.play(
+                "{\"keyframes\":" + KEYFRAMES + ",\"durationTicks\":20,\"showPlayer\":true}"));
 
     Assertions.assertTrue(state.get("showPlayer").getAsBoolean());
     Assertions.assertTrue(this.view.shot().showsPlayer());

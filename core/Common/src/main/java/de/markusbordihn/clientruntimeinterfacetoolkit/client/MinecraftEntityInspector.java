@@ -33,8 +33,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 
 public final class MinecraftEntityInspector {
 
@@ -79,6 +81,7 @@ public final class MinecraftEntityInspector {
   }
 
   private static EntitySnapshot describe(Entity entity, LocalPlayer player) {
+    LivingEntity living = entity instanceof LivingEntity livingEntity ? livingEntity : null;
     return new EntitySnapshot(
         entity.getUUID().toString(),
         BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString(),
@@ -92,8 +95,16 @@ public final class MinecraftEntityInspector {
         entity.getPose().name().toLowerCase(Locale.ROOT),
         entity.isInvisible(),
         entity.isOnFire(),
+        living == null ? null : Float.valueOf(living.getHealth()),
+        living == null ? null : Float.valueOf(living.getMaxHealth()),
         vehicleOf(entity),
         entity.getPassengers().stream().map(passenger -> passenger.getUUID().toString()).toList(),
-        Math.round(entity.distanceTo(player) * DISTANCE_PRECISION) / DISTANCE_PRECISION);
+        Math.round(entity.distanceTo(player) * DISTANCE_PRECISION) / DISTANCE_PRECISION,
+        isTargeted(entity));
+  }
+
+  private static boolean isTargeted(Entity entity) {
+    return Minecraft.getInstance().hitResult instanceof EntityHitResult entityHitResult
+        && entityHitResult.getEntity() == entity;
   }
 }

@@ -36,8 +36,7 @@ public enum WaitWidgetField implements ShapeField {
   INDEX(
       of(INTEGER)
           .optional()
-          .noting(
-              "Picks the nth visible match of text, translationKey or role, counting from 0.")),
+          .noting("Picks the nth visible match of text, translationKey or role, counting from 0.")),
   SLOT(of(INTEGER).optional()),
   X(of(NUMBER).optional()),
   Y(of(NUMBER).optional()),

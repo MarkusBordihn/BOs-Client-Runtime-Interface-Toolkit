@@ -20,7 +20,13 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
 public record EntityQuery(
-    int radius, String type, String uuid, int maxResults, Boolean onFire, String vehicle) {
+    int radius,
+    String type,
+    String uuid,
+    int maxResults,
+    Boolean onFire,
+    String vehicle,
+    String customName) {
 
   public static final int MAXIMUM_RADIUS = 32;
   public static final int DEFAULT_RADIUS = 16;
@@ -29,5 +35,10 @@ public record EntityQuery(
 
   public EntityQuery(int radius, String type, String uuid, int maxResults) {
     this(radius, type, uuid, maxResults, null, null);
+  }
+
+  public EntityQuery(
+      int radius, String type, String uuid, int maxResults, Boolean onFire, String vehicle) {
+    this(radius, type, uuid, maxResults, onFire, vehicle, null);
   }
 }

@@ -3,22 +3,65 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 2.3.0
+
+- Fixed the NeoForge client disconnecting from servers that run neither the toolkit nor its plugin.
+- Fixed the Forge client crashing on Paper and vanilla servers in a development environment.
+- Fixed a session render profile's day time and weather missing a world the session creates.
+- Fixed a state read right after a command sometimes still showing the state before it.
+- Fixed `control_access=none` leaving add-on commands such as the camera and timeline usable.
+- Fixed clicks and moves right after joining a world being ignored by the server.
+- Changed client test worlds to stay at a clear noon, with day and weather cycles stopped.
+  For a running clock or rain, set `daylightCycle` or `weatherCycle` in `withRenderSettings`.
+- Changed client test worlds to stop natural mob spawning; spawn eggs and commands still spawn.
+- Changed `withRenderSettings` to add to the session defaults instead of replacing them.
+- Changed control on multiplayer servers to need the server's consent, see the "Multiplayer" wiki.
+- Changed `allow_multiplayer_control` to cover only offline-mode servers on this machine.
+  It now defaults to `true`.
+- Changed `ensureWorld` to refuse on a multiplayer server instead of touching its world.
+- Changed the cooperation protocol to version 5, so client and server must run the same version.
+- Added a Paper plugin and a MOTD marker for servers to grant control, see the "Multiplayer" wiki.
+- Added `world.join` and `joinServer` to connect the client to a server from the title screen.
+
+### 2.2.0 (beta)
+
+- Fixed a held attack not mining blocks while the toolkit drives the client.
+- Fixed `target.changed` not firing between two mobs of the same type.
+- Fixed a client test with a failed setup blocking the evidence run of the next test.
+- Fixed animals wandering through client test scenario worlds.
+- Fixed the first inventory read after a client start sometimes answering without an inventory.
+- Fixed client tests on Windows leaving the game window on your desktop instead of desktop 2.
+- Fixed each client test class waiting for the player to fall from a removed test scene.
+- Fixed `Until.chunksRendered` passing after a teleport before the player's chunk is shown.
+- Changed `holdTicks` to allow 600 ticks; without it, a held mouse button releases after 100.
+- Changed `ensureWorld` to put a falling player back on the first spot it stood on.
+- Changed client tests to skip the remaining tests once the client is lost, naming the reason.
+- Changed client test runs to print one line per test and a `Test results` block with failures.
+  Slow test warnings and start progress only stay in the run's `results`.
+- Added `mineBlock`, `holdAttack`, `holdUse`, `attack`, `lookAtEntity` and `attackEntity` helpers.
+- Added `destroyStage` to block targets and the waits `destroyStageAtLeast` and `Until.not`.
+- Added `nbt` to inventory and GUI item stacks, with the data components the client knows.
+- Added `targeted`, `health` and `maxHealth` to `state.entities.get`.
+- Added `-Pclientruntime.failFast` and `-Pclientruntime.rerun` to stop early or rerun reused runs.
+
 ### 2.1.0 (beta)
 
 - Fixed minimized game windows not being reported and temporary options saved to `options.txt`.
-- Fixed OBS failing to start right after a stop and `ensureWorld` leaving command feedback in chat.
+- Fixed `input.key` ignoring mouse button bindings and hover effects not following the pointer.
+- Fixed `runCommand` and `clickAndAwait` missing fast replies and `recording.stop` answering early.
+- Fixed client tests timing out while NeoForge loads and `ensureWorld` leaving chat feedback.
 - Changed `recording.start` to refuse a minimized game window; client tests restore it on attach.
 - Changed `ensureWorld` to recreate a loaded world whose difficulty, type or seed differs.
-- Changed toolkit OBS profiles to HEVC "Indistinguishable Quality", 48 kHz stereo and game sound.
-  Remove other game audio sources from the toolkit collection, or the sound plays twice.
-- Removed the ReplayMod recorder from the add-on; record with OBS and the add-on camera instead.
-- Added `addon.timeline` with parallel tracks, pause, resume, `await` and a tick 0 recording marker.
-- Added a screen pointer with a click pulse (`show_pointer`, `pointer`), on in the `movie` profile.
-- Added `gui.drag`, gliding cursor moves and `role` targets such as the second checkbox.
-- Added `window.set`, `window.reset`, `withWindow` and more `render.settings` options.
-  `autosaveIndicator` has no effect on Forge, and the "Saving world" screen stays visible.
-- Added the `chatMessage` wait, chat and extension events, and more player and entity state.
-- Added entity targets, a `follow` mode and `addon.camera.check` to the add-on camera.
+- Changed the cooperation protocol to version 4, so client and server must run the same version.
+- Changed the `movie` profile to show a gliding pointer; it and `test` hide the autosave indicator.
+- Changed client test runs to allow 100 requests per second; errors give `retryAfterMillis`.
+- Added a screen pointer, `gui.drag`, gliding cursor moves and `role` targets for widgets.
+- Added `window.set`, `window.reset` and `render.settings` for GUI scale, scoreboard and autosave.
+- Added control of difficulty, weather, `/data`, scoreboards, entity clearing and scene resets.
+- Added `control.command.run` and `chat.clear`, running commands and clearing chat silently.
+- Added waits such as `chatMessage` and `chunksRendered`, new events and more entity state.
+- Added test runner helpers for the new controls and extension events, and per-run reuse times.
+- Improved screenshots, waits, widget lookups and pack selection to skip needless work.
 
 ### 2.0.0 (beta)
 

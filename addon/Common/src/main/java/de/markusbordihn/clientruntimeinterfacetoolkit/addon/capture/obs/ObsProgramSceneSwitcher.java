@@ -57,21 +57,19 @@ final class ObsProgramSceneSwitcher {
   CompletableFuture<Void> switchTo(String sceneName) {
     return this.sender
         .request(REQUEST_GET_CURRENT_PROGRAM_SCENE, new JsonObject())
-        .thenCompose(
-            currentProgramScene -> {
-              String currentSceneName =
-                  ObsProtocolHandler.responseString(
-                      currentProgramScene, FIELD_CURRENT_PROGRAM_SCENE_NAME);
-              if (sceneName.equals(currentSceneName)) {
-                return CompletableFuture.completedFuture(null);
-              }
+        .thenCompose(currentProgramScene -> {
+          String currentSceneName =
+              ObsProtocolHandler.responseString(
+                  currentProgramScene, FIELD_CURRENT_PROGRAM_SCENE_NAME);
+          if (sceneName.equals(currentSceneName)) {
+            return CompletableFuture.completedFuture(null);
+          }
 
-              if (currentSceneName != null) {
-                this.sceneToRestore.set(currentSceneName);
-              }
-              return this.sender.request(
-                  REQUEST_SET_CURRENT_PROGRAM_SCENE, sceneRequest(sceneName));
-            })
+          if (currentSceneName != null) {
+            this.sceneToRestore.set(currentSceneName);
+          }
+          return this.sender.request(REQUEST_SET_CURRENT_PROGRAM_SCENE, sceneRequest(sceneName));
+        })
         .thenApply(switched -> null);
   }
 
@@ -83,13 +81,12 @@ final class ObsProgramSceneSwitcher {
 
     return this.sender
         .request(REQUEST_SET_CURRENT_PROGRAM_SCENE, sceneRequest(previousSceneName))
-        .handle(
-            (response, throwable) -> {
-              if (throwable != null) {
-                log.warn("OBS did not switch back to scene {}.", previousSceneName, throwable);
-              }
+        .handle((response, throwable) -> {
+          if (throwable != null) {
+            log.warn("OBS did not switch back to scene {}.", previousSceneName, throwable);
+          }
 
-              return null;
-            });
+          return null;
+        });
   }
 }

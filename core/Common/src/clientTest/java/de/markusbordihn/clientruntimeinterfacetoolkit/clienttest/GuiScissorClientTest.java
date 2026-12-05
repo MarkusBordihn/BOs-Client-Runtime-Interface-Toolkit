@@ -82,7 +82,12 @@ class GuiScissorClientTest {
   }
 
   private static double[] meanColor(
-      BufferedImage image, double pixelScale, int guiLeft, int guiTop, int guiWidth, int guiHeight) {
+      BufferedImage image,
+      double pixelScale,
+      int guiLeft,
+      int guiTop,
+      int guiWidth,
+      int guiHeight) {
     int left = (int) Math.ceil(guiLeft * pixelScale);
     int top = (int) Math.ceil(guiTop * pixelScale);
     int right = (int) Math.floor((guiLeft + guiWidth) * pixelScale);

@@ -21,13 +21,13 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 import java.util.List;
 
-public record KeyBindingResolution(int keyCode, List<String> sharedWith) {
+public record KeyBindingResolution(int keyCode, MouseButton mouseButton, List<String> sharedWith) {
 
   public KeyBindingResolution {
     sharedWith = List.copyOf(sharedWith);
   }
 
   public static KeyBindingResolution of(int keyCode) {
-    return new KeyBindingResolution(keyCode, List.of());
+    return new KeyBindingResolution(keyCode, null, List.of());
   }
 }

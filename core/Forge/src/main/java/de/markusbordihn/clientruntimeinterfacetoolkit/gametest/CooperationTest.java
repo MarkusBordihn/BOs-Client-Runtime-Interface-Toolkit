@@ -84,6 +84,18 @@ public class CooperationTest {
     CooperationTestHelper.gameModeRequestSwitchesThePlayer(helper);
   }
 
+  public void testDifficultyRequestSetsTheServerDifficulty(GameTestHelper helper) {
+    CooperationTestHelper.difficultyRequestSetsTheServerDifficulty(helper);
+  }
+
+  public void testDataCommandReportsResultAndFeedbackToAnOperator(GameTestHelper helper) {
+    CooperationTestHelper.dataCommandReportsResultAndFeedbackToAnOperator(helper);
+  }
+
+  public void testDataCommandIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.dataCommandIsRefusedToAGuest(helper);
+  }
+
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }
@@ -138,5 +150,41 @@ public class CooperationTest {
 
   public void testStructureSaveIsRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.structureSaveIsRefusedToAGuest(helper);
+  }
+
+  public void testScoreboardObjectiveIsShownAndScored(GameTestHelper helper) {
+    CooperationTestHelper.scoreboardObjectiveIsShownAndScored(helper);
+  }
+
+  public void testScoreboardTeamIsJoinedAndLeft(GameTestHelper helper) {
+    CooperationTestHelper.scoreboardTeamIsJoinedAndLeft(helper);
+  }
+
+  public void testWeatherRequestSetsAndReportsThePreviousWeather(GameTestHelper helper) {
+    CooperationTestHelper.weatherRequestSetsAndReportsThePreviousWeather(helper);
+  }
+
+  public void testEntityClearRemovesOnlyTheGivenTypeNearby(GameTestHelper helper) {
+    CooperationTestHelper.entityClearRemovesOnlyTheGivenTypeNearby(helper);
+  }
+
+  public void testEntityClearIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.entityClearIsRefusedToAGuest(helper);
+  }
+
+  public void testSceneResetClearsTheSceneAndRestoresThePlayer(GameTestHelper helper) {
+    CooperationTestHelper.sceneResetClearsTheSceneAndRestoresThePlayer(helper);
+  }
+
+  public void testSceneResetIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.sceneResetIsRefusedToAGuest(helper);
+  }
+
+  public void testCommandRunsSilentlyAndReportsItsResult(GameTestHelper helper) {
+    CooperationTestHelper.commandRunsSilentlyAndReportsItsResult(helper);
+  }
+
+  public void testCommandRunsWithTheGuestsOwnRights(GameTestHelper helper) {
+    CooperationTestHelper.commandRunsWithTheGuestsOwnRights(helper);
   }
 }

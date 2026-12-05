@@ -35,8 +35,26 @@ public record SessionSetup(
     ScreenshotOptions screenshotOptions) {
 
   public static final int DEFAULT_COMMAND_SETTLE_TICKS = 5;
+  private static final String RENDER_SETTING_DAY_TIME = "dayTime";
+  private static final String RENDER_SETTING_DAYLIGHT_CYCLE = "daylightCycle";
+  private static final String RENDER_SETTING_WEATHER = "weather";
+  private static final String RENDER_SETTING_WEATHER_CYCLE = "weatherCycle";
+  private static final List<String> WORLD_RENDER_SETTINGS =
+      List.of(
+          RENDER_SETTING_DAY_TIME,
+          RENDER_SETTING_DAYLIGHT_CYCLE,
+          RENDER_SETTING_WEATHER,
+          RENDER_SETTING_WEATHER_CYCLE);
+  private static final long NOON_DAY_TIME = 6000L;
+  private static final String CLEAR_WEATHER = "clear";
   public static final Parameters DEFAULT_RENDER_SETTINGS =
-      Parameters.of().with("chat", false).with("toasts", false);
+      Parameters.of()
+          .with("chat", false)
+          .with("toasts", false)
+          .with(RENDER_SETTING_DAY_TIME, NOON_DAY_TIME)
+          .with(RENDER_SETTING_DAYLIGHT_CYCLE, false)
+          .with(RENDER_SETTING_WEATHER, CLEAR_WEATHER)
+          .with(RENDER_SETTING_WEATHER_CYCLE, false);
   public static final SessionSetup DEFAULT =
       new SessionSetup(
           Optional.empty(),
@@ -48,6 +66,8 @@ public record SessionSetup(
           DEFAULT_COMMAND_SETTLE_TICKS,
           Optional.empty(),
           ScreenshotOptions.DEFAULT);
+  private static final List<String> RENDER_PROFILE_WORLD_SETTINGS =
+      List.of(RENDER_SETTING_DAY_TIME, RENDER_SETTING_WEATHER);
 
   public SessionSetup {
     Objects.requireNonNull(world, "world");
@@ -78,13 +98,17 @@ public record SessionSetup(
     return new SessionSetup(
         this.world,
         Optional.of(renderProfile),
-        this.renderSettings,
+        this.renderSettings.withAll(renderProfile.only(RENDER_PROFILE_WORLD_SETTINGS)),
         this.window,
         this.resetsBetweenTests,
         this.recordsRunEvidence,
         this.commandSettleTicks,
         this.screenshotLayoutChecks,
         this.screenshotOptions);
+  }
+
+  public Parameters worldRenderSettings() {
+    return this.renderSettings.only(WORLD_RENDER_SETTINGS);
   }
 
   public SessionSetup withRenderSettings(Parameters renderSettings) {

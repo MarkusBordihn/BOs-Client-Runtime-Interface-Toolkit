@@ -20,19 +20,22 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocol;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardTeamCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WorldSnapshot;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerTeleportResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldDataResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldTimeResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateServerPlayerGetResult;
@@ -43,7 +46,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -63,6 +65,13 @@ class CooperationClientTest {
   private static final long DAY_TIME_SYNC_TICKS = 2L * 20L;
   private static final double TELEPORT_TOLERANCE_BLOCKS = 1.0;
 
+  private static final String MISSING_STORAGE_PATH_ARGUMENTS =
+      "get storage clientruntimeinterfacetoolkit:empty missing";
+  private static final String UNKNOWN_DATA_SUBCOMMAND_ARGUMENTS = "frobnicate";
+  private static final String TEAM_ACTION_ADD = "add";
+  private static final String OVERSIZED_TEAM_NAME = "toolkit_oversized";
+  private static final String TWO_BYTE_CHARACTER = "ä";
+
   private static final List<String> SERVER_GRANTED_CAPABILITIES =
       List.of(
           ToolkitCapability.STATE_SERVER_PLAYER.capability().id(),
@@ -80,15 +89,7 @@ class CooperationClientTest {
         .toList();
   }
 
-  private static void assumeNoWorld() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(),
-        "A client test scenario drives the client into a world it hosts itself.");
-  }
-
   private static List<String> awaitHostedWorld() {
-    Assumptions.assumeTrue(
-        ClientScenarios.isRequested(), "Only a scenario makes this client the host of a world.");
     CLIENT.await(GRANT_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
 
     Instant deadline = Instant.now().plus(GRANT_TIMEOUT);
@@ -109,6 +110,12 @@ class CooperationClientTest {
     return CLIENT.state().playerGet().player().orElseThrow().position();
   }
 
+  private static ControlWorldDataResult worldData(String arguments) {
+    return CLIENT
+        .control()
+        .worldData(Parameters.EMPTY.with(CoopDataCommandHandler.PARAM_ARGUMENTS, arguments));
+  }
+
   private static ControlWorldTimeResult setDayTime(long dayTime) {
     return CLIENT
         .control()
@@ -116,18 +123,16 @@ class CooperationClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.NONE)
   @DisplayName("A client on no server at all offers no server capability")
   void clientWithoutAGrantOffersNoServerCapability() {
-    assumeNoWorld();
-
     Assertions.assertEquals(List.of(), serverCapabilityIds(CLIENT.status()));
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.NONE)
   @DisplayName("A cooperation command is unavailable while no server granted it")
   void cooperationCommandIsUnavailableWithoutAGrant() {
-    assumeNoWorld();
-
     for (String command :
         List.of(
             CommandContracts.STATE_SERVER_PLAYER_GET.command(),
@@ -143,6 +148,7 @@ class CooperationClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.ANY)
   @DisplayName("The host of its own world is granted every server capability")
   void hostOfItsOwnWorldIsGrantedEverything() {
     Assertions.assertEquals(
@@ -150,6 +156,7 @@ class CooperationClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.ANY)
   @DisplayName("The host reads the player state its own server confirms")
   void hostReadsTheServerConfirmedPlayerState() {
     awaitHostedWorld();
@@ -164,6 +171,7 @@ class CooperationClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.ANY)
   @DisplayName("The host sets the day time of its own world")
   void hostSetsTheDayTime() {
     awaitHostedWorld();
@@ -187,6 +195,7 @@ class CooperationClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.ANY)
   @DisplayName("The host teleports its own player to where it already stands")
   void hostTeleportsItsPlayerInPlace() {
     awaitHostedWorld();
@@ -208,6 +217,57 @@ class CooperationClientTest {
         start.x(), reported.x(), TELEPORT_TOLERANCE_BLOCKS, reported.toString());
     Assertions.assertEquals(
         start.z(), reported.z(), TELEPORT_TOLERANCE_BLOCKS, reported.toString());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.ANY)
+  @DisplayName("The host gets result 0 and feedback from /data failing at run time")
+  void hostDataCommandFailingAtRunTimeAnswersResultZero() {
+    awaitHostedWorld();
+
+    ControlWorldDataResult failed = worldData(MISSING_STORAGE_PATH_ARGUMENTS);
+
+    Assertions.assertEquals(0L, failed.result(), failed.toString());
+    Assertions.assertFalse(failed.feedback().isBlank(), failed.toString());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.ANY)
+  @DisplayName("The host gets INVALID_PARAMS for /data with a syntax error")
+  void hostDataCommandWithASyntaxErrorIsRefused() {
+    awaitHostedWorld();
+
+    CommandFailedException refused =
+        Assertions.assertThrows(
+            CommandFailedException.class, () -> worldData(UNKNOWN_DATA_SUBCOMMAND_ARGUMENTS));
+
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.ANY)
+  @DisplayName("A request too large for the cooperation channel is refused and the channel stays")
+  void requestTooLargeForTheChannelIsRefused() {
+    awaitHostedWorld();
+
+    CommandFailedException refused =
+        Assertions.assertThrows(
+            CommandFailedException.class,
+            () ->
+                CLIENT
+                    .control()
+                    .scoreboardTeam(
+                        Parameters.EMPTY
+                            .with(CoopScoreboardTeamCommandHandler.PARAM_ACTION, TEAM_ACTION_ADD)
+                            .with(CoopScoreboardTeamCommandHandler.PARAM_NAME, OVERSIZED_TEAM_NAME)
+                            .with(
+                                CoopScoreboardTeamCommandHandler.PARAM_PREFIX,
+                                TWO_BYTE_CHARACTER.repeat(CoopProtocol.MAX_STRING_BYTES))));
+
+    Assertions.assertEquals(
+        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
+    Assertions.assertEquals(0L, worldData(MISSING_STORAGE_PATH_ARGUMENTS).result());
   }
 
   @Test

@@ -60,6 +60,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyPr
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.AccessPolicy;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.MultiplayerConsent;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.SessionSecretService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.LocalProfileService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
@@ -102,6 +103,7 @@ public record ToolkitServices(
     RecordingRegistry recordingRegistry,
     RecordingDisplayService recordingDisplayService,
     CoopClientSession coopClientSession,
+    MultiplayerConsent multiplayerConsent,
     ExtensionHost extensionHost,
     ChatMessageQueue chatMessageQueue) {
 
@@ -135,14 +137,20 @@ public record ToolkitServices(
                     runtimeStateService,
                     EventName.COOPERATION_GRANT_CHANGED,
                     CoopResponses.grantState(grantState)));
-    BooleanSupplier coopControlGranted = coopClientSession::controlGranted;
+    MultiplayerConsent multiplayerConsent =
+        new MultiplayerConsent(
+            capabilityRegistry,
+            config.allowMultiplayerControl(),
+            coopClientSession::controlGranted);
+    BooleanSupplier multiplayerControlConsented = multiplayerConsent::controlConsented;
     StatusService statusService =
         new StatusService(
             capabilityRegistry,
             runtimeStateService,
             config,
             originGrantService,
-            coopClientSession::grantState);
+            coopClientSession::grantState,
+            multiplayerConsent::source);
 
     EvidenceWriter evidenceWriter =
         new EvidenceWriter(
@@ -210,17 +218,16 @@ public record ToolkitServices(
     CommandDispatcher commandDispatcher =
         new CommandDispatcher(accessPolicy, new RunActionRecorder(runService));
     ContractCatalog contractCatalog =
-        new ContractCatalog(
-            commandDispatcher, capabilityRegistry, extensionHost.declaredEvents());
+        new ContractCatalog(commandDispatcher, capabilityRegistry, extensionHost.declaredEvents());
     SessionSecretService sessionSecretService = new SessionSecretService();
     SessionLabelService sessionLabelService = new SessionLabelService();
     Optional<ActionRuntime> actionRuntime =
-        createActionRuntime(config, platform, coopControlGranted);
+        createActionRuntime(config, platform, multiplayerControlConsented);
     RenderSettingsService renderSettingsService =
         new RenderSettingsService(clientTaskExecutor, platform.renderSettingsController());
     ResourcePackService resourcePackService =
         new ResourcePackService(
-            config, clientTaskExecutor, platform.resourcePackController(), coopControlGranted);
+            clientTaskExecutor, platform.resourcePackController(), multiplayerControlConsented);
     GameWindowService gameWindowService =
         new GameWindowService(clientTaskExecutor, platform.gameWindowController());
     Metrics metrics = new Metrics();
@@ -251,6 +258,7 @@ public record ToolkitServices(
             recordingRegistry,
             recordingDisplayService,
             coopClientSession,
+            multiplayerConsent,
             extensionHost,
             new ChatMessageQueue());
     new ToolkitCommands(services, config, platform, accessPolicy).register();
@@ -272,7 +280,9 @@ public record ToolkitServices(
   }
 
   private static Optional<ActionRuntime> createActionRuntime(
-      ToolkitConfig config, PlatformBindings platform, BooleanSupplier coopControlGranted) {
+      ToolkitConfig config,
+      PlatformBindings platform,
+      BooleanSupplier multiplayerControlConsented) {
     if (config.controlAccess() == ControlAccess.NONE) {
       return Optional.empty();
     }
@@ -282,7 +292,7 @@ public record ToolkitServices(
             config,
             platform.inputGatewayFactory().apply(config),
             platform.screenInspector(),
-            coopControlGranted));
+            multiplayerControlConsented));
   }
 
   public CaptureDemand captureDemand(int connectedSessions) {
@@ -302,6 +312,7 @@ public record ToolkitServices(
 
   private boolean captureDue(int connectedSessions) {
     return this.actionRuntime.map(ActionRuntime::awaitsPublication).orElse(false)
+        || this.clientTaskExecutor.holdsResults()
         || this.eventDispatcher.hasSubscribers()
         || this.companionFeedService.hasSubscribers()
         || this.waitService.hasPending()
@@ -319,6 +330,7 @@ public record ToolkitServices(
                 .map(runtime -> runtime.applyVirtualCursor(snapshot))
                 .orElse(snapshot));
     this.actionRuntime.ifPresent(runtime -> runtime.completePublished(published));
+    this.clientTaskExecutor.releaseHeldResults();
     List<ToolkitEvent> events = this.observedEvents(previous, published);
     this.eventDispatcher.publish(events);
     this.companionFeedService.publish(published);
@@ -346,7 +358,8 @@ public record ToolkitServices(
     this.actionRuntime.ifPresent(ActionRuntime::drain);
     this.waitService.expireOverdue();
     this.originGrantService.expireOverdue();
-    this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
+    this.clientTaskExecutor.releaseHeldResults();
+    this.clientTaskExecutor.drainHoldingResults(ThreadAffinity.CLIENT_TICK);
     this.clientTaskExecutor.expireOverdue();
     this.extensionHost.runClientTickHooks();
   }

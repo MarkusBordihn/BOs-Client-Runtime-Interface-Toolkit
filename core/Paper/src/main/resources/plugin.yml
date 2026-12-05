@@ -1,0 +1,15 @@
+name: ${plugin_name}
+version: '${version}'
+main: de.markusbordihn.clientruntimeinterfacetoolkit.paper.ClientRuntimeInterfaceToolkitPlugin
+api-version: '26.1'
+author: ${author}
+description: Lets the Client Runtime Interface Toolkit control listed players on this server.
+commands:
+  client_runtime_interface_toolkit:
+    description: Revokes the cooperation grant of a player.
+    usage: /client_runtime_interface_toolkit revoke <player>
+    permission: clientruntimeinterfacetoolkit.revoke
+permissions:
+  clientruntimeinterfacetoolkit.revoke:
+    description: Allows revoking the cooperation grant of a player.
+    default: op

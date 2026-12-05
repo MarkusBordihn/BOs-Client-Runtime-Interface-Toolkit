@@ -21,6 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,30 +31,26 @@ import net.minecraftforge.event.network.CustomPayloadEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.network.ChannelBuilder;
+import net.minecraftforge.network.EventNetworkChannel;
 import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.SimpleChannel;
 
+// Forge SimpleChannel prefixes a discriminator byte that Fabric, NeoForge and Paper never send.
 public final class CoopEventHandler {
 
   private static final Identifier CHANNEL_NAME =
       Identifier.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
 
   // Forge rejects a peer without a non-optional channel, so a vanilla server could not be joined.
-  private static final SimpleChannel CHANNEL =
+  private static final EventNetworkChannel CHANNEL =
       ChannelBuilder.named(CHANNEL_NAME)
           .networkProtocolVersion(CoopProtocol.VERSION)
           .optional()
-          .simpleChannel();
+          .eventNetworkChannel();
 
   private CoopEventHandler() {}
 
   public static void registerServerEvents() {
-    CHANNEL
-        .messageBuilder(CoopPayloadMessage.class, 0)
-        .decoder(CoopPayloadMessage::decode)
-        .encoder(CoopPayloadMessage::encode)
-        .consumerMainThread(CoopEventHandler::handle)
-        .add();
+    CHANNEL.addListener(CoopEventHandler::onPayload);
 
     ServerStartedEvent.BUS.addListener(CoopEventHandler::onServerStarted);
     ServerStoppingEvent.BUS.addListener(CoopEventHandler::onServerStopping);
@@ -60,17 +58,27 @@ public final class CoopEventHandler {
   }
 
   public static void sendToServer(byte[] payload) {
-    CHANNEL.send(new CoopPayloadMessage(payload), PacketDistributor.SERVER.noArg());
+    CHANNEL.send(bufferOf(payload), PacketDistributor.SERVER.noArg());
   }
 
-  private static void handle(CoopPayloadMessage message, CustomPayloadEvent.Context context) {
+  private static FriendlyByteBuf bufferOf(byte[] payload) {
+    FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    new CoopPayloadMessage(payload).encode(buffer);
+    return buffer;
+  }
+
+  private static void onPayload(CustomPayloadEvent event) {
+    CustomPayloadEvent.Context context = event.getSource();
     ServerPlayer sender = context.getSender();
+    byte[] payload = CoopPayloadMessage.decode(event.getPayload()).payload();
+    context.setPacketHandled(true);
     if (sender == null) {
-      ClientRuntimeToolkitManager.coopReceived(message.payload());
+      context.enqueueWork(() -> ClientRuntimeToolkitManager.coopReceived(payload));
       return;
     }
 
-    CoopServerEvents.receive(sender.getUUID(), sender.getGameProfile().name(), message.payload());
+    context.enqueueWork(
+        () -> CoopServerEvents.receive(sender.getUUID(), sender.getGameProfile().name(), payload));
   }
 
   private static void onServerStarted(ServerStartedEvent event) {
@@ -93,7 +101,7 @@ public final class CoopEventHandler {
         return;
       }
 
-      CHANNEL.send(new CoopPayloadMessage(payload), PacketDistributor.PLAYER.with(receiver));
+      CHANNEL.send(bufferOf(payload), PacketDistributor.PLAYER.with(receiver));
     };
   }
 }

@@ -388,9 +388,7 @@ class CameraClientTest {
                     List.of(
                         keyframeAt(centerX, blockY + 0.5d, centerZ),
                         keyframeAt(centerX, blockY + 2.5d, centerZ)))
-                .with(
-                    "lookAt",
-                    positionOf(centerX + SIGHT_DISTANCE_BLOCKS, blockY + 1.5d, centerZ))
+                .with("lookAt", positionOf(centerX + SIGHT_DISTANCE_BLOCKS, blockY + 1.5d, centerZ))
                 .with("durationTicks", PATH_DURATION_TICKS)
                 .with("samples", CHECK_SAMPLES));
     List<JsonValue> pillarBlocks =
@@ -407,10 +405,9 @@ class CameraClientTest {
         check.toString());
     Assertions.assertTrue(
         pillarBlocks.stream()
-            .anyMatch(
-                block ->
-                    block.integer("y") == blockY + 1
-                        && PILLAR_MIDDLE_BLOCK.equals(block.string("block"))),
+            .anyMatch(block ->
+                block.integer("y") == blockY + 1
+                    && PILLAR_MIDDLE_BLOCK.equals(block.string("block"))),
         check.toString());
     Assertions.assertFalse(
         CLIENT.run(CameraStateCommandHandler.COMMAND).flag("detached"), check.toString());

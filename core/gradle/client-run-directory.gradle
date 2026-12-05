@@ -60,12 +60,15 @@ def pinRuntimeProfile = { Map window, Map profileOverrides ->
   }
 
   properties.setProperty('runtime_profile', 'test')
-  properties.setProperty('command_allowlist', 'time,summon,kill,setblock,tp')
+  properties.setProperty('command_allowlist', 'time,summon,kill,setblock,tp,damage')
   properties.setProperty('port', '0')
   properties.setProperty('screenshot_rate_limit_per_second', '10')
   properties.setProperty('window_width', project.sizesWindowAtStartup() ? "${window.width}" : '0')
   properties.setProperty('window_height', project.sizesWindowAtStartup() ? "${window.height}" : '0')
   properties.setProperty('gui_scale', project.sizesWindowAtStartup() ? "${window.guiScale}" : '-1')
+  properties.setProperty('rate_limit_per_second', '100')
+  properties.setProperty('rate_limit_burst', '200')
+  properties.setProperty('allow_multiplayer_control', 'true')
   profileOverrides.each { key, value -> properties.setProperty(key, value) }
   toolkitPropertiesFile.parentFile.mkdirs()
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }

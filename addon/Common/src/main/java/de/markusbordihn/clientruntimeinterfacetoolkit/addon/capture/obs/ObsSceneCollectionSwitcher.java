@@ -74,19 +74,18 @@ final class ObsSceneCollectionSwitcher {
         .request(
             REQUEST_SET_CURRENT_SCENE_COLLECTION,
             sceneCollectionRequest(previousSceneCollectionName))
-        .handle(
-            (response, throwable) -> {
-              if (throwable != null) {
-                log.warn(
-                    "OBS did not switch back to scene collection {}.",
-                    previousSceneCollectionName,
-                    throwable);
-                return null;
-              }
+        .handle((response, throwable) -> {
+          if (throwable != null) {
+            log.warn(
+                "OBS did not switch back to scene collection {}.",
+                previousSceneCollectionName,
+                throwable);
+            return null;
+          }
 
-              log.info("OBS switched back to scene collection {}.", previousSceneCollectionName);
-              return null;
-            });
+          log.info("OBS switched back to scene collection {}.", previousSceneCollectionName);
+          return null;
+        });
   }
 
   private CompletableFuture<JsonObject> switchFrom(

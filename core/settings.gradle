@@ -21,4 +21,4 @@ pluginManagement {
 }
 
 rootProject.name = 'core'
-include("Common", "Fabric", "Forge", "NeoForge", "GradlePlugin")
+include("Common", "Fabric", "Forge", "NeoForge", "GradlePlugin", "Paper")

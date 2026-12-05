@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.command;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
@@ -105,7 +107,7 @@ class CommandDispatcherTest {
   @Test
   @DisplayName("Unknown command is refused with UNKNOWN_COMMAND")
   void unknownCommandIsRefused() {
-    Assertions.assertEquals(ApiErrorCode.UNKNOWN_COMMAND, this.errorCode(this.dispatch("nope")));
+    Assertions.assertEquals(ApiErrorCode.UNKNOWN_COMMAND, errorCodeOf(this.dispatch("nope")));
   }
 
   @Test
@@ -113,8 +115,8 @@ class CommandDispatcherTest {
   void exhaustedBudgetIsRefusedBeforeHandlerLookup() {
     this.session = this.session(1, 1);
 
-    Assertions.assertEquals(ApiErrorCode.UNKNOWN_COMMAND, this.errorCode(this.dispatch("nope")));
-    Assertions.assertEquals(ApiErrorCode.RATE_LIMITED, this.errorCode(this.dispatch("nope")));
+    Assertions.assertEquals(ApiErrorCode.UNKNOWN_COMMAND, errorCodeOf(this.dispatch("nope")));
+    Assertions.assertEquals(ApiErrorCode.RATE_LIMITED, errorCodeOf(this.dispatch("nope")));
   }
 
   @Test
@@ -128,8 +130,7 @@ class CommandDispatcherTest {
               throw new AssertionError("Handler must not run while the policy refuses.");
             }));
 
-    Assertions.assertEquals(
-        ApiErrorCode.POLICY_DENIED, this.errorCode(this.dispatch("world.query")));
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, errorCodeOf(this.dispatch("world.query")));
   }
 
   @Test
@@ -177,10 +178,6 @@ class CommandDispatcherTest {
     return this.dispatcher.dispatch(
         new CommandContext(this.session, ConnectionMode.MENU, "r1"),
         new RequestMessage("r1", command, new JsonObject()));
-  }
-
-  private ApiErrorCode errorCode(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
   }
 
   private Session session(double permitsPerSecond, int burst) {

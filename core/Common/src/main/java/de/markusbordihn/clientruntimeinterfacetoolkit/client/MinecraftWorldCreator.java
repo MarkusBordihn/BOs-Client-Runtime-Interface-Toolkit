@@ -93,7 +93,8 @@ public final class MinecraftWorldCreator {
     createFresh(minecraft, levelId, creation, gameRulesOf(creation.gameRules()));
   }
 
-  // 26.1 WorldOpenFlows.createFreshLevel no longer takes game rules, only the integrated server does.
+  // 26.1 WorldOpenFlows.createFreshLevel no longer takes game rules, only the integrated server
+  // does.
   private static void createFresh(
       Minecraft minecraft, String levelId, WorldCreation creation, GameRules gameRules) {
     Screen parentScreen = minecraft.screen;
@@ -120,7 +121,8 @@ public final class MinecraftWorldCreator {
     PackRepository packRepository = ServerPacksSource.createPackRepository(levelAccess);
     try {
       WorldStem worldStem =
-          loadWorldStem(minecraft, packRepository, levelSettings, worldOptions, creation.worldType());
+          loadWorldStem(
+              minecraft, packRepository, levelSettings, worldOptions, creation.worldType());
       minecraft.doWorldLoad(levelAccess, packRepository, worldStem, Optional.of(gameRules), true);
     } catch (Exception e) {
       log.warn("Unable to load the data packs of the new level {}:", levelId, e);
@@ -148,7 +150,8 @@ public final class MinecraftWorldCreator {
             context -> {
               WorldDimensions dimensions = dimensionsOf(context.datapackWorldgen(), worldType);
               WorldDimensions.Complete completeDimensions =
-                  dimensions.bake(context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
+                  dimensions.bake(
+                      context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
               return new WorldLoader.DataLoadOutput<>(
                   new LevelDataAndDimensions.WorldDataAndGenSettings(
                       new PrimaryLevelData(
@@ -216,10 +219,9 @@ public final class MinecraftWorldCreator {
     T parsedValue =
         rule.deserialize(value)
             .result()
-            .orElseThrow(
-                () ->
-                    new IllegalArgumentException(
-                        "Game rule " + ruleName + " must be " + expectationOf(rule) + "."));
+            .orElseThrow(() ->
+                new IllegalArgumentException(
+                    "Game rule " + ruleName + " must be " + expectationOf(rule) + "."));
     gameRules.set(rule, parsedValue, null);
   }
 

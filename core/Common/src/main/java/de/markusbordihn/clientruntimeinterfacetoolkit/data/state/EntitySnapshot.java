@@ -35,9 +35,12 @@ public record EntitySnapshot(
     String pose,
     boolean invisible,
     boolean onFire,
+    Float health,
+    Float maxHealth,
     String vehicle,
     List<String> passengers,
-    double distance) {
+    double distance,
+    boolean targeted) {
 
   public EntitySnapshot {
     Objects.requireNonNull(uuid, "uuid");

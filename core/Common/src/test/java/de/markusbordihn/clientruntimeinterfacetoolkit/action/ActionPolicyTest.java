@@ -34,9 +34,8 @@ import org.junit.jupiter.api.Test;
 class ActionPolicyTest {
 
   private static final ClientAction ACTION = new TextInputAction("hi", false);
-  private static final ActionPolicy DENYING = new ActionPolicy(false, () -> false);
-  private static final ActionPolicy ALLOWING = new ActionPolicy(true, () -> false);
-  private static final ActionPolicy GRANTED = new ActionPolicy(false, () -> true);
+  private static final ActionPolicy DENYING = new ActionPolicy(() -> false);
+  private static final ActionPolicy CONSENTED = new ActionPolicy(() -> true);
 
   @Test
   @DisplayName("Allows synthetic input in the menu and in singleplayer")
@@ -54,22 +53,16 @@ class ActionPolicyTest {
   }
 
   @Test
-  @DisplayName("Allows synthetic input on a multiplayer server once it is opted in")
-  void allowsInputInMultiplayerWhenConfigured() {
-    Assertions.assertTrue(ALLOWING.refusalFor(ACTION, ConnectionMode.MULTIPLAYER).isEmpty());
+  @DisplayName("Allows synthetic input on a multiplayer server that consents")
+  void allowsInputInMultiplayerWithConsent() {
+    Assertions.assertTrue(CONSENTED.refusalFor(ACTION, ConnectionMode.MULTIPLAYER).isEmpty());
   }
 
   @Test
-  @DisplayName("Allows synthetic input on a multiplayer server that grants control")
-  void allowsInputInMultiplayerWhenGranted() {
-    Assertions.assertTrue(GRANTED.refusalFor(ACTION, ConnectionMode.MULTIPLAYER).isEmpty());
-  }
-
-  @Test
-  @DisplayName("Denies the chat screen on a multiplayer server that grants control")
-  void deniesTheChatScreenWhenGranted() {
+  @DisplayName("Denies the chat screen on a multiplayer server that consents")
+  void deniesTheChatScreenWithConsent() {
     Optional<ApiError> refusal =
-        GRANTED.refusalFor(ACTION, InputFixtures.chatScreen(ConnectionMode.MULTIPLAYER));
+        CONSENTED.refusalFor(ACTION, InputFixtures.chatScreen(ConnectionMode.MULTIPLAYER));
 
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, refusal.orElseThrow().code());
   }
@@ -87,15 +80,6 @@ class ActionPolicyTest {
   }
 
   @Test
-  @DisplayName("Denies the chat screen on a multiplayer server even when input is opted in")
-  void deniesTheChatScreenInMultiplayer() {
-    Optional<ApiError> refusal =
-        ALLOWING.refusalFor(ACTION, InputFixtures.chatScreen(ConnectionMode.MULTIPLAYER));
-
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, refusal.orElseThrow().code());
-  }
-
-  @Test
   @DisplayName("Allows the chat screen in singleplayer")
   void allowsTheChatScreenInSingleplayer() {
     Assertions.assertTrue(
@@ -105,10 +89,10 @@ class ActionPolicyTest {
   }
 
   @Test
-  @DisplayName("Allows another screen on a multiplayer server once input is opted in")
+  @DisplayName("Allows another screen on a multiplayer server that consents")
   void allowsAnotherScreenInMultiplayer() {
     Assertions.assertTrue(
-        ALLOWING
+        CONSENTED
             .refusalFor(ACTION, InputFixtures.screen(ConnectionMode.MULTIPLAYER, false, 0.0d, 0.0d))
             .isEmpty());
   }

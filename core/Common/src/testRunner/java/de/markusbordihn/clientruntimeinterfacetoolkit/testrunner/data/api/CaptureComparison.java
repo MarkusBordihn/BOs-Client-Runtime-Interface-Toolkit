@@ -27,6 +27,8 @@ public record CaptureComparison(
     long totalPixels,
     double changedRatio,
     Optional<CaptureCrop> changedBounds,
+    long spaceWidth,
+    long spaceHeight,
     Optional<String> frameId,
     Optional<Long> capturedFrames,
     Optional<Boolean> ratioReached) {
@@ -37,6 +39,8 @@ public record CaptureComparison(
         value.integer("totalPixels"),
         value.number("changedRatio"),
         value.find("changedBounds").map(CaptureCrop::from),
+        value.integer("spaceWidth"),
+        value.integer("spaceHeight"),
         value.optionalString("frameId"),
         value.find("capturedFrames").map(JsonValue::asLong),
         value.find("ratioReached").map(JsonValue::asBoolean));

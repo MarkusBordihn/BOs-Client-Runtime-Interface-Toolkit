@@ -27,7 +27,8 @@ public record Target(
     Optional<String> id,
     Optional<Position> position,
     Optional<String> side,
-    Optional<Double> distance) {
+    Optional<Double> distance,
+    Optional<Long> destroyStage) {
 
   public static Target from(JsonValue value) {
     return new Target(
@@ -35,6 +36,7 @@ public record Target(
         value.optionalString("id"),
         value.find("position").map(Position::from),
         value.optionalString("side"),
-        value.find("distance").map(JsonValue::asDouble));
+        value.find("distance").map(JsonValue::asDouble),
+        value.find("destroyStage").map(JsonValue::asLong));
   }
 }

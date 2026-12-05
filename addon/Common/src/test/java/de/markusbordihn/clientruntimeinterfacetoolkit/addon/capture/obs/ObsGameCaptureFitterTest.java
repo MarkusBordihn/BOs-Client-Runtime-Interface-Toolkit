@@ -77,10 +77,7 @@ class ObsGameCaptureFitterTest {
   void refusedSceneItemRequestCompletesWithoutFailing() {
     this.sender.fail("GetSceneItemList", "OBS refused the request: not ready");
 
-    Assertions.assertDoesNotThrow(
-        () ->
-            new ObsGameCaptureFitter(this.sender)
-                .fitToCanvas("Minecraft Toolkit", 1920, 1080)
-                .join());
+    Assertions.assertDoesNotThrow(() ->
+        new ObsGameCaptureFitter(this.sender).fitToCanvas("Minecraft Toolkit", 1920, 1080).join());
   }
 }

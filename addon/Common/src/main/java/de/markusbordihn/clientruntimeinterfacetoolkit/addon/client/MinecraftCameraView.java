@@ -274,7 +274,9 @@ public final class MinecraftCameraView implements CameraView {
 
   // 26.1 made Minecraft.pick private; this repeats it, as the frame picked from the viewpoint.
   private void pickFromPlayer(Minecraft minecraft) {
-    if (minecraft.level == null || minecraft.player == null || minecraft.getCameraEntity() == null) {
+    if (minecraft.level == null
+        || minecraft.player == null
+        || minecraft.getCameraEntity() == null) {
       return;
     }
 

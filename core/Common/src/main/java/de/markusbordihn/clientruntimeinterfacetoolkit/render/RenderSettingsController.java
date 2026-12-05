@@ -31,4 +31,6 @@ public interface RenderSettingsController {
   RenderSettingsStatus reset(Set<RenderSettingKey> keys);
 
   RenderSettingsStatus status();
+
+  void clearChat(boolean sentHistory);
 }
