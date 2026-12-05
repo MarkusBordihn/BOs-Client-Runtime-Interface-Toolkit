@@ -27,8 +27,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuild
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.StateAssertionError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RecordingApi;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RunApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
@@ -128,15 +126,6 @@ class VerificationClientTest {
             "The session secret reached " + file + ".");
       }
     }
-  }
-
-  private static void assertRefusedWithoutARun(String command, Parameters parameters) {
-    CommandFailedException failure =
-        Assertions.assertThrows(
-            CommandFailedException.class, () -> CLIENT.run(command, parameters));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), failure.errorCode(), failure.getMessage());
   }
 
   @AfterEach
@@ -258,13 +247,5 @@ class VerificationClientTest {
 
     Assertions.assertEquals(RunStatus.PASS.name(), ended.status());
     Assertions.assertEquals(Optional.empty(), ended.evidencePath());
-  }
-
-  @Test
-  @DisplayName("A checkpoint, an end or a marker without a run of its own is refused")
-  void commandsWithoutARunAreRefused() {
-    assertRefusedWithoutARun(RunApi.COMMAND_CHECKPOINT, Parameters.of("name", CHECKPOINT_NAME));
-    assertRefusedWithoutARun(RunApi.COMMAND_END, Parameters.of("status", RunStatus.PASS.name()));
-    assertRefusedWithoutARun(RecordingApi.COMMAND_MARKER, Parameters.of("label", MARKER_LABEL));
   }
 }

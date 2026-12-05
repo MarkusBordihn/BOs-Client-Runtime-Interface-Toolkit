@@ -19,7 +19,9 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
 import java.util.List;
 import java.util.Map;
 
@@ -33,8 +35,11 @@ public record Until(Parameters condition) {
   private static final String SCREEN_INSTANCE_OF = "screenInstanceOf";
   private static final String WORLD_LOADED = "worldLoaded";
   private static final String RESOURCES_LOADED = "resourcesLoaded";
+  private static final String CHUNKS_RENDERED = "chunksRendered";
   private static final String PLAYER_AVAILABLE = "playerAvailable";
   private static final String POSITION_WITHIN = "positionWithin";
+  private static final String MOVED_BEYOND = "movedBeyond";
+  private static final String ROTATION_WITHIN = "rotationWithin";
   private static final String HEALTH_AT_LEAST = "healthAtLeast";
   private static final String PLAYER_ON_FIRE = "playerOnFire";
   private static final String PLAYER_EFFECT = "playerEffect";
@@ -46,13 +51,17 @@ public record Until(Parameters condition) {
   private static final String DIMENSION = "dimension";
   private static final String HOTBAR_SLOT = "hotbarSlot";
   private static final String TARGET_BLOCK = "targetBlock";
+  private static final String TARGET_KIND = "targetKind";
   private static final String BLOCK_STATE = "blockState";
   private static final String DAY_TIME_WITHIN = "dayTimeWithin";
   private static final String ITEM_IN_SLOT = "itemInSlot";
   private static final String ITEM_COUNT = "itemCount";
   private static final String ENTITY_PRESENT = "entityPresent";
+  private static final String PRESENT = "present";
   private static final String TICKS_ELAPSED = "ticksElapsed";
   private static final String SETTLED = "settled";
+  private static final String DESTROY_STAGE_AT_LEAST = "destroyStageAtLeast";
+  private static final String NOT = "not";
   private static final String ENABLED = "enabled";
   private static final String CHECKS = "checks";
   private static final String IGNORE = "ignore";
@@ -91,6 +100,10 @@ public record Until(Parameters condition) {
     return new Until(Parameters.of().with(RESOURCES_LOADED, true));
   }
 
+  public static Until chunksRendered() {
+    return new Until(Parameters.of().with(CHUNKS_RENDERED, true));
+  }
+
   public static Until playerAvailable(boolean available) {
     return new Until(Parameters.of().with(PLAYER_AVAILABLE, available));
   }
@@ -101,6 +114,23 @@ public record Until(Parameters condition) {
             .with(
                 POSITION_WITHIN,
                 Parameters.of().with("x", x).with("y", y).with("z", z).with("radius", radius)));
+  }
+
+  public static Until movedBeyond(double distance) {
+    return new Until(Parameters.of().with(MOVED_BEYOND, distance));
+  }
+
+  public static Until rotationWithin(double yaw, double pitch) {
+    return new Until(Parameters.of().with(ROTATION_WITHIN, rotation(yaw, pitch)));
+  }
+
+  public static Until rotationWithin(double yaw, double pitch, double tolerance) {
+    return new Until(
+        Parameters.of().with(ROTATION_WITHIN, rotation(yaw, pitch).with("tolerance", tolerance)));
+  }
+
+  private static Parameters rotation(double yaw, double pitch) {
+    return Parameters.of().with("yaw", yaw).with("pitch", pitch);
   }
 
   public static Until healthAtLeast(double health) {
@@ -190,8 +220,35 @@ public record Until(Parameters condition) {
                     .with("position", Parameters.of().with("x", x).with("y", y).with("z", z))));
   }
 
+  public static Until targetBlockAt(BlockPosition block) {
+    return targetBlockAt(
+        Math.toIntExact(block.x()), Math.toIntExact(block.y()), Math.toIntExact(block.z()));
+  }
+
+  public static Until targetKind(String kind) {
+    return new Until(Parameters.of(TARGET_KIND, kind));
+  }
+
+  public static Until destroyStageAtLeast(int stage) {
+    return new Until(Parameters.of().with(DESTROY_STAGE_AT_LEAST, stage));
+  }
+
   public static Until blockState(int x, int y, int z, String blockId) {
     return blockState(x, y, z, blockId, Map.of());
+  }
+
+  public static Until blockState(BlockPosition block, String blockId) {
+    return blockState(block, blockId, Map.of());
+  }
+
+  public static Until blockState(
+      BlockPosition block, String blockId, Map<String, String> properties) {
+    return blockState(
+        Math.toIntExact(block.x()),
+        Math.toIntExact(block.y()),
+        Math.toIntExact(block.z()),
+        blockId,
+        properties);
   }
 
   public static Until blockState(
@@ -241,7 +298,7 @@ public record Until(Parameters condition) {
   }
 
   public static Until entityAbsent(Parameters query) {
-    return entityPresent(query.with("present", false));
+    return entityPresent(query.with(PRESENT, false));
   }
 
   public static Until ticksElapsed(long ticks) {
@@ -252,6 +309,15 @@ public record Until(Parameters condition) {
     return new Until(Parameters.of().with(SETTLED, Parameters.of().with("ticks", ticks)));
   }
 
+  public static Until not(Until condition) {
+    if (condition.isWaitOnly() || NOT.equals(condition.name())) {
+      throw new IllegalArgumentException(
+          "Until.not takes neither another not nor the wait-only condition " + condition.name());
+    }
+
+    return new Until(Parameters.of().with(NOT, condition.condition()));
+  }
+
   public String name() {
     return this.condition.names().iterator().next();
   }
@@ -259,10 +325,24 @@ public record Until(Parameters condition) {
   public boolean countsFromTheRequest() {
     return EVENT_RECEIVED.equals(this.name())
         || CHAT_MESSAGE.equals(this.name())
+        || MOVED_BEYOND.equals(this.name())
         || TICKS_ELAPSED.equals(this.name());
+  }
+
+  boolean missesWhatHappensBeforeTheRequest() {
+    return this.countsFromTheRequest() && !TICKS_ELAPSED.equals(this.name());
   }
 
   public boolean isWaitOnly() {
     return this.countsFromTheRequest() || SETTLED.equals(this.name());
+  }
+
+  boolean waitsForAnEntityToAppear() {
+    return ENTITY_PRESENT.equals(this.name())
+        && JsonValue.parse(this.condition.toJson())
+            .get(ENTITY_PRESENT)
+            .find(PRESENT)
+            .map(JsonValue::asBoolean)
+            .orElse(true);
   }
 }

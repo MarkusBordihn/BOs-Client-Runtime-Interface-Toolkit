@@ -42,9 +42,12 @@ public enum EntityField implements ShapeField {
   POSE(of(STRING).noting("The lower-case pose name, for example standing or crouching.")),
   INVISIBLE(of(BOOLEAN)),
   ON_FIRE(of(BOOLEAN)),
+  HEALTH(of(NUMBER).orNull().noting("Half hearts left; null for an entity that has no health.")),
+  MAX_HEALTH(of(NUMBER).orNull().noting("Null for an entity that has no health.")),
   VEHICLE(of(STRING).orNull().noting("The uuid of the entity this one rides.")),
   PASSENGERS(array(STRING).noting("The uuids of the entities riding this one.")),
-  DISTANCE(of(NUMBER).noting("Blocks between the player and the entity."));
+  DISTANCE(of(NUMBER).noting("Blocks between the player and the entity.")),
+  TARGETED(of(BOOLEAN).noting("Whether the crosshair of the player rests on this entity."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.ENTITY, values());
 

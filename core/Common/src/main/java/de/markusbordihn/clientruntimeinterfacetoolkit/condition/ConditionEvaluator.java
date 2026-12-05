@@ -40,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.HotbarSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
@@ -139,6 +140,15 @@ public final class ConditionEvaluator {
           Boolean.toString(loaded),
           loaded == resourcesLoaded.loaded());
     }
+    if (condition instanceof StateCondition.ChunksRendered chunksRendered) {
+      WorldSnapshot world = snapshot.world();
+      boolean rendered = world != null && world.chunksRendered();
+      return outcome(
+          WaitConditionField.CHUNKS_RENDERED,
+          Boolean.toString(chunksRendered.rendered()),
+          Boolean.toString(rendered),
+          rendered == chunksRendered.rendered());
+    }
     if (condition instanceof StateCondition.PlayerAvailable playerAvailable) {
       return outcome(
           WaitConditionField.PLAYER_AVAILABLE,
@@ -153,6 +163,24 @@ public final class ConditionEvaluator {
           describePosition(positionWithin.center()) + " within " + positionWithin.radius(),
           available ? describePosition(snapshot.player().position()) : ConditionOutcome.UNKNOWN,
           available && within(positionWithin, snapshot.player().position()));
+    }
+    if (condition instanceof StateCondition.MovedBeyond movedBeyond) {
+      boolean available = snapshot.playerAvailable();
+      return outcome(
+          WaitConditionField.MOVED_BEYOND,
+          "beyond " + describeDistance(movedBeyond.distance()),
+          available
+              ? describeDistance(movedBeyond.distanceTo(snapshot.player().position()))
+              : ConditionOutcome.UNKNOWN,
+          available && movedBeyond.matches(snapshot.player().position()));
+    }
+    if (condition instanceof StateCondition.RotationWithin rotationWithin) {
+      boolean available = snapshot.playerAvailable();
+      return outcome(
+          WaitConditionField.ROTATION_WITHIN,
+          describeRotation(rotationWithin.rotation()) + " within " + rotationWithin.tolerance(),
+          available ? describeRotation(snapshot.player().rotation()) : ConditionOutcome.UNKNOWN,
+          available && rotationWithin.matches(snapshot.player().rotation()));
     }
     if (condition instanceof StateCondition.HealthAtLeast healthAtLeast) {
       boolean available = snapshot.playerAvailable();
@@ -250,6 +278,14 @@ public final class ConditionEvaluator {
           describeTarget(snapshot.target()),
           targetMatches(targetBlockIs, snapshot.target()));
     }
+    if (condition instanceof StateCondition.TargetKindIs targetKindIs) {
+      TargetSnapshot target = snapshot.target();
+      return outcome(
+          WaitConditionField.TARGET_KIND,
+          targetKindIs.kind().wireName(),
+          target == null ? ConditionOutcome.UNKNOWN : target.kind().wireName(),
+          target != null && target.kind() == targetKindIs.kind());
+    }
     if (condition instanceof StateCondition.BlockStateIs blockStateIs) {
       BlockStateSnapshot block = context.blocks().get(blockStateIs.position());
       return outcome(
@@ -300,6 +336,24 @@ public final class ConditionEvaluator {
           stableTicks + " ticks with " + context.clientQueueDepth() + " queued tasks",
           context.clientQueueDepth() == 0 && stableTicks >= settled.ticks());
     }
+    if (condition instanceof StateCondition.DestroyStageAtLeast destroyStageAtLeast) {
+      int destroyStage = destroyStageOf(snapshot.target());
+      return outcome(
+          WaitConditionField.DESTROY_STAGE_AT_LEAST,
+          "at least " + destroyStageAtLeast.stage(),
+          destroyStage == TargetSnapshot.Block.NOT_DESTROYING
+              ? "not mining"
+              : Integer.toString(destroyStage),
+          destroyStage >= destroyStageAtLeast.stage());
+    }
+    if (condition instanceof StateCondition.Not not) {
+      ConditionOutcome negated = outcome(not.condition(), snapshot, gui, receivedEvents, context);
+      return outcome(
+          WaitConditionField.NOT,
+          "not " + negated.condition() + " " + negated.expected(),
+          negated.actual(),
+          !negated.matched());
+    }
     if (condition instanceof StateCondition.TicksElapsed) {
       throw new IllegalStateException(
           "A ticksElapsed condition is rewritten into a sequence when the wait is submitted.");
@@ -313,8 +367,22 @@ public final class ConditionEvaluator {
     return new ConditionOutcome(field.wireName(), expected, actual, matched);
   }
 
+  private static int destroyStageOf(TargetSnapshot target) {
+    return target instanceof TargetSnapshot.Block block
+        ? block.destroyStage()
+        : TargetSnapshot.Block.NOT_DESTROYING;
+  }
+
   private static String describePosition(PositionSnapshot position) {
     return String.format(Locale.ROOT, "%.2f %.2f %.2f", position.x(), position.y(), position.z());
+  }
+
+  private static String describeDistance(double distance) {
+    return String.format(Locale.ROOT, "%.2f", distance);
+  }
+
+  private static String describeRotation(RotationSnapshot rotation) {
+    return String.format(Locale.ROOT, "%.2f %.2f", rotation.yaw(), rotation.pitch());
   }
 
   private static String describeHealth(float health) {

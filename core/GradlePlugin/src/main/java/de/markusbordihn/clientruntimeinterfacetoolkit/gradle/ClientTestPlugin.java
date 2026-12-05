@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
@@ -54,6 +55,7 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent;
 public class ClientTestPlugin implements Plugin<Project> {
 
   public static final String EXTENSION_NAME = "clientRuntimeTest";
+  static final String JAVA_HOME_VARIABLE = "JAVA_HOME";
   static final String ALL_CLIENT_TESTS_TASK_NAME = "allClientTests";
   static final String DEFAULT_RUN_NAME = "clientTest";
   static final String CLIENT_TEST_SOURCE_SET_NAME = "clientTest";
@@ -70,6 +72,9 @@ public class ClientTestPlugin implements Plugin<Project> {
   static final String FML_CONFIGURATION_FILE_NAME = "fml.toml";
   static final String TEST_METHOD_TIMEOUT_PROPERTY =
       "junit.jupiter.execution.timeout.testable.method.default";
+  static final String FAIL_FAST_PROPERTY = "clientruntime.failFast";
+  static final String RERUN_PROPERTY = "clientruntime.rerun";
+  static final String REPORT_TASK_NAME = "clientTestReport";
 
   static String aggregateTaskNameOf(String runName) {
     return "all" + capitalized(runName) + "s";
@@ -136,6 +141,20 @@ public class ClientTestPlugin implements Plugin<Project> {
     return "-Dorg.gradle.java.home=" + System.getProperty("java.home");
   }
 
+  // gradlew.bat and gradlew need a Java to start the wrapper before org.gradle.java.home applies.
+  static Optional<String> missingJavaHomeOf(Map<String, ?> environment, String javaHome) {
+    Object configuredJavaHome = environment.get(JAVA_HOME_VARIABLE);
+    if (configuredJavaHome != null && !configuredJavaHome.toString().isBlank()) {
+      return Optional.empty();
+    }
+
+    if (javaHome == null || javaHome.isBlank()) {
+      return Optional.empty();
+    }
+
+    return Optional.of(javaHome);
+  }
+
   private static SourceSet clientTestSourceSetOf(Project commonProject) {
     return commonProject
         .getExtensions()
@@ -151,9 +170,11 @@ public class ClientTestPlugin implements Plugin<Project> {
   }
 
   static boolean passedWithin(File resultsDirectory, Duration reuseWindow) {
-    Instant oldestReusable = Instant.now().minus(reuseWindow);
+    Instant now = Instant.now();
+    Instant oldestReusable = now.minus(reuseWindow);
     return RunArtifacts.listSorted(resultsDirectory, File::isFile).stream()
-        .anyMatch(result -> Instant.ofEpochMilli(result.lastModified()).isAfter(oldestReusable));
+        .map(result -> Instant.ofEpochMilli(result.lastModified()))
+        .anyMatch(written -> written.isAfter(oldestReusable) && !written.isAfter(now));
   }
 
   @Override
@@ -173,8 +194,21 @@ public class ClientTestPlugin implements Plugin<Project> {
   private void configure(Project project, ClientTestExtension extension) {
     RunArtifacts runArtifacts =
         new RunArtifacts(project.file(RunArtifacts.DIRECTORY_NAME), project.getLogger());
+    TaskProvider<ClientTestReport> report =
+        project
+            .getTasks()
+            .register(
+                REPORT_TASK_NAME,
+                ClientTestReport.class,
+                task -> {
+                  task.setGroup(VERIFICATION_GROUP);
+                  task.setDescription(
+                      "Prints the result of every requested test run and the reason of each"
+                          + " failure.");
+                  task.setArtifactsRoot(runArtifacts.root());
+                });
     for (GameTestRun gameTestRun : extension.gameTestRuns()) {
-      this.registerGameTestArtifacts(project, runArtifacts, gameTestRun);
+      this.registerGameTestArtifacts(project, runArtifacts, report, gameTestRun);
     }
 
     List<String> loaders = extension.getLoaders().get();
@@ -197,7 +231,7 @@ public class ClientTestPlugin implements Plugin<Project> {
       return;
     }
 
-    if (extension.isEntryPointRequested()) {
+    if (extension.isEntryPointRequested() && !project.hasProperty(FAIL_FAST_PROPERTY)) {
       project.getGradle().getStartParameter().setContinueOnFailure(true);
     }
 
@@ -239,6 +273,7 @@ public class ClientTestPlugin implements Plugin<Project> {
                 extension,
                 run,
                 runArtifacts,
+                report,
                 previousRunName,
                 previousLoaderPath));
         if (run.getLoadersInSequence().get()) {
@@ -367,6 +402,7 @@ public class ClientTestPlugin implements Plugin<Project> {
       ClientTestExtension extension,
       ClientTestRun run,
       RunArtifacts runArtifacts,
+      TaskProvider<ClientTestReport> report,
       String previousRunName,
       String previousLoaderPath) {
     String loader = loaderProject.getName();
@@ -429,17 +465,23 @@ public class ClientTestPlugin implements Plugin<Project> {
                   task.getOutputs()
                       .upToDateWhen(
                           upToDateTask ->
-                              passedWithin(
-                                  task.getReports()
-                                      .getJunitXml()
-                                      .getOutputLocation()
-                                      .get()
-                                      .getAsFile(),
-                                  Duration.ofMinutes(
-                                      extension.getReusePassedRunMinutes().get())));
-                  task.getTestLogging().events(TestLogEvent.FAILED);
+                              !loaderProject.hasProperty(RERUN_PROPERTY)
+                                  && passedWithin(
+                                      task.getReports()
+                                          .getJunitXml()
+                                          .getOutputLocation()
+                                          .get()
+                                          .getAsFile(),
+                                      Duration.ofMinutes(
+                                          run.getReusePassedRunMinutes()
+                                              .orElse(extension.getReusePassedRunMinutes())
+                                              .get())));
+                  task.getTestLogging()
+                      .events(TestLogEvent.PASSED, TestLogEvent.SKIPPED, TestLogEvent.FAILED);
                   task.getTestLogging().setExceptionFormat(TestExceptionFormat.FULL);
-                  task.getTestLogging().setShowStandardStreams(true);
+                  task.getTestLogging().getQuiet().events(TestLogEvent.FAILED);
+                  task.getTestLogging().getQuiet().setExceptionFormat(TestExceptionFormat.FULL);
+                  task.setFailFast(loaderProject.hasProperty(FAIL_FAST_PROPERTY));
 
                   task.systemProperty(
                       "java.util.logging.SimpleFormatter.format", "%4$s %5$s%6$s%n");
@@ -463,6 +505,9 @@ public class ClientTestPlugin implements Plugin<Project> {
                       extension.getTestTimeoutSeconds().get() + " s");
                   task.systemProperties(run.getSystemProperties().get());
                   task.environment("GRADLE_OPTS", gradleJavaHomeOption());
+                  missingJavaHomeOf(task.getEnvironment(), System.getProperty("java.home"))
+                      .ifPresent(
+                          javaHome -> task.environment(JAVA_HOME_VARIABLE, javaHome));
                   task.environment(
                       "ORG_GRADLE_PROJECT_" + LoaderRunWiring.SCENARIO_PROPERTY,
                       run.getScenario().get());
@@ -490,39 +535,53 @@ public class ClientTestPlugin implements Plugin<Project> {
                         previousLoaderPath + ":" + run.getName(),
                         previousLoaderPath + ":" + logTaskNameOf(run.getName()));
                   }
-                  task.finalizedBy(logTaskNameOf(run.getName()));
+                  task.finalizedBy(logTaskNameOf(run.getName()), report);
                 });
 
-    loaderProject
-        .getTasks()
-        .register(
-            logTaskNameOf(run.getName()),
-            ClientTestLog.class,
-            task -> {
-              Test test = testTask.get();
-              task.setGroup(VERIFICATION_GROUP);
-              task.setDescription(
-                  "Collects the logs of " + run.getName() + " and checks them for errors.");
-              task.getArtifactRunName().set(artifactRunName);
-              task.getArtifactsRoot().set(runArtifacts.root());
-              task.getGameDirectory().set(gameDirectory);
-              task.getToolkitDirectory().set(toolkitDirectory);
-              task.getErrorLogMarkers().set(extension.getErrorLogMarkers());
-              task.getResultsDirectory().set(test.getReports().getJunitXml().getOutputLocation());
-              task.getReport()
-                  .set(test.getReports().getHtml().getOutputLocation().file("index.html"));
-              task.getSecrets().set(loaderProject.provider(secretCapture::secrets));
-              task.getTestTaskFailed()
-                  .set(loaderProject.provider(() -> test.getState().getFailure() != null));
-              task.onlyIf(
-                  "the client test ran instead of reusing a passed run",
-                  logTask -> !test.getState().getUpToDate());
-            });
+    TaskProvider<ClientTestLog> logTask =
+        loaderProject
+            .getTasks()
+            .register(
+                logTaskNameOf(run.getName()),
+                ClientTestLog.class,
+                task -> {
+                  Test test = testTask.get();
+                  task.setGroup(VERIFICATION_GROUP);
+                  task.setDescription(
+                      "Collects the logs of " + run.getName() + " and checks them for errors.");
+                  task.getArtifactRunName().set(artifactRunName);
+                  task.getArtifactsRoot().set(runArtifacts.root());
+                  task.getGameDirectory().set(gameDirectory);
+                  task.getToolkitDirectory().set(toolkitDirectory);
+                  task.getErrorLogMarkers().set(extension.getErrorLogMarkers());
+                  task.getResultsDirectory()
+                      .set(test.getReports().getJunitXml().getOutputLocation());
+                  task.getReport()
+                      .set(test.getReports().getHtml().getOutputLocation().file("index.html"));
+                  task.getSecrets().set(loaderProject.provider(secretCapture::secrets));
+                  task.getTestTaskFailed()
+                      .set(loaderProject.provider(() -> test.getState().getFailure() != null));
+                  task.onlyIf(
+                      "the client test ran instead of reusing a passed run",
+                      checkedTask -> !test.getState().getUpToDate());
+                });
+    report.configure(
+        task -> {
+          task.mustRunAfter(logTask);
+          task.addRun(
+              loader + " " + run.getName(),
+              testTask,
+              List.of(logTask),
+              runArtifacts.directoryOf(artifactRunName));
+        });
     return testTask;
   }
 
   private void registerGameTestArtifacts(
-      Project rootProject, RunArtifacts runArtifacts, GameTestRun gameTestRun) {
+      Project rootProject,
+      RunArtifacts runArtifacts,
+      TaskProvider<ClientTestReport> report,
+      GameTestRun gameTestRun) {
     Project loaderProject = rootProject.project(gameTestRun.projectPath());
     String taskName = gameTestRun.taskName();
     String taskSuffix = taskName.startsWith("run") ? taskName.substring("run".length()) : taskName;
@@ -553,7 +612,16 @@ public class ClientTestPlugin implements Plugin<Project> {
         .matching(task -> task.getName().equals(taskName))
         .configureEach(
             gameTestTask -> {
-              gameTestTask.finalizedBy(collector);
+              gameTestTask.finalizedBy(collector, report);
+              report.configure(
+                  task -> {
+                    task.mustRunAfter(collector);
+                    task.addRun(
+                        loaderProject.getName() + " " + taskName,
+                        loaderProject.provider(() -> gameTestTask),
+                        List.of(),
+                        runArtifacts.directoryOf(artifactRunName));
+                  });
               gameTestTask.doFirst(
                   "beginRunArtifacts",
                   startedTask ->

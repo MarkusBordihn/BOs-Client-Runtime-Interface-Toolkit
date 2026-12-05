@@ -78,7 +78,12 @@ public final class ClientEventHandler {
               ModLoader.getLoadingWarnings().stream()
                   .map(FMLTranslations::translateIssueEnglish)
                   .toList());
-          ClientEvents.handleClientStartedEvent(minecraft, new LoaderContainerScreenOrigin());
+          ClientEvents.handleClientStartedEvent(
+              minecraft,
+              new LoaderContainerScreenOrigin(),
+              new LoaderUnclampedOptionWriter(),
+              new LoaderMouseHandlerPositionWriter(),
+              new LoaderMouseGrabFlagWriter());
         });
   }
 
@@ -86,6 +91,11 @@ public final class ClientEventHandler {
     KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
     event.registerCategory(keyMapping.getCategory());
     event.register(keyMapping);
+  }
+
+  @SubscribeEvent
+  public static void onScreenOpening(ScreenEvent.Opening event) {
+    ClientEvents.handleScreenOpening();
   }
 
   @SubscribeEvent
@@ -98,6 +108,11 @@ public final class ClientEventHandler {
     ClientEvents.handleChatMessage(
         event.getMessage(),
         event instanceof ClientChatReceivedEvent.System system && system.isOverlay());
+  }
+
+  @SubscribeEvent
+  public static void onClientTickStart(ClientTickEvent.Pre event) {
+    ClientEvents.handleClientTickStartEvent();
   }
 
   @SubscribeEvent
@@ -169,6 +184,10 @@ public final class ClientEventHandler {
 
     if (layerName.equals(VanillaGuiLayers.OVERLAY_MESSAGE)) {
       return ClientEvents.shouldSkipActionBarRender();
+    }
+
+    if (layerName.equals(VanillaGuiLayers.SCOREBOARD_SIDEBAR)) {
+      return ClientEvents.shouldSkipScoreboardRender();
     }
 
     return HUD_LAYERS.contains(layerName) && ClientEvents.shouldSkipHudRender();

@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ShoulderEntitiesSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.VitalsSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.HotbarCapture;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.InventoryCapture;
@@ -51,10 +52,16 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.ViewArea;
+import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Pose;
@@ -69,13 +76,16 @@ public final class LocalStateCapture {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final String TEXTURES_PROPERTY = "textures";
-  private static final int WARMUP_TICKS = 20;
+  private static final int WARMUP_TICKS = 100;
   private static final int MEASURED_TICKS = 100;
+  private static final float FULLY_VISIBLE = 1.0F;
   private static final InventoryCapture inventoryCapture = new InventoryCapture();
 
   private static final long[] measuredNanos = new long[MEASURED_TICKS];
 
   private static int capturedTicks;
+  private static IntegratedServer levelIdServer;
+  private static String levelId;
 
   private LocalStateCapture() {}
 
@@ -100,7 +110,9 @@ public final class LocalStateCapture {
     Minecraft minecraft = Minecraft.getInstance();
     LocalPlayer player = minecraft.player;
     ClientLevel level = minecraft.level;
-    if (player == null || level == null) {
+    ClientPacketListener connection = minecraft.getConnection();
+    // ServerGamePacketListenerImpl drops input until ClientPacketListener.hasClientLoaded holds.
+    if (player == null || level == null || connection == null || !connection.hasClientLoaded()) {
       return RuntimeSnapshot.captured(
               ClientConnectionMode.current(),
               null,
@@ -123,17 +135,56 @@ public final class LocalStateCapture {
         .withPresentation(ScreenStateCapture.capturePresentation(minecraft))
         .withWorldState(
             captureInventory(demand, player),
-            TargetCapture.capture(level, minecraft.hitResult, player.getEyePosition()),
-            WorldCapture.capture(level, levelIdOf(minecraft)));
+            TargetCapture.capture(
+                level,
+                minecraft.hitResult,
+                player.getEyePosition(),
+                minecraft.gameMode == null
+                    ? TargetSnapshot.Block.NOT_DESTROYING
+                    : minecraft.gameMode.getDestroyStage()),
+            WorldCapture.capture(
+                level, levelIdOf(minecraft), chunksRendered(minecraft, level, player)));
+  }
+
+  // LevelRenderer.hasRenderedAllSections only checks for an empty build queue, which already holds
+  // after a teleport before the new chunks arrive, and entities in an unbuilt section stay hidden.
+  private static boolean chunksRendered(
+      Minecraft minecraft, ClientLevel level, LocalPlayer player) {
+    LevelRenderer levelRenderer = minecraft.levelRenderer;
+    if (!levelRenderer.hasRenderedAllSections()) {
+      return false;
+    }
+
+    BlockPos playerPosition = player.blockPosition();
+    if (level.isOutsideBuildHeight(playerPosition)) {
+      return true;
+    }
+
+    ViewArea viewArea = levelRenderer.viewArea();
+    if (viewArea == null) {
+      return false;
+    }
+
+    SectionRenderDispatcher.RenderSection playerSection =
+        viewArea.getRenderSectionAt(playerPosition);
+    long fadeInMillis = Util.toMillis(minecraft.options.chunkSectionFadeInTime().get());
+    return playerSection != null
+        && playerSection.getSectionMesh() != CompiledSectionMesh.UNCOMPILED
+        && playerSection.getVisibility(Util.getMillis(), fadeInMillis) >= FULLY_VISIBLE;
   }
 
   private static String levelIdOf(Minecraft minecraft) {
     IntegratedServer server = minecraft.getSingleplayerServer();
     if (server == null) {
+      levelIdServer = null;
       return null;
     }
 
-    return server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
+    if (server != levelIdServer) {
+      levelIdServer = server;
+      levelId = server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
+    }
+    return levelId;
   }
 
   private static InventorySnapshot captureInventory(CaptureDemand demand, LocalPlayer player) {
@@ -192,6 +243,10 @@ public final class LocalStateCapture {
   }
 
   private static List<EffectSnapshot> effectsOf(LocalPlayer player) {
+    if (player.getActiveEffects().isEmpty()) {
+      return List.of();
+    }
+
     return player.getActiveEffects().stream()
         .map(
             effect ->

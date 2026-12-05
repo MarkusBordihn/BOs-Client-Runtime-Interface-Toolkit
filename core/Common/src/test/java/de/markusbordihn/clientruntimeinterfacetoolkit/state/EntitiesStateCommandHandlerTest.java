@@ -148,7 +148,7 @@ class EntitiesStateCommandHandlerTest {
   }
 
   @Test
-  @DisplayName("Each entity carries its head yaw, fire state, vehicle and passengers")
+  @DisplayName("Each entity carries its head yaw, fire state, vehicle, passengers and targeted")
   void entityCarriesHeadYawFireVehicleAndPassengers() throws Exception {
     this.runtimeStateService.publish(SnapshotFixtures.inWorld());
     JsonObject params = new JsonObject();
@@ -162,6 +162,42 @@ class EntitiesStateCommandHandlerTest {
     Assertions.assertFalse(npc.get("onFire").getAsBoolean());
     Assertions.assertTrue(npc.get("vehicle").isJsonNull());
     Assertions.assertTrue(npc.getAsJsonArray("passengers").isEmpty());
+    Assertions.assertFalse(npc.get("targeted").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("Each entity carries its health and maximum health")
+  void entityCarriesHealth() throws Exception {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    JsonObject params = new JsonObject();
+    params.addProperty("uuid", NPC_UUID);
+
+    JsonObject result =
+        this.awaitResult(CommandFixtures.handled(this.handler(this::inspect), params));
+    JsonObject npc = result.getAsJsonArray("entities").get(0).getAsJsonObject();
+
+    Assertions.assertEquals(12.5d, npc.get("health").getAsDouble());
+    Assertions.assertEquals(20.0d, npc.get("maxHealth").getAsDouble());
+  }
+
+  @Test
+  @DisplayName("An entity without health reports null health, a targeted entity reports so")
+  void entityWithoutHealthReportsNullHealth() throws Exception {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    EntitySnapshot boat =
+        SnapshotFixtures.targetedEntityWithoutHealth(
+            "00000000-0000-0000-0000-000000000004", "minecraft:boat", 2.0d);
+
+    JsonObject result =
+        this.awaitResult(
+            CommandFixtures.handled(
+                this.handler(query -> EntityInspector.nearest(List.of(boat), query)),
+                new JsonObject()));
+    JsonObject described = result.getAsJsonArray("entities").get(0).getAsJsonObject();
+
+    Assertions.assertTrue(described.get("health").isJsonNull());
+    Assertions.assertTrue(described.get("maxHealth").isJsonNull());
+    Assertions.assertTrue(described.get("targeted").getAsBoolean());
   }
 
   @Test

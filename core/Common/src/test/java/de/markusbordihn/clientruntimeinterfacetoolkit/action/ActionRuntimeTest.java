@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
@@ -161,7 +163,7 @@ class ActionRuntimeTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        this.failure(runtime.submit(CommandFixtures.context(), SELECT_SLOT)));
+        errorCodeOf(runtime.submit(CommandFixtures.context(), SELECT_SLOT)));
   }
 
   @Test
@@ -172,7 +174,7 @@ class ActionRuntimeTest {
 
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        this.failure(runtime.submit(CommandFixtures.context(), new GuiCloseAction(0))));
+        errorCodeOf(runtime.submit(CommandFixtures.context(), new GuiCloseAction(0))));
   }
 
   @Test
@@ -241,7 +243,7 @@ class ActionRuntimeTest {
     runtime.drain();
     runtime.completePublished(published(5L));
 
-    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, errorCodeOf(answer.join()));
   }
 
   @Test
@@ -294,7 +296,7 @@ class ActionRuntimeTest {
     runtime.drain();
     runtime.completePublished(published(5L));
 
-    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.ASSERTION_FAILED, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -313,6 +315,36 @@ class ActionRuntimeTest {
     Assertions.assertEquals(CHAT_KEY_NAME, result.get("key").getAsString());
     Assertions.assertTrue(result.getAsJsonArray("keySharedWith").isEmpty(), result.toString());
     Assertions.assertNotEquals(List.of(), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("Clicks the mouse button a key binding is bound to")
+  void clicksTheMouseButtonOfAMouseBinding() {
+    this.gateway.bindMouseButton("key.attack", MouseButton.LEFT);
+    ActionRuntime runtime = this.runtime();
+    CompletableFuture<CommandResult> answer =
+        this.deferred(
+            this.submit(
+                runtime,
+                new KeyInputAction(
+                    "key.attack",
+                    KeyNames.UNKNOWN_KEY_CODE,
+                    KeySource.BINDING,
+                    KeyAction.TAP,
+                    List.of(),
+                    0)));
+
+    runtime.drain();
+    runtime.completePublished(published(3L));
+
+    JsonObject result = CommandFixtures.resultOf(answer.join());
+    Assertions.assertEquals("mouse.left", result.get("key").getAsString());
+    Assertions.assertEquals(
+        List.of(
+            new InputDelivery.BoundMouseButton(MouseButton.LEFT.code(), true),
+            new InputDelivery.BoundMouseButtonClick(MouseButton.LEFT.code()),
+            new InputDelivery.BoundMouseButton(MouseButton.LEFT.code(), false)),
+        this.gateway.deliveries());
   }
 
   @Test
@@ -341,7 +373,7 @@ class ActionRuntimeTest {
 
     runtime.drain();
 
-    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -381,15 +413,14 @@ class ActionRuntimeTest {
 
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED,
-        this.failure(
+        errorCodeOf(
             runtime.submit(CommandFixtures.context(ConnectionMode.MULTIPLAYER), SELECT_SLOT)));
   }
 
   @Test
-  @DisplayName("Accepts an action on a multiplayer server once control is opted in")
-  void acceptsOnAMultiplayerServerWhenOptedIn() {
-    ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true));
+  @DisplayName("Accepts an action on a multiplayer server that consents")
+  void acceptsOnAMultiplayerServerWithConsent() {
+    ActionRuntime runtime = this.consentedRuntime();
 
     Assertions.assertInstanceOf(
         CommandResult.Deferred.class,
@@ -400,8 +431,7 @@ class ActionRuntimeTest {
   @DisplayName("Denies the chat screen of a multiplayer server when the action runs")
   void deniesTheChatScreenWhenTheActionRuns() {
     this.gateway.environment(InputFixtures.chatScreen(ConnectionMode.MULTIPLAYER));
-    ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true));
+    ActionRuntime runtime = this.consentedRuntime();
     CompletableFuture<CommandResult> answer =
         this.deferred(
             runtime.submit(
@@ -410,7 +440,7 @@ class ActionRuntimeTest {
 
     runtime.drain();
 
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -422,7 +452,7 @@ class ActionRuntimeTest {
     this.submit(runtime, SELECT_SLOT);
 
     Assertions.assertEquals(
-        ApiErrorCode.QUEUE_FULL, this.failure(this.submit(runtime, SELECT_SLOT)));
+        ApiErrorCode.QUEUE_FULL, errorCodeOf(this.submit(runtime, SELECT_SLOT)));
   }
 
   @Test
@@ -435,7 +465,7 @@ class ActionRuntimeTest {
 
     runtime.drain();
 
-    Assertions.assertEquals(ApiErrorCode.TIMEOUT, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.TIMEOUT, errorCodeOf(answer.join()));
     Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
@@ -473,6 +503,29 @@ class ActionRuntimeTest {
 
     runtime.drain();
     Assertions.assertEquals(List.of(FORWARD_RELEASED), this.gateway.deliveries());
+  }
+
+  @Test
+  @DisplayName("An explicit mouse release ends the hold, so its lifetime sends no second release")
+  void anExplicitMouseReleaseEndsTheHold() {
+    ActionRuntime runtime = this.runtime();
+    this.submit(runtime, new MouseButtonAction(MouseButton.LEFT, MouseAction.PRESS, null, null, 2));
+    runtime.drain();
+    this.submit(
+        runtime, new MouseButtonAction(MouseButton.LEFT, MouseAction.RELEASE, null, null, 0));
+    runtime.drain();
+    Assertions.assertEquals(
+        List.of(new InputDelivery.BoundMouseButton(MouseButton.LEFT.code(), false)),
+        this.gateway.deliveries().stream()
+            .filter(InputDelivery.BoundMouseButton.class::isInstance)
+            .filter(delivery -> !((InputDelivery.BoundMouseButton) delivery).pressed())
+            .toList());
+    this.gateway.deliveries().clear();
+
+    runtime.drain();
+    runtime.drain();
+
+    Assertions.assertEquals(List.of(), this.gateway.deliveries());
   }
 
   @Test
@@ -536,7 +589,7 @@ class ActionRuntimeTest {
 
     runtime.sessionClosed("s1");
 
-    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, errorCodeOf(answer.join()));
   }
 
   @Test
@@ -567,7 +620,7 @@ class ActionRuntimeTest {
     runtime.stop();
 
     Assertions.assertEquals(List.of(FORWARD_RELEASED), this.gateway.deliveries());
-    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, this.failure(answer.join()));
+    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, errorCodeOf(answer.join()));
   }
 
   @Test
@@ -691,6 +744,11 @@ class ActionRuntimeTest {
         config, this.gateway, this.inspector, () -> false, () -> this.nanoTime);
   }
 
+  private ActionRuntime consentedRuntime() {
+    return new ActionRuntime(
+        ToolkitConfig.DEFAULT, this.gateway, this.inspector, () -> true, () -> this.nanoTime);
+  }
+
   private ClientAction clickExpecting(String screen) {
     return new GuiClickAction(
         DONE_BUTTON, MouseButton.LEFT, List.of(), 0, GuiAction.ANY_SCREEN, screen);
@@ -709,14 +767,11 @@ class ActionRuntimeTest {
     return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
   }
 
-  private ApiErrorCode failure(CommandResult result) {
-    return Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code();
-  }
-
   private static final class RecordingGateway implements InputGateway {
 
     private final List<InputDelivery> deliveries = new ArrayList<>();
     private final Map<String, Integer> boundKeyCodes = new HashMap<>();
+    private final Map<String, MouseButton> boundMouseButtons = new HashMap<>();
     private InputEnvironment environment = InputFixtures.world();
 
     @Override
@@ -726,8 +781,13 @@ class ActionRuntimeTest {
 
     @Override
     public KeyBindingResolution resolveKeyBinding(String bindingName) {
+      MouseButton mouseButton = this.boundMouseButtons.get(bindingName);
+      if (mouseButton != null) {
+        return new KeyBindingResolution(KeyNames.UNKNOWN_KEY_CODE, mouseButton, List.of());
+      }
+
       int keyCode = this.boundKeyCodes.getOrDefault(bindingName, KeyNames.UNKNOWN_KEY_CODE);
-      return new KeyBindingResolution(keyCode, this.sharedBindings(bindingName, keyCode));
+      return new KeyBindingResolution(keyCode, null, this.sharedBindings(bindingName, keyCode));
     }
 
     private List<String> sharedBindings(String bindingName, int keyCode) {
@@ -752,6 +812,10 @@ class ActionRuntimeTest {
 
     private void bindKey(String bindingName, int keyCode) {
       this.boundKeyCodes.put(bindingName, keyCode);
+    }
+
+    private void bindMouseButton(String bindingName, MouseButton mouseButton) {
+      this.boundMouseButtons.put(bindingName, mouseButton);
     }
 
     private List<InputDelivery> deliveries() {

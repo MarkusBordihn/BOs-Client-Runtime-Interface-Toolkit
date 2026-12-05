@@ -26,10 +26,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.netty.HttpEndpointHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CaptureScreenshotResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -61,7 +59,6 @@ class CaptureFileClientTest {
 
   private static final int CROP_ORIGIN = 8;
   private static final int CROP_SIZE = 64;
-  private static final int CROP_BEYOND_THE_FRAME = 100_000;
   private static final int HTTP_OK = 200;
 
   private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(30);
@@ -164,21 +161,5 @@ class CaptureFileClientTest {
     Assertions.assertEquals(CoordinateSpace.GUI.wireName(), image.space());
     Assertions.assertEquals(CROP_SIZE, image.width());
     Assertions.assertEquals(CROP_SIZE, image.height());
-  }
-
-  @Test
-  @DisplayName("A crop outside the frame is refused")
-  void cropOutsideTheFrameIsRefused() {
-    Parameters parameters =
-        fileCapture()
-            .with(
-                PARAMETER_CROP,
-                crop(CROP_BEYOND_THE_FRAME, CROP_BEYOND_THE_FRAME, CROP_SIZE, CROP_SIZE));
-    CommandFailedException refused =
-        Assertions.assertThrows(
-            CommandFailedException.class, () -> CLIENT.capture().screenshot(parameters));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
   }
 }

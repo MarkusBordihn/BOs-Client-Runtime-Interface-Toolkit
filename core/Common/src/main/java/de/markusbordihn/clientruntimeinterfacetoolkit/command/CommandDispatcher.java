@@ -114,7 +114,7 @@ public final class CommandDispatcher {
 
   private CommandResult handle(CommandContext context, RequestMessage request) {
     if (!context.session().tryAcquireRequestBudget()) {
-      return CommandResult.failed(ApiError.rateLimited());
+      return CommandResult.failed(context.session().requestBudgetExceeded());
     }
 
     Registration registration = this.registrations.get(request.command());

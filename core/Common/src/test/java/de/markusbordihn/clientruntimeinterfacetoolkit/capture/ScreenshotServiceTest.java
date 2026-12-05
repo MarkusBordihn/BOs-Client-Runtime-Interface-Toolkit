@@ -109,6 +109,13 @@ class ScreenshotServiceTest {
         .getAsJsonObject("image");
   }
 
+  private static JsonObject binaryImageOf(CommandResult result) {
+    return Assertions.assertInstanceOf(CommandResult.OkWithBinaryFrame.class, result)
+        .result()
+        .getAsJsonObject()
+        .getAsJsonObject("image");
+  }
+
   private static JsonObject comparisonOf(CommandResult result) {
     return Assertions.assertInstanceOf(CommandResult.Ok.class, result)
         .result()
@@ -195,11 +202,13 @@ class ScreenshotServiceTest {
             CursorSnapshot.ORIGIN));
   }
 
+  private CommandResult request(ScreenshotRequest request) {
+    return this.screenshotService.request(CommandFixtures.context(), request);
+  }
+
   private CommandResult awaitResult(ScreenshotRequest request) throws Exception {
     CommandResult.Deferred deferred =
-        Assertions.assertInstanceOf(
-            CommandResult.Deferred.class,
-            this.screenshotService.request(CommandFixtures.context(), request));
+        Assertions.assertInstanceOf(CommandResult.Deferred.class, this.request(request));
 
     this.clientTaskExecutor.drain(ThreadAffinity.RENDER_FRAME);
 
@@ -217,7 +226,7 @@ class ScreenshotServiceTest {
     CommandResult.OkWithBinaryFrame result =
         Assertions.assertInstanceOf(
             CommandResult.OkWithBinaryFrame.class, this.awaitResult(ScreenshotRequest.DEFAULT));
-    JsonObject image = result.result().getAsJsonObject().getAsJsonObject("image");
+    JsonObject image = binaryImageOf(result);
 
     Assertions.assertEquals("png", image.get("format").getAsString());
     Assertions.assertEquals("binary", image.get("transfer").getAsString());
@@ -233,11 +242,8 @@ class ScreenshotServiceTest {
   @Test
   @DisplayName("A base64 screenshot carries the image inside the text result")
   void base64ScreenshotCarriesTheImageInTheResult() throws Exception {
-    CommandResult.Ok result =
-        Assertions.assertInstanceOf(
-            CommandResult.Ok.class,
-            this.awaitResult(ScreenshotRequest.DEFAULT.withTransfer(ImageTransfer.BASE64)));
-    JsonObject image = result.result().getAsJsonObject().getAsJsonObject("image");
+    JsonObject image =
+        imageOf(this.awaitResult(ScreenshotRequest.DEFAULT.withTransfer(ImageTransfer.BASE64)));
 
     Assertions.assertEquals("base64", image.get("transfer").getAsString());
     Assertions.assertFalse(image.has("frameId"));
@@ -249,11 +255,8 @@ class ScreenshotServiceTest {
   @Test
   @DisplayName("A file screenshot stores the image and answers with its path and url")
   void fileScreenshotStoresTheImageAndAnswersWithPathAndUrl() throws Exception {
-    CommandResult.Ok result =
-        Assertions.assertInstanceOf(
-            CommandResult.Ok.class,
-            this.awaitResult(ScreenshotRequest.DEFAULT.withTransfer(ImageTransfer.FILE)));
-    JsonObject image = result.result().getAsJsonObject().getAsJsonObject("image");
+    JsonObject image =
+        imageOf(this.awaitResult(ScreenshotRequest.DEFAULT.withTransfer(ImageTransfer.FILE)));
 
     Assertions.assertEquals("file", image.get("transfer").getAsString());
     Assertions.assertFalse(image.has("frameId"));
@@ -275,11 +278,7 @@ class ScreenshotServiceTest {
             ScreenshotRequest.DEFAULT
                 .withTransfer(ImageTransfer.FILE)
                 .withFormat(ImageFormat.AUTO));
-    JsonObject image =
-        Assertions.assertInstanceOf(CommandResult.Ok.class, result)
-            .result()
-            .getAsJsonObject()
-            .getAsJsonObject("image");
+    JsonObject image = imageOf(result);
 
     Assertions.assertEquals("png", image.get("format").getAsString());
     Assertions.assertEquals(WIDE_WINDOW.guiWidth(), image.get("width").getAsInt());
@@ -311,11 +310,7 @@ class ScreenshotServiceTest {
   void cropAnswersWithTheRequestedRegion() throws Exception {
     CommandResult result =
         this.awaitResult(ScreenshotRequest.DEFAULT.withCrop(new CropRegion(8, 4, 32, 18)));
-    JsonObject image =
-        Assertions.assertInstanceOf(CommandResult.OkWithBinaryFrame.class, result)
-            .result()
-            .getAsJsonObject()
-            .getAsJsonObject("image");
+    JsonObject image = binaryImageOf(result);
 
     Assertions.assertEquals(32, image.get("width").getAsInt());
     Assertions.assertEquals(18, image.get("height").getAsInt());
@@ -339,11 +334,7 @@ class ScreenshotServiceTest {
 
     CommandResult result =
         this.awaitResult(ScreenshotRequest.DEFAULT.withSpace(CoordinateSpace.WINDOW));
-    JsonObject image =
-        Assertions.assertInstanceOf(CommandResult.OkWithBinaryFrame.class, result)
-            .result()
-            .getAsJsonObject()
-            .getAsJsonObject("image");
+    JsonObject image = binaryImageOf(result);
 
     Assertions.assertEquals(WINDOW.width(), image.get("width").getAsInt());
     Assertions.assertEquals(WINDOW.height(), image.get("height").getAsInt());
@@ -354,11 +345,7 @@ class ScreenshotServiceTest {
   @DisplayName("A maxWidth below the frame width downscales and keeps the aspect ratio")
   void maxWidthDownscalesAndKeepsTheAspectRatio() throws Exception {
     CommandResult result = this.awaitResult(ScreenshotRequest.DEFAULT.withMaxWidth(32));
-    JsonObject image =
-        Assertions.assertInstanceOf(CommandResult.OkWithBinaryFrame.class, result)
-            .result()
-            .getAsJsonObject()
-            .getAsJsonObject("image");
+    JsonObject image = binaryImageOf(result);
 
     Assertions.assertEquals(32, image.get("width").getAsInt());
     Assertions.assertEquals(18, image.get("height").getAsInt());
@@ -368,11 +355,7 @@ class ScreenshotServiceTest {
   @DisplayName("A maxWidth above the frame width never upscales")
   void maxWidthAboveTheFrameWidthNeverUpscales() throws Exception {
     CommandResult result = this.awaitResult(ScreenshotRequest.DEFAULT.withMaxWidth(4096));
-    JsonObject image =
-        Assertions.assertInstanceOf(CommandResult.OkWithBinaryFrame.class, result)
-            .result()
-            .getAsJsonObject()
-            .getAsJsonObject("image");
+    JsonObject image = binaryImageOf(result);
 
     Assertions.assertEquals(WINDOW.guiWidth(), image.get("width").getAsInt());
   }
@@ -401,10 +384,7 @@ class ScreenshotServiceTest {
   void formatWithoutAnEncoderIsRefused() {
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        errorCodeOf(
-            this.screenshotService.request(
-                CommandFixtures.context(),
-                ScreenshotRequest.DEFAULT.withFormat(ImageFormat.WEBP))));
+        errorCodeOf(this.request(ScreenshotRequest.DEFAULT.withFormat(ImageFormat.WEBP))));
   }
 
   @Test
@@ -414,8 +394,7 @@ class ScreenshotServiceTest {
         Assertions.assertInstanceOf(
             CommandResult.OkWithBinaryFrame.class,
             this.awaitResult(ScreenshotRequest.DEFAULT.withFormat(ImageFormat.AUTO)));
-    String format =
-        result.result().getAsJsonObject().getAsJsonObject("image").get("format").getAsString();
+    String format = binaryImageOf(result).get("format").getAsString();
 
     Assertions.assertNotEquals(ImageFormat.AUTO.wireName(), format);
     Assertions.assertTrue(
@@ -430,11 +409,7 @@ class ScreenshotServiceTest {
         ToolkitConfig.DEFAULT.with(ConfigKey.MAX_BINARY_FRAME_BYTES, "20000"), WIDE_WINDOW);
 
     CommandResult result = this.awaitResult(ScreenshotRequest.DEFAULT.withFormat(ImageFormat.AUTO));
-    JsonObject image =
-        Assertions.assertInstanceOf(CommandResult.OkWithBinaryFrame.class, result)
-            .result()
-            .getAsJsonObject()
-            .getAsJsonObject("image");
+    JsonObject image = binaryImageOf(result);
 
     Assertions.assertTrue(
         image.get("width").getAsInt() < WIDE_WINDOW.width(), image.get("width").getAsString());
@@ -466,10 +441,7 @@ class ScreenshotServiceTest {
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        errorCodeOf(
-            this.screenshotService.request(
-                CommandFixtures.context(),
-                ScreenshotRequest.DEFAULT.withSpace(CoordinateSpace.WINDOW))));
+        errorCodeOf(this.request(ScreenshotRequest.DEFAULT.withSpace(CoordinateSpace.WINDOW))));
   }
 
   @Test
@@ -479,8 +451,7 @@ class ScreenshotServiceTest {
     this.publishWindow();
 
     Assertions.assertInstanceOf(
-        CommandResult.Deferred.class,
-        this.screenshotService.request(CommandFixtures.context(), ScreenshotRequest.DEFAULT));
+        CommandResult.Deferred.class, this.request(ScreenshotRequest.DEFAULT));
   }
 
   @Test
@@ -499,8 +470,7 @@ class ScreenshotServiceTest {
 
     List<CommandResult> results = new ArrayList<>();
     for (int i = 0; i < 5; i++) {
-      results.add(
-          this.screenshotService.request(CommandFixtures.context(), ScreenshotRequest.DEFAULT));
+      results.add(this.request(ScreenshotRequest.DEFAULT));
     }
 
     for (int i = 0; i < 4; i++) {
@@ -556,11 +526,8 @@ class ScreenshotServiceTest {
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(
-            this.screenshotService.request(
-                CommandFixtures.context(),
-                ScreenshotRequest.DEFAULT
-                    .withFrameId(evicted)
-                    .withTransfer(ImageTransfer.BASE64))));
+            this.request(
+                ScreenshotRequest.DEFAULT.withFrameId(evicted).withTransfer(ImageTransfer.BASE64))));
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(this.screenshotService.compare(CompareRequest.of(evicted))));

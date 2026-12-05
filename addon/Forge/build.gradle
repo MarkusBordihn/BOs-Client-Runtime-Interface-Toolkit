@@ -65,6 +65,7 @@ minecraft {
 
     gameTestServer {
       workingDir = project.file('run/gametestserver')
+      systemProperty 'forge.logging.console.level', 'info'
       systemProperty 'forge.enableGameTest', 'true'
       args '--tests', "${project.mod_id}:*"
     }

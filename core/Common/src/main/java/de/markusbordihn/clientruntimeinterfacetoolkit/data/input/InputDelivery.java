@@ -26,15 +26,21 @@ public sealed interface InputDelivery {
 
   record ScreenCharacter(int codePoint, int modifierBits) implements InputDelivery {}
 
-  record ScreenMouseMove(double guiX, double guiY) implements InputDelivery {}
+  sealed interface ScreenPointer extends InputDelivery {
+    double guiX();
+
+    double guiY();
+  }
+
+  record ScreenMouseMove(double guiX, double guiY) implements ScreenPointer {}
 
   record ScreenMouseButton(double guiX, double guiY, int button, boolean pressed)
-      implements InputDelivery {}
+      implements ScreenPointer {}
 
   record ScreenMouseDrag(double guiX, double guiY, int button, double dragX, double dragY)
-      implements InputDelivery {}
+      implements ScreenPointer {}
 
-  record ScreenMouseScroll(double guiX, double guiY, double delta) implements InputDelivery {}
+  record ScreenMouseScroll(double guiX, double guiY, double delta) implements ScreenPointer {}
 
   record ContainerSlotClick(int slotIndex, int button, boolean quickMove)
       implements InputDelivery {}

@@ -29,6 +29,9 @@ public final class EventContracts {
       Map.ofEntries(
           Map.entry(EventName.LIFECYCLE_WORLD_LOADED, "The client entered a world or a server."),
           Map.entry(EventName.LIFECYCLE_WORLD_UNLOADED, "The client left the world or server."),
+          Map.entry(
+              EventName.LIFECYCLE_RESOURCES_RELOADED,
+              "The resource loading overlay closed, also after the first load at startup."),
           Map.entry(EventName.SCREEN_CHANGED, "Another screen opened or the last one closed."),
           Map.entry(
               EventName.PLAYER_MOVEMENT_CHANGED, "The player position or look direction changed."),

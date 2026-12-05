@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
@@ -40,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+@EnabledInScenario(ScenarioRequirement.BENCHMARK)
 class PerformanceBenchmarkClientTest {
 
   @RegisterExtension
@@ -51,7 +51,6 @@ class PerformanceBenchmarkClientTest {
   private static final long DEFAULT_MEASUREMENT_SECONDS = 60L;
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
-  private static final Duration CHUNK_MESHING_WARM_UP = Duration.ofSeconds(15);
   private static final long BYTES_PER_MEGABYTE = 1024L * 1024L;
   private static final long BYTES_PER_KILOBYTE = 1024L;
 
@@ -141,13 +140,6 @@ class PerformanceBenchmarkClientTest {
   @Timeout(value = 10, unit = TimeUnit.MINUTES)
   @DisplayName("The client reports its CPU time and memory while idling in the benchmark world")
   void reportsCpuTimeAndMemoryInTheBenchmarkWorld() throws IOException {
-    Assumptions.assumeTrue(
-        ClientScenarios.BENCHMARK.equals(ClientScenarios.requested()),
-        "The benchmark client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.BENCHMARK.id());
-
     ProcessHandle client =
         ProcessHandle.of(CLIENT.session().processId())
             .orElseThrow(() -> new IllegalStateException("The client process is gone."));
@@ -160,7 +152,7 @@ class PerformanceBenchmarkClientTest {
     Duration startToWorld =
         Duration.between(client.info().startInstant().orElse(worldLoadedAt), worldLoadedAt);
 
-    sleep(CHUNK_MESHING_WARM_UP);
+    CLIENT.await(SCENARIO_TIMEOUT, Until.chunksRendered());
     Duration measurement =
         Duration.ofSeconds(Long.getLong(BENCHMARK_SECONDS_PROPERTY, DEFAULT_MEASUREMENT_SECONDS));
     Duration cpuTimeBefore = cpuTime(client);

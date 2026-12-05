@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.contract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.AssertionFailureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ObjectShape;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RateLimitFailureField;
 import java.util.Map;
 import java.util.Objects;
 
@@ -32,12 +33,18 @@ import java.util.Objects;
 public final class ErrorContracts {
 
   private static final Map<ApiErrorCode, ObjectShape> DATA_SHAPES =
-      Map.of(ApiErrorCode.ASSERTION_FAILED, AssertionFailureField.SHAPE);
+      Map.of(
+          ApiErrorCode.ASSERTION_FAILED,
+          AssertionFailureField.SHAPE,
+          ApiErrorCode.RATE_LIMITED,
+          RateLimitFailureField.SHAPE);
 
   private static final Map<ApiErrorCode, String> SUMMARIES =
       Map.ofEntries(
           Map.entry(ApiErrorCode.UNAUTHORIZED, "The request carried no valid session token."),
-          Map.entry(ApiErrorCode.RATE_LIMITED, "The session spent its request budget."),
+          Map.entry(
+              ApiErrorCode.RATE_LIMITED,
+              "The session spent its request budget; data says when to retry."),
           Map.entry(ApiErrorCode.UNKNOWN_COMMAND, "No handler is registered for that command."),
           Map.entry(
               ApiErrorCode.INVALID_PARAMS,

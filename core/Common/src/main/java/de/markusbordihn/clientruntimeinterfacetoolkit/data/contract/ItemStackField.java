@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.INTEGER;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.OBJECT;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
@@ -31,7 +32,14 @@ public enum ItemStackField implements ShapeField {
   COUNT(of(INTEGER)),
   DISPLAY_NAME(of(STRING)),
   DAMAGE(of(INTEGER)),
-  MAX_DAMAGE(of(INTEGER));
+  MAX_DAMAGE(of(INTEGER)),
+  NBT(
+      of(OBJECT)
+          .optional()
+          .noting(
+              "The data components changed from the item's default as the client knows them, by"
+                  + " component id, with numeric types lost, so a byte flag reads 1. Only inventory"
+                  + " and GUI slots carry it; the hotbar is captured every tick and leaves it out."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.ITEM_STACK, values());
 

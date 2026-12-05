@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingsStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsController;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
 
 public final class MinecraftRenderSettingsController implements RenderSettingsController {
 
@@ -40,5 +41,10 @@ public final class MinecraftRenderSettingsController implements RenderSettingsCo
   @Override
   public RenderSettingsStatus status() {
     return RenderSettingsGuard.status();
+  }
+
+  @Override
+  public void clearChat(boolean sentHistory) {
+    Minecraft.getInstance().gui.hud.getChat().clearMessages(sentHistory);
   }
 }

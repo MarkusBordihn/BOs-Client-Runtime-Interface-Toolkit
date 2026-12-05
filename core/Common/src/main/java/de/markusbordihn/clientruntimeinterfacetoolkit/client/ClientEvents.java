@@ -53,6 +53,8 @@ public final class ClientEvents {
 
   private ClientEvents() {}
 
+  // Mixins stay woven into vanilla while the toolkit is installed but idle, so every render hook
+  // checks this first and leaves vanilla untouched until a session or scenario drives the client.
   static boolean isToolkitAttached() {
     return ClientRuntimeToolkitManager.hasAttachedSession() || ClientScenarioRunner.isActive();
   }
@@ -70,7 +72,13 @@ public final class ClientEvents {
   }
 
   public static void handleClientStartedEvent(
-      Minecraft client, ContainerScreenOrigin containerScreenOrigin) {
+      Minecraft client,
+      ContainerScreenOrigin containerScreenOrigin,
+      UnclampedOptionWriter unclampedOptionWriter,
+      MouseHandlerPositionWriter mouseHandlerPositionWriter,
+      MouseGrabFlagWriter mouseGrabFlagWriter) {
+    GuiScaleOverride.install(unclampedOptionWriter);
+    HeldAttackMouseGrab.install(mouseGrabFlagWriter);
     if (!ClientRuntimeToolkitManager.start(
         new PlatformBindings(
             RenderFrameCapture::capture,
@@ -79,11 +87,12 @@ public final class ClientEvents {
             MinecraftBlockInspector::inspect,
             MinecraftEntityInspector::inspect,
             MinecraftItemModelInspector::inspectRegisteredItem,
-            config -> new MinecraftInputGateway(),
+            config -> new MinecraftInputGateway(mouseHandlerPositionWriter),
             MinecraftGameCommandSender::send,
             MinecraftClientShutdown::stop,
             MinecraftWorldCreator::startCreatingInFreeFolder,
             MinecraftWorldLeaver::leaveToTitleScreen,
+            MinecraftServerJoiner::startJoining,
             new MinecraftRenderSettingsController(),
             new MinecraftResourcePackController(),
             new MinecraftRecordingDisplayController(),
@@ -95,7 +104,16 @@ public final class ClientEvents {
     ClientScenarioRunner.start();
   }
 
+  public static void handleClientTickStartEvent() {
+    HeldAttackMouseGrab.beginTick(isToolkitAttached());
+  }
+
+  public static void handleScreenOpening() {
+    HeldAttackMouseGrab.beforeScreenOpens();
+  }
+
   public static void handleClientTickEvent() {
+    HeldAttackMouseGrab.endTick();
     if (DisconnectKeyMapping.consumePhysicalPress()) {
       disconnectByPlayer();
     }
@@ -108,7 +126,11 @@ public final class ClientEvents {
     if (++ticksWithoutRenderFrame > STALLED_RENDER_TICKS) {
       ClientRuntimeToolkitManager.drainRenderFrame();
     }
+    if (ClientRuntimeToolkitManager.isRunning()) {
+      ClientRuntimeToolkitManager.serverObserved(MinecraftServerIdentity.current());
+    }
     ClientRuntimeToolkitManager.drainClientTick();
+    announceSessionOnceStartupReloadEnded();
     FocusPauseGuard.apply(
         ClientRuntimeToolkitManager.shouldSuppressPauseOnLostFocus()
             || ClientScenarioRunner.isActive()
@@ -129,6 +151,13 @@ public final class ClientEvents {
         LocalStateCapture.captureSnapshot(demand), LocalStateCapture.captureProfileSource());
   }
 
+  private static void announceSessionOnceStartupReloadEnded() {
+    if (ClientRuntimeToolkitManager.awaitsSessionAnnouncement()
+        && Minecraft.getInstance().gui.overlay() == null) {
+      ClientRuntimeToolkitManager.announceSession();
+    }
+  }
+
   public static void handleChatMessage(Component message, boolean overlay) {
     ClientRuntimeToolkitManager.chatMessageReceived(message.getString(), overlay);
   }
@@ -138,35 +167,41 @@ public final class ClientEvents {
   }
 
   public static boolean shouldSkipGuiRender() {
-    return RenderSettingsGuard.hidesGui();
+    return isToolkitAttached() && RenderSettingsGuard.hidesGui();
   }
 
   public static boolean shouldSkipHudRender() {
-    return RenderSettingsGuard.hidesHud();
+    return isToolkitAttached() && RenderSettingsGuard.hidesHud();
   }
 
   public static boolean shouldSkipCrosshairRender() {
-    return RenderSettingsGuard.hidesCrosshair();
+    return isToolkitAttached() && RenderSettingsGuard.hidesCrosshair();
   }
 
   public static boolean shouldSkipChatRender() {
-    return RenderSettingsGuard.hidesChat();
+    return isToolkitAttached() && RenderSettingsGuard.hidesChat();
   }
 
   public static boolean shouldSkipHandRender() {
-    return RenderSettingsGuard.hidesHand();
+    return isToolkitAttached() && RenderSettingsGuard.hidesHand();
   }
 
   public static boolean shouldSkipNameTagRender() {
-    return RenderSettingsGuard.hidesNameTags();
+    return isToolkitAttached() && RenderSettingsGuard.hidesNameTags();
   }
 
   public static boolean shouldSkipAutosaveIndicatorRender() {
-    return RenderSettingsGuard.hidesAutosaveIndicator();
+    return isToolkitAttached()
+        && RenderSettingsGuard.hidesAutosaveIndicator(
+            ClientRuntimeToolkitManager.showAutosaveIndicator());
   }
 
   public static boolean shouldSkipActionBarRender() {
-    return RenderSettingsGuard.hidesActionBar();
+    return isToolkitAttached() && RenderSettingsGuard.hidesActionBar();
+  }
+
+  public static boolean shouldSkipScoreboardRender() {
+    return isToolkitAttached() && RenderSettingsGuard.hidesScoreboard();
   }
 
   public static void handleRenderScreenEvent(GuiGraphicsExtractor guiGraphics, float partialTick) {
@@ -180,7 +215,7 @@ public final class ClientEvents {
 
   public static void handleRenderFogEvent(FogData fogData) {
     FogOverride fogOverride = RenderSettingsGuard.fogOverride();
-    if (!fogOverride.suppressed()) {
+    if (!isToolkitAttached() || !fogOverride.suppressed()) {
       return;
     }
 

@@ -41,11 +41,13 @@ public record RenderSettings(
     Optional<String> perspective,
     Optional<Boolean> pointer,
     Optional<Boolean> actionBar,
+    Optional<Boolean> scoreboard,
     Optional<Long> brightness,
     Optional<Long> renderDistance,
     Optional<Long> simulationDistance,
     Optional<Long> soundVolume,
-    Optional<Boolean> systemCursor) {
+    Optional<Boolean> systemCursor,
+    Optional<Long> guiScale) {
 
   public static RenderSettings from(JsonValue value) {
     return new RenderSettings(
@@ -67,10 +69,12 @@ public record RenderSettings(
         value.optionalString("perspective"),
         value.find("pointer").map(JsonValue::asBoolean),
         value.find("actionBar").map(JsonValue::asBoolean),
+        value.find("scoreboard").map(JsonValue::asBoolean),
         value.find("brightness").map(JsonValue::asLong),
         value.find("renderDistance").map(JsonValue::asLong),
         value.find("simulationDistance").map(JsonValue::asLong),
         value.find("soundVolume").map(JsonValue::asLong),
-        value.find("systemCursor").map(JsonValue::asBoolean));
+        value.find("systemCursor").map(JsonValue::asBoolean),
+        value.find("guiScale").map(JsonValue::asLong));
   }
 }

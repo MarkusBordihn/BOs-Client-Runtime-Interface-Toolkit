@@ -104,6 +104,21 @@ public class CooperationTest {
   }
 
   @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testDifficultyRequestSetsTheServerDifficulty(GameTestHelper helper) {
+    CooperationTestHelper.difficultyRequestSetsTheServerDifficulty(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testDataCommandReportsResultAndFeedbackToAnOperator(GameTestHelper helper) {
+    CooperationTestHelper.dataCommandReportsResultAndFeedbackToAnOperator(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testDataCommandIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.dataCommandIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testOperatorItemsAreRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.operatorItemsAreRefusedToAGuest(helper);
   }
@@ -171,5 +186,50 @@ public class CooperationTest {
   @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testStructureSaveIsRefusedToAGuest(GameTestHelper helper) {
     CooperationTestHelper.structureSaveIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testScoreboardObjectiveIsShownAndScored(GameTestHelper helper) {
+    CooperationTestHelper.scoreboardObjectiveIsShownAndScored(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testScoreboardTeamIsJoinedAndLeft(GameTestHelper helper) {
+    CooperationTestHelper.scoreboardTeamIsJoinedAndLeft(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testWeatherRequestSetsAndReportsThePreviousWeather(GameTestHelper helper) {
+    CooperationTestHelper.weatherRequestSetsAndReportsThePreviousWeather(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testEntityClearRemovesOnlyTheGivenTypeNearby(GameTestHelper helper) {
+    CooperationTestHelper.entityClearRemovesOnlyTheGivenTypeNearby(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testEntityClearIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.entityClearIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testSceneResetClearsTheSceneAndRestoresThePlayer(GameTestHelper helper) {
+    CooperationTestHelper.sceneResetClearsTheSceneAndRestoresThePlayer(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testSceneResetIsRefusedToAGuest(GameTestHelper helper) {
+    CooperationTestHelper.sceneResetIsRefusedToAGuest(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testCommandRunsSilentlyAndReportsItsResult(GameTestHelper helper) {
+    CooperationTestHelper.commandRunsSilentlyAndReportsItsResult(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testCommandRunsWithTheGuestsOwnRights(GameTestHelper helper) {
+    CooperationTestHelper.commandRunsWithTheGuestsOwnRights(helper);
   }
 }

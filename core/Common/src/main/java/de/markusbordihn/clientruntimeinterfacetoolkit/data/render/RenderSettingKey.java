@@ -20,6 +20,8 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.render;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import java.util.EnumSet;
+import java.util.Set;
 
 public enum RenderSettingKey implements WireNamed {
   GUI(false),
@@ -40,17 +42,23 @@ public enum RenderSettingKey implements WireNamed {
   PERSPECTIVE(false),
   POINTER(false),
   ACTION_BAR(false),
+  SCOREBOARD(false),
   BRIGHTNESS(false),
   RENDER_DISTANCE(false),
   SIMULATION_DISTANCE(false),
   SOUND_VOLUME(false),
-  SYSTEM_CURSOR(false);
+  SYSTEM_CURSOR(false),
+  GUI_SCALE(false);
 
   private final String wireName = WireNamed.camelCaseOf(this.name());
   private final boolean world;
 
   RenderSettingKey(boolean world) {
     this.world = world;
+  }
+
+  public static Set<RenderSettingKey> profileBound() {
+    return EnumSet.complementOf(EnumSet.of(GUI_SCALE));
   }
 
   @Override

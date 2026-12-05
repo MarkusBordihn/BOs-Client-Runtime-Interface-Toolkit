@@ -31,7 +31,7 @@ public final class RuntimeStateService {
 
   private final AtomicReference<RuntimeSnapshot> latest =
       new AtomicReference<>(RuntimeSnapshot.EMPTY);
-  private final Queue<CompletableFuture<RuntimeSnapshot>> awaitingPublication =
+  private final Queue<CompletableFuture<RuntimeSnapshot>> awaitingInventory =
       new ConcurrentLinkedQueue<>();
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong lastReadAt = new AtomicLong(System.nanoTime());
@@ -45,7 +45,9 @@ public final class RuntimeStateService {
       this.screenStableSince.set(published.sequence());
     }
     this.latest.set(published);
-    this.releaseAwaiting(published);
+    if (published.inventory() != null || !published.playerAvailable()) {
+      this.releaseAwaiting(published);
+    }
     return published;
   }
 
@@ -62,9 +64,13 @@ public final class RuntimeStateService {
     return this.latest.get();
   }
 
-  public CompletableFuture<RuntimeSnapshot> next() {
+  /**
+   * A capture already running when the first inventory read arrives publishes without an
+   * inventory, so a read has to outlast that snapshot instead of taking the next one.
+   */
+  public CompletableFuture<RuntimeSnapshot> nextWithInventory() {
     CompletableFuture<RuntimeSnapshot> awaiting = new CompletableFuture<>();
-    this.awaitingPublication.add(awaiting);
+    this.awaitingInventory.add(awaiting);
     return awaiting;
   }
 
@@ -77,10 +83,10 @@ public final class RuntimeStateService {
   }
 
   private void releaseAwaiting(RuntimeSnapshot published) {
-    CompletableFuture<RuntimeSnapshot> awaiting = this.awaitingPublication.poll();
+    CompletableFuture<RuntimeSnapshot> awaiting = this.awaitingInventory.poll();
     while (awaiting != null) {
       awaiting.complete(published);
-      awaiting = this.awaitingPublication.poll();
+      awaiting = this.awaitingInventory.poll();
     }
   }
 }

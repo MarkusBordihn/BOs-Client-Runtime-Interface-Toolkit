@@ -62,6 +62,7 @@ public final class ClientEventHandler {
     FMLLoadCompleteEvent.getBus(modBusGroup).addListener(ClientEventHandler::onLoadComplete);
     AddGuiOverlayLayersEvent.BUS.addListener(ClientEventHandler::onAddGuiOverlayLayers);
     RegisterKeyMappingsEvent.BUS.addListener(ClientEventHandler::onRegisterKeyMappings);
+    ScreenEvent.Opening.BUS.addListener(ClientEventHandler::onScreenOpening);
     ScreenEvent.Init.Post.BUS.addListener(ClientEventHandler::onScreenInit);
     RenderHandEvent.BUS.addListener(ClientEventHandler::onRenderHand);
     ScreenEvent.Render.Post.BUS.addListener(ClientEventHandler::onScreenRender);
@@ -69,6 +70,8 @@ public final class ClientEventHandler {
     ClientChatReceivedEvent.BUS.addListener(Priority.LOWEST, ClientEventHandler::onChatReceived);
     SystemMessageReceivedEvent.BUS.addListener(
         Priority.LOWEST, ClientEventHandler::onSystemMessageReceived);
+    TickEvent.ClientTickEvent.Pre.BUS.addListener(
+        event -> ClientEvents.handleClientTickStartEvent());
     TickEvent.ClientTickEvent.Post.BUS.addListener(event -> ClientEvents.handleClientTickEvent());
     TickEvent.RenderTickEvent.Post.BUS.addListener(
         event -> ClientEvents.handleRenderFrameEndEvent());
@@ -87,7 +90,11 @@ public final class ClientEventHandler {
                   .map(ModLoadingWarning::formatToString)
                   .toList());
           ClientEvents.handleClientStartedEvent(
-              Minecraft.getInstance(), new LoaderContainerScreenOrigin());
+              Minecraft.getInstance(),
+              new LoaderContainerScreenOrigin(),
+              new LoaderUnclampedOptionWriter(),
+              new LoaderMouseHandlerPositionWriter(),
+              new LoaderMouseGrabFlagWriter());
         });
   }
 
@@ -97,6 +104,10 @@ public final class ClientEventHandler {
     KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
     KeyMapping.Category.register(keyMapping.getCategory().id());
     event.register(keyMapping);
+  }
+
+  private static void onScreenOpening(ScreenEvent.Opening event) {
+    ClientEvents.handleScreenOpening();
   }
 
   private static void onScreenInit(ScreenEvent.Init.Post event) {
@@ -134,6 +145,10 @@ public final class ClientEventHandler {
             ForgeLayeredDraw.POST_SLEEP_STACK,
             ForgeLayeredDraw.CHAT_OVERLAY,
             () -> !ClientEvents.shouldSkipChatRender())
+        .addConditionTo(
+            ForgeLayeredDraw.POST_SLEEP_STACK,
+            ForgeLayeredDraw.SCOREBOARD,
+            () -> !ClientEvents.shouldSkipScoreboardRender())
         .addConditionTo(
             ForgeLayeredDraw.POST_SLEEP_STACK,
             ForgeLayeredDraw.HOTBAR_MESSAGE,

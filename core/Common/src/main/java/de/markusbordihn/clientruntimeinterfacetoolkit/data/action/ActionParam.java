@@ -59,6 +59,7 @@ public enum ActionParam implements WireNamed {
   SUBMIT,
   DURATION_TICKS,
   EASING,
+  PATH,
   FROM,
   TO;
 

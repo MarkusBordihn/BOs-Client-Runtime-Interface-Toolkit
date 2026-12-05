@@ -45,7 +45,7 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
         Objects.requireNonNull(renderSettingsService, "renderSettingsService");
   }
 
-  private static RenderSettings settingsOf(JsonObject params) {
+  public static RenderSettings settingsOf(JsonObject params) {
     for (String name : params.keySet()) {
       if (WireNamed.fromWireName(RenderSettingKey.class, name) == null) {
         throw new InvalidParameterException(
@@ -76,6 +76,7 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
         enumOf(params, RenderSettingKey.PERSPECTIVE, CameraPerspective.class);
     Boolean pointer = flagOf(params, RenderSettingKey.POINTER);
     Boolean actionBar = flagOf(params, RenderSettingKey.ACTION_BAR);
+    Boolean scoreboard = flagOf(params, RenderSettingKey.SCOREBOARD);
     Integer brightness = percentOf(params, RenderSettingKey.BRIGHTNESS);
     Integer renderDistance =
         distanceOf(params, RenderSettingKey.RENDER_DISTANCE, RenderSettings.MINIMUM_RENDER_DISTANCE);
@@ -84,6 +85,9 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
             params, RenderSettingKey.SIMULATION_DISTANCE, RenderSettings.MINIMUM_SIMULATION_DISTANCE);
     Integer soundVolume = percentOf(params, RenderSettingKey.SOUND_VOLUME);
     Boolean systemCursor = flagOf(params, RenderSettingKey.SYSTEM_CURSOR);
+    Integer guiScale =
+        Parameters.boxedBoundedInt(
+            params, RenderSettingKey.GUI_SCALE.wireName(), 0, RenderSettings.MAXIMUM_GUI_SCALE);
     RenderSettings settings =
         InvalidParameterException.rejecting(
             () ->
@@ -106,11 +110,13 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
                     perspective,
                     pointer,
                     actionBar,
+                    scoreboard,
                     brightness,
                     renderDistance,
                     simulationDistance,
                     soundVolume,
-                    systemCursor));
+                    systemCursor,
+                    guiScale));
     if (settings.isEmpty()) {
       throw new InvalidParameterException(
           "Name at least one of " + WireNamed.wireNames(RenderSettingKey.class) + ".");

@@ -30,6 +30,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.MultiplayerConsentSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.RuntimeStateService;
@@ -44,19 +45,23 @@ public final class StatusService {
   private final ToolkitConfig config;
   private final OriginGrantService grantService;
   private final Supplier<CoopGrantState> cooperationGrantState;
+  private final Supplier<MultiplayerConsentSource> multiplayerConsentSource;
 
   public StatusService(
       CapabilityRegistry capabilityRegistry,
       RuntimeStateService runtimeStateService,
       ToolkitConfig config,
       OriginGrantService grantService,
-      Supplier<CoopGrantState> cooperationGrantState) {
+      Supplier<CoopGrantState> cooperationGrantState,
+      Supplier<MultiplayerConsentSource> multiplayerConsentSource) {
     this.capabilityRegistry = Objects.requireNonNull(capabilityRegistry, "capabilityRegistry");
     this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
     this.config = Objects.requireNonNull(config, "config");
     this.grantService = Objects.requireNonNull(grantService, "grantService");
     this.cooperationGrantState =
         Objects.requireNonNull(cooperationGrantState, "cooperationGrantState");
+    this.multiplayerConsentSource =
+        Objects.requireNonNull(multiplayerConsentSource, "multiplayerConsentSource");
   }
 
   private static JsonObject describe(Capability capability) {
@@ -113,6 +118,7 @@ public final class StatusService {
     status.add("limits", this.describeLimits());
     status.add("grantedOrigins", GrantedOrigins.describe(this.grantService));
     status.add("cooperation", CoopResponses.grantState(this.cooperationGrantState.get()));
+    status.addProperty("multiplayerConsent", this.multiplayerConsentSource.get().wireName());
     return status;
   }
 }

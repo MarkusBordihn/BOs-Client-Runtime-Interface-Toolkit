@@ -81,7 +81,7 @@ public final class BundledStateCommandHandler implements CommandHandler {
 
     return CommandResult.deferred(
         this.runtimeStateService
-            .next()
+            .nextWithInventory()
             .thenApply(published -> CommandResult.ok(this.bundle(sections, published))));
   }
 

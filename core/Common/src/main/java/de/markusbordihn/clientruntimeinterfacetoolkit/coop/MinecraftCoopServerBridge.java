@@ -19,11 +19,19 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDifficultyRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopFillRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameModeRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGameRulesAcknowledgement;
@@ -33,6 +41,12 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRemoveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopResponse;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardDisplayRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardObjectiveRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardScoreRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopScoreboardTeamRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSpawnRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureRequest;
@@ -40,8 +54,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopStructureSav
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTeleportRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopTimeRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopWeatherRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ServerPlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +75,9 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.IdentifierException;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.commands.arguments.item.ItemParser;
@@ -60,13 +86,17 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityProcessor;
@@ -74,6 +104,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -95,14 +126,18 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.level.saveddata.WeatherData;
 import net.minecraft.world.phys.AABB;
 
 public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
+  private static final String DATA_COMMAND_PREFIX = "data ";
   private static final Set<Item> OPERATOR_ITEMS =
       Set.of(Items.DEBUG_STICK, Items.COMMAND_BLOCK_MINECART, Items.STRUCTURE_VOID);
   // Riders would skip the type check and the fixture tag, and a given UUID could clash.
   private static final Set<String> REFUSED_NBT_KEYS = Set.of("Passengers", "UUID");
+  private static final int FULL_FOOD_LEVEL = 20;
+  private static final float INITIAL_SATURATION = 5.0F;
 
   private final MinecraftServer server;
 
@@ -237,18 +272,70 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
         ApiErrorCode.INVALID_PARAMS, "Entity type " + request.entityType() + " is not summonable.");
   }
 
-  private static CoopRefusal refusal(ApiErrorCode code, String message) {
-    return new CoopRefusal(code.name(), message);
+  static CoopRefusal refusal(ApiErrorCode code, String message) {
+    return new CoopRefusal(code.name(), truncatedToBytes(message, CoopProtocol.MAX_STRING_BYTES));
+  }
+
+  private static String truncatedToBytes(String text, int maximumBytes) {
+    ByteBuffer encoded = ByteBuffer.allocate(maximumBytes);
+    StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text), encoded, true);
+    return new String(encoded.array(), 0, encoded.position(), StandardCharsets.UTF_8);
+  }
+
+  private static Difficulty difficultyOf(CoopDifficultyRequest request) {
+    return switch (request.difficulty()) {
+      case PEACEFUL -> Difficulty.PEACEFUL;
+      case EASY -> Difficulty.EASY;
+      case NORMAL -> Difficulty.NORMAL;
+      case HARD -> Difficulty.HARD;
+    };
   }
 
   private static CoopResponse clearInventory(ServerPlayer player, ServerLevel level) {
+    clearInventoryOf(player);
+    return new CoopAcknowledgement(level.getGameTime());
+  }
+
+  private static void clearInventoryOf(ServerPlayer player) {
     player
         .getInventory()
         .clearOrCountMatchingItems(
             stack -> true, false, -1, player.inventoryMenu.getCraftSlots());
     player.containerMenu.broadcastChanges();
     player.inventoryMenu.slotsChanged(player.getInventory());
-    return new CoopAcknowledgement(level.getGameTime());
+  }
+
+  private static void resetPlayer(ServerPlayer player, CoopSceneResetRequest request) {
+    if (request.inventory()) {
+      clearInventoryOf(player);
+    }
+    if (request.effects()) {
+      player.removeAllEffects();
+    }
+    if (request.fire()) {
+      player.clearFire();
+    }
+    if (request.health()) {
+      player.setHealth(player.getMaxHealth());
+    }
+    if (request.food()) {
+      player.getFoodData().setFoodLevel(FULL_FOOD_LEVEL);
+      player.getFoodData().setSaturation(INITIAL_SATURATION);
+    }
+    if (request.experience()) {
+      player.setExperienceLevels(0);
+      player.setExperiencePoints(0);
+    }
+  }
+
+  private static boolean isSceneClutter(
+      Entity candidate, CoopSceneResetRequest request, Set<EntityType<?>> entityTypes) {
+    if (candidate instanceof ItemEntity) {
+      return request.items();
+    }
+
+    return request.entities()
+        && (entityTypes.isEmpty() || entityTypes.contains(candidate.getType()));
   }
 
   private static CoopResponse setGameMode(
@@ -298,7 +385,178 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       case INVENTORY_CLEAR -> clearInventory(serverPlayer, level);
       case GAME_RULES -> this.setGameRules((CoopGameRulesRequest) request);
       case GAME_MODE -> setGameMode(serverPlayer, level, (CoopGameModeRequest) request);
+      case DIFFICULTY -> this.setDifficulty(level, (CoopDifficultyRequest) request);
+      case DATA -> this.runDataCommand(serverPlayer, level, (CoopDataRequest) request);
+      case SCOREBOARD_OBJECTIVE ->
+          MinecraftCoopScoreboardBridge.objective(
+              this.server.getScoreboard(),
+              level.getGameTime(),
+              (CoopScoreboardObjectiveRequest) request);
+      case SCOREBOARD_DISPLAY ->
+          MinecraftCoopScoreboardBridge.display(
+              this.server.getScoreboard(),
+              level.getGameTime(),
+              (CoopScoreboardDisplayRequest) request);
+      case SCOREBOARD_SCORE ->
+          MinecraftCoopScoreboardBridge.score(
+              this.server.getScoreboard(),
+              serverPlayer,
+              level.getGameTime(),
+              (CoopScoreboardScoreRequest) request);
+      case SCOREBOARD_TEAM ->
+          MinecraftCoopScoreboardBridge.team(
+              this.server.getScoreboard(),
+              serverPlayer,
+              level.getGameTime(),
+              (CoopScoreboardTeamRequest) request);
+      case WEATHER -> this.setWeather((CoopWeatherRequest) request);
+      case ENTITY_CLEAR ->
+          this.clearEntities(serverPlayer, level, (CoopEntityClearRequest) request);
+      case SCENE_RESET -> this.resetScene(serverPlayer, level, (CoopSceneResetRequest) request);
+      case COMMAND -> this.runCommandSilently(serverPlayer, level, (CoopCommandRequest) request);
     };
+  }
+
+  private CoopResponse runCommandSilently(
+      ServerPlayer player, ServerLevel level, CoopCommandRequest request) {
+    CommandFeedbackCollector feedback = new CommandFeedbackCollector();
+    return this.executeSilently(
+        level, player.createCommandSourceStack().withSource(feedback), feedback, request.command());
+  }
+
+  private CoopResponse executeSilently(
+      ServerLevel level,
+      CommandSourceStack source,
+      CommandFeedbackCollector feedback,
+      String command) {
+    CommandDispatcher<CommandSourceStack> dispatcher = this.server.getCommands().getDispatcher();
+    ParseResults<CommandSourceStack> parsed = dispatcher.parse(command, source);
+    CommandSyntaxException parseException = Commands.getParseException(parsed);
+    if (parseException != null) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, parseException.getMessage());
+    }
+
+    if (parsed.getContext().getLastChild().getCommand() == null) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "Incomplete command " + command + ".");
+    }
+
+    int result;
+    try {
+      result = dispatcher.execute(parsed);
+    } catch (CommandSyntaxException e) {
+      feedback.sendSystemMessage(ComponentUtils.fromMessage(e.getRawMessage()));
+      result = 0;
+    }
+    return new CoopDataAcknowledgement(level.getGameTime(), result, feedback.text());
+  }
+
+  private CoopResponse setWeather(CoopWeatherRequest request) {
+    WeatherData weatherData = this.server.getWeatherData();
+    WeatherKind previousWeather = WeatherKind.CLEAR;
+    if (weatherData.isThundering()) {
+      previousWeather = WeatherKind.THUNDER;
+    } else if (weatherData.isRaining()) {
+      previousWeather = WeatherKind.RAIN;
+    }
+
+    int duration = request.durationTicks();
+    switch (request.weather()) {
+      case CLEAR -> this.server.setWeatherParameters(duration, 0, false, false);
+      case RAIN -> this.server.setWeatherParameters(0, duration, true, false);
+      case THUNDER -> this.server.setWeatherParameters(0, duration, true, true);
+    }
+
+    return new CoopWeatherAcknowledgement(this.server.overworld().getGameTime(), previousWeather);
+  }
+
+  private CoopResponse clearEntities(
+      ServerPlayer player, ServerLevel level, CoopEntityClearRequest request) {
+    if (!this.mayUseOperatorContent(player)) {
+      return refusal(ApiErrorCode.POLICY_DENIED, "Clearing entities needs operator rights.");
+    }
+
+    Optional<EntityType<?>> type =
+        byId(request.entityType(), BuiltInRegistries.ENTITY_TYPE::getOptional);
+    if (type.isEmpty()) {
+      return refusal(
+          ApiErrorCode.INVALID_PARAMS, "Unknown entity type " + request.entityType() + ".");
+    }
+
+    if (type.get() == EntityTypes.PLAYER) {
+      return refusal(ApiErrorCode.POLICY_DENIED, "Players cannot be cleared.");
+    }
+
+    double radiusSquared = (double) request.radius() * request.radius();
+    List<Entity> entities =
+        level.getEntitiesOfClass(
+            Entity.class,
+            player.getBoundingBox().inflate(request.radius()),
+            candidate ->
+                candidate.getType() == type.get()
+                    && candidate.distanceToSqr(player) <= radiusSquared);
+    entities.forEach(Entity::discard);
+    return new CoopEntityClearAcknowledgement(level.getGameTime(), entities.size());
+  }
+
+  private CoopResponse resetScene(
+      ServerPlayer player, ServerLevel level, CoopSceneResetRequest request) {
+    if (!this.mayUseOperatorContent(player)) {
+      return refusal(ApiErrorCode.POLICY_DENIED, "Resetting the scene needs operator rights.");
+    }
+
+    Set<EntityType<?>> entityTypes = new HashSet<>();
+    for (String entityType : request.entityTypes()) {
+      Optional<EntityType<?>> type = byId(entityType, BuiltInRegistries.ENTITY_TYPE::getOptional);
+      if (type.isEmpty()) {
+        return refusal(ApiErrorCode.INVALID_PARAMS, "Unknown entity type " + entityType + ".");
+      }
+
+      if (type.get() == EntityTypes.PLAYER) {
+        return refusal(ApiErrorCode.POLICY_DENIED, "Players cannot be cleared.");
+      }
+      entityTypes.add(type.get());
+    }
+
+    double radiusSquared = (double) request.radius() * request.radius();
+    List<Entity> entities =
+        level.getEntitiesOfClass(
+            Entity.class,
+            player.getBoundingBox().inflate(request.radius()),
+            candidate ->
+                !(candidate instanceof Player)
+                    && candidate.distanceToSqr(player) <= radiusSquared
+                    && Collections.disjoint(candidate.entityTags(), request.keepTags())
+                    && isSceneClutter(candidate, request, entityTypes));
+    int removedItems = (int) entities.stream().filter(ItemEntity.class::isInstance).count();
+    entities.forEach(Entity::discard);
+    resetPlayer(player, request);
+    return new CoopSceneResetAcknowledgement(
+        level.getGameTime(), entities.size() - removedItems, removedItems);
+  }
+
+  private CoopResponse setDifficulty(ServerLevel level, CoopDifficultyRequest request) {
+    if (this.server.getWorldData().isDifficultyLocked()) {
+      return refusal(ApiErrorCode.POLICY_DENIED, "The difficulty of this world is locked.");
+    }
+
+    this.server.setDifficulty(difficultyOf(request), false);
+    return new CoopAcknowledgement(level.getGameTime());
+  }
+
+  private CoopResponse runDataCommand(
+      ServerPlayer player, ServerLevel level, CoopDataRequest request) {
+    if (!this.mayUseOperatorContent(player)) {
+      return refusal(ApiErrorCode.POLICY_DENIED, "The data command needs operator rights.");
+    }
+
+    CommandFeedbackCollector feedback = new CommandFeedbackCollector();
+    CommandSourceStack source =
+        player
+            .createCommandSourceStack()
+            .withSource(feedback)
+            .withPermission(LevelBasedPermissionSet.GAMEMASTER);
+    return this.executeSilently(
+        level, source, feedback, DATA_COMMAND_PREFIX + request.arguments());
   }
 
   private CoopResponse setGameRules(CoopGameRulesRequest request) {
@@ -625,5 +883,35 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   private boolean mayUseOperatorContent(ServerPlayer player) {
     return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
         || this.server.isSingleplayerOwner(player.nameAndId());
+  }
+
+  private static final class CommandFeedbackCollector implements CommandSource {
+
+    private final List<String> lines = new ArrayList<>();
+
+    @Override
+    public void sendSystemMessage(Component message) {
+      this.lines.add(message.getString());
+    }
+
+    @Override
+    public boolean acceptsSuccess() {
+      return true;
+    }
+
+    @Override
+    public boolean acceptsFailure() {
+      return true;
+    }
+
+    // Vanilla broadcasts command feedback to every operator unless the source opts out.
+    @Override
+    public boolean shouldInformAdmins() {
+      return false;
+    }
+
+    private String text() {
+      return truncatedToBytes(String.join("\n", this.lines), CoopProtocol.MAX_NBT_BYTES);
+    }
   }
 }

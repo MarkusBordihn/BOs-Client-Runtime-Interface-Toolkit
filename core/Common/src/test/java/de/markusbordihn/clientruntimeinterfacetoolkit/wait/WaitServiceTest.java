@@ -43,6 +43,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnaps
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PlayerSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.ChatMessageQueue;
@@ -191,6 +193,44 @@ class WaitServiceTest {
   }
 
   @Test
+  @DisplayName("A movement wait counts from the position at the request")
+  void movementWaitCountsFromThePositionAtTheRequest() {
+    CompletableFuture<CommandResult> future =
+        this.deferred(this.submit(new StateCondition.MovedBeyond(2.0, null), TIMEOUT_MILLIS));
+
+    this.evaluate(List.of());
+    Assertions.assertFalse(future.isDone());
+
+    PlayerSnapshot player = SnapshotFixtures.player();
+    PlayerSnapshot movedPlayer =
+        SnapshotFixtures.player(
+            new PositionSnapshot(15.0, 64.0, -7.25), player.vitals(), player.movement());
+    RuntimeSnapshot published =
+        this.runtimeStateService.publish(
+            SnapshotFixtures.snapshot(
+                SnapshotFixtures.SEQUENCE,
+                ConnectionMode.SINGLEPLAYER,
+                movedPlayer,
+                SnapshotFixtures.hotbar(),
+                SnapshotFixtures.containerScreen()));
+    this.waitService.evaluate(published, List.of());
+
+    Assertions.assertTrue(
+        CommandFixtures.resultOf(future.getNow(null)).get("satisfied").getAsBoolean());
+  }
+
+  @Test
+  @DisplayName("A movement wait without a player is refused")
+  void movementWaitWithoutPlayerIsRefused() {
+    this.runtimeStateService.publish(SnapshotFixtures.atMenu());
+
+    this.assertFailed(
+        this.submit(new StateCondition.MovedBeyond(2.0, null), TIMEOUT_MILLIS),
+        ApiErrorCode.CAPABILITY_UNAVAILABLE);
+    Assertions.assertFalse(this.waitService.hasPending());
+  }
+
+  @Test
   @DisplayName("A pending wait is completed by a later snapshot")
   void pendingWaitIsCompletedByLaterSnapshot() {
     long startedSequence = this.runtimeStateService.published().sequence();
@@ -310,6 +350,29 @@ class WaitServiceTest {
   }
 
   @Test
+  @DisplayName("Cancelling ends only the pending waits of the calling session")
+  void cancelEndsOnlyThePendingWaitsOfTheCallingSession() {
+    CompletableFuture<CommandResult> first =
+        this.deferred(this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS));
+    CompletableFuture<CommandResult> second =
+        this.deferred(this.submit(new StateCondition.WorldLoaded(false), TIMEOUT_MILLIS));
+    CompletableFuture<CommandResult> other =
+        this.deferred(
+            this.waitService.submit(
+                CommandFixtures.context("s2", ConnectionMode.SINGLEPLAYER),
+                this.conditions(new StateCondition.WorldLoaded(false)),
+                Set.of(),
+                TIMEOUT_MILLIS));
+
+    Assertions.assertEquals(2, this.waitService.cancel(this.context.session().id()));
+    Assertions.assertEquals(0, this.waitService.cancel(this.context.session().id()));
+
+    this.assertFailed(first.getNow(null), ApiErrorCode.POLICY_DENIED);
+    this.assertFailed(second.getNow(null), ApiErrorCode.POLICY_DENIED);
+    Assertions.assertNull(other.getNow(null));
+  }
+
+  @Test
   @DisplayName("Stopping answers every pending wait")
   void stoppingAnswersEveryPendingWait() {
     CompletableFuture<CommandResult> future =
@@ -328,6 +391,18 @@ class WaitServiceTest {
     for (int tick = 0; tick < 10; tick++) {
       this.evaluate(List.of());
     }
+
+    Assertions.assertEquals(2, this.screenInspector.inspections);
+  }
+
+  @Test
+  @DisplayName("A newly opened screen is inspected on the tick it opens")
+  void newlyOpenedScreenIsInspectedAtOnce() {
+    this.submit(this.widgetWithText("Nowhere"), TIMEOUT_MILLIS);
+    this.evaluate(List.of());
+    this.evaluate(List.of());
+    RuntimeSnapshot published = this.runtimeStateService.publish(SnapshotFixtures.atMenu());
+    this.waitService.evaluate(published, List.of());
 
     Assertions.assertEquals(2, this.screenInspector.inspections);
   }
@@ -468,7 +543,7 @@ class WaitServiceTest {
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        CommandFixtures.errorCodeOf(result));
     Assertions.assertFalse(this.waitService.hasPending());
   }
 }

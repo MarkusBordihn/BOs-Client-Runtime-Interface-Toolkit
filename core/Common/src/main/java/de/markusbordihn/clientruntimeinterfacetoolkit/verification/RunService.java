@@ -179,7 +179,7 @@ public final class RunService {
     RunBundle bundle = run.bundle(status, reason, endedAt);
     CompletableFuture<CommandResult> result =
         this.failureScreenshot(run, status)
-            .thenCompose(ignoredScreenshot -> this.evidenceWriter.write(bundle))
+            .thenCombine(this.evidenceWriter.write(bundle), (ignoredScreenshot, path) -> path)
             .handle(
                 (path, throwable) ->
                     this.completeEnd(run.descriptor(), status, durationMillis, path, throwable));

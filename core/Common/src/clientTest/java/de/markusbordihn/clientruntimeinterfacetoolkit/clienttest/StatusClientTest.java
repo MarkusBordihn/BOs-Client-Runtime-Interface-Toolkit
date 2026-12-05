@@ -25,7 +25,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EnabledIfCommand;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EnabledIfModLoaded;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
@@ -44,7 +43,7 @@ class StatusClientTest {
   @RegisterExtension
   static final GameClientExtension CLIENT = GameClientExtension.attachIfAvailable();
 
-  private static final int BURST_REQUEST_COUNT = 100;
+  private static final int BURST_REQUEST_COUNT = 400;
   private static final String MINECRAFT_MOD_ID = "minecraft";
   private static final String MISSING_MOD_ID = "client_test_missing_mod";
   private static final String MISSING_COMMAND = "client_test.missing";
@@ -54,11 +53,9 @@ class StatusClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.NONE)
   @DisplayName("TC-004 Status at the main menu reports no world and no player")
   void statusAtMainMenuReportsMenuMode() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
-
     JsonValue status = CLIENT.status();
     Assumptions.assumeTrue(
         ConnectionMode.MENU.name().equals(status.string("connectionMode")),

@@ -23,9 +23,11 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.Comman
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiHoverAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiTypeAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.HotbarSelectAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction;
@@ -37,7 +39,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
@@ -48,13 +52,37 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ActionParserTest {
 
   private static final double TOLERANCE = 1.0e-9d;
+  private static final CursorDefaults GLIDING_DEFAULTS =
+      new CursorDefaults(8, CursorPath.NATURAL);
+  private static final CursorMotion UNREQUESTED_JUMP =
+      new CursorMotion(0, Easing.LINEAR, CursorPath.STRAIGHT, false);
+
+  private static ClientAction mouseMove(JsonObject params) {
+    return ActionParser.mouseMove(params, CursorDefaults.NONE);
+  }
+
+  private static ClientAction guiClick(JsonObject params) {
+    return ActionParser.guiClick(params, CursorDefaults.NONE);
+  }
+
+  private static ClientAction guiDrag(JsonObject params) {
+    return ActionParser.guiDrag(params, CursorDefaults.NONE);
+  }
+
+  private static ClientAction guiHover(JsonObject params) {
+    return ActionParser.guiHover(params, CursorDefaults.NONE);
+  }
 
   @Test
   @DisplayName("Reads a key name, lowercases it and resolves its code")
@@ -97,12 +125,27 @@ class ActionParserTest {
     Assertions.assertEquals("key.hotbar.Add", action.keyName());
   }
 
-  @Test
-  @DisplayName("Refuses a key and a binding together")
-  void refusesAKeyAndABindingTogether() {
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidKeyInputs")
+  @DisplayName("Refuses an invalid key input")
+  void refusesAnInvalidKeyInput(String request) {
     Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.keyInput(params("{\"key\":\"t\",\"binding\":\"key.chat\"}")));
+        IllegalArgumentException.class, () -> ActionParser.keyInput(params(request)));
+  }
+
+  private static Stream<Named<String>> invalidKeyInputs() {
+    return Stream.of(
+        Named.of("a key and a binding together", "{\"key\":\"t\",\"binding\":\"key.chat\"}"),
+        Named.of("an unknown modifier", "{\"key\":\"e\",\"modifiers\":[\"meta\"]}"),
+        Named.of("neither a key nor a binding", "{}"),
+        Named.of(
+            "an action other than press, release or tap", "{\"key\":\"e\",\"action\":\"hold\"}"),
+        Named.of("hold ticks without a press", "{\"key\":\"e\",\"holdTicks\":20}"),
+        Named.of(
+            "hold ticks beyond the maximum",
+            "{\"key\":\"e\",\"action\":\"press\",\"holdTicks\":"
+                + (ActionParser.MAX_HOLD_TICKS + 1)
+                + "}"));
   }
 
   @Test
@@ -124,29 +167,6 @@ class ActionParserTest {
   }
 
   @Test
-  @DisplayName("Refuses an unknown modifier")
-  void refusesAnUnknownModifier() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.keyInput(params("{\"key\":\"e\",\"modifiers\":[\"meta\"]}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a key input without a key and without a binding")
-  void refusesAMissingKey() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class, () -> ActionParser.keyInput(params("{}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a key action that is not press, release or tap")
-  void refusesAnUnknownKeyAction() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.keyInput(params("{\"key\":\"e\",\"action\":\"hold\"}")));
-  }
-
-  @Test
   @DisplayName("Accepts hold ticks together with a press")
   void acceptsHoldTicksWithAPress() {
     KeyInputAction action =
@@ -158,24 +178,14 @@ class ActionParserTest {
   }
 
   @Test
-  @DisplayName("Refuses hold ticks without a press")
-  void refusesHoldTicksWithoutAPress() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.keyInput(params("{\"key\":\"e\",\"holdTicks\":20}")));
-  }
+  @DisplayName("Accepts a mouse press held for 600 ticks")
+  void acceptsAMousePressHeldForSixHundredTicks() {
+    MouseButtonAction action =
+        (MouseButtonAction)
+            ActionParser.mouseButton(params("{\"action\":\"press\",\"holdTicks\":600}"));
 
-  @Test
-  @DisplayName("Refuses hold ticks beyond the maximum")
-  void refusesTooManyHoldTicks() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ActionParser.keyInput(
-                params(
-                    "{\"key\":\"e\",\"action\":\"press\",\"holdTicks\":"
-                        + (ActionParser.MAX_HOLD_TICKS + 1)
-                        + "}")));
+    Assertions.assertEquals(600, action.holdTicks());
+    Assertions.assertEquals(600, ActionParser.MAX_HOLD_TICKS);
   }
 
   @Test
@@ -201,7 +211,7 @@ class ActionParserTest {
   @DisplayName("Reads an absolute mouse move by default")
   void readsAnAbsoluteMouseMove() {
     MouseMoveAction action =
-        (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":12.5,\"y\":34}"));
+        (MouseMoveAction) mouseMove(params("{\"x\":12.5,\"y\":34}"));
 
     Assertions.assertEquals(MoveMode.ABSOLUTE, action.mode());
     Assertions.assertEquals(12.5d, action.x(), TOLERANCE);
@@ -213,10 +223,10 @@ class ActionParserTest {
   void acceptsBothAxisNamesForARelativeMove() {
     MouseMoveAction withDeltaNames =
         (MouseMoveAction)
-            ActionParser.mouseMove(params("{\"mode\":\"relative\",\"dx\":3,\"dy\":-4}"));
+            mouseMove(params("{\"mode\":\"relative\",\"dx\":3,\"dy\":-4}"));
     MouseMoveAction withAxisNames =
         (MouseMoveAction)
-            ActionParser.mouseMove(params("{\"mode\":\"relative\",\"x\":3,\"y\":-4}"));
+            mouseMove(params("{\"mode\":\"relative\",\"x\":3,\"y\":-4}"));
 
     Assertions.assertEquals(withDeltaNames, withAxisNames);
   }
@@ -224,15 +234,60 @@ class ActionParserTest {
   @Test
   @DisplayName("Jumps unless a mouse move asks to glide")
   void jumpsUnlessAMouseMoveGlides() {
-    MouseMoveAction jump = (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":1,\"y\":2}"));
+    MouseMoveAction jump = (MouseMoveAction) mouseMove(params("{\"x\":1,\"y\":2}"));
     MouseMoveAction glide =
         (MouseMoveAction)
-            ActionParser.mouseMove(
+            mouseMove(
                 params("{\"x\":1,\"y\":2,\"durationTicks\":12,\"easing\":\"ease_in_out\"}"));
 
-    Assertions.assertEquals(CursorMotion.JUMP, jump.motion());
+    Assertions.assertEquals(UNREQUESTED_JUMP, jump.motion());
     Assertions.assertEquals(new CursorMotion(12, Easing.EASE_IN_OUT), glide.motion());
     Assertions.assertFalse(glide.batchable());
+  }
+
+  @Test
+  @DisplayName("Glides by the profile defaults when a move gives no duration")
+  void glidesByTheProfileDefaults() {
+    MouseMoveAction action =
+        (MouseMoveAction) ActionParser.mouseMove(params("{\"x\":1,\"y\":2}"), GLIDING_DEFAULTS);
+
+    Assertions.assertEquals(
+        new CursorMotion(8, Easing.EASE_IN_OUT, CursorPath.NATURAL, false), action.motion());
+  }
+
+  @Test
+  @DisplayName("Keeps an explicit duration of 0 as a jump under a gliding profile")
+  void keepsAnExplicitJump() {
+    GuiClickAction action =
+        (GuiClickAction)
+            ActionParser.guiClick(params("{\"id\":\"w:1\",\"durationTicks\":0}"), GLIDING_DEFAULTS);
+
+    Assertions.assertFalse(action.motion().glides());
+    Assertions.assertTrue(action.motion().durationRequested());
+  }
+
+  @Test
+  @DisplayName("Prefers a given path and easing over the profile defaults")
+  void prefersAGivenPathAndEasing() {
+    GuiHoverAction action =
+        (GuiHoverAction)
+            ActionParser.guiHover(
+                params("{\"id\":\"w:1\",\"path\":\"straight\",\"easing\":\"linear\"}"),
+                GLIDING_DEFAULTS);
+
+    Assertions.assertEquals(
+        new CursorMotion(8, Easing.LINEAR, CursorPath.STRAIGHT, false), action.motion());
+  }
+
+  @Test
+  @DisplayName("Eases a natural path in and out unless an easing is given")
+  void easesANaturalPath() {
+    MouseMoveAction action =
+        (MouseMoveAction)
+            mouseMove(params("{\"x\":1,\"y\":2,\"durationTicks\":6,\"path\":\"natural\"}"));
+
+    Assertions.assertEquals(
+        new CursorMotion(6, Easing.EASE_IN_OUT, CursorPath.NATURAL, true), action.motion());
   }
 
   @Test
@@ -240,7 +295,7 @@ class ActionParserTest {
   void readsADragToAPosition() {
     GuiDragAction action =
         (GuiDragAction)
-            ActionParser.guiDrag(
+            guiDrag(
                 params(
                     "{\"from\":{\"id\":\"slider\"},\"to\":{\"x\":40,\"y\":12},"
                         + "\"button\":\"right\"}"));
@@ -248,7 +303,7 @@ class ActionParserTest {
     Assertions.assertEquals(new WidgetTarget.ById("slider"), action.from());
     Assertions.assertEquals(new WidgetTarget.ByPosition(40.0d, 12.0d), action.to());
     Assertions.assertEquals(MouseButton.RIGHT, action.button());
-    Assertions.assertEquals(CursorMotion.JUMP, action.motion());
+    Assertions.assertEquals(UNREQUESTED_JUMP, action.motion());
   }
 
   @Test
@@ -256,35 +311,23 @@ class ActionParserTest {
   void refusesADragWithoutADestination() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiDrag(params("{\"from\":{\"id\":\"slider\"}}")));
+        () -> guiDrag(params("{\"from\":{\"id\":\"slider\"}}")));
   }
 
-  @Test
-  @DisplayName("Refuses a glide longer than its limit")
-  void refusesAGlideLongerThanItsLimit() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ActionParser.mouseMove(
-                params(
-                    "{\"x\":1,\"y\":2,\"durationTicks\":"
-                        + (CursorMotion.MAX_DURATION_TICKS + 1)
-                        + "}")));
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidMouseMoves")
+  @DisplayName("Refuses an invalid mouse move")
+  void refusesAnInvalidMouseMove(String request) {
+    Assertions.assertThrows(IllegalArgumentException.class, () -> mouseMove(params(request)));
   }
 
-  @Test
-  @DisplayName("Refuses a mouse move without coordinates")
-  void refusesAMouseMoveWithoutCoordinates() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class, () -> ActionParser.mouseMove(params("{\"x\":1}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a coordinate that is not a finite number")
-  void refusesANonFiniteCoordinate() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.mouseMove(params("{\"x\":\"left\",\"y\":2}")));
+  private static Stream<Named<String>> invalidMouseMoves() {
+    return Stream.of(
+        Named.of(
+            "a glide longer than its limit",
+            "{\"x\":1,\"y\":2,\"durationTicks\":" + (CursorMotion.MAX_DURATION_TICKS + 1) + "}"),
+        Named.of("a missing coordinate", "{\"x\":1}"),
+        Named.of("a coordinate that is not a finite number", "{\"x\":\"left\",\"y\":2}"));
   }
 
   @Test
@@ -359,14 +402,34 @@ class ActionParserTest {
     Assertions.assertEquals(20, action.ticks());
   }
 
-  @Test
-  @DisplayName("Refuses more ticks than a camera look allows")
-  void refusesTooManyCameraLookTicks() {
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidCameraLooks")
+  @DisplayName("Refuses an invalid camera look")
+  void refusesAnInvalidCameraLook(String request) {
     Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ActionParser.cameraLook(
-                params("{\"yaw\":30,\"ticks\":" + (CameraLookAction.MAX_TICKS + 1) + "}")));
+        IllegalArgumentException.class, () -> ActionParser.cameraLook(params(request)));
+  }
+
+  private static Stream<Named<String>> invalidCameraLooks() {
+    return Stream.of(
+        Named.of(
+            "more ticks than a camera look allows",
+            "{\"yaw\":30,\"ticks\":" + (CameraLookAction.MAX_TICKS + 1) + "}"),
+        Named.of(
+            "a fractional block position instead of truncating it",
+            "{\"lookAt\":{\"x\":-3.7,\"y\":64,\"z\":0}}"),
+        Named.of("a face without a block position", "{\"yaw\":30,\"face\":\"up\"}"),
+        Named.of(
+            "a block position combined with a point",
+            "{\"lookAt\":{\"x\":1,\"y\":2,\"z\":3},\"lookAtPoint\":{\"x\":1,\"y\":2,\"z\":3}}"),
+        Named.of(
+            "a block position without all three coordinates", "{\"lookAt\":{\"x\":10,\"y\":64}}"),
+        Named.of(
+            "a block position combined with an angle",
+            "{\"yaw\":30,\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3}}"),
+        Named.of(
+            "a move mode that is neither absolute nor relative",
+            "{\"mode\":\"orbit\",\"yaw\":30}"));
   }
 
   @Test
@@ -402,60 +465,6 @@ class ActionParserTest {
   }
 
   @Test
-  @DisplayName("Refuses a fractional block position instead of truncating it")
-  void refusesAFractionalBlockPosition() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.cameraLook(params("{\"lookAt\":{\"x\":-3.7,\"y\":64,\"z\":0}}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a face without a block position")
-  void refusesAFaceWithoutABlockPosition() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.cameraLook(params("{\"yaw\":30,\"face\":\"up\"}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a block position combined with a point")
-  void refusesABlockPositionCombinedWithAPoint() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ActionParser.cameraLook(
-                params(
-                    "{\"lookAt\":{\"x\":1,\"y\":2,\"z\":3},"
-                        + "\"lookAtPoint\":{\"x\":1,\"y\":2,\"z\":3}}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a block position without all three coordinates")
-  void refusesAnIncompleteBlockPosition() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.cameraLook(params("{\"lookAt\":{\"x\":10,\"y\":64}}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a block position combined with an angle")
-  void refusesABlockPositionCombinedWithAnAngle() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ActionParser.cameraLook(
-                params("{\"yaw\":30,\"lookAt\":{\"x\":10,\"y\":64,\"z\":-3}}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a move mode that is neither absolute nor relative")
-  void refusesAnUnknownMoveMode() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.cameraLook(params("{\"mode\":\"orbit\",\"yaw\":30}")));
-  }
-
-  @Test
   @DisplayName("Defaults a player move to standing still for one tick")
   void defaultsAPlayerMoveToStandingStill() {
     PlayerMoveAction action = (PlayerMoveAction) ActionParser.playerMove(params("{}"));
@@ -482,29 +491,21 @@ class ActionParserTest {
     Assertions.assertEquals(20, action.ticks());
   }
 
-  @Test
-  @DisplayName("Refuses a direction outside minus one to one")
-  void refusesADirectionOutsideTheRange() {
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidPlayerMoves")
+  @DisplayName("Refuses an invalid player move")
+  void refusesAnInvalidPlayerMove(String request) {
     Assertions.assertThrows(
-        IllegalArgumentException.class, () -> ActionParser.playerMove(params("{\"forward\":2}")));
+        IllegalArgumentException.class, () -> ActionParser.playerMove(params(request)));
   }
 
-  @Test
-  @DisplayName("Refuses more ticks than a player move may last")
-  void refusesTooManyMoveTicks() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ActionParser.playerMove(
-                params("{\"ticks\":" + (PlayerMoveAction.MAX_TICKS + 1) + "}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a flag that is not a boolean")
-  void refusesANonBooleanFlag() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.playerMove(params("{\"jump\":\"yes\"}")));
+  private static Stream<Named<String>> invalidPlayerMoves() {
+    return Stream.of(
+        Named.of("a direction outside minus one to one", "{\"forward\":2}"),
+        Named.of(
+            "more ticks than a player move may last",
+            "{\"ticks\":" + (PlayerMoveAction.MAX_TICKS + 1) + "}"),
+        Named.of("a flag that is not a boolean", "{\"jump\":\"yes\"}"));
   }
 
   @Test
@@ -545,7 +546,7 @@ class ActionParserTest {
   @DisplayName("Reads a click target from a nested target object")
   void readsANestedClickTarget() {
     GuiClickAction action =
-        (GuiClickAction) ActionParser.guiClick(params("{\"target\":{\"text\":\"Done\"}}"));
+        (GuiClickAction) guiClick(params("{\"target\":{\"text\":\"Done\"}}"));
 
     Assertions.assertEquals(
         new WidgetTarget.ByText("Done", WidgetTarget.NO_INDEX), action.target());
@@ -555,7 +556,7 @@ class ActionParserTest {
   @DisplayName("Reads the index picking one of several widgets with the same label")
   void readsTheIndexOfAClickTarget() {
     GuiClickAction action =
-        (GuiClickAction) ActionParser.guiClick(params("{\"text\":\"Reset\",\"index\":1}"));
+        (GuiClickAction) guiClick(params("{\"text\":\"Reset\",\"index\":1}"));
 
     Assertions.assertEquals(new WidgetTarget.ByText("Reset", 1), action.target());
   }
@@ -564,37 +565,40 @@ class ActionParserTest {
   @DisplayName("Reads a role target with an index and refuses an unknown role")
   void readsARoleTarget() {
     GuiClickAction action =
-        (GuiClickAction) ActionParser.guiClick(params("{\"role\":\"checkbox\",\"index\":1}"));
+        (GuiClickAction) guiClick(params("{\"role\":\"checkbox\",\"index\":1}"));
 
     Assertions.assertEquals(new WidgetTarget.ByRole(WidgetRole.CHECKBOX, 1), action.target());
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"role\":\"toggle\"}")));
+        () -> guiClick(params("{\"role\":\"toggle\"}")));
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"role\":\"button\",\"text\":\"Done\"}")));
+        () -> guiClick(params("{\"role\":\"button\",\"text\":\"Done\"}")));
   }
 
-  @Test
-  @DisplayName("Refuses an index next to an identifier")
-  void refusesAnIndexNextToAnIdentifier() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"id\":\"w:1\",\"index\":1}")));
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidGuiClicks")
+  @DisplayName("Refuses an invalid gui click")
+  void refusesAnInvalidGuiClick(String request) {
+    Assertions.assertThrows(IllegalArgumentException.class, () -> guiClick(params(request)));
   }
 
-  @Test
-  @DisplayName("Refuses a negative index")
-  void refusesANegativeIndex() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"text\":\"Reset\",\"index\":-1}")));
+  private static Stream<Named<String>> invalidGuiClicks() {
+    return Stream.of(
+        Named.of("an index next to an identifier", "{\"id\":\"w:1\",\"index\":1}"),
+        Named.of("a negative index", "{\"text\":\"Reset\",\"index\":-1}"),
+        Named.of(
+            "an expectScreen without a screen name", "{\"id\":\"w:1\",\"expectScreen\":\"  \"}"),
+        Named.of("a nested target that is not an object", "{\"target\":\"w:0\"}"),
+        Named.of(
+            "a nested target that names more than one widget",
+            "{\"target\":{\"id\":\"w:0\",\"translationKey\":\"gui.done\"}}"));
   }
 
   @Test
   @DisplayName("A click without expectScreen expects no screen at all")
   void readsAClickWithoutAnExpectedScreen() {
-    GuiClickAction action = (GuiClickAction) ActionParser.guiClick(params("{\"id\":\"w:1\"}"));
+    GuiClickAction action = (GuiClickAction) guiClick(params("{\"id\":\"w:1\"}"));
 
     Assertions.assertFalse(action.expectsScreen());
     Assertions.assertEquals(GuiClickAction.NO_EXPECTED_SCREEN, action.expectedScreen());
@@ -605,18 +609,10 @@ class ActionParserTest {
   void readsTheExpectedScreenOfAClick() {
     GuiClickAction action =
         (GuiClickAction)
-            ActionParser.guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"minecraft:pause\"}"));
+            guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"minecraft:pause\"}"));
 
     Assertions.assertTrue(action.expectsScreen());
     Assertions.assertEquals("minecraft:pause", action.expectedScreen());
-  }
-
-  @Test
-  @DisplayName("Rejects an expectScreen without a screen name")
-  void rejectsABlankExpectedScreen() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"id\":\"w:1\",\"expectScreen\":\"  \"}")));
   }
 
   @Test
@@ -624,7 +620,7 @@ class ActionParserTest {
   void readsAGuiActionWithoutARequiredScreen() {
     Assertions.assertEquals(
         GuiAction.ANY_SCREEN,
-        ((GuiAction) ActionParser.guiHover(params("{\"id\":\"w:1\"}"))).requiredScreen());
+        ((GuiAction) guiHover(params("{\"id\":\"w:1\"}"))).requiredScreen());
   }
 
   @Test
@@ -635,9 +631,9 @@ class ActionParserTest {
         params("{\"id\":\"w:1\",\"text\":\"a\",\"onScreen\":\"minecraft:pause\"}");
 
     Assertions.assertEquals(
-        "minecraft:pause", ((GuiAction) ActionParser.guiClick(request)).requiredScreen());
+        "minecraft:pause", ((GuiAction) guiClick(request)).requiredScreen());
     Assertions.assertEquals(
-        "minecraft:pause", ((GuiAction) ActionParser.guiHover(request)).requiredScreen());
+        "minecraft:pause", ((GuiAction) guiHover(request)).requiredScreen());
     Assertions.assertEquals(
         "minecraft:pause", ((GuiAction) ActionParser.guiType(typeRequest)).requiredScreen());
   }
@@ -647,7 +643,7 @@ class ActionParserTest {
   void rejectsABlankRequiredScreen() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiHover(params("{\"id\":\"w:1\",\"onScreen\":\" \"}")));
+        () -> guiHover(params("{\"id\":\"w:1\",\"onScreen\":\" \"}")));
   }
 
   @Test
@@ -686,29 +682,11 @@ class ActionParserTest {
   void refusesANestedTargetNextToAFlatOne() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"id\":\"w:0\",\"target\":{\"text\":\"Done\"}}")));
+        () -> guiClick(params("{\"id\":\"w:0\",\"target\":{\"text\":\"Done\"}}")));
     Assertions.assertThrows(
         IllegalArgumentException.class,
         () ->
             ActionParser.guiType(
                 params("{\"id\":\"w:2\",\"target\":{\"text\":\"Name\"},\"text\":\"abc\"}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a nested target that is not an object")
-  void refusesANestedTargetThatIsNotAnObject() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> ActionParser.guiClick(params("{\"target\":\"w:0\"}")));
-  }
-
-  @Test
-  @DisplayName("Refuses a nested target that names more than one widget")
-  void refusesAnAmbiguousNestedTarget() {
-    Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            ActionParser.guiClick(
-                params("{\"target\":{\"id\":\"w:0\",\"translationKey\":\"gui.done\"}}")));
   }
 }

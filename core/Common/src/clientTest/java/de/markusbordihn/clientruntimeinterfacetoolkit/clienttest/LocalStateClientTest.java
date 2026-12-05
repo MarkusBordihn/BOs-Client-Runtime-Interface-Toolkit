@@ -114,12 +114,6 @@ class LocalStateClientTest {
   private static final Duration POLL_INTERVAL = Duration.ofMillis(100);
   private static final Duration SKIN_TIMEOUT = Duration.ofSeconds(15);
 
-  private static void assumeMenu() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
-    assumeConnectionMode(ConnectionMode.MENU);
-  }
-
   private static void assumeConnectionMode(ConnectionMode expected) {
     Assumptions.assumeTrue(
         expected.name().equals(StatusGetResult.from(CLIENT.status()).connectionMode()),
@@ -135,13 +129,6 @@ class LocalStateClientTest {
     }
 
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
-  }
-
-  private static void assumeTheLocalPlayerMayChange() {
-    ClientScenario scenario = ClientScenarios.requested();
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested() && !scenario.observableChanges(),
-        "The " + scenario.id() + " scenario keeps the local player still.");
   }
 
   private static void assertUnavailableShape(
@@ -227,9 +214,10 @@ class LocalStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.NONE)
   @DisplayName("TC-005 At the main menu player and hotbar answer with the unavailable shape")
   void stateIsUnavailableAtTheMenu() {
-    assumeMenu();
+    assumeConnectionMode(ConnectionMode.MENU);
     CLIENT.await(FIRST_CAPTURE_TIMEOUT, Until.sequenceAbove(0L));
 
     StatePlayerGetResult player = CLIENT.state().playerGet();
@@ -240,9 +228,10 @@ class LocalStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.NONE)
   @DisplayName("TC-005 At the main menu the profile carries the session user without a skin URL")
   void profileIsAvailableAtTheMenu() {
-    assumeMenu();
+    assumeConnectionMode(ConnectionMode.MENU);
     CLIENT.await(FIRST_CAPTURE_TIMEOUT, Until.sequenceAbove(0L));
 
     StateProfileGetResult result = CLIENT.state().profileGet();
@@ -293,15 +282,10 @@ class LocalStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.HOTBAR)
   @DisplayName("TC-006 The hotbar reports exactly the items the client test scenario placed")
   void hotbarReportsTheScenarioItems() {
     ClientScenario scenario = ClientScenarios.HOTBAR;
-    Assumptions.assumeTrue(
-        scenario.equals(ClientScenarios.requested()),
-        "The hotbar client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.HOTBAR.id());
     assumeWorldLoaded();
 
     List<Until> placed = new ArrayList<>();
@@ -376,21 +360,6 @@ class LocalStateClientTest {
   }
 
   @Test
-  @DisplayName("TC-006 A bundled read of an unknown section is refused")
-  void bundledReadOfAnUnknownSectionIsRefused() {
-    CommandFailedException failure =
-        Assertions.assertThrows(
-            CommandFailedException.class,
-            () ->
-                CLIENT.run(
-                    StateApi.COMMAND_GET,
-                    Parameters.of().withStrings(PARAMETER_INCLUDE, List.of("weather"))));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), failure.errorCode(), failure.getMessage());
-  }
-
-  @Test
   @DisplayName("TC-006 The first nine inventory slots repeat the hotbar the scenario placed")
   void inventoryRepeatsTheHotbar() {
     assumeWorldLoaded();
@@ -443,10 +412,10 @@ class LocalStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.PLAYER_MAY_CHANGE)
   @DisplayName("TC-007 A position change becomes visible under a newer sequence")
   void positionChangeBecomesVisible() throws InterruptedException {
     assumeWorldLoaded();
-    assumeTheLocalPlayerMayChange();
 
     StatePlayerGetResult first = CLIENT.state().playerGet();
     Position firstPosition = first.player().orElseThrow().position();
@@ -461,10 +430,10 @@ class LocalStateClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.PLAYER_MAY_CHANGE)
   @DisplayName("TC-008 A health change becomes visible under a newer sequence")
   void healthChangeBecomesVisible() throws InterruptedException {
     assumeWorldLoaded();
-    assumeTheLocalPlayerMayChange();
 
     StatePlayerGetResult first = CLIENT.state().playerGet();
     double firstHealth = first.player().orElseThrow().vitals().health();

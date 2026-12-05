@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.ConditionSe
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitConditionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +50,12 @@ class UntilTest {
           Until.screenInstanceOf("net.minecraft.client.gui.screens.PauseScreen"),
           Until.worldLoaded(true),
           Until.resourcesLoaded(),
+          Until.chunksRendered(),
           Until.playerAvailable(true),
           Until.positionWithin(1, 2, 3, 4),
+          Until.movedBeyond(2),
+          Until.rotationWithin(90, -30),
+          Until.rotationWithin(90, -30, 5),
           Until.healthAtLeast(10),
           Until.playerOnFire(true),
           Until.playerEffect("minecraft:speed"),
@@ -69,6 +74,9 @@ class UntilTest {
           Until.hotbarSlot(3),
           Until.targetBlock("minecraft:stone"),
           Until.targetBlockAt(1, 2, 3),
+          Until.targetKind("entity"),
+          Until.destroyStageAtLeast(0),
+          Until.not(Until.screen("minecraft:pause")),
           Until.blockState(1, 2, 3, "minecraft:lever", Map.of("powered", "true")),
           Until.dayTimeWithin(0, 12000),
           Until.itemInSlot(0, "minecraft:stone"),
@@ -84,6 +92,29 @@ class UntilTest {
         Parameters.of().withObjects(mode, conditions.stream().map(Until::condition).toList());
 
     return JsonParser.parseString(parameters.toJson()).getAsJsonObject();
+  }
+
+  @Test
+  @DisplayName("A block position builds the same condition as its coordinates")
+  void blockPositionBuildsTheSameConditionAsItsCoordinates() {
+    BlockPosition position = new BlockPosition(1L, 2L, 3L);
+
+    Assertions.assertEquals(
+        Until.blockState(1, 2, 3, "minecraft:air").condition().toJson(),
+        Until.blockState(position, "minecraft:air").condition().toJson());
+    Assertions.assertEquals(
+        Until.targetBlockAt(1, 2, 3).condition().toJson(),
+        Until.targetBlockAt(position).condition().toJson());
+  }
+
+  @Test
+  @DisplayName("A negation refuses what the client would refuse")
+  void negationRefusesWhatTheClientWouldRefuse() {
+    Until negated = Until.not(Until.screen("minecraft:pause"));
+
+    Assertions.assertThrows(IllegalArgumentException.class, () -> Until.not(negated));
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> Until.not(Until.movedBeyond(2)));
   }
 
   @Test
@@ -194,11 +225,31 @@ class UntilTest {
         Until.entityAbsent(ENTITY_BY_UUID).condition().toJson());
     Assertions.assertEquals("{\"settled\":{\"ticks\":5}}", Until.settled(5).condition().toJson());
     Assertions.assertEquals(
+        "{\"rotationWithin\":{\"yaw\":90.0,\"pitch\":-30.0,\"tolerance\":5.0}}",
+        Until.rotationWithin(90, -30, 5).condition().toJson());
+    Assertions.assertEquals(
         "{\"widgetPresent\":{\"text\":\"Done\",\"enabled\":true}}",
         Until.widgetEnabled(By.text("Done")).condition().toJson());
     Assertions.assertEquals("{\"layoutClean\":{}}", Until.layoutClean().condition().toJson());
     Assertions.assertEquals(
         "{\"layoutClean\":{\"checks\":[\"overlap\"],\"ignore\":[\"w:3\"]}}",
         Until.layoutClean(List.of("overlap"), List.of("w:3")).condition().toJson());
+  }
+
+  @Test
+  @DisplayName("A moved distance counts from the request and only a wait can observe it")
+  void movedBeyondCountsFromTheRequest() {
+    Assertions.assertTrue(Until.movedBeyond(2).countsFromTheRequest());
+    Assertions.assertTrue(Until.movedBeyond(2).isWaitOnly());
+    Assertions.assertFalse(Until.rotationWithin(90, -30).isWaitOnly());
+    Assertions.assertFalse(Until.chunksRendered().isWaitOnly());
+  }
+
+  @Test
+  @DisplayName("Only a present entity wait waits for an entity to appear")
+  void onlyPresentEntityWaitWaitsForAppearance() {
+    Assertions.assertTrue(Until.entityPresent(VILLAGERS_NEARBY).waitsForAnEntityToAppear());
+    Assertions.assertFalse(Until.entityAbsent(VILLAGERS_NEARBY).waitsForAnEntityToAppear());
+    Assertions.assertFalse(Until.worldLoaded(true).waitsForAnEntityToAppear());
   }
 }

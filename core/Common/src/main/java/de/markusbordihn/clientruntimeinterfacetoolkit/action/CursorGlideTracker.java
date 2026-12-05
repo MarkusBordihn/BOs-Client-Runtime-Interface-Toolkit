@@ -20,10 +20,11 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorGlide;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.CursorPaths;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.EasingCurves;
 import java.util.function.Consumer;
 
@@ -114,13 +115,9 @@ public final class CursorGlideTracker {
     }
 
     private CursorSnapshot positionAt(int step) {
-      double progress =
-          EasingCurves.eased(this.glide.motion().easing(), (double) step / this.ticks());
-      CursorSnapshot to = this.glide.to();
-      return new CursorSnapshot(
-          this.from.x() + (to.x() - this.from.x()) * progress,
-          this.from.y() + (to.y() - this.from.y()) * progress,
-          CoordinateSpace.GUI);
+      CursorMotion motion = this.glide.motion();
+      double progress = EasingCurves.eased(motion.easing(), (double) step / this.ticks());
+      return CursorPaths.positionAt(motion.path(), this.from, this.glide.to(), progress);
     }
   }
 }

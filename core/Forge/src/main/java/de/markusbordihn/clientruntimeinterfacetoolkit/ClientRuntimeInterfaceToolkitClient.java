@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEventHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.ClientEvents;
 import de.markusbordihn.clientruntimeinterfacetoolkit.client.CoopClientEventHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.client.VanillaServerConfigEventHandler;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -39,5 +40,6 @@ public class ClientRuntimeInterfaceToolkitClient {
 
     log.debug("{} Cooperation Client Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopClientEventHandler.registerClientEvents();
+    VanillaServerConfigEventHandler.registerClientEvents();
   }
 }

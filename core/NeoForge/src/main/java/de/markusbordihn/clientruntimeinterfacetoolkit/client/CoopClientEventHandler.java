@@ -22,16 +22,27 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopClientChannel;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPayloadMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
 
 public final class CoopClientEventHandler {
 
-  private static final CoopClientChannel CLIENT_CHANNEL =
-      payload -> ClientPacketDistributor.sendToServer(new CoopPayloadMessage(payload));
+  private static final CoopClientChannel CLIENT_CHANNEL = CoopClientEventHandler::sendToServer;
 
   private CoopClientEventHandler() {}
+
+  // NeoForge drops the connection for a payload on a channel the server never registered.
+  private static void sendToServer(byte[] payload) {
+    ClientPacketListener connection = Minecraft.getInstance().getConnection();
+    if (connection == null || !connection.hasChannel(CoopPayloadMessage.TYPE)) {
+      return;
+    }
+
+    ClientPacketDistributor.sendToServer(new CoopPayloadMessage(payload));
+  }
 
   public static void registerClientEvents() {
     NeoForge.EVENT_BUS.addListener(CoopClientEventHandler::onLoggingIn);

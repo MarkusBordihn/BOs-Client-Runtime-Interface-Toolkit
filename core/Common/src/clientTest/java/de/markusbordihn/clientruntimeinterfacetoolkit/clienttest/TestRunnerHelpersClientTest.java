@@ -21,11 +21,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.ConditionNotMetException;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient.HeldInput;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient.TemporaryChange;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
@@ -36,11 +37,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpaw
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.SceneReset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CommandRunResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlCommandRunResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldResetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Entity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ItemStack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
@@ -100,10 +104,15 @@ class TestRunnerHelpersClientTest {
   private static final String FIRST_HOTBAR_ITEM = "minecraft:stone";
   private static final String DAMAGED_FISHING_ROD = "minecraft:fishing_rod[damage=3]";
   private static final String COMMAND_OUTSIDE_THE_ALLOWLIST = "weather clear";
+  private static final String COMMAND_FAILING_INTO_THE_CHAT =
+      "summon " + FIXTURE_ENTITY + " ~ 30000000 ~";
+  private static final String COMMAND_WITHOUT_A_TARGET = "kill @e[tag=client_test_absent]";
+  private static final String FAILURE_OF_THE_SUMMON_COMMAND = "Invalid position for summon";
   private static final String VANILLA_PACKAGE = "net.minecraft";
   private static final String WORLD_SETUP_CAPABILITY = "world.setup";
   private static final String FIELD_ENABLED = "enabled";
   private static final String RANDOM_TICK_SPEED_RULE = "random_tick_speed";
+  private static final String MOB_SPAWNING_RULE = "spawn_mobs";
   private static final long PROBED_RANDOM_TICK_SPEED = 0L;
   private static final long RANDOM_TICK_SPEED_STEP = 7L;
   private static final long MIDNIGHT_DAY_TIME = 18000L;
@@ -136,20 +145,15 @@ class TestRunnerHelpersClientTest {
   private static final double FIXTURE_ENTITY_DISTANCE_BLOCKS = 3.0d;
   private static final double TELEPORT_DISTANCE_BLOCKS = 2.0d;
   private static final double POSITION_TOLERANCE_BLOCKS = 0.5d;
+  private static final double FALL_OFFSET_BLOCKS = 9.0d;
+  private static final double FALL_HEIGHT_BLOCKS = 60.0d;
 
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
   private static final Duration SHORT_TIMEOUT = Duration.ofMillis(500);
   private static final Duration NEVER_DURATION = Duration.ofSeconds(1);
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitPlayerOnTheGround() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
     awaitPlayer(
         SCENARIO_TIMEOUT,
@@ -157,15 +161,38 @@ class TestRunnerHelpersClientTest {
         "a player standing on the ground, so the chunk below it never reached the client");
   }
 
-  private static void awaitWorldSetupGrant() {
+  private static void awaitPlayerWithoutScreen() {
+    awaitPlayerOnTheGround();
+    CLIENT.closeAllScreens();
+  }
+
+  private static void awaitPlayerWithWorldSetup() {
+    awaitPlayerOnTheGround();
     CLIENT.awaitCapability(WORLD_SETUP_CAPABILITY, SCENARIO_TIMEOUT);
   }
 
   private static Position playerPositionWithWorldSetup() {
-    assumeInputScenario();
-    awaitWorldSetupGrant();
+    awaitPlayerWithWorldSetup();
 
     return player().position();
+  }
+
+  private static Parameters fixtureEntity(UUID entity) {
+    return Parameters.of("uuid", entity.toString()).with("radius", FIXTURE_ENTITY_RADIUS_BLOCKS);
+  }
+
+  private static Parameters spawnFixtureEntityNear(Position position) {
+    UUID entity =
+        CLIENT.spawnEntity(
+            FIXTURE_ENTITY,
+            position.x() + FIXTURE_ENTITY_DISTANCE_BLOCKS,
+            position.y(),
+            position.z(),
+            true);
+    Parameters spawned = fixtureEntity(entity);
+    CLIENT.await(OBSERVATION_TIMEOUT, Until.entityPresent(spawned));
+
+    return spawned;
   }
 
   private static TestArea cubeAhead(int distanceBlocks) {
@@ -259,8 +286,7 @@ class TestRunnerHelpersClientTest {
   }
 
   private static String retainGroundFrameOnHotbarSlot(int slot) {
-    assumeInputScenario();
-    awaitWorldSetupGrant();
+    awaitPlayerWithWorldSetup();
     CLIENT.closeAllScreens();
     CLIENT.clearInventory();
     CLIENT.renderSettings(Parameters.of().with("hand", false).with("daylightCycle", false));
@@ -287,6 +313,33 @@ class TestRunnerHelpersClientTest {
         .withAwaitStable(STABLE_FRAME_COUNT);
   }
 
+  private static void subscribeToChat() {
+    CLIENT
+        .events()
+        .subscribe(
+            Parameters.of()
+                .withStrings("events", List.of(EventName.CHAT_MESSAGE_RECEIVED.wireName())));
+  }
+
+  private static String writeChatLine(EventRecorder events) {
+    CLIENT.runCommand(COMMAND_FAILING_INTO_THE_CHAT);
+
+    return events
+        .await(EventName.CHAT_MESSAGE_RECEIVED.wireName(), OBSERVATION_TIMEOUT)
+        .data()
+        .string("text");
+  }
+
+  private static List<ItemStack> occupiedStacks() {
+    return CLIENT.inventory().slots().stream().filter(stack -> stack.count() > 0).toList();
+  }
+
+  private static void restoreStacks(List<ItemStack> stacks) {
+    for (ItemStack stack : stacks) {
+      CLIENT.setItemInSlot((int) stack.slot(), stack.item(), (int) stack.count());
+    }
+  }
+
   private static int blockX(Position position) {
     return (int) Math.floor(position.x());
   }
@@ -306,19 +359,26 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("ensureWorld keeps a loaded world instead of creating a new one")
   void ensureWorldKeepsTheLoadedWorld() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     World before = CLIENT.state().worldGet().world().orElseThrow();
+    GameMode previousGameMode = CLIENT.gameMode();
 
-    CLIENT.ensureWorld();
+    try {
+      CLIENT.ensureWorld();
 
-    World after = CLIENT.state().worldGet().world().orElseThrow();
-    Assertions.assertEquals(before.dimension(), after.dimension());
-    Assertions.assertTrue(after.gameTime() >= before.gameTime(), before + " -> " + after);
+      World after = CLIENT.state().worldGet().world().orElseThrow();
+      Assertions.assertEquals(before.dimension(), after.dimension());
+      Assertions.assertTrue(after.gameTime() >= before.gameTime(), before + " -> " + after);
+    } finally {
+      CLIENT.ensureWorld(WorldSetup.DEFAULT.withGameMode(previousGameMode));
+    }
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("runCommand waits for the effect the command has on the world")
   void runCommandWaitsForItsEffect() {
     Position position = playerPositionWithWorldSetup();
@@ -337,6 +397,20 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("runCommand catches the chat answer the command gets right away")
+  void runCommandCatchesAnImmediateChatAnswer() {
+    awaitPlayerWithWorldSetup();
+
+    CommandRunResult result =
+        CLIENT.runCommand(
+            COMMAND_FAILING_INTO_THE_CHAT, Until.chatMessage(FAILURE_OF_THE_SUMMON_COMMAND));
+
+    Assertions.assertTrue(result.sent(), result.toString());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("fill places the block and cleanUpFixtures turns the area back into air")
   void fillIsClearedByCleanUpFixtures() {
     TestArea cube = cubeAhead(GLASS_DISTANCE_BLOCKS);
@@ -347,6 +421,7 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("placeStructure places a structure file and cleanUpFixtures clears its box")
   void placeStructureFromFileIsClearedByCleanUpFixtures(@TempDir Path temporaryDirectory)
       throws IOException {
@@ -365,6 +440,7 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("saveStructure writes a file that placeStructure rebuilds after a clean up")
   void savedStructureIsPlacedAgain(@TempDir Path temporaryDirectory) {
     TestArea cube = cubeAhead(STRUCTURE_DISTANCE_BLOCKS);
@@ -384,20 +460,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("spawnEntity spawns an entity and cleanUpFixtures removes it again")
   void spawnEntityIsRemovedByCleanUpFixtures() {
-    Position position = playerPositionWithWorldSetup();
-
-    UUID entity =
-        CLIENT.spawnEntity(
-            FIXTURE_ENTITY,
-            position.x() + FIXTURE_ENTITY_DISTANCE_BLOCKS,
-            position.y(),
-            position.z(),
-            true);
-    Parameters spawned =
-        Parameters.of("uuid", entity.toString()).with("radius", FIXTURE_ENTITY_RADIUS_BLOCKS);
-    CLIENT.await(OBSERVATION_TIMEOUT, Until.entityPresent(spawned));
+    Parameters spawned = spawnFixtureEntityNear(playerPositionWithWorldSetup());
 
     CLIENT.cleanUpFixtures();
 
@@ -405,14 +471,11 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("spawnEntity applies rotation and NBT at a position counted from a test area")
   void spawnEntityAppliesRotationAndNbt() {
     Position player = playerPositionWithWorldSetup();
-    TestArea scene =
-        TestArea.block(
-            (int) Math.floor(player.x()),
-            (int) Math.floor(player.y()),
-            (int) Math.floor(player.z()));
+    TestArea scene = TestArea.block(blockX(player), blockY(player), blockZ(player));
     Position sheepPosition = scene.positionAt(FIXTURE_ENTITY_DISTANCE_BLOCKS + 0.5d, 0.0d, 0.5d);
 
     UUID entity =
@@ -423,7 +486,7 @@ class TestRunnerHelpersClientTest {
                 .withNoAi(true));
     Entity sheep =
         CLIENT.awaitEntity(
-            Parameters.of("uuid", entity.toString()).with("radius", FIXTURE_ENTITY_RADIUS_BLOCKS),
+            fixtureEntity(entity),
             spawned ->
                 Math.abs(spawned.rotation().yaw() - TELEPORT_YAW_DEGREES)
                     <= ROTATION_TOLERANCE_DEGREES,
@@ -435,9 +498,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("runCommand names the allowlist option when the policy refuses a command")
   void runCommandHintsAtTheAllowlist() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
 
     CommandFailedException refused =
         Assertions.assertThrows(
@@ -450,9 +514,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("setGameMode switches the game mode and restores the previous one on close")
   void setGameModeRestoresThePreviousGameMode() {
-    playerPositionWithWorldSetup();
+    awaitPlayerWithWorldSetup();
     GameMode previousGameMode = CLIENT.gameMode();
 
     try (TemporaryChange adventure = CLIENT.setGameMode(GameMode.ADVENTURE)) {
@@ -463,9 +528,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("setDayTime changes the day time and restores the previous one on close")
   void setDayTimeRestoresThePreviousDayTime() {
-    playerPositionWithWorldSetup();
+    awaitPlayerWithWorldSetup();
     long previousTimeOfDay = timeOfDay();
 
     try (TemporaryChange midnight = CLIENT.setDayTime(MIDNIGHT_DAY_TIME)) {
@@ -476,9 +542,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("setDayTime restores the absolute day time, the day count included")
   void setDayTimeKeepsTheDayCount() {
-    playerPositionWithWorldSetup();
+    awaitPlayerWithWorldSetup();
     long morningOfALaterDay = LATER_DAY * TICKS_PER_DAY + MORNING_TIME_OF_DAY;
 
     try (TemporaryChange laterDay = CLIENT.setDayTime(morningOfALaterDay)) {
@@ -493,9 +560,27 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("The input scenario world does not spawn mobs on its own")
+  void inputScenarioWorldDoesNotSpawnMobs() {
+    awaitPlayerWithWorldSetup();
+    Parameters gameRules = Parameters.of().with(MOB_SPAWNING_RULE, false);
+
+    Assertions.assertFalse(
+        CLIENT
+            .control()
+            .worldGameRules(
+                Parameters.of().with(CoopGameRulesCommandHandler.PARAM_GAME_RULES, gameRules))
+            .previousGameRules()
+            .get(MOB_SPAWNING_RULE)
+            .asBoolean());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("setGameRule changes a game rule and restores the previous value on close")
   void setGameRuleRestoresThePreviousValue() {
-    playerPositionWithWorldSetup();
+    awaitPlayerWithWorldSetup();
     long originalRandomTickSpeed = randomTickSpeedReplacedBy(PROBED_RANDOM_TICK_SPEED);
     long raisedRandomTickSpeed = originalRandomTickSpeed + RANDOM_TICK_SPEED_STEP;
 
@@ -510,9 +595,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("ensureWorld aligns the game mode and game rules of the loaded world")
   void ensureWorldAlignsTheLoadedWorld() {
-    playerPositionWithWorldSetup();
+    awaitPlayerWithWorldSetup();
     World before = world();
     GameMode previousGameMode = CLIENT.gameMode();
     long originalRandomTickSpeed = randomTickSpeedReplacedBy(PROBED_RANDOM_TICK_SPEED);
@@ -543,9 +629,35 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("ensureWorld puts a falling player back on its first settled position")
+  void ensureWorldReturnsAFallingPlayerToItsFirstSettledPosition() {
+    Position start = playerPositionWithWorldSetup();
+    GameMode previousGameMode = CLIENT.gameMode();
+    double fallX = start.x() + FALL_OFFSET_BLOCKS;
+
+    try {
+      CLIENT.ensureWorld(WorldSetup.DEFAULT.withGameMode(GameMode.CREATIVE));
+      CLIENT.teleport(fallX, start.y() + FALL_HEIGHT_BLOCKS, start.z() + FALL_OFFSET_BLOCKS);
+
+      CLIENT.ensureWorld(WorldSetup.DEFAULT.withGameMode(GameMode.CREATIVE));
+
+      Player settled = player();
+      Assertions.assertTrue(settled.movement().onGround(), settled.toString());
+      Assertions.assertTrue(
+          Math.abs(settled.position().x() - fallX) > POSITION_TOLERANCE_BLOCKS,
+          "The player landed below the fall instead of on its first settled position: " + settled);
+    } finally {
+      CLIENT.teleport(start.x(), start.y(), start.z());
+      CLIENT.ensureWorld(WorldSetup.DEFAULT.withGameMode(previousGameMode));
+    }
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("playerPosition and playerHealth read the current player state")
   void playerPositionAndHealthMatchThePlayerState() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     Position expected = player().position();
 
     Position position = CLIENT.playerPosition();
@@ -557,9 +669,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("lookAtPoint turns the player towards a point east of it")
   void lookAtPointFacesThePoint() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     Position position = CLIENT.playerPosition();
 
     CLIENT.lookAtPoint(position.x() + LOOK_DISTANCE_BLOCKS, position.y(), position.z());
@@ -573,10 +686,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("isScreenInstanceOf follows the open screen and its superclasses")
   void isScreenInstanceOfFollowsTheOpenScreen() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
+    awaitPlayerWithoutScreen();
     Assertions.assertFalse(CLIENT.isScreenInstanceOf(CHAT_SCREEN_CLASS));
 
     CLIENT.pressBindingAndAwaitScreen(CHAT_BINDING, Until.screenInstanceOf(CHAT_SCREEN_CLASS));
@@ -587,9 +700,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A session hides the chat and toasts unless it asks for them")
   void sessionHidesChatAndToastsByDefault() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
 
     RenderSettings settings = CLIENT.render().settingsGet().settings();
 
@@ -598,6 +712,7 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("assertChangedIn locates a hotbar selection change in the bottom middle area")
   void assertChangedInLocatesTheHotbarSelection() {
     String baseline = retainGroundFrameOnHotbarSlot(FIRST_SELECTED_HOTBAR_SLOT);
@@ -610,6 +725,7 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("assertChangedIn fails without a change and for a change outside its areas")
   void assertChangedInRejectsMissingAndMisplacedChanges() {
     String baseline = retainGroundFrameOnHotbarSlot(FIRST_SELECTED_HOTBAR_SLOT);
@@ -631,9 +747,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("closeAllScreens closes stacked screens until none is open")
   void closeAllScreensClosesStackedScreens() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     openPauseScreen();
     CLIENT.clickAndAwait(By.translationKey(OPTIONS_BUTTON_KEY), Until.screen(OPTIONS_SCREEN_ID));
 
@@ -651,36 +768,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
-  @DisplayName("pressBindingAndAwaitScreen waits for a screen of the expected class")
-  void pressBindingAndAwaitScreenMatchesTheScreenClass() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
-
-    CLIENT.pressBindingAndAwaitScreen(CHAT_BINDING, Until.screenInstanceOf(CHAT_SCREEN_CLASS));
-
-    Assertions.assertTrue(
-        CLIENT.state().screenGet().screen().classHierarchy().contains(CHAT_SCREEN_CLASS));
-  }
-
-  @Test
-  @DisplayName("The inventory reports its container superclass in the class hierarchy")
-  void inventoryReportsItsContainerSuperclass() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
-
-    CLIENT.pressBindingAndAwaitScreen(
-        INVENTORY_BINDING, Until.screenInstanceOf(ABSTRACT_CONTAINER_SCREEN_CLASS));
-
-    List<String> classHierarchy = CLIENT.state().screenGet().screen().classHierarchy();
-    Assertions.assertTrue(
-        classHierarchy.contains(ABSTRACT_CONTAINER_SCREEN_CLASS), classHierarchy.toString());
-  }
-
-  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("menuSlot reads an equipped hotbar item through the open inventory menu")
   void menuSlotShowsTheEquippedHotbarItem() {
-    assumeInputScenario();
-    awaitWorldSetupGrant();
+    awaitPlayerWithWorldSetup();
     CLIENT.closeAllScreens();
     int hotbarSlot = CLIENT.equip(FIRST_HOTBAR_ITEM);
 
@@ -694,10 +785,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("holdKey keeps the player sneaking until the held key is released")
   void holdKeySneaksUntilReleased() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
+    awaitPlayerWithoutScreen();
 
     try (HeldInput sneak = CLIENT.holdKey(SNEAK_KEY)) {
       awaitPlayer(OBSERVATION_TIMEOUT, player -> player.movement().sneaking(), "a sneaking player");
@@ -710,6 +801,7 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("teleport moves the player and waits until the client arrived")
   void teleportMovesThePlayer() {
     Position start = playerPositionWithWorldSetup();
@@ -729,10 +821,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("giveItem and equip put an item into the hand of the player")
   void giveItemAndEquipSelectTheItem() {
-    assumeInputScenario();
-    awaitWorldSetupGrant();
+    awaitPlayerWithWorldSetup();
 
     try {
       long countBefore = CLIENT.itemCount(GIVEN_ITEM);
@@ -753,10 +845,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("setItemInSlot replaces the stack in a slot with an item carrying components")
   void setItemInSlotReplacesTheStackWithItsComponents() {
-    assumeInputScenario();
-    awaitWorldSetupGrant();
+    awaitPlayerWithWorldSetup();
 
     CLIENT.setItemInSlot(LAST_MAIN_INVENTORY_SLOT, DAMAGED_FISHING_ROD);
     long damage =
@@ -773,13 +865,12 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("clearInventory empties every slot, the seeded hotbar is put back afterwards")
   void clearInventoryEmptiesEverySlot() {
-    assumeInputScenario();
-    awaitWorldSetupGrant();
+    awaitPlayerWithWorldSetup();
 
-    List<ItemStack> seededStacks =
-        CLIENT.inventory().slots().stream().filter(stack -> stack.count() > 0).toList();
+    List<ItemStack> seededStacks = occupiedStacks();
     try {
       CLIENT.setItemInSlot(LAST_MAIN_INVENTORY_SLOT, GIVEN_ITEM, GIVEN_ITEM_COUNT);
       CLIENT.clearInventory();
@@ -787,13 +878,92 @@ class TestRunnerHelpersClientTest {
       Assertions.assertTrue(
           CLIENT.inventory().slots().stream().allMatch(stack -> stack.count() == 0));
     } finally {
-      for (ItemStack stack : seededStacks) {
-        CLIENT.setItemInSlot((int) stack.slot(), stack.item(), (int) stack.count());
-      }
+      restoreStacks(seededStacks);
     }
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("resetScene removes nearby entities and the inventory without a chat line")
+  void resetSceneClearsEntitiesAndInventoryWithoutChat() {
+    Position position = playerPositionWithWorldSetup();
+    List<ItemStack> seededStacks = occupiedStacks();
+    subscribeToChat();
+    try (EventRecorder events = CLIENT.record()) {
+      String chatLine = writeChatLine(events);
+      Parameters spawned = spawnFixtureEntityNear(position);
+      CLIENT.setItemInSlot(LAST_MAIN_INVENTORY_SLOT, GIVEN_ITEM, GIVEN_ITEM_COUNT);
+
+      ControlWorldResetResult reset =
+          CLIENT.resetScene(SceneReset.DEFAULT.withRadius(FIXTURE_ENTITY_RADIUS_BLOCKS));
+
+      Assertions.assertTrue(reset.removed() >= 1L, reset.toString());
+      CLIENT.assertState(Until.entityAbsent(spawned));
+      Assertions.assertTrue(
+          CLIENT.inventory().slots().stream().allMatch(stack -> stack.count() == 0));
+      Assertions.assertEquals(chatLine, writeChatLine(events), "resetScene wrote into the chat.");
+    } finally {
+      CLIENT.events().unsubscribe();
+      restoreStacks(seededStacks);
+    }
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("runCommandSilently returns the feedback of a failed command instead of chatting")
+  void runCommandSilentlyKeepsAFailureOutOfTheChat() {
+    awaitPlayerWithWorldSetup();
+    subscribeToChat();
+    try (EventRecorder events = CLIENT.record()) {
+      String chatLine = writeChatLine(events);
+
+      ControlCommandRunResult silent = CLIENT.runCommandSilently(COMMAND_WITHOUT_A_TARGET);
+
+      Assertions.assertEquals(0L, silent.result(), silent.toString());
+      Assertions.assertFalse(silent.feedback().isBlank(), silent.toString());
+      Assertions.assertEquals(
+          chatLine, writeChatLine(events), "runCommandSilently wrote into the chat.");
+    } finally {
+      CLIENT.events().unsubscribe();
+    }
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("withChat shows the hidden history unless it clears the history first")
+  void withChatClearsTheHiddenHistory() {
+    String baseline = retainGroundFrameOnHotbarSlot(FIRST_SELECTED_HOTBAR_SLOT);
+    Optional<Boolean> chatBefore = CLIENT.render().settingsGet().settings().chat();
+    subscribeToChat();
+    try (EventRecorder events = CLIENT.record()) {
+      writeChatLine(events);
+    } finally {
+      CLIENT.events().unsubscribe();
+    }
+
+    try (TemporaryChange shownChat = CLIENT.withChat(true, false)) {
+      CLIENT.assertChangedIn(
+          baseline,
+          settledComparison(),
+          ScreenArea.BOTTOM_LEFT,
+          ScreenArea.BOTTOM,
+          ScreenArea.BOTTOM_RIGHT);
+    }
+    try (TemporaryChange shownCleanChat = CLIENT.withChat(true, true)) {
+      Assertions.assertEquals(
+          Optional.of(true), CLIENT.render().settingsGet().settings().chat());
+      AssertionError unchanged =
+          Assertions.assertThrows(
+              AssertionError.class,
+              () -> CLIENT.assertChangedIn(baseline, settledComparison(), ScreenArea.BOTTOM_LEFT));
+      Assertions.assertTrue(unchanged.getMessage().contains("no area"), unchanged.getMessage());
+    }
+
+    Assertions.assertEquals(chatBefore, CLIENT.render().settingsGet().settings().chat());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("teleport with yaw and pitch turns the player after moving")
   void teleportWithRotationTurnsThePlayer() {
     Position start = playerPositionWithWorldSetup();
@@ -807,6 +977,7 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("openBlockScreen aims at a chest, uses it and waits for its container screen")
   void openBlockScreenOpensAChest() {
     Position position = playerPositionWithWorldSetup();
@@ -827,19 +998,19 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("assertNever passes while the violation stays absent")
   void assertNeverPassesWithoutTheViolation() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
+    awaitPlayerWithoutScreen();
 
     CLIENT.assertNever(NEVER_DURATION, Until.screen(PAUSE_SCREEN_ID));
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("assertNever fails as soon as the violation holds")
   void assertNeverFailsOnTheViolation() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
+    awaitPlayerWithoutScreen();
 
     AssertionError failure =
         Assertions.assertThrows(
@@ -849,20 +1020,20 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("tryAwait answers whether the conditions held within the timeout")
   void tryAwaitAnswersWithoutThrowing() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
+    awaitPlayerWithoutScreen();
 
     Assertions.assertTrue(CLIENT.tryAwait(SHORT_TIMEOUT, Until.noScreen()));
     Assertions.assertFalse(CLIENT.tryAwait(SHORT_TIMEOUT, Until.screen(OPTIONS_SCREEN_ID)));
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("awaitValue fails with the expectation and the last observed value")
   void awaitValueReportsTheLastObservation() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
+    awaitPlayerWithoutScreen();
 
     AssertionError failure =
         Assertions.assertThrows(
@@ -879,20 +1050,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
-  @DisplayName("clickAndAwait clicks a button and waits for the screen it opens")
-  void clickAndAwaitOpensTheOptions() {
-    assumeInputScenario();
-    openPauseScreen();
-
-    CLIENT.clickAndAwait(By.translationKey(OPTIONS_BUTTON_KEY), Until.screen(OPTIONS_SCREEN_ID));
-
-    Assertions.assertEquals(OPTIONS_SCREEN_ID, CLIENT.screenId());
-  }
-
-  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("isEnabled, isVisible and awaitWidget read the buttons of the pause screen")
   void widgetStateHelpersReadThePauseScreen() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     openPauseScreen();
 
     Assertions.assertTrue(CLIENT.isEnabled(By.translationKey(OPTIONS_BUTTON_KEY)));
@@ -904,9 +1065,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("withIndex picks the same widget as the list of all matches")
   void withIndexPicksTheNthMatch() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     openPauseScreen();
     List<JsonValue> vanillaWidgets = CLIENT.findWidgets(By.fromPackage(VANILLA_PACKAGE));
     Assumptions.assumeTrue(vanillaWidgets.size() > 1, vanillaWidgets.toString());
@@ -917,9 +1079,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("By.tooltip finds an option of the video settings by its tooltip")
   void tooltipLocatorFindsAVideoOption() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     openPauseScreen();
     CLIENT.clickAndAwait(By.translationKey(OPTIONS_BUTTON_KEY), Until.screen(OPTIONS_SCREEN_ID));
     CLIENT.clickAndAwait(
@@ -944,9 +1107,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A missing widget lists the widgets the screen offered instead")
   void missingWidgetListsTheOfferedWidgets() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     openPauseScreen();
 
     WidgetNotFoundException missing =
@@ -959,10 +1123,10 @@ class TestRunnerHelpersClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A timed-out wait lists the actual value of every condition and the open screen")
   void timedOutWaitListsTheActualValues() {
-    assumeInputScenario();
-    CLIENT.closeAllScreens();
+    awaitPlayerWithoutScreen();
 
     ConditionNotMetException timedOut =
         Assertions.assertThrows(

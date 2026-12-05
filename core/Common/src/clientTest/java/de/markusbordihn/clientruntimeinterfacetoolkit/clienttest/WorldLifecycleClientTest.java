@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
@@ -29,13 +28,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
 import java.time.Duration;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 @ResourceLock(GameClientExtension.RESOURCE_KEY)
+@EnabledInScenario(ScenarioRequirement.NONE)
 class WorldLifecycleClientTest {
 
   @RegisterExtension static final GameClientExtension CLIENT = GameClientExtension.shared();
@@ -46,8 +45,6 @@ class WorldLifecycleClientTest {
   @Test
   @DisplayName("A created world is left back to the title screen, and leaving again finds none")
   void createdWorldIsLeftBackToTheTitleScreen() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
     CLIENT.await(WORLD_TIMEOUT, Until.resourcesLoaded());
 
     WorldCreateResult created =
@@ -64,9 +61,6 @@ class WorldLifecycleClientTest {
   @Test
   @DisplayName("A world created by the test runner without game rules loads")
   void worldCreatedByTheTestRunnerWithoutGameRulesLoads() {
-    Assumptions.assumeFalse(
-        ClientScenarios.isRequested(), "A client test scenario drives the client into a world.");
-
     CLIENT.recreateWorld(WorldSetup.creative().withType(WorldType.VOID));
     Assertions.assertTrue(CLIENT.checkState(Until.playerAvailable(true)).passed());
 

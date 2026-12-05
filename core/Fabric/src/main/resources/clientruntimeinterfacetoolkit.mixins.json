@@ -9,6 +9,7 @@
     "EntityRendererMixin",
     "FogRendererMixin",
     "GameRendererMixin",
+    "GuiMixin",
     "HudMixin"
   ],
   "server": [],

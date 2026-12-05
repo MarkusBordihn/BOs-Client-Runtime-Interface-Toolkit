@@ -54,6 +54,8 @@ ext.startDetachedClientBuild = { String scenario, File consoleLogFile ->
 
   consoleLogFile.parentFile.mkdirs()
   def builder = new ProcessBuilder(command)
+  // An IDE or toolchain may start this build without JAVA_HOME, and the nested wrapper needs one.
+  builder.environment().put('JAVA_HOME', System.getProperty('java.home'))
   builder.directory(rootProject.projectDir)
   builder.redirectErrorStream(true)
   builder.redirectOutput(consoleLogFile)
