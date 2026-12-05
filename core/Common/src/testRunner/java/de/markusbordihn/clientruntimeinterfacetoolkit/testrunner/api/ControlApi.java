@@ -21,6 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlCommandRunResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntityClearResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntityRemoveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntitySpawnResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlHotbarSelectResult;
@@ -30,14 +32,24 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Contro
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerMoveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerTeleportResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlReleaseAllResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlScoreboardDisplayResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlScoreboardObjectiveResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlScoreboardScoreResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlScoreboardTeamResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldDataResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldDifficultyResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldFillResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldGameRulesResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldResetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructurePlaceResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructureSaveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldTimeResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldWeatherResult;
 
 public final class ControlApi {
 
+  public static final String COMMAND_COMMAND_RUN = "control.command.run";
+  public static final String COMMAND_ENTITY_CLEAR = "control.entity.clear";
   public static final String COMMAND_ENTITY_REMOVE = "control.entity.remove";
   public static final String COMMAND_ENTITY_SPAWN = "control.entity.spawn";
   public static final String COMMAND_HOTBAR_SELECT = "control.hotbar.select";
@@ -47,16 +59,32 @@ public final class ControlApi {
   public static final String COMMAND_PLAYER_MOVE = "control.player.move";
   public static final String COMMAND_PLAYER_TELEPORT = "control.player.teleport";
   public static final String COMMAND_RELEASE_ALL = "control.releaseAll";
+  public static final String COMMAND_SCOREBOARD_DISPLAY = "control.scoreboard.display";
+  public static final String COMMAND_SCOREBOARD_OBJECTIVE = "control.scoreboard.objective";
+  public static final String COMMAND_SCOREBOARD_SCORE = "control.scoreboard.score";
+  public static final String COMMAND_SCOREBOARD_TEAM = "control.scoreboard.team";
+  public static final String COMMAND_WORLD_DATA = "control.world.data";
+  public static final String COMMAND_WORLD_DIFFICULTY = "control.world.difficulty";
   public static final String COMMAND_WORLD_FILL = "control.world.fill";
   public static final String COMMAND_WORLD_GAME_RULES = "control.world.gameRules";
+  public static final String COMMAND_WORLD_RESET = "control.world.reset";
   public static final String COMMAND_WORLD_STRUCTURE_PLACE = "control.world.structure.place";
   public static final String COMMAND_WORLD_STRUCTURE_SAVE = "control.world.structure.save";
   public static final String COMMAND_WORLD_TIME = "control.world.time";
+  public static final String COMMAND_WORLD_WEATHER = "control.world.weather";
 
   private final GameClient client;
 
   ControlApi(GameClient client) {
     this.client = client;
+  }
+
+  public ControlCommandRunResult commandRun(Parameters parameters) {
+    return ControlCommandRunResult.from(this.client.run(COMMAND_COMMAND_RUN, parameters));
+  }
+
+  public ControlEntityClearResult entityClear(Parameters parameters) {
+    return ControlEntityClearResult.from(this.client.run(COMMAND_ENTITY_CLEAR, parameters));
   }
 
   public ControlEntityRemoveResult entityRemove(Parameters parameters) {
@@ -107,6 +135,36 @@ public final class ControlApi {
     return this.releaseAll(Parameters.of());
   }
 
+  public ControlScoreboardDisplayResult scoreboardDisplay(Parameters parameters) {
+    return ControlScoreboardDisplayResult.from(
+        this.client.run(COMMAND_SCOREBOARD_DISPLAY, parameters));
+  }
+
+  public ControlScoreboardDisplayResult scoreboardDisplay() {
+    return this.scoreboardDisplay(Parameters.of());
+  }
+
+  public ControlScoreboardObjectiveResult scoreboardObjective(Parameters parameters) {
+    return ControlScoreboardObjectiveResult.from(
+        this.client.run(COMMAND_SCOREBOARD_OBJECTIVE, parameters));
+  }
+
+  public ControlScoreboardScoreResult scoreboardScore(Parameters parameters) {
+    return ControlScoreboardScoreResult.from(this.client.run(COMMAND_SCOREBOARD_SCORE, parameters));
+  }
+
+  public ControlScoreboardTeamResult scoreboardTeam(Parameters parameters) {
+    return ControlScoreboardTeamResult.from(this.client.run(COMMAND_SCOREBOARD_TEAM, parameters));
+  }
+
+  public ControlWorldDataResult worldData(Parameters parameters) {
+    return ControlWorldDataResult.from(this.client.run(COMMAND_WORLD_DATA, parameters));
+  }
+
+  public ControlWorldDifficultyResult worldDifficulty(Parameters parameters) {
+    return ControlWorldDifficultyResult.from(this.client.run(COMMAND_WORLD_DIFFICULTY, parameters));
+  }
+
   public ControlWorldFillResult worldFill(Parameters parameters) {
     return ControlWorldFillResult.from(this.client.run(COMMAND_WORLD_FILL, parameters));
   }
@@ -115,15 +173,29 @@ public final class ControlApi {
     return ControlWorldGameRulesResult.from(this.client.run(COMMAND_WORLD_GAME_RULES, parameters));
   }
 
+  public ControlWorldResetResult worldReset(Parameters parameters) {
+    return ControlWorldResetResult.from(this.client.run(COMMAND_WORLD_RESET, parameters));
+  }
+
+  public ControlWorldResetResult worldReset() {
+    return this.worldReset(Parameters.of());
+  }
+
   public ControlWorldStructurePlaceResult worldStructurePlace(Parameters parameters) {
-    return ControlWorldStructurePlaceResult.from(this.client.run(COMMAND_WORLD_STRUCTURE_PLACE, parameters));
+    return ControlWorldStructurePlaceResult.from(
+        this.client.run(COMMAND_WORLD_STRUCTURE_PLACE, parameters));
   }
 
   public ControlWorldStructureSaveResult worldStructureSave(Parameters parameters) {
-    return ControlWorldStructureSaveResult.from(this.client.run(COMMAND_WORLD_STRUCTURE_SAVE, parameters));
+    return ControlWorldStructureSaveResult.from(
+        this.client.run(COMMAND_WORLD_STRUCTURE_SAVE, parameters));
   }
 
   public ControlWorldTimeResult worldTime(Parameters parameters) {
     return ControlWorldTimeResult.from(this.client.run(COMMAND_WORLD_TIME, parameters));
+  }
+
+  public ControlWorldWeatherResult worldWeather(Parameters parameters) {
+    return ControlWorldWeatherResult.from(this.client.run(COMMAND_WORLD_WEATHER, parameters));
   }
 }

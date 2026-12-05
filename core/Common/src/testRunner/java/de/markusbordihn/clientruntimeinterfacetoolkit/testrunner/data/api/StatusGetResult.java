@@ -39,7 +39,8 @@ public record StatusGetResult(
     List<Capability> capabilities,
     Limits limits,
     List<GrantedOrigin> grantedOrigins,
-    Cooperation cooperation) {
+    Cooperation cooperation,
+    String multiplayerConsent) {
 
   public static StatusGetResult from(JsonValue value) {
     return new StatusGetResult(
@@ -58,6 +59,7 @@ public record StatusGetResult(
         value.list("capabilities").stream().map(Capability::from).toList(),
         Limits.from(value.get("limits")),
         value.list("grantedOrigins").stream().map(GrantedOrigin::from).toList(),
-        Cooperation.from(value.get("cooperation")));
+        Cooperation.from(value.get("cooperation")),
+        value.string("multiplayerConsent"));
   }
 }

@@ -1,4 +1,8 @@
+// ForgeGradle and ModDevGradle each apply their own gradle-idea-ext copy to the root project, which
+// clashes over the "settings" extension unless the root project owns the plugin.
 plugins {
+  id 'idea'
+  id 'org.jetbrains.gradle.plugin.idea-ext' version '1.3'
   id 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
 }
 
@@ -80,7 +84,8 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '9.7.1'
+    gradleVersion = '9.9.3'
+    distributionSha256Sum = '4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b'
     distributionType = Wrapper.DistributionType.BIN
   }
 

@@ -126,8 +126,8 @@ class AssertionServiceTest {
       Assertions.assertEquals(
           ApiErrorCode.INVALID_PARAMS, ((CommandResult.Failed) result).error().code());
       Assertions.assertEquals(
-          "assert.state reads the current state only, eventReceived, chatMessage, ticksElapsed"
-              + " and settled need wait.until.",
+          "assert.state reads the current state only, eventReceived, chatMessage, movedBeyond,"
+              + " ticksElapsed and settled need wait.until.",
           ((CommandResult.Failed) result).error().message());
     }
   }

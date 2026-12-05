@@ -32,8 +32,7 @@ public sealed interface TimelineEntry {
     return false;
   }
 
-  record Command(
-      String command, JsonObject params, boolean keepResult, boolean continueOnFailure)
+  record Command(String command, JsonObject params, boolean keepResult, boolean continueOnFailure)
       implements TimelineEntry {
 
     public Command {
@@ -52,7 +51,11 @@ public sealed interface TimelineEntry {
     public WaitTicks {
       if (ticks < 1 || ticks > Timeline.MAXIMUM_TICKS) {
         throw new IllegalArgumentException(
-            "waitTicks must be between 1 and " + Timeline.MAXIMUM_TICKS + " but was " + ticks + ".");
+            "waitTicks must be between 1 and "
+                + Timeline.MAXIMUM_TICKS
+                + " but was "
+                + ticks
+                + ".");
       }
     }
   }

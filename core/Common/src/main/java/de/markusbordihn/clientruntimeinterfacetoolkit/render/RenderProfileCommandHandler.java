@@ -77,24 +77,23 @@ public final class RenderProfileCommandHandler implements CommandHandler {
       return RenderProfile.VANILLA;
     }
 
-    return InvalidParameterException.rejecting(
-        () -> {
-          RenderProfile profile = RenderProfile.DETERMINISTIC;
-          if (dayTime != null) {
-            profile = profile.withDayTime(dayTime);
-          }
-          if (weather != null) {
-            profile = profile.withWeather(weather);
-          }
-          if (hud != null) {
-            profile = profile.withHud(hud);
-          }
-          if (perspective != null) {
-            profile = profile.withPerspective(perspective);
-          }
+    return InvalidParameterException.rejecting(() -> {
+      RenderProfile profile = RenderProfile.DETERMINISTIC;
+      if (dayTime != null) {
+        profile = profile.withDayTime(dayTime);
+      }
+      if (weather != null) {
+        profile = profile.withWeather(weather);
+      }
+      if (hud != null) {
+        profile = profile.withHud(hud);
+      }
+      if (perspective != null) {
+        profile = profile.withPerspective(perspective);
+      }
 
-          return profile;
-        });
+      return profile;
+    });
   }
 
   @Override

@@ -36,6 +36,8 @@ public enum CaptureCompareField implements ShapeField {
       object(ShapeName.CAPTURE_CROP)
           .orNull()
           .noting("Encloses every changed pixel, read in the space of the baseline like crop.")),
+  SPACE_WIDTH(of(INTEGER).noting("The width of the baseline space at the new frame.")),
+  SPACE_HEIGHT(of(INTEGER).noting("The height of the baseline space at the new frame.")),
   FRAME_ID(of(STRING).optional().noting("The retained new frame, present with retain.")),
   CAPTURED_FRAMES(of(INTEGER).optional().noting("Present with awaitStable or awaitRatio.")),
   RATIO_REACHED(

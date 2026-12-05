@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockAvailability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityListSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
@@ -40,15 +41,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RotationSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,6 +65,12 @@ class ConditionEvaluatorTest {
 
   private final RuntimeSnapshot inWorld = SnapshotFixtures.inWorld();
   private final RuntimeSnapshot atMenu = SnapshotFixtures.atMenu();
+
+  private static List<String> nearestUuids(List<EntitySnapshot> candidates, EntityQuery query) {
+    return EntityInspector.nearest(candidates, query).entities().stream()
+        .map(EntitySnapshot::uuid)
+        .toList();
+  }
 
   @Test
   @DisplayName("A sequence condition compares against the published sequence")
@@ -82,12 +94,9 @@ class ConditionEvaluatorTest {
   void screenMarkerNoneMatchesClosedScreen() {
     Assertions.assertFalse(this.satisfied(new StateCondition.ScreenIs(StateCondition.NO_SCREEN)));
     Assertions.assertTrue(
-        ConditionEvaluator.satisfied(
-            this.all(new StateCondition.ScreenIs(StateCondition.NO_SCREEN)),
+        this.satisfiedIn(
             this.withScreen(ScreenSnapshot.CLOSED),
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+            new StateCondition.ScreenIs(StateCondition.NO_SCREEN)));
   }
 
   @Test
@@ -98,21 +107,19 @@ class ConditionEvaluatorTest {
         this.satisfied(new StateCondition.ScreenNot(SnapshotFixtures.containerScreen().id())));
     Assertions.assertTrue(this.satisfied(new StateCondition.ScreenNot(StateCondition.NO_SCREEN)));
     Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            this.all(new StateCondition.ScreenNot(StateCondition.NO_SCREEN)),
+        this.satisfiedIn(
             this.withScreen(ScreenSnapshot.CLOSED),
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+            new StateCondition.ScreenNot(StateCondition.NO_SCREEN)));
   }
 
   @Test
   @DisplayName("A screen class condition holds for the screen class and its superclasses only")
   void screenInstanceOfHoldsForTheClassHierarchy() {
-    Assertions.assertTrue(
-        this.satisfied(
-            new StateCondition.ScreenInstanceOf(
-                "net.minecraft.client.gui.screens.inventory.InventoryScreen")));
+    StateCondition inventoryScreen =
+        new StateCondition.ScreenInstanceOf(
+            "net.minecraft.client.gui.screens.inventory.InventoryScreen");
+
+    Assertions.assertTrue(this.satisfied(inventoryScreen));
     Assertions.assertTrue(
         this.satisfied(
             new StateCondition.ScreenInstanceOf(
@@ -121,14 +128,7 @@ class ConditionEvaluatorTest {
         this.satisfied(
             new StateCondition.ScreenInstanceOf("net.minecraft.client.gui.screens.TitleScreen")));
     Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            this.all(
-                new StateCondition.ScreenInstanceOf(
-                    "net.minecraft.client.gui.screens.inventory.InventoryScreen")),
-            this.withScreen(ScreenSnapshot.CLOSED),
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+        this.satisfiedIn(this.withScreen(ScreenSnapshot.CLOSED), inventoryScreen));
   }
 
   @Test
@@ -136,14 +136,8 @@ class ConditionEvaluatorTest {
   void worldAndPlayerConditionsFollowConnectionMode() {
     Assertions.assertTrue(this.satisfied(new StateCondition.WorldLoaded(true)));
     Assertions.assertTrue(this.satisfied(new StateCondition.PlayerAvailable(true)));
-    Assertions.assertTrue(
-        ConditionEvaluator.satisfied(
-            this.all(
-                new StateCondition.WorldLoaded(false), new StateCondition.PlayerAvailable(false)),
-            this.atMenu,
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+    Assertions.assertTrue(this.satisfiedIn(this.atMenu, new StateCondition.WorldLoaded(false)));
+    Assertions.assertTrue(this.satisfiedIn(this.atMenu, new StateCondition.PlayerAvailable(false)));
   }
 
   @Test
@@ -151,31 +145,20 @@ class ConditionEvaluatorTest {
   void resourcesConditionFollowsLoadingOverlay() {
     Assertions.assertTrue(this.satisfied(new StateCondition.ResourcesLoaded(true)));
     Assertions.assertTrue(
-        ConditionEvaluator.satisfied(
-            this.all(new StateCondition.ResourcesLoaded(false)),
+        this.satisfiedIn(
             this.withScreen(ScreenSnapshot.CLOSED.withLoadingOverlay(true)),
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+            new StateCondition.ResourcesLoaded(false)));
     Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            this.all(new StateCondition.ResourcesLoaded(true)),
+        this.satisfiedIn(
             this.withScreen(SnapshotFixtures.titleScreen().withLoadingOverlay(true)),
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+            new StateCondition.ResourcesLoaded(true)));
   }
 
   @Test
   @DisplayName("Resources never count as loaded before the first state capture")
   void resourcesConditionNeedsAStateCapture() {
     Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            this.all(new StateCondition.ResourcesLoaded(true)),
-            RuntimeSnapshot.EMPTY,
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+        this.satisfiedIn(RuntimeSnapshot.EMPTY, new StateCondition.ResourcesLoaded(true)));
   }
 
   @Test
@@ -185,6 +168,77 @@ class ConditionEvaluatorTest {
 
     Assertions.assertTrue(this.satisfied(new StateCondition.PositionWithin(center, 2.0)));
     Assertions.assertFalse(this.satisfied(new StateCondition.PositionWithin(center, 1.5)));
+  }
+
+  @Test
+  @DisplayName("A moved distance must exceed the distance from the origin")
+  void movedDistanceMustExceedTheDistanceFromTheOrigin() {
+    PositionSnapshot origin = new PositionSnapshot(10.5, 64.0, -7.25);
+
+    Assertions.assertTrue(this.satisfied(new StateCondition.MovedBeyond(1.5, origin)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.MovedBeyond(2.0, origin)));
+    Assertions.assertFalse(
+        this.satisfiedIn(this.atMenu, new StateCondition.MovedBeyond(0.1, PositionSnapshot.ZERO)));
+  }
+
+  @Test
+  @DisplayName("A moved distance without a resolved origin fails loudly")
+  void unresolvedMovedDistanceFailsLoudly() {
+    Assertions.assertThrows(
+        IllegalStateException.class,
+        () -> this.satisfied(new StateCondition.MovedBeyond(1.0, null)));
+  }
+
+  @Test
+  @DisplayName("A rotation condition compares yaw across the seam and pitch within the tolerance")
+  void rotationConditionComparesYawAcrossTheSeam() {
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(90F, -12.5F), 1F)));
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(-270F, -12F), 1F)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(80F, -12.5F), 5F)));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.RotationWithin(new RotationSnapshot(90F, 0F), 5F)));
+  }
+
+  @Test
+  @DisplayName("A target kind condition names what the crosshair hits")
+  void targetKindConditionNamesWhatTheCrosshairHits() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.TargetKindIs(TargetKind.BLOCK)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.TargetKindIs(TargetKind.ENTITY)));
+  }
+
+  @Test
+  @DisplayName("A crack stage condition holds from that stage on and fails while not mining")
+  void destroyStageConditionHoldsFromThatStageOn() {
+    RuntimeSnapshot mining =
+        SnapshotFixtures.inWorldLookingAt(
+            new TargetSnapshot.Block(
+                "minecraft:stone", new BlockPositionSnapshot(10, 63, -3), BlockSide.UP, 3.2d, 4));
+
+    Assertions.assertTrue(this.satisfiedIn(mining, new StateCondition.DestroyStageAtLeast(4)));
+    Assertions.assertFalse(this.satisfiedIn(mining, new StateCondition.DestroyStageAtLeast(5)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.DestroyStageAtLeast(0)));
+  }
+
+  @Test
+  @DisplayName("A negated condition holds exactly when the inner condition fails")
+  void negatedConditionHoldsWhenTheInnerConditionFails() {
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.Not(new StateCondition.TargetKindIs(TargetKind.ENTITY))));
+    Assertions.assertFalse(
+        this.satisfied(new StateCondition.Not(new StateCondition.TargetKindIs(TargetKind.BLOCK))));
+    Assertions.assertTrue(
+        this.satisfied(new StateCondition.Not(new StateCondition.DestroyStageAtLeast(0))));
+  }
+
+  @Test
+  @DisplayName("Rendered chunks are only reported inside a world")
+  void renderedChunksAreOnlyReportedInsideAWorld() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.ChunksRendered(true)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.ChunksRendered(false)));
+    Assertions.assertFalse(this.satisfiedIn(this.atMenu, new StateCondition.ChunksRendered(true)));
   }
 
   @Test
@@ -218,20 +272,14 @@ class ConditionEvaluatorTest {
   @Test
   @DisplayName("An effect condition matches an active or missing effect and lists the active ones")
   void playerEffectMatchesActiveOrMissingEffect() {
-    Assertions.assertTrue(
-        this.satisfied(new StateCondition.PlayerEffect("minecraft:speed", true)));
+    Assertions.assertTrue(this.satisfied(new StateCondition.PlayerEffect("minecraft:speed", true)));
     Assertions.assertFalse(
         this.satisfied(new StateCondition.PlayerEffect("minecraft:speed", false)));
     Assertions.assertTrue(
         this.satisfied(new StateCondition.PlayerEffect("minecraft:poison", false)));
     ConditionOutcome outcome =
-        ConditionEvaluator.inspect(
-                this.all(new StateCondition.PlayerEffect("minecraft:poison", true)),
-                this.inWorld,
-                null,
-                Set.of(),
-                ConditionContext.EMPTY)
-            .get(0);
+        this.outcomeOf(
+            this.inWorld, new StateCondition.PlayerEffect("minecraft:poison", true), null);
     Assertions.assertEquals("minecraft:poison", outcome.expected());
     Assertions.assertEquals("minecraft:speed", outcome.actual());
   }
@@ -246,13 +294,7 @@ class ConditionEvaluatorTest {
         this.satisfied(new StateCondition.PlayerShoulder("minecraft:cat", true)));
     Assertions.assertFalse(this.satisfied(new StateCondition.PlayerShoulder(null, false)));
     ConditionOutcome outcome =
-        ConditionEvaluator.inspect(
-                this.all(new StateCondition.PlayerShoulder(null, false)),
-                this.inWorld,
-                null,
-                Set.of(),
-                ConditionContext.EMPTY)
-            .get(0);
+        this.outcomeOf(this.inWorld, new StateCondition.PlayerShoulder(null, false), null);
     Assertions.assertEquals("no shoulder entity", outcome.expected());
     Assertions.assertEquals("left minecraft:parrot, right none", outcome.actual());
   }
@@ -267,10 +309,7 @@ class ConditionEvaluatorTest {
             new StateCondition.PlayerShoulder(null, false));
 
     for (StateCondition condition : conditions) {
-      ConditionOutcome outcome =
-          ConditionEvaluator.inspect(
-                  this.all(condition), this.atMenu, null, Set.of(), ConditionContext.EMPTY)
-              .get(0);
+      ConditionOutcome outcome = this.outcomeOf(this.atMenu, condition, null);
       Assertions.assertFalse(outcome.matched());
       Assertions.assertEquals(ConditionOutcome.UNKNOWN, outcome.actual());
     }
@@ -351,11 +390,7 @@ class ConditionEvaluatorTest {
     StateCondition layoutClean =
         new StateCondition.LayoutClean(EnumSet.allOf(LayoutCheck.class), Set.of());
 
-    String actual =
-        ConditionEvaluator.inspect(
-                this.all(layoutClean), this.inWorld, gui, Set.of(), ConditionContext.EMPTY)
-            .get(0)
-            .actual();
+    String actual = this.outcomeOf(this.inWorld, layoutClean, gui).actual();
 
     Assertions.assertTrue(actual.contains("w:9 at 10,110 100x20 [EditBox]"), actual);
   }
@@ -370,11 +405,7 @@ class ConditionEvaluatorTest {
         new StateCondition.LayoutClean(
             EnumSet.allOf(LayoutCheck.class), Set.of(GuiFixtures.CLIPPED_BUTTON_ID));
 
-    String actual =
-        ConditionEvaluator.inspect(
-                this.all(layoutClean), this.inWorld, gui, Set.of(), ConditionContext.EMPTY)
-            .get(0)
-            .actual();
+    String actual = this.outcomeOf(this.inWorld, layoutClean, gui).actual();
 
     Assertions.assertTrue(actual.contains("outside " + GuiFixtures.CLIPPED_BUTTON_ID + " at"));
     Assertions.assertTrue(actual.contains("textOverflow " + GuiFixtures.CLIPPED_BUTTON_ID + " at"));
@@ -394,11 +425,7 @@ class ConditionEvaluatorTest {
         new StateCondition.LayoutClean(
             EnumSet.allOf(LayoutCheck.class), Set.of(GuiFixtures.CLIPPED_BUTTON_ID, "w:99"));
 
-    String actual =
-        ConditionEvaluator.inspect(
-                this.all(layoutClean), this.inWorld, truncated, Set.of(), ConditionContext.EMPTY)
-            .get(0)
-            .actual();
+    String actual = this.outcomeOf(this.inWorld, layoutClean, truncated).actual();
 
     Assertions.assertTrue(
         actual.contains("only the first " + screen.widgets().size() + " widgets checked"), actual);
@@ -408,23 +435,11 @@ class ConditionEvaluatorTest {
   @Test
   @DisplayName("An event condition reads the events received since the wait started")
   void eventConditionReadsReceivedEvents() {
-    ConditionSet conditions =
-        this.all(StateCondition.EventReceived.of(EventName.of(EventFamily.HOTBAR)));
+    StateCondition hotbarEvents = StateCondition.EventReceived.of(EventName.of(EventFamily.HOTBAR));
 
     Assertions.assertTrue(
-        ConditionEvaluator.satisfied(
-            conditions,
-            this.inWorld,
-            null,
-            Set.of(EventName.HOTBAR_CHANGED.wireName(), EventName.SCREEN_CHANGED.wireName()),
-            ConditionContext.EMPTY));
-    Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            conditions,
-            this.inWorld,
-            null,
-            Set.of(EventName.SCREEN_CHANGED.wireName()),
-            ConditionContext.EMPTY));
+        this.satisfiedAfter(hotbarEvents, EventName.HOTBAR_CHANGED, EventName.SCREEN_CHANGED));
+    Assertions.assertFalse(this.satisfiedAfter(hotbarEvents, EventName.SCREEN_CHANGED));
   }
 
   @Test
@@ -435,73 +450,47 @@ class ConditionEvaluatorTest {
             List.of(new ChatMessage("<Dev> hello", false), new ChatMessage("Burning", true)));
 
     Assertions.assertTrue(
-        this.chatSatisfied(
+        this.satisfiedWithContext(
             new StateCondition.ChatMessageReceived("hello", null, null), received));
     Assertions.assertTrue(
-        this.chatSatisfied(
+        this.satisfiedWithContext(
             new StateCondition.ChatMessageReceived(null, "^<\\w+> hel+o$", false), received));
     Assertions.assertTrue(
-        this.chatSatisfied(
+        this.satisfiedWithContext(
             new StateCondition.ChatMessageReceived("Burning", null, true), received));
     Assertions.assertFalse(
-        this.chatSatisfied(
+        this.satisfiedWithContext(
             new StateCondition.ChatMessageReceived("Burning", null, false), received));
     Assertions.assertFalse(
-        this.chatSatisfied(
+        this.satisfiedWithContext(
             new StateCondition.ChatMessageReceived("HELLO", null, null), received));
   }
 
   @Test
   @DisplayName("A chat message outcome names the latest message or none")
   void chatMessageOutcomeNamesLatestMessage() {
-    ConditionSet conditions =
-        this.all(new StateCondition.ChatMessageReceived("joined", null, null));
+    StateCondition joined = new StateCondition.ChatMessageReceived("joined", null, null);
 
     Assertions.assertEquals(
         ConditionOutcome.NONE,
-        ConditionEvaluator.inspect(
-                conditions, this.inWorld, null, Set.of(), ConditionContext.EMPTY)
-            .get(0)
-            .actual());
+        this.outcomeOf(this.inWorld, joined, null, ConditionContext.EMPTY).actual());
     Assertions.assertEquals(
         "1 messages, latest \"a b\"",
-        ConditionEvaluator.inspect(
-                conditions,
+        this.outcomeOf(
                 this.inWorld,
+                joined,
                 null,
-                Set.of(),
-                ConditionContext.EMPTY.withChatMessages(
-                    List.of(new ChatMessage("a\nb", false))))
-            .get(0)
+                ConditionContext.EMPTY.withChatMessages(List.of(new ChatMessage("a\nb", false))))
             .actual());
-  }
-
-  private boolean chatSatisfied(
-      StateCondition.ChatMessageReceived condition, ConditionContext context) {
-    return ConditionEvaluator.satisfied(
-        this.all(condition), this.inWorld, null, Set.of(), context);
   }
 
   @Test
   @DisplayName("An event condition naming one event ignores its siblings")
   void eventConditionNamingOneEventIgnoresSiblings() {
-    ConditionSet conditions =
-        this.all(StateCondition.EventReceived.of(Set.of(EventName.WORLD_CHANGED)));
+    StateCondition worldChanged = StateCondition.EventReceived.of(Set.of(EventName.WORLD_CHANGED));
 
-    Assertions.assertTrue(
-        ConditionEvaluator.satisfied(
-            conditions,
-            this.inWorld,
-            null,
-            Set.of(EventName.WORLD_CHANGED.wireName()),
-            ConditionContext.EMPTY));
-    Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            conditions,
-            this.inWorld,
-            null,
-            Set.of(EventName.WORLD_TIME_CHANGED.wireName()),
-            ConditionContext.EMPTY));
+    Assertions.assertTrue(this.satisfiedAfter(worldChanged, EventName.WORLD_CHANGED));
+    Assertions.assertFalse(this.satisfiedAfter(worldChanged, EventName.WORLD_TIME_CHANGED));
   }
 
   @Test
@@ -510,12 +499,7 @@ class ConditionEvaluatorTest {
     Assertions.assertTrue(this.satisfied(new StateCondition.DimensionIs("minecraft:overworld")));
     Assertions.assertFalse(this.satisfied(new StateCondition.DimensionIs("minecraft:the_end")));
     Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            this.all(new StateCondition.DimensionIs("minecraft:overworld")),
-            this.atMenu,
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+        this.satisfiedIn(this.atMenu, new StateCondition.DimensionIs("minecraft:overworld")));
   }
 
   @Test
@@ -545,12 +529,9 @@ class ConditionEvaluatorTest {
   @DisplayName("A target block condition never matches an entity")
   void targetBlockConditionNeverMatchesAnEntity() {
     Assertions.assertFalse(
-        ConditionEvaluator.satisfied(
-            this.all(new StateCondition.TargetBlockIs("minecraft:stone", null)),
+        this.satisfiedIn(
             SnapshotFixtures.inWorldLookingAt(SnapshotFixtures.entityTarget()),
-            null,
-            Set.of(),
-            ConditionContext.EMPTY));
+            new StateCondition.TargetBlockIs("minecraft:stone", null)));
   }
 
   @Test
@@ -665,13 +646,8 @@ class ConditionEvaluatorTest {
         this.satisfiedWithContext(
             new StateCondition.EntityPresent(villagers, false), withoutVillager));
     ConditionOutcome outcome =
-        ConditionEvaluator.inspect(
-                this.all(new StateCondition.EntityPresent(villagers, false)),
-                this.inWorld,
-                null,
-                Set.of(),
-                withVillager)
-            .get(0);
+        this.outcomeOf(
+            this.inWorld, new StateCondition.EntityPresent(villagers, false), null, withVillager);
     Assertions.assertEquals("no minecraft:villager within 16 blocks", outcome.expected());
     Assertions.assertEquals(
         "minecraft:villager 00000000-0000-0000-0000-000000000001 3.5 blocks away",
@@ -693,18 +669,27 @@ class ConditionEvaluatorTest {
 
     Assertions.assertEquals(
         List.of("00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000003"),
-        EntityInspector.nearest(candidates, new EntityQuery(16, null, null, 8, true, null))
-            .entities()
-            .stream()
-            .map(EntitySnapshot::uuid)
-            .toList());
+        nearestUuids(candidates, new EntityQuery(16, null, null, 8, true, null)));
     Assertions.assertEquals(
         List.of("00000000-0000-0000-0000-000000000003"),
-        EntityInspector.nearest(candidates, new EntityQuery(16, null, null, 8, true, horse))
-            .entities()
-            .stream()
-            .map(EntitySnapshot::uuid)
-            .toList());
+        nearestUuids(candidates, new EntityQuery(16, null, null, 8, true, horse)));
+  }
+
+  @Test
+  @DisplayName("An entity query with a custom name keeps only the entity whose name tag matches")
+  void entityQueryFiltersByCustomName() {
+    List<EntitySnapshot> candidates =
+        List.of(
+            SnapshotFixtures.namedEntity(
+                "00000000-0000-0000-0000-000000000001", "minecraft:villager", "Bob", 2.0d),
+            SnapshotFixtures.namedEntity(
+                "00000000-0000-0000-0000-000000000002", "minecraft:villager", "bob", 3.0d),
+            SnapshotFixtures.entity(
+                "00000000-0000-0000-0000-000000000003", "minecraft:villager", 4.0d));
+
+    Assertions.assertEquals(
+        List.of("00000000-0000-0000-0000-000000000001"),
+        nearestUuids(candidates, new EntityQuery(16, null, null, 8, null, null, "Bob")));
   }
 
   @Test
@@ -751,6 +736,31 @@ class ConditionEvaluatorTest {
 
   private boolean satisfied(StateCondition condition) {
     return this.satisfied(condition, null);
+  }
+
+  private boolean satisfiedAfter(StateCondition condition, EventName... receivedEvents) {
+    Set<String> received =
+        Arrays.stream(receivedEvents).map(EventName::wireName).collect(Collectors.toSet());
+    return ConditionEvaluator.satisfied(
+        this.all(condition), this.inWorld, null, received, ConditionContext.EMPTY);
+  }
+
+  private ConditionOutcome outcomeOf(
+      RuntimeSnapshot snapshot, StateCondition condition, GuiSnapshot gui) {
+    return this.outcomeOf(snapshot, condition, gui, ConditionContext.EMPTY);
+  }
+
+  private ConditionOutcome outcomeOf(
+      RuntimeSnapshot snapshot,
+      StateCondition condition,
+      GuiSnapshot gui,
+      ConditionContext context) {
+    return ConditionEvaluator.inspect(this.all(condition), snapshot, gui, Set.of(), context).get(0);
+  }
+
+  private boolean satisfiedIn(RuntimeSnapshot snapshot, StateCondition condition) {
+    return ConditionEvaluator.satisfied(
+        this.all(condition), snapshot, null, Set.of(), ConditionContext.EMPTY);
   }
 
   private boolean satisfied(StateCondition condition, GuiSnapshot gui) {

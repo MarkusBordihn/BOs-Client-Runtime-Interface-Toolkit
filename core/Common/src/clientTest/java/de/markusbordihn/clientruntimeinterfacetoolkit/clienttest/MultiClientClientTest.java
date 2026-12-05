@@ -21,7 +21,6 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
@@ -36,13 +35,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 @ResourceLock(GameClientExtension.RESOURCE_KEY)
+@EnabledInScenario(ScenarioRequirement.INPUT)
 class MultiClientClientTest {
 
   @RegisterExtension
@@ -56,14 +55,7 @@ class MultiClientClientTest {
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -102,10 +94,6 @@ class MultiClientClientTest {
 
   @AfterEach
   void endEverySubscription() {
-    if (!ClientScenarios.INPUT.equals(ClientScenarios.requested())) {
-      return;
-    }
-
     CLIENT.events().unsubscribe();
     closeOpenScreen();
   }
@@ -113,18 +101,17 @@ class MultiClientClientTest {
   @Test
   @DisplayName("A second session watches the screen the first session opens")
   void aSecondSessionWatchesTheScreenTheFirstSessionOpens() throws InterruptedException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     CountDownLatch pauseScreenSeen = new CountDownLatch(1);
     try (GameClient observer = CLIENT.openSession()) {
       observer.subscribe(SCREEN_CHANGED);
-      observer.onEvent(
-          event -> {
-            if (opensScreen(event, PAUSE_SCREEN_ID)) {
-              pauseScreenSeen.countDown();
-            }
-          });
+      observer.onEvent(event -> {
+        if (opensScreen(event, PAUSE_SCREEN_ID)) {
+          pauseScreenSeen.countDown();
+        }
+      });
 
       openPauseScreen();
 
@@ -137,7 +124,7 @@ class MultiClientClientTest {
   @Test
   @DisplayName("Closing the second session leaves the first session subscribed")
   void closingTheSecondSessionLeavesTheFirstSessionSubscribed() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     CLIENT.subscribe(SCREEN_CHANGED);

@@ -50,11 +50,10 @@ final class ObsOutputGuard {
     return responseData.getAsJsonArray(FIELD_OUTPUTS).asList().stream()
         .filter(JsonElement::isJsonObject)
         .map(JsonElement::getAsJsonObject)
-        .filter(
-            output ->
-                output.has(FIELD_OUTPUT_ACTIVE)
-                    && output.get(FIELD_OUTPUT_ACTIVE).isJsonPrimitive()
-                    && output.get(FIELD_OUTPUT_ACTIVE).getAsBoolean())
+        .filter(output ->
+            output.has(FIELD_OUTPUT_ACTIVE)
+                && output.get(FIELD_OUTPUT_ACTIVE).isJsonPrimitive()
+                && output.get(FIELD_OUTPUT_ACTIVE).getAsBoolean())
         .map(output -> ObsProtocolHandler.stringOrEmpty(output, FIELD_OUTPUT_NAME))
         .toList();
   }
@@ -62,18 +61,17 @@ final class ObsOutputGuard {
   CompletableFuture<Void> requireNoActiveOutput() {
     return this.sender
         .request(REQUEST_GET_OUTPUT_LIST, new JsonObject())
-        .thenApply(
-            outputList -> {
-              List<String> activeOutputNames = activeOutputNames(outputList);
-              if (!activeOutputNames.isEmpty()) {
-                throw new IllegalStateException(
-                    "OBS output "
-                        + String.join(", ", activeOutputNames)
-                        + " is active. The add-on switches no OBS profile or scene collection"
-                        + " while OBS streams, records or runs the virtual camera.");
-              }
+        .thenApply(outputList -> {
+          List<String> activeOutputNames = activeOutputNames(outputList);
+          if (!activeOutputNames.isEmpty()) {
+            throw new IllegalStateException(
+                "OBS output "
+                    + String.join(", ", activeOutputNames)
+                    + " is active. The add-on switches no OBS profile or scene collection"
+                    + " while OBS streams, records or runs the virtual camera.");
+          }
 
-              return null;
-            });
+          return null;
+        });
   }
 }

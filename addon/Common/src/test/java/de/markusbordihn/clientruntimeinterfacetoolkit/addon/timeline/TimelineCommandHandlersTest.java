@@ -40,8 +40,7 @@ class TimelineCommandHandlersTest {
           + "{\"waitTicks\":20}]}]}";
 
   private final FakeCommandRunner runner = new FakeCommandRunner();
-  private final TimelineService service =
-      new TimelineService(this.runner, () -> true, () -> 0L);
+  private final TimelineService service = new TimelineService(this.runner, () -> true, () -> 0L);
   private final CommandContext context = TimelineServiceTest.contextOf("s1");
 
   @TempDir Path timelineDirectory;
@@ -52,6 +51,13 @@ class TimelineCommandHandlersTest {
 
   private static JsonObject resultOf(CommandResult result) {
     return Assertions.assertInstanceOf(CommandResult.Ok.class, result).result().getAsJsonObject();
+  }
+
+  static String stateOf(JsonObject result) {
+    return result
+        .getAsJsonObject(TimelineResponses.FIELD_TIMELINE)
+        .get(TimelineResponses.FIELD_STATE)
+        .getAsString();
   }
 
   private CommandResult start(String json) {
@@ -79,13 +85,6 @@ class TimelineCommandHandlersTest {
   private CommandResult await(String json) {
     return new TimelineAwaitCommandHandler(this.service, 30_000)
         .handle(this.context, paramsOf(json));
-  }
-
-  static String stateOf(JsonObject result) {
-    return result
-        .getAsJsonObject(TimelineResponses.FIELD_TIMELINE)
-        .get(TimelineResponses.FIELD_STATE)
-        .getAsString();
   }
 
   @Test

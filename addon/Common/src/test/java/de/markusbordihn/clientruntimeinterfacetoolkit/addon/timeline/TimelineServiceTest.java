@@ -40,6 +40,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatu
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.ChatClearCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
 import java.time.Duration;
@@ -92,12 +94,18 @@ class TimelineServiceTest {
   }
 
   private static Timeline timeline(TimelineTrack... tracks) {
-    return new Timeline("test", List.of(tracks), null, false);
+    return new Timeline("test", List.of(tracks), null, false, null, false);
   }
 
   private static Timeline recordedTimeline(
       String marker, boolean startRecording, TimelineTrack... tracks) {
-    return new Timeline("test", List.of(tracks), marker, startRecording);
+    return new Timeline("test", List.of(tracks), marker, startRecording, null, false);
+  }
+
+  private static Timeline presentedTimeline(
+      String renderSettings, boolean clearChat, boolean startRecording, TimelineTrack... tracks) {
+    return new Timeline(
+        "test", List.of(tracks), null, startRecording, jsonOf(renderSettings), clearChat);
   }
 
   private static JsonObject jsonOf(String json) {
@@ -111,18 +119,18 @@ class TimelineServiceTest {
             .getAsJsonObject());
   }
 
-  private CompletableFuture<CommandResult> await(int timeoutMillis) {
-    return Assertions.assertInstanceOf(
-            CommandResult.Deferred.class, this.service.await(timeoutMillis))
-        .future();
-  }
-
   private static RunDescriptor runOf(String sessionId) {
     return new RunDescriptor("101112-abcd", "timeline", List.of(), sessionId, Instant.EPOCH);
   }
 
   private static CommandResult failedWith(ApiErrorCode code) {
     return CommandResult.failed(new ApiError(code, "Refused by the test.", null));
+  }
+
+  private CompletableFuture<CommandResult> await(int timeoutMillis) {
+    return Assertions.assertInstanceOf(
+            CommandResult.Deferred.class, this.service.await(timeoutMillis))
+        .future();
   }
 
   private void start(Timeline timeline) {
@@ -157,12 +165,10 @@ class TimelineServiceTest {
     Assertions.assertEquals(0, this.runner.callOf("marker").tick());
     Assertions.assertEquals(20, this.runner.callOf("second").tick());
     Assertions.assertEquals(60, this.runner.callOf("third").tick());
-    Assertions.assertEquals(
-        Arrays.asList(0L, 0L, 20L), this.status().tracks().get(0).entryTicks());
+    Assertions.assertEquals(Arrays.asList(0L, 0L, 20L), this.status().tracks().get(0).entryTicks());
     Assertions.assertEquals(Arrays.asList(0L, 60L), this.status().tracks().get(1).entryTicks());
     Assertions.assertTrue(this.status().tracks().stream().allMatch(track -> track.finished()));
-    Assertions.assertEquals(
-        List.of("first", "marker", "second", "third"), this.runner.commands());
+    Assertions.assertEquals(List.of("first", "marker", "second", "third"), this.runner.commands());
   }
 
   @Test
@@ -300,8 +306,7 @@ class TimelineServiceTest {
     Assertions.assertEquals(TimelineState.COMPLETED, this.status().state());
     Assertions.assertNull(this.status().failure());
     Assertions.assertEquals(
-        ApiErrorCode.ASSERTION_FAILED,
-        this.status().tracks().get(0).entryErrors().get(0).code());
+        ApiErrorCode.ASSERTION_FAILED, this.status().tracks().get(0).entryErrors().get(0).code());
     Assertions.assertNull(this.status().tracks().get(0).entryResults().get(0));
     Assertions.assertEquals(List.of("bad", "next"), this.runner.commands());
   }
@@ -810,5 +815,69 @@ class TimelineServiceTest {
             .error()
             .code());
     Assertions.assertEquals(TimelineState.RUNNING, this.status().state());
+  }
+
+  @Test
+  @DisplayName("Render settings apply before the recording starts and reset once completed")
+  void renderSettingsApplyBeforeTickZeroAndResetAfterwards() {
+    CompletableFuture<CommandResult> settings = new CompletableFuture<>();
+    this.runner.answer(RenderSettingsService.SET_COMMAND, () -> CommandResult.deferred(settings));
+    this.runner.answer(
+        RecordingStartCommandHandler.COMMAND,
+        () -> CommandResult.ok(jsonOf("{\"state\":\"active\"}")));
+    this.start(
+        presentedTimeline(
+            "{\"chat\":true,\"hud\":false}", true, true, track("a", command("first"))));
+
+    this.tickTimes(2);
+    Assertions.assertEquals(
+        List.of(ChatClearCommandHandler.COMMAND, RenderSettingsService.SET_COMMAND),
+        this.runner.commands());
+    Assertions.assertEquals(
+        jsonOf("{\"chat\":true,\"hud\":false}"),
+        this.runner.callOf(RenderSettingsService.SET_COMMAND).params());
+
+    settings.complete(CommandResult.ok(new JsonObject()));
+    this.tickTimes(2);
+
+    Assertions.assertEquals(TimelineState.COMPLETED, this.status().state());
+    Assertions.assertEquals(
+        List.of(
+            ChatClearCommandHandler.COMMAND,
+            RenderSettingsService.SET_COMMAND,
+            RecordingStartCommandHandler.COMMAND,
+            "first",
+            RenderSettingsService.RESET_COMMAND),
+        this.runner.commands());
+    Assertions.assertEquals(
+        jsonOf("{\"keys\":[\"chat\",\"hud\"]}"),
+        this.runner.callOf(RenderSettingsService.RESET_COMMAND).params());
+  }
+
+  @Test
+  @DisplayName("Refused render settings fail the timeline and reset what was sent")
+  void refusedRenderSettingsFailTheTimeline() {
+    this.runner.answer(
+        RenderSettingsService.SET_COMMAND, () -> failedWith(ApiErrorCode.CAPABILITY_UNAVAILABLE));
+    this.start(presentedTimeline("{\"chat\":false}", false, false, track("a", command("first"))));
+
+    this.tickTimes(1);
+
+    Assertions.assertEquals(TimelineState.FAILED, this.status().state());
+    Assertions.assertEquals(RenderSettingsService.SET_COMMAND, this.status().failure().command());
+    Assertions.assertFalse(this.runner.commands().contains("first"));
+    Assertions.assertTrue(this.runner.commands().contains(RenderSettingsService.RESET_COMMAND));
+  }
+
+  @Test
+  @DisplayName("A timeline without render settings never resets them")
+  void timelineWithoutRenderSettingsLeavesThemAlone() {
+    this.start(timeline(track("a", command("first"))));
+
+    this.tickTimes(1);
+    this.service.cancel();
+
+    Assertions.assertFalse(this.runner.commands().contains(RenderSettingsService.SET_COMMAND));
+    Assertions.assertFalse(this.runner.commands().contains(RenderSettingsService.RESET_COMMAND));
   }
 }

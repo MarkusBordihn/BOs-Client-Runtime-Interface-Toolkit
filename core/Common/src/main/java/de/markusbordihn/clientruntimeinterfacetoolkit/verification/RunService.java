@@ -179,10 +179,9 @@ public final class RunService {
     RunBundle bundle = run.bundle(status, reason, endedAt);
     CompletableFuture<CommandResult> result =
         this.failureScreenshot(run, status)
-            .thenCompose(ignoredScreenshot -> this.evidenceWriter.write(bundle))
-            .handle(
-                (path, throwable) ->
-                    this.completeEnd(run.descriptor(), status, durationMillis, path, throwable));
+            .thenCombine(this.evidenceWriter.write(bundle), (ignoredScreenshot, path) -> path)
+            .handle((path, throwable) ->
+                this.completeEnd(run.descriptor(), status, durationMillis, path, throwable));
 
     return CommandResult.deferred(result);
   }
@@ -288,15 +287,13 @@ public final class RunService {
 
     return this.screenshotSource
         .captureEvidenceImage()
-        .thenCompose(
-            image ->
-                this.evidenceWriter.writeScreenshot(
-                    run.descriptor(), EvidenceWriter.FILE_SCREENSHOT, image))
-        .exceptionally(
-            throwable -> {
-              log.warn("Could not capture the screenshot of run {}.", run.runId(), throwable);
-              return null;
-            });
+        .thenCompose(image ->
+            this.evidenceWriter.writeScreenshot(
+                run.descriptor(), EvidenceWriter.FILE_SCREENSHOT, image))
+        .exceptionally(throwable -> {
+          log.warn("Could not capture the screenshot of run {}.", run.runId(), throwable);
+          return null;
+        });
   }
 
   private CommandResult completeCheckpoint(

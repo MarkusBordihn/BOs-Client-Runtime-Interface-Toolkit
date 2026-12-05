@@ -1,3 +1,4 @@
+import org.gradle.api.logging.configuration.ConsoleOutput
 import org.gradle.tooling.GradleConnector
 
 apply plugin: 'base'
@@ -9,6 +10,10 @@ if (ghostRefScript.exists()) {
 
 def modules = ['core', 'addon']
 
+def forwardedArguments = gradle.startParameter.projectProperties.collect { name, value ->
+  "-P${name}=${value}".toString()
+} + (gradle.startParameter.logLevel == LogLevel.QUIET ? ['-q'] : [])
+
 def runInModule = { String moduleName, List<String> taskNames, List<String> arguments = [] ->
   logger.lifecycle("Running ${taskNames.join(' ')} in module ${moduleName}")
   def connection = GradleConnector.newConnector()
@@ -17,7 +22,8 @@ def runInModule = { String moduleName, List<String> taskNames, List<String> argu
   try {
     connection.newBuild()
         .forTasks(*taskNames)
-        .withArguments(*arguments)
+        .withArguments(*(arguments + forwardedArguments))
+        .setColorOutput(gradle.startParameter.consoleOutput != ConsoleOutput.Plain)
         .setStandardOutput(System.out)
         .setStandardError(System.err)
         .run()

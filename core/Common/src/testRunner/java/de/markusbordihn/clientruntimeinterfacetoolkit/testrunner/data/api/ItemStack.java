@@ -20,9 +20,16 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
+import java.util.Optional;
 
 public record ItemStack(
-    long slot, String item, long count, String displayName, long damage, long maxDamage) {
+    long slot,
+    String item,
+    long count,
+    String displayName,
+    long damage,
+    long maxDamage,
+    Optional<JsonValue> nbt) {
 
   public static ItemStack from(JsonValue value) {
     return new ItemStack(
@@ -31,6 +38,7 @@ public record ItemStack(
         value.integer("count"),
         value.string("displayName"),
         value.integer("damage"),
-        value.integer("maxDamage"));
+        value.integer("maxDamage"),
+        value.find("nbt"));
   }
 }

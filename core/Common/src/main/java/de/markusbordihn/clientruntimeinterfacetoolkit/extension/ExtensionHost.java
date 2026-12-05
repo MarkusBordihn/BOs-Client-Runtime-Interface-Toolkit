@@ -27,6 +27,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.Contributor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ExtensionEventDescriptor;
@@ -76,6 +78,7 @@ public final class ExtensionHost implements RunLifecycleListener {
   private static final String ADDON_NAME = "Client Runtime Interface Toolkit Add-on";
 
   private final List<ToolkitExtension> extensions;
+  private final boolean controlEnabled;
   private final Map<ToolkitExtension, ExtensionContext> contexts = new IdentityHashMap<>();
   private final List<Contribution<RunLifecycleListener>> runLifecycleListeners;
   private final List<Contribution<ToolkitLifecycleListener>> toolkitLifecycleListeners;
@@ -95,6 +98,7 @@ public final class ExtensionHost implements RunLifecycleListener {
       ClientTaskExecutor clientTaskExecutor,
       Path configDirectory) {
     this.extensions = List.copyOf(extensions);
+    this.controlEnabled = config.controlAccess() != ControlAccess.NONE;
     Map<String, String> eventPrefixes = new HashMap<>();
     Map<String, String> eventOwners = new LinkedHashMap<>();
     for (ToolkitExtension extension : this.extensions) {
@@ -243,10 +247,9 @@ public final class ExtensionHost implements RunLifecycleListener {
 
   public List<ExtensionEventDescriptor> declaredEvents() {
     return this.eventOwners.entrySet().stream()
-        .map(
-            declared ->
-                new ExtensionEventDescriptor(
-                    declared.getKey(), Contributor.extension(declared.getValue())))
+        .map(declared ->
+            new ExtensionEventDescriptor(
+                declared.getKey(), Contributor.extension(declared.getValue())))
         .toList();
   }
 
@@ -269,10 +272,9 @@ public final class ExtensionHost implements RunLifecycleListener {
     List<QueuedEvent> drained = new ArrayList<>();
     this.queuedEvents.drainTo(drained);
     return drained.stream()
-        .map(
-            queued ->
-                new ToolkitEvent(
-                    EventName.EXTENSION_EVENT, queued.name(), sequence, gameTick, queued.data(), false))
+        .map(queued ->
+            new ToolkitEvent(
+                EventName.EXTENSION_EVENT, queued.name(), sequence, gameTick, queued.data(), false))
         .toList();
   }
 
@@ -299,6 +301,15 @@ public final class ExtensionHost implements RunLifecycleListener {
 
   public void installCommands(
       CommandDispatcher commandDispatcher, CapabilityRegistry capabilityRegistry) {
+    if (!this.controlEnabled) {
+      if (!this.extensions.isEmpty()) {
+        log.info(
+            "{}=none leaves out every extension command, they may drive the client.",
+            ConfigKey.CONTROL_ACCESS);
+      }
+      return;
+    }
+
     Set<String> reservedPrefixes = new HashSet<>();
     for (String command : commandDispatcher.commands()) {
       reservedPrefixes.add(namespaceOf(command));

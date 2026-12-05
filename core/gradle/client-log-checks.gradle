@@ -118,12 +118,16 @@ def captureCostFailure = { List<String> logLines ->
       + " ${captureCostBudgetNanos} ns.").toString()
 }
 
-ext.clientShutdownFailures = { boolean stoppedCleanly, int shutdownTimeoutSeconds ->
+ext.clientShutdownFailures = {
+  boolean exitedBeforeStop, boolean stoppedCleanly, int shutdownTimeoutSeconds ->
   def failures = []
 
-  if (!stoppedCleanly) {
-    failures << ("The client did not exit within ${shutdownTimeoutSeconds} s after the close request"
-        + " and had to be killed.").toString()
+  if (exitedBeforeStop) {
+    failures << ('The client process was already gone before the close request,'
+        + ' so it crashed or was killed.')
+  } else if (!stoppedCleanly) {
+    failures << ("The client did not exit within ${shutdownTimeoutSeconds} s after the close"
+        + " request and had to be killed.").toString()
   }
   if (project.clientSessionFile.isFile()) {
     failures << "${project.clientSessionFile} still exists, the client did not remove it on stop."

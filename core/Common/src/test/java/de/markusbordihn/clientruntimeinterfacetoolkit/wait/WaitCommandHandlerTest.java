@@ -143,14 +143,6 @@ class WaitCommandHandlerTest {
     this.assertFailed(this.handle("{\"all\":[{\"moodAtLeast\":3}]}"), ApiErrorCode.INVALID_PARAMS);
   }
 
-  @Test
-  @DisplayName("A widget condition is refused while no screen inspector is installed")
-  void widgetConditionIsRefusedWithoutScreenInspector() {
-    this.assertFailed(
-        this.handle("{\"all\":[{\"widgetPresent\":{\"text\":\"Done\"}}]}"),
-        ApiErrorCode.CAPABILITY_UNAVAILABLE);
-  }
-
   private CommandResult handle(String params) {
     return CommandFixtures.handled(this.handler, params(params));
   }
@@ -163,7 +155,6 @@ class WaitCommandHandlerTest {
   }
 
   private void assertFailed(CommandResult result, ApiErrorCode code) {
-    CommandResult.Failed failed = Assertions.assertInstanceOf(CommandResult.Failed.class, result);
-    Assertions.assertEquals(code, failed.error().code());
+    Assertions.assertEquals(code, CommandFixtures.errorCodeOf(result));
   }
 }

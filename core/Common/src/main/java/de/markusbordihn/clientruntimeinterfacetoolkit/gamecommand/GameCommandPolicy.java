@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.MultiplayerConsent;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -33,18 +34,17 @@ import java.util.function.BooleanSupplier;
 public final class GameCommandPolicy {
 
   private final GameCommandGrants grants;
-  private final BooleanSupplier coopControlGranted;
+  private final BooleanSupplier multiplayerControlConsented;
   private final boolean enabled;
-  private final boolean allowMultiplayerControl;
   private final Set<String> configuredRoots;
   private final Set<String> blockedRoots;
 
   public GameCommandPolicy(
-      ToolkitConfig config, GameCommandGrants grants, BooleanSupplier coopControlGranted) {
+      ToolkitConfig config, GameCommandGrants grants, BooleanSupplier multiplayerControlConsented) {
     this.grants = Objects.requireNonNull(grants, "grants");
-    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
+    this.multiplayerControlConsented =
+        Objects.requireNonNull(multiplayerControlConsented, "multiplayerControlConsented");
     this.enabled = config.commandRunEnabled();
-    this.allowMultiplayerControl = config.allowMultiplayerControl();
     this.configuredRoots = Set.copyOf(config.commandAllowlist());
     this.blockedRoots = Set.copyOf(config.commandBlocklist());
   }
@@ -85,13 +85,11 @@ public final class GameCommandPolicy {
                   + "."));
     }
     if (connectionMode == ConnectionMode.MULTIPLAYER
-        && !this.allowMultiplayerControl
-        && !this.coopControlGranted.getAsBoolean()) {
+        && !this.multiplayerControlConsented.getAsBoolean()) {
       return Optional.of(
           ApiError.policyDenied(
-              "Game commands are denied on multiplayer servers, enable "
-                  + ConfigKey.ALLOW_MULTIPLAYER_CONTROL
-                  + " to change this."));
+              "Game commands are denied on this multiplayer server. "
+                  + MultiplayerConsent.DENIAL_REASON));
     }
 
     return Optional.empty();

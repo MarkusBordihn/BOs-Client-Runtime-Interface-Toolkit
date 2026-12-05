@@ -71,21 +71,29 @@ public final class ClientEventHandler {
   // FML skips this stage after any earlier loading error, and then never starts the NeoForge event
   // bus that drives the toolkit, so announcing a session before it would leave a dead session.
   private static void onLoadComplete(FMLLoadCompleteEvent event) {
-    event.enqueueWork(
-        () -> {
-          ClientEvents.handleModLoadingWarnings(
-              ModLoader.getLoadingWarnings().stream()
-                  .map(FMLTranslations::translateIssueEnglish)
-                  .toList());
-          ClientEvents.handleClientStartedEvent(
-              Minecraft.getInstance(), new LoaderContainerScreenOrigin());
-        });
+    event.enqueueWork(() -> {
+      ClientEvents.handleModLoadingWarnings(
+          ModLoader.getLoadingWarnings().stream()
+              .map(FMLTranslations::translateIssueEnglish)
+              .toList());
+      ClientEvents.handleClientStartedEvent(
+          Minecraft.getInstance(),
+          new LoaderContainerScreenOrigin(),
+          new LoaderUnclampedOptionWriter(),
+          new LoaderMouseHandlerPositionWriter(),
+          new LoaderMouseGrabFlagWriter());
+    });
   }
 
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
     KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
     event.registerCategory(keyMapping.getCategory());
     event.register(keyMapping);
+  }
+
+  @SubscribeEvent
+  public static void onScreenOpening(ScreenEvent.Opening event) {
+    ClientEvents.handleScreenOpening();
   }
 
   @SubscribeEvent
@@ -98,6 +106,11 @@ public final class ClientEventHandler {
     ClientEvents.handleChatMessage(
         event.getMessage(),
         event instanceof ClientChatReceivedEvent.System system && system.isOverlay());
+  }
+
+  @SubscribeEvent
+  public static void onClientTickStart(ClientTickEvent.Pre event) {
+    ClientEvents.handleClientTickStartEvent();
   }
 
   @SubscribeEvent
@@ -175,6 +188,10 @@ public final class ClientEventHandler {
 
     if (layerName.equals(VanillaGuiLayers.OVERLAY_MESSAGE)) {
       return ClientEvents.shouldSkipActionBarRender();
+    }
+
+    if (layerName.equals(VanillaGuiLayers.SCOREBOARD_SIDEBAR)) {
+      return ClientEvents.shouldSkipScoreboardRender();
     }
 
     return HUD_LAYERS.contains(layerName) && ClientEvents.shouldSkipHudRender();

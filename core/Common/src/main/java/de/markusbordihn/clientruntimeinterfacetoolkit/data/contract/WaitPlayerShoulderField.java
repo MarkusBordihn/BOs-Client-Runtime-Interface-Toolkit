@@ -27,8 +27,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
 public enum WaitPlayerShoulderField implements ShapeField {
   TYPE(of(STRING).optional().noting("Any shoulder entity when left out.")),
-  PRESENT(
-      of(BOOLEAN).optional().noting("False waits until neither shoulder carries a match."));
+  PRESENT(of(BOOLEAN).optional().noting("False waits until neither shoulder carries a match."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.WAIT_PLAYER_SHOULDER, values());
 

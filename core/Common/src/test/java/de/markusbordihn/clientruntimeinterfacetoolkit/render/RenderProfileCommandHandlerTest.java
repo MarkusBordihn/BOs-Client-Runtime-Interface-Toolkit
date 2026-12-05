@@ -36,7 +36,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettings
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
-import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -166,7 +165,7 @@ class RenderProfileCommandHandlerTest {
   }
 
   @Test
-  @DisplayName("The vanilla preset puts every value back")
+  @DisplayName("The vanilla preset puts every value back except the GUI scale")
   void vanillaPresetPutsEveryValueBack() throws Exception {
     JsonObject profile =
         this.awaitProfile(
@@ -176,7 +175,8 @@ class RenderProfileCommandHandlerTest {
                     RenderProfilePreset.VANILLA.wireName())));
 
     Assertions.assertTrue(this.controller.applied.isEmpty());
-    Assertions.assertEquals(EnumSet.allOf(RenderSettingKey.class), this.controller.resets.get(0));
+    Assertions.assertEquals(RenderSettingKey.profileBound(), this.controller.resets.get(0));
+    Assertions.assertFalse(this.controller.resets.get(0).contains(RenderSettingKey.GUI_SCALE));
     Assertions.assertEquals(
         RenderProfilePreset.VANILLA.wireName(), profile.get("preset").getAsString());
     Assertions.assertFalse(profile.get("particlesMinimal").getAsBoolean());

@@ -25,15 +25,18 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -48,6 +51,7 @@ public final class ClientTaskExecutor {
 
   private final Map<ThreadAffinity, BlockingQueue<PendingTask<?>>> queues =
       new EnumMap<>(ThreadAffinity.class);
+  private final Queue<Runnable> heldResults = new ConcurrentLinkedQueue<>();
   private final LongAdder rejected = new LongAdder();
   private final LongAdder timeouts = new LongAdder();
   private final LongSupplier nanoTimeSource;
@@ -84,6 +88,25 @@ public final class ClientTaskExecutor {
   }
 
   public void drain(ThreadAffinity affinity) {
+    this.drain(affinity, Runnable::run);
+  }
+
+  public void drainHoldingResults(ThreadAffinity affinity) {
+    this.drain(affinity, this.heldResults::add);
+  }
+
+  public boolean holdsResults() {
+    return !this.heldResults.isEmpty();
+  }
+
+  public void releaseHeldResults() {
+    Runnable result;
+    while ((result = this.heldResults.poll()) != null) {
+      result.run();
+    }
+  }
+
+  private void drain(ThreadAffinity affinity, Consumer<Runnable> resultDelivery) {
     BlockingQueue<PendingTask<?>> queue = this.queues.get(affinity);
     if (queue.isEmpty()) {
       return;
@@ -93,7 +116,7 @@ public final class ClientTaskExecutor {
     PendingTask<?> task;
     while ((task = queue.poll()) != null) {
       if (!this.expire(task, this.nanoTimeSource.getAsLong())) {
-        task.run();
+        resultDelivery.accept(task.run());
       }
       if (this.nanoTimeSource.getAsLong() >= drainUntilNanos) {
         return;
@@ -128,6 +151,7 @@ public final class ClientTaskExecutor {
   }
 
   public void cancelAll() {
+    this.releaseHeldResults();
     List<PendingTask<?>> pending = new ArrayList<>();
     this.queues.values().forEach(queue -> queue.drainTo(pending));
     pending.forEach(
@@ -147,12 +171,13 @@ public final class ClientTaskExecutor {
       return true;
     }
 
-    private void run() {
+    private Runnable run() {
       try {
-        this.future.complete(this.body.call());
+        T result = this.body.call();
+        return () -> this.future.complete(result);
       } catch (Throwable throwable) {
         log.error("Client task {} failed.", this.name, throwable);
-        this.future.completeExceptionally(throwable);
+        return () -> this.future.completeExceptionally(throwable);
       }
     }
   }

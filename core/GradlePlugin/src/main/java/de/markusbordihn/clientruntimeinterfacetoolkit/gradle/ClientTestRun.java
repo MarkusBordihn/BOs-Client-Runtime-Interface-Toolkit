@@ -54,6 +54,8 @@ public abstract class ClientTestRun implements Named {
 
   public abstract ListProperty<String> getIncludedTests();
 
+  public abstract Property<Integer> getReusePassedRunMinutes();
+
   public void systemProperty(String key, String value) {
     this.getSystemProperties().put(key, value);
   }

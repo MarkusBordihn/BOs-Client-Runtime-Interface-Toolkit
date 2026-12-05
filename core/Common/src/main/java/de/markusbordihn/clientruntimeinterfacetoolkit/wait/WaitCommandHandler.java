@@ -71,10 +71,9 @@ public final class WaitCommandHandler implements CommandHandler {
 
     Optional<ApiError> refusal =
         StateSectionAccess.refusalFor(include, this.accessPolicy, context.connectionMode())
-            .or(
-                () ->
-                    ConditionAccess.refusalFor(
-                        conditions, this.accessPolicy, context.connectionMode()));
+            .or(() ->
+                ConditionAccess.refusalFor(
+                    conditions, this.accessPolicy, context.connectionMode()));
     if (refusal.isPresent()) {
       return CommandResult.failed(refusal.get());
     }

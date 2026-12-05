@@ -88,8 +88,7 @@ public final class PointerOverlay {
       float partialTick,
       float pointerSize) {
     float progress = Math.min(1.0f, (pulseAgeTicks + partialTick) / PointerFrame.PULSE_TICKS);
-    float size =
-        Mth.lerp(progress, pointerSize * PULSE_START_SCALE, pointerSize * PULSE_END_SCALE);
+    float size = Mth.lerp(progress, pointerSize * PULSE_START_SCALE, pointerSize * PULSE_END_SCALE);
     renderTexture(
         guiGraphics,
         PULSE_TEXTURE,

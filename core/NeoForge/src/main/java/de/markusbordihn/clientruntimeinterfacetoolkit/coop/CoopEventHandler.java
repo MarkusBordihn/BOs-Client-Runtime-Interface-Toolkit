@@ -63,8 +63,7 @@ public final class CoopEventHandler {
       return;
     }
 
-    CoopServerEvents.receive(
-        sender.getUUID(), sender.getGameProfile().name(), message.payload());
+    CoopServerEvents.receive(sender.getUUID(), sender.getGameProfile().name(), message.payload());
   }
 
   private static void onServerStarted(ServerStartedEvent event) {

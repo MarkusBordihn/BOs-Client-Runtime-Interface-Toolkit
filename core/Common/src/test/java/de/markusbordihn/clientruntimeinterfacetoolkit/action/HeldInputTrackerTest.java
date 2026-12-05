@@ -82,6 +82,20 @@ class HeldInputTrackerTest {
   }
 
   @Test
+  @DisplayName("A forgotten hold sends no release when its lifetime ends")
+  void aForgottenHoldSendsNoRelease() {
+    this.tracker.hold("s1", 0L, this.hold(KEY_CODE, 5));
+    this.tracker.hold("s2", 0L, this.hold(KEY_CODE, 5));
+    this.tracker.hold("s2", 0L, this.hold(OTHER_KEY_CODE, 5));
+
+    this.tracker.forget(HeldInputKey.boundKey(KEY_CODE));
+    this.tracker.releaseExpired(5L, this.released::add);
+
+    Assertions.assertEquals(List.of(this.release(OTHER_KEY_CODE)), this.released);
+    Assertions.assertTrue(this.tracker.isEmpty());
+  }
+
+  @Test
   @DisplayName("Releases only the holds of the closed session")
   void releasesOneSession() {
     this.tracker.hold("s1", 0L, this.hold(KEY_CODE, 100));

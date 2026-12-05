@@ -27,10 +27,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.MultiplayerConsent;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
@@ -46,18 +46,16 @@ public final class ClientQuitCommandHandler implements CommandHandler {
 
   private final ClientTaskExecutor clientTaskExecutor;
   private final ClientShutdown clientShutdown;
-  private final boolean allowMultiplayerControl;
-  private final BooleanSupplier coopControlGranted;
+  private final BooleanSupplier multiplayerControlConsented;
 
   public ClientQuitCommandHandler(
-      ToolkitConfig config,
       ClientTaskExecutor clientTaskExecutor,
       ClientShutdown clientShutdown,
-      BooleanSupplier coopControlGranted) {
+      BooleanSupplier multiplayerControlConsented) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.clientShutdown = clientShutdown;
-    this.allowMultiplayerControl = config.allowMultiplayerControl();
-    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
+    this.multiplayerControlConsented =
+        Objects.requireNonNull(multiplayerControlConsented, "multiplayerControlConsented");
   }
 
   @Override
@@ -72,12 +70,11 @@ public final class ClientQuitCommandHandler implements CommandHandler {
           ApiError.capabilityUnavailable(COMMAND + ", no client shutdown is installed"));
     }
     if (context.connectionMode() == ConnectionMode.MULTIPLAYER
-        && !this.allowMultiplayerControl
-        && !this.coopControlGranted.getAsBoolean()) {
+        && !this.multiplayerControlConsented.getAsBoolean()) {
       return CommandResult.failed(
           ApiError.policyDenied(
-              "Quitting the client is denied on multiplayer servers, enable"
-                  + " allow_multiplayer_control to change this."));
+              "Quitting the client is denied on this multiplayer server. "
+                  + MultiplayerConsent.DENIAL_REASON));
     }
 
     CompletableFuture<Boolean> stopping =

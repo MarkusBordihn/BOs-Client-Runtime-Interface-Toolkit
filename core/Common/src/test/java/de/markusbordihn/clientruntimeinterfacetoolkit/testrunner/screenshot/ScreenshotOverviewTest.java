@@ -64,7 +64,7 @@ class ScreenshotOverviewTest {
         ITEM_TEST, Optional.empty(), this.screenshot(files, ITEM_TEST, 64, 64));
     overview.recordOutcome(DIALOG_TEST, TestOutcome.FAIL);
 
-    overview.writeClassOverview(DIALOG_TEST.testClass());
+    overview.writeClassOverview(DIALOG_TEST.testClass()).join();
 
     BufferedImage written =
         ImageIO.read(files.folderOf(DIALOG_TEST).resolve(ScreenshotOverview.FILE_NAME).toFile());

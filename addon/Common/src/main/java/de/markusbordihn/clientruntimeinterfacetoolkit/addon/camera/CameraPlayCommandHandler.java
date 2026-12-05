@@ -130,10 +130,8 @@ public final class CameraPlayCommandHandler implements CommandHandler {
             params, PARAM_HOLD_AFTER_TICKS, 0, 0, CameraPath.MAXIMUM_TICKS);
     Easing easing = Parameters.optionalEnum(params, PARAM_EASING, Easing.LINEAR);
 
-    return InvalidParameterException.rejecting(
-        () ->
-            new CameraPath(
-                keyframes, lookAt, durationTicks, holdBeforeTicks, holdAfterTicks, easing));
+    return InvalidParameterException.rejecting(() ->
+        new CameraPath(keyframes, lookAt, durationTicks, holdBeforeTicks, holdAfterTicks, easing));
   }
 
   private static List<CameraKeyframe> keyframesOf(JsonObject params) {
@@ -185,8 +183,7 @@ public final class CameraPlayCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     CameraPath path = pathOf(params);
-    boolean showsPlayer =
-        Parameters.optionalFlag(params, CameraResponses.FIELD_SHOW_PLAYER, false);
+    boolean showsPlayer = Parameters.optionalFlag(params, CameraResponses.FIELD_SHOW_PLAYER, false);
     String sessionId = context.session().id();
 
     return CommandResult.deferred(

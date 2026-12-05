@@ -129,10 +129,8 @@ public final class LayoutInspection {
   public static List<String> unmatchedIgnoredWidgetIds(
       StateCondition.LayoutClean layoutClean, GuiSnapshot gui) {
     return layoutClean.ignoredWidgetIds().stream()
-        .filter(
-            ignoredWidgetId ->
-                gui.widgets().stream()
-                    .noneMatch(widget -> isSelfOrDescendant(widget, ignoredWidgetId)))
+        .filter(ignoredWidgetId ->
+            gui.widgets().stream().noneMatch(widget -> isSelfOrDescendant(widget, ignoredWidgetId)))
         .sorted()
         .toList();
   }

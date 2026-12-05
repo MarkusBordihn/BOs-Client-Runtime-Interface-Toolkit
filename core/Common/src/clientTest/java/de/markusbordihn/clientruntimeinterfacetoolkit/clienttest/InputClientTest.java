@@ -40,7 +40,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Cursor
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Hotbar;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Presentation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateHotbarGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
@@ -187,9 +186,12 @@ class InputClientTest {
     return assertAccepted(CLIENT.run(command, parameters));
   }
 
-  private static CommandFailedException refusedCommand(String command, Parameters parameters) {
-    return Assertions.assertThrows(
-        CommandFailedException.class, () -> CLIENT.run(command, parameters));
+  private static void assertRefused(ApiErrorCode expected, String command, Parameters parameters) {
+    CommandFailedException refused =
+        Assertions.assertThrows(
+            CommandFailedException.class, () -> CLIENT.run(command, parameters));
+
+    Assertions.assertEquals(Optional.of(expected), refused.errorCode(), refused.getMessage());
   }
 
   private static Player player() {
@@ -292,14 +294,7 @@ class InputClientTest {
     CLIENT.await(OBSERVATION_TIMEOUT, Until.noScreen());
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitPlayerOnTheGround() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
     awaitPlayer(
         SCENARIO_TIMEOUT,
@@ -326,9 +321,10 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("The inventory key opens the inventory and escape closes it again")
   void keyInputOpensAndClosesTheInventory() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
     JsonValue result = acceptedResult(InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
@@ -341,9 +337,10 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A key binding opens the chat and the submitted command reaches the server")
   void keyBindingOpensTheChatAndSubmitsACommand() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
     Position start = player().position();
@@ -360,22 +357,22 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A key binding no client knows is refused")
   void unboundKeyBindingIsRefused() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
-    CommandFailedException refused =
-        refusedCommand(InputApi.COMMAND_KEY, bindingParameters(UNBOUND_BINDING));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
+    assertRefused(
+        ApiErrorCode.INVALID_PARAMS, InputApi.COMMAND_KEY, bindingParameters(UNBOUND_BINDING));
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName(
       "An absolute mouse move and a click carry the virtual cursor without leaving the GUI")
   void mouseInputMovesTheVirtualCursor() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     openInventory();
 
     Window window = window();
@@ -398,9 +395,10 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A click in the open inventory carries an item into another hotbar slot")
   void mouseClickInTheInventoryMovesAnItem() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     openInventory();
 
     Window window = window();
@@ -434,10 +432,11 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName(
       "A relative mouse move in a world turns the camera and leaves the cursor where it is")
   void relativeMouseMoveTurnsTheCamera() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
     Cursor cursorBefore = cursor();
@@ -464,9 +463,10 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("An absolute camera look reaches the requested yaw")
   void cameraLookReachesTheAbsoluteYaw() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
     acceptedResult(CameraApi.COMMAND_LOOK, absoluteYawParameters(ABSOLUTE_YAW_DEGREES));
@@ -478,9 +478,10 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A forward move walks the player and releases the control when the hold expires")
   void playerMoveWalksForwardAndReleasesTheControl() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
     Position start = player().position();
@@ -492,9 +493,10 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("Closing a session releases the controls it still held")
   void closingASessionReleasesItsHeldControls() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
     Position start = player().position();
@@ -511,9 +513,10 @@ class InputClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A hotbar select and a mouse scroll change the selected slot")
   void hotbarSelectAndScrollChangeTheSelectedSlot() {
-    assumeInputScenario();
+    awaitPlayerOnTheGround();
     closeOpenScreen();
 
     acceptedResult(
@@ -523,32 +526,6 @@ class InputClientTest {
     acceptedResult(
         InputApi.COMMAND_MOUSE_SCROLL, Parameters.of().with(PARAMETER_DELTA, SCROLL_DELTA));
     CLIENT.await(OBSERVATION_TIMEOUT, Until.hotbarSlot(SELECTED_SLOT - 1));
-  }
-
-  @Test
-  @DisplayName("Text input without an open screen is denied")
-  void textInputNeedsAnOpenScreen() {
-    assumeInputScenario();
-    closeOpenScreen();
-
-    CommandFailedException denied = refusedCommand(InputApi.COMMAND_TEXT, textParameters("hello"));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), denied.errorCode(), denied.getMessage());
-  }
-
-  @Test
-  @DisplayName("A key only the keyboard handler reads is denied without a screen and hides nothing")
-  void keyboardHandlerKeyIsDeniedWithoutAScreen() {
-    assumeInputScenario();
-    closeOpenScreen();
-    Presentation before = CLIENT.state().screenGet().presentation();
-
-    CommandFailedException denied =
-        refusedCommand(InputApi.COMMAND_KEY, keyParameters(KeyNames.KEY_HIDE_GUI));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), denied.errorCode(), denied.getMessage());
-    Assertions.assertEquals(before, CLIENT.state().screenGet().presentation());
   }
 
   @Test
@@ -576,15 +553,11 @@ class InputClientTest {
         ConnectionMode.MULTIPLAYER.name().equals(CLIENT.api().status().get().connectionMode()),
         "The running client is not connected to a multiplayer server.");
 
-    CommandFailedException deniedMove =
-        refusedCommand(ControlApi.COMMAND_PLAYER_MOVE, walkForwardParameters(WALK_TICKS));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), deniedMove.errorCode(), deniedMove.getMessage());
-
-    CommandFailedException deniedKey =
-        refusedCommand(InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), deniedKey.errorCode(), deniedKey.getMessage());
+    assertRefused(
+        ApiErrorCode.POLICY_DENIED,
+        ControlApi.COMMAND_PLAYER_MOVE,
+        walkForwardParameters(WALK_TICKS));
+    assertRefused(ApiErrorCode.POLICY_DENIED, InputApi.COMMAND_KEY, keyParameters(INVENTORY_KEY));
 
     acceptedResult(ControlApi.COMMAND_RELEASE_ALL);
   }

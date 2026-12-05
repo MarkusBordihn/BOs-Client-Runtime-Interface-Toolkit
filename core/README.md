@@ -13,43 +13,56 @@
 entities, check what is shown and take screenshots. Think of Selenium or Playwright, but for
 Minecraft screens, widgets and rendering.
 
-🚧 **Beta:** ready to try, but use it at your own risk. More is coming over the next days.
+🚧 **Beta:** ready to try, but use it at your own risk.
 
 ## Why it exists 💡
 
 I built it for the configuration UI of [Easy NPC][easy-npc]: around 500 UI elements like screens,
 tabs, buttons, checkboxes and options. After every change I had to click through most of them by
-hand, which took hours. Now the tests do that, and I see right away when something is broken.
+hand, and a full pass over all my mods on all loaders takes around four hours. Part of that I paid
+play testers for. Now the tests do it: the 119 client tests of Easy NPC run on Fabric and Forge
+side by side in about 7 minutes, and I see right away when something is broken. I used the toolkit
+internally for months before releasing it.
+
+What it is used for:
+
+- 🔁 **Regression tests** after every change, on every loader.
+- 🐞 **Troubleshooting:** a bug report becomes a test that walks, clicks and types its way to the
+  problem, and keeps screenshots and logs of what happened.
+- 🎥 **Recordings** of test runs with the [add-on][addon], to watch a failure later, compare two
+  runs or attach a video to an issue report.
+
+The wiki page [Why this toolkit exists][wiki-why] has the full story.
 
 |                                       | Unit tests | Game tests       | Client tests (this toolkit) |
 |---------------------------------------|------------|------------------|-----------------------------|
 | Runs in                               | plain JVM  | dedicated server | real client with a window   |
-| Sees screens, widgets and buttons     | ❌          | ❌                | ✅                           |
-| Sees rendered entities and effects    | ❌          | ❌                | ✅                           |
-| Checks keys, clicks and client events | ❌          | ❌                | ✅                           |
+| Sees screens, widgets and buttons     | ❌         | ❌               | ✅                          |
+| Sees rendered entities and effects    | ❌         | ❌               | ✅                          |
+| Checks keys, clicks and client events | ❌         | ❌               | ✅                          |
 
 Unit tests and game tests stay the right tool for logic and server behavior. This toolkit closes
 the gap they leave on the client side.
 
-## ⚠️ Not a cheat, bot or AI tool
+## ⚠️ Not a cheat or a bot
 
 - ❌ **Not** for auto farming, AFK bots or any advantage on other people's servers.
-- ❌ **Not** an AI tool and **not** a tool for AI agents. There is no AI inside and nothing decides
-  on its own: every click, key press and wait is a line in a JUnit test that you wrote, and it runs
-  the same steps on every run.
+- ❌ Nothing decides on its own: every click, key press and wait is a step you wrote into a test,
+  and it runs the same steps on every run.
 - 🔒 Works **only on your own computer** (`127.0.0.1`), with a secret that changes on every start.
 - 🖥️ **Always shows on screen** when the client can be controlled.
 - 🔌 The player can **disconnect it at any time** with the **Pause** key or _"Disconnect toolkit"_
   in the pause menu. It stays off until Minecraft is restarted.
-- 🌐 On multiplayer servers, input from the toolkit is **refused**, unless that server runs the
-  toolkit too and its operator allowed you.
+- 🌐 On multiplayer servers, input from the toolkit is **refused** unless the server agrees: a
+  Fabric, Forge or NeoForge server runs the toolkit mod, a Paper server the toolkit plugin, and its
+  operator allowed you. A local offline test server is allowed on its own.
 - 💤 The test runner inside the jar does nothing unless a test starts it.
 
 Feature requests that weaken these protections will not be accepted.
 
 ## How a test run works 🔁
 
-1. `gradlew test` starts your JUnit tests as usual.
+1. `gradlew allClientTests` starts your JUnit client tests for every loader.
 2. The test runner starts your development client (`runClient`), or attaches to one you started
    by hand, and creates a test world when the test asks for one.
 3. Each test runs its steps: open a screen, click a button, spawn an entity, wait for a condition,
@@ -69,32 +82,31 @@ Feature requests that weaken these protections will not be accepted.
 
 ## Testing your own mod 🧩
 
+The toolkit and its Gradle plugin come from Maven Local: clone the repository, check out the branch
+of your Minecraft version and run `./gradlew -p core build`. Then apply the plugin in the root
+project of your mod:
+
 ```groovy
-dependencies {
-  // Fabric Loom
-  modImplementation group: 'de.markusbordihn.clientruntimeinterfacetoolkit',
-      name: 'client_runtime_interface_toolkit-fabric-1.21.11', version: '2.1.0'
-
-  // ForgeGradle 7
-  implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-forge-1.21.11:2.1.0'
-
-  // ModDevGradle
-  implementation 'de.markusbordihn.clientruntimeinterfacetoolkit:'
-      + 'client_runtime_interface_toolkit-neoforge-1.21.11:2.1.0'
+buildscript {
+  repositories {
+    mavenLocal {
+      content {
+        includeGroup 'de.markusbordihn.clientruntimeinterfacetoolkit'
+      }
+    }
+  }
+  dependencies {
+    classpath 'de.markusbordihn.clientruntimeinterfacetoolkit:'
+        + "client_runtime_interface_toolkit-gradle-plugin-${minecraft_version}:2.3.0"
+  }
 }
 
-test {
-  useJUnitPlatform()
-  systemProperty 'clientruntime.projectDirectory', rootProject.projectDir.absolutePath
-  systemProperty 'clientruntime.runTask', 'runClient'
-  systemProperty 'clientruntime.gameDirectory', file('run').absolutePath
-  systemProperty 'clientruntime.loader', 'fabric' // or 'forge', 'neoforge'
-}
+apply plugin: 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
 ```
 
-Without `clientruntime.runTask` the tests attach to a client you started by hand, and are skipped
-when there is none.
+The plugin adds a `clientTest` source set to `:Common`, puts the toolkit into the development client
+of a test run only and registers `clientTest` per loader and `allClientTests`. Forge needs a
+`clientTest` run next to `client`; the [Getting Started][wiki-getting-started] wiki page shows it.
 
 ### A vanilla screen
 
@@ -103,7 +115,7 @@ class OptionsScreenTest {
 
   @RegisterExtension
   static final GameClientExtension CLIENT =
-      GameClientExtension.of(GameClient.launch().withWindowSize(854, 480));
+      GameClientExtension.shared(builder -> builder.withWindowSize(854, 480));
 
   @Test
   void optionsScreenShowsVideoSettings() {
@@ -118,8 +130,8 @@ class OptionsScreenTest {
 ```
 
 The test starts a client at the title screen, opens the options, checks that the _"Video
-Settings..."_ button is there and nothing overlaps or sticks out, and saves a screenshot to
-`.client_test/screenshots/OptionsScreenTest/optionsScreenShowsVideoSettings-options-01.png`.
+Settings..."_ button is there and nothing overlaps or sticks out, and saves a screenshot. On the
+Fabric run it lands in `.client_test/fabric-clientTest/screenshots/OptionsScreenTest/`.
 Translation keys find a widget in every language; `By.text("Options...")` works too, but only in
 English.
 
@@ -168,6 +180,8 @@ entity in front of the camera and saves a screenshot of it.
   screens opens and renders, all dialog, condition, action and faction editors render, and a saved
   name, dialog text or display attribute reaches the server and is shown again after reopening.
 
+The [Examples][wiki-examples] wiki page shows how Easy NPC and Easy Mob Farm set up their tests.
+
 ## Configuration ⚙️
 
 Settings live in `config/client_runtime_interface_toolkit/toolkit.properties`. The most important
@@ -177,11 +191,11 @@ one is `runtime_profile`:
 - `test`: unattended test runs with low volume, no music and reduced graphics.
 - `benchmark`: like `test`, with the player's graphics and a render distance of 12.
 - `movie`: like `test`, meant to be watched, at full volume.
-- `observer`: reading only, the client behaves like vanilla.
+- `observer`: mouse, focus and pause stay with the player, and no overlay is drawn.
 - `custom`: every option is taken from the file.
 
-`control_access=none` turns every kind of control off. A wiki with all settings will follow; until
-then the [repository README][toolkit-readme] describes the test runner in full.
+`control_access=none` turns every kind of control off. The [wiki][wiki] describes all settings and
+the test runner in full.
 
 [easy-npc]: https://www.curseforge.com/minecraft/mc-mods/easy-npc
 
@@ -191,4 +205,12 @@ then the [repository README][toolkit-readme] describes the test runner in full.
 
 [easy-npc-config-ui-tests]: https://github.com/MarkusBordihn/BOs-Easy-NPC/tree/1.21.11/config-ui/Common/src/clientTest/java/de/markusbordihn/easynpc/configui/clienttest
 
-[toolkit-readme]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/tree/1.21.11#readme
+[wiki]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki
+
+[wiki-why]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki/Why-This-Toolkit
+
+[addon]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/tree/1.21.11/addon
+
+[wiki-examples]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki/Examples
+
+[wiki-getting-started]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki/Getting-Started

@@ -128,8 +128,7 @@ class TimelineDispatchTest {
 
     JsonObject timeline = this.timeline();
     Assertions.assertEquals("completed", timeline.get(TimelineResponses.FIELD_STATE).getAsString());
-    Assertions.assertEquals(
-        100, timeline.get(TimelineResponses.FIELD_PROGRESS_PERCENT).getAsInt());
+    Assertions.assertEquals(100, timeline.get(TimelineResponses.FIELD_PROGRESS_PERCENT).getAsInt());
   }
 
   @Test
@@ -249,8 +248,7 @@ class TimelineDispatchTest {
     this.start("{\"tracks\":[{\"id\":\"a\",\"entries\":[{\"waitTicks\":100}]}]}");
 
     this.host.sessionClosed("other");
-    String afterOtherSession =
-        this.timeline().get(TimelineResponses.FIELD_STATE).getAsString();
+    String afterOtherSession = this.timeline().get(TimelineResponses.FIELD_STATE).getAsString();
     this.host.sessionClosed(OWNER_SESSION);
     JsonObject afterOwnerSession = this.timeline();
 

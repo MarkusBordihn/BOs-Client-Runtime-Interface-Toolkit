@@ -37,6 +37,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ToolkitServices;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.RequestRateLimiter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.AssertionResponses;
 import java.io.IOException;
 import java.io.InputStream;
@@ -236,6 +237,18 @@ class ContractCatalogTest {
   }
 
   @Test
+  @DisplayName("The described error payload matches what a spent request budget sends")
+  void describedErrorPayloadMatchesTheSpentRequestBudget() {
+    JsonObject contract = this.services.contractCatalog().document();
+    String dataShape =
+        errorEntry(contract, ApiErrorCode.RATE_LIMITED).get("dataShape").getAsString();
+    RequestRateLimiter limiter = new RequestRateLimiter(1, 1);
+    limiter.tryAcquire();
+
+    assertMatchesShape(contract.getAsJsonObject("shapes"), dataShape, limiter.exceeded().data());
+  }
+
+  @Test
   @DisplayName("Only the errors with a structured payload name a data shape")
   void onlyErrorsWithAPayloadNameADataShape() {
     JsonObject contract = this.services.contractCatalog().document();
@@ -248,7 +261,9 @@ class ContractCatalogTest {
       }
     }
 
-    Assertions.assertEquals(Set.of(ApiErrorCode.ASSERTION_FAILED.name()), carryingData);
+    Assertions.assertEquals(
+        Set.of(ApiErrorCode.ASSERTION_FAILED.name(), ApiErrorCode.RATE_LIMITED.name()),
+        carryingData);
   }
 
   @Test

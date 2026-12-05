@@ -29,8 +29,7 @@ import net.minecraft.resources.Identifier;
 public record CoopPayload(byte[] payload) implements CustomPacketPayload {
 
   public static final Type<CoopPayload> TYPE =
-      new Type<>(
-          Identifier.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH));
+      new Type<>(Identifier.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH));
 
   public static final StreamCodec<FriendlyByteBuf, CoopPayload> STREAM_CODEC =
       StreamCodec.of(CoopPayload::write, CoopPayload::read);

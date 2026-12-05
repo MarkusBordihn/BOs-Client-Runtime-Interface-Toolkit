@@ -72,6 +72,7 @@ public final class WaitService {
 
   private long inspectionTick;
   private GuiSnapshot inspectedScreen;
+  private long inspectedScreenStableSince;
 
   public WaitService(
       ToolkitConfig config,
@@ -112,21 +113,31 @@ public final class WaitService {
     this.nanoTimeSource = nanoTimeSource;
   }
 
-  private static ConditionSet withResolvedTicks(ConditionSet conditions, long sequence) {
-    if (conditions.conditions().stream().noneMatch(StateCondition.TicksElapsed.class::isInstance)) {
+  private static ConditionSet resolvedAgainst(ConditionSet conditions, RuntimeSnapshot snapshot) {
+    if (conditions.conditions().stream()
+        .noneMatch(condition ->
+            condition instanceof StateCondition.TicksElapsed
+                || condition instanceof StateCondition.MovedBeyond)) {
       return conditions;
     }
 
     List<StateCondition> resolved = new ArrayList<>(conditions.conditions().size());
     for (StateCondition condition : conditions.conditions()) {
       if (condition instanceof StateCondition.TicksElapsed ticksElapsed) {
-        resolved.add(new StateCondition.SequenceAbove(sequence + ticksElapsed.ticks() - 1));
+        resolved.add(
+            new StateCondition.SequenceAbove(snapshot.sequence() + ticksElapsed.ticks() - 1));
+      } else if (condition instanceof StateCondition.MovedBeyond movedBeyond) {
+        resolved.add(movedBeyond.withOrigin(snapshot.player().position()));
       } else {
         resolved.add(condition);
       }
     }
 
     return new ConditionSet(resolved, conditions.requireAll());
+  }
+
+  private static boolean needsPlayerAtSubmit(ConditionSet conditions) {
+    return conditions.conditions().stream().anyMatch(StateCondition.MovedBeyond.class::isInstance);
   }
 
   public int maxTimeoutMillis() {
@@ -175,7 +186,10 @@ public final class WaitService {
       this.captureSchedule.markInventoryRead();
     }
     RuntimeSnapshot snapshot = this.runtimeStateService.published();
-    ConditionSet resolved = withResolvedTicks(conditions, snapshot.sequence());
+    if (needsPlayerAtSubmit(conditions) && !snapshot.playerAvailable()) {
+      return CommandResult.failed(ApiError.playerUnavailable());
+    }
+    ConditionSet resolved = resolvedAgainst(conditions, snapshot);
     if (!resolved.requiresClientInspection()
         && ConditionEvaluator.satisfied(resolved, snapshot, null, Set.of(), this.context())) {
       return CommandResult.ok(
@@ -205,10 +219,9 @@ public final class WaitService {
     return conditions.conditions().stream()
         .filter(StateCondition.EventReceived.class::isInstance)
         .flatMap(condition -> ((StateCondition.EventReceived) condition).events().stream())
-        .filter(
-            name ->
-                WireNamed.fromWireName(EventName.class, name) == null
-                    && !this.declaredExtensionEvent.test(name))
+        .filter(name ->
+            WireNamed.fromWireName(EventName.class, name) == null
+                && !this.declaredExtensionEvent.test(name))
         .findFirst();
   }
 
@@ -258,15 +271,28 @@ public final class WaitService {
     }
   }
 
+  public int cancel(String sessionId) {
+    return this.failWaitsOf(sessionId, ApiError.policyDenied("wait.cancel ended the wait."));
+  }
+
   public void sessionClosed(String sessionId) {
+    this.failWaitsOf(
+        sessionId, ApiError.policyDenied("The session closed before the condition matched."));
+  }
+
+  private int failWaitsOf(String sessionId, ApiError error) {
+    int failed = 0;
     Iterator<PendingWait> waits = this.pending.iterator();
     while (waits.hasNext()) {
       PendingWait wait = waits.next();
       if (wait.sessionId().equals(sessionId)) {
-        wait.fail(ApiError.policyDenied("The session closed before the condition matched."));
+        wait.fail(error);
         waits.remove();
+        failed++;
       }
     }
+
+    return failed;
   }
 
   public void stop() {
@@ -308,9 +334,12 @@ public final class WaitService {
       return null;
     }
 
+    long screenStableSince = this.runtimeStateService.screenStableSince();
     if (this.inspectedScreen == null
+        || this.inspectedScreenStableSince != screenStableSince
         || this.inspectionTick % SCREEN_INSPECTION_TICK_INTERVAL == 0) {
       this.inspectedScreen = this.inspectors.screen().inspect(this.screenQuery);
+      this.inspectedScreenStableSince = screenStableSince;
     }
     this.inspectionTick++;
 

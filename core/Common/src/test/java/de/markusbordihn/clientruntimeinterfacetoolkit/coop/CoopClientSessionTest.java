@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegis
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGiveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrant;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopHello;
@@ -178,6 +179,23 @@ class CoopClientSessionTest {
             new CoopResponseEnvelope(envelope.requestId(), new CoopAcknowledgement(99L))));
 
     Assertions.assertEquals(new CoopAcknowledgement(99L), answer.get());
+  }
+
+  @Test
+  @DisplayName("A request too large for the protocol is refused without reaching the server")
+  void oversizedRequestIsRefused() throws Exception {
+    this.connectAndGrant(List.of(CONTROL));
+    this.sent.clear();
+
+    CoopRefusal refusal =
+        Assertions.assertInstanceOf(
+            CoopRefusal.class,
+            this.session
+                .request(new CoopGiveRequest("ä".repeat(CoopProtocol.MAX_STRING_BYTES), 1, 0))
+                .get());
+
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS.name(), refusal.errorCode());
+    Assertions.assertTrue(this.sent.isEmpty());
   }
 
   @Test

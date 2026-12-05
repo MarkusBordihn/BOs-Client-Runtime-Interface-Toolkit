@@ -15,7 +15,7 @@
     "capabilities": [
       {
         "id": "assert",
-        "version": "1.0",
+        "version": "1.2",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -39,7 +39,7 @@
       },
       {
         "id": "capture.screenshot",
-        "version": "1.0",
+        "version": "1.1",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -103,7 +103,7 @@
       },
       {
         "id": "events",
-        "version": "1.0",
+        "version": "1.1",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -119,7 +119,7 @@
       },
       {
         "id": "input.key",
-        "version": "1.0",
+        "version": "1.1",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -127,7 +127,7 @@
       },
       {
         "id": "input.mouse",
-        "version": "1.1",
+        "version": "1.2",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -199,7 +199,7 @@
       },
       {
         "id": "state.gui",
-        "version": "1.0",
+        "version": "1.1",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -215,7 +215,7 @@
       },
       {
         "id": "state.inventory.self",
-        "version": "1.0",
+        "version": "1.1",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -263,7 +263,7 @@
       },
       {
         "id": "wait",
-        "version": "1.0",
+        "version": "1.2",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -292,7 +292,8 @@
       "grantNumber": 0,
       "capabilities": [],
       "revocationReason": ""
-    }
+    },
+    "multiplayerConsent": "none"
   },
   "state.player.get": {
     "id": "state.player.get",
@@ -325,4 +326,4 @@
       "message": "Unknown command: nothing.here"
     }
   }
-}
+}

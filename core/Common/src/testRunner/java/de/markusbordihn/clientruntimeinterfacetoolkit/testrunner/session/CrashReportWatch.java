@@ -61,16 +61,13 @@ public final class CrashReportWatch {
         .sorted()
         .findFirst()
         .map(this.directory::resolve)
-        .map(
-            report -> {
-              StringBuilder failure =
-                  new StringBuilder("The client wrote the crash report ")
-                      .append(report)
-                      .append('.');
-              reasonLines(report).forEach(line -> failure.append("\n  ").append(line));
+        .map(report -> {
+          StringBuilder failure =
+              new StringBuilder("The client wrote the crash report ").append(report).append('.');
+          reasonLines(report).forEach(line -> failure.append("\n  ").append(line));
 
-              return failure.toString();
-            });
+          return failure.toString();
+        });
   }
 
   private Set<String> listReports() {

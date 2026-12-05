@@ -54,10 +54,10 @@ public final class GameCommandService {
       RuntimeStateService runtimeStateService,
       GameCommandSender sender,
       GameCommandGrants grants,
-      BooleanSupplier coopControlGranted) {
+      BooleanSupplier multiplayerControlConsented) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.runtimeStateService = Objects.requireNonNull(runtimeStateService, "runtimeStateService");
-    this.policy = new GameCommandPolicy(config, grants, coopControlGranted);
+    this.policy = new GameCommandPolicy(config, grants, multiplayerControlConsented);
     this.sender = sender;
   }
 

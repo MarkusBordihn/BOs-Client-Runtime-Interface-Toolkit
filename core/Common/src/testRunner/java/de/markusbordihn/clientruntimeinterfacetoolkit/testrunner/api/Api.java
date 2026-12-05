@@ -33,11 +33,14 @@ public final class Api {
           "capture.compare",
           "capture.item",
           "capture.screenshot",
+          "chat.clear",
           "client.quit",
           "command.run",
           "companion.subscribe",
           "companion.unsubscribe",
           "contract.get",
+          "control.command.run",
+          "control.entity.clear",
           "control.entity.remove",
           "control.entity.spawn",
           "control.hotbar.select",
@@ -47,11 +50,19 @@ public final class Api {
           "control.player.move",
           "control.player.teleport",
           "control.releaseAll",
+          "control.scoreboard.display",
+          "control.scoreboard.objective",
+          "control.scoreboard.score",
+          "control.scoreboard.team",
+          "control.world.data",
+          "control.world.difficulty",
           "control.world.fill",
           "control.world.gameRules",
+          "control.world.reset",
           "control.world.structure.place",
           "control.world.structure.save",
           "control.world.time",
+          "control.world.weather",
           "diagnostics.get",
           "events.subscribe",
           "events.unsubscribe",
@@ -96,16 +107,19 @@ public final class Api {
           "state.target.get",
           "state.world.get",
           "status.get",
+          "wait.cancel",
           "wait.until",
           "window.reset",
           "window.set",
           "world.create",
+          "world.join",
           "world.leave");
 
   private final AssertApi assertions;
   private final BrowserApi browser;
   private final CameraApi camera;
   private final CaptureApi capture;
+  private final ChatApi chat;
   private final ClientApi client;
   private final CommandApi command;
   private final CompanionApi companion;
@@ -131,6 +145,7 @@ public final class Api {
     this.browser = new BrowserApi(gameClient);
     this.camera = new CameraApi(gameClient);
     this.capture = new CaptureApi(gameClient);
+    this.chat = new ChatApi(gameClient);
     this.client = new ClientApi(gameClient);
     this.command = new CommandApi(gameClient);
     this.companion = new CompanionApi(gameClient);
@@ -166,6 +181,10 @@ public final class Api {
 
   public CaptureApi capture() {
     return this.capture;
+  }
+
+  public ChatApi chat() {
+    return this.chat;
   }
 
   public ClientApi client() {

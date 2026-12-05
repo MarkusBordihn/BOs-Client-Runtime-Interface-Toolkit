@@ -82,23 +82,12 @@ public final class GameWindowService {
     }
 
     this.owningSessionId.set(sessionId);
-    CompletableFuture<CommandResult> result =
-        this.clientTaskExecutor
-            .submit(
-                ThreadAffinity.CLIENT_TICK,
-                SET_COMMAND,
-                () -> {
-                  this.gameWindowController.apply(state);
-                  return CommandResult.ok(heldState(state));
-                })
-            .exceptionally(
-                throwable ->
-                    refusedWhileBusy(
-                        throwable,
-                        "The game window state was not changed before the deadline.",
-                        "Changing the game window state failed."));
-
-    return CommandResult.deferred(result);
+    return this.changeWindow(
+        SET_COMMAND,
+        () -> this.gameWindowController.apply(state),
+        state,
+        "The game window state was not changed before the deadline.",
+        "Changing the game window state failed.");
   }
 
   public CommandResult reset() {
@@ -107,28 +96,37 @@ public final class GameWindowService {
     }
 
     this.owningSessionId.set(null);
+    return this.changeWindow(
+        RESET_COMMAND,
+        this.gameWindowController::reset,
+        null,
+        "The game window was not restored before the deadline.",
+        "Restoring the game window failed.");
+  }
+
+  private CommandResult changeWindow(
+      String command,
+      Runnable change,
+      WindowState resultingState,
+      String timeoutMessage,
+      String failureMessage) {
     CompletableFuture<CommandResult> result =
         this.clientTaskExecutor
             .submit(
                 ThreadAffinity.CLIENT_TICK,
-                RESET_COMMAND,
+                command,
                 () -> {
-                  this.gameWindowController.reset();
-                  return CommandResult.ok(heldState(null));
+                  change.run();
+                  return CommandResult.ok(heldState(resultingState));
                 })
             .exceptionally(
-                throwable ->
-                    refusedWhileBusy(
-                        throwable,
-                        "The game window was not restored before the deadline.",
-                        "Restoring the game window failed."));
+                throwable -> refusedWhileBusy(throwable, timeoutMessage, failureMessage));
 
     return CommandResult.deferred(result);
   }
 
   public void sessionClosed(String sessionId) {
-    if (this.gameWindowController == null
-        || !this.owningSessionId.compareAndSet(sessionId, null)) {
+    if (this.gameWindowController == null || !this.owningSessionId.compareAndSet(sessionId, null)) {
       return;
     }
 
@@ -140,11 +138,10 @@ public final class GameWindowService {
               this.gameWindowController.reset();
               return null;
             })
-        .exceptionally(
-            throwable -> {
-              log.warn("Unable to restore the game window of session {}.", sessionId, throwable);
-              return null;
-            });
+        .exceptionally(throwable -> {
+          log.warn("Unable to restore the game window of session {}.", sessionId, throwable);
+          return null;
+        });
   }
 
   public void stop() {

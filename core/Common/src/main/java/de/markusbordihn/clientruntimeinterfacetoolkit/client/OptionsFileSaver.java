@@ -43,6 +43,7 @@ final class OptionsFileSaver {
         || SoundLevelGuard.holdsOptions()
         || PerformanceLimitGuard.holdsOptions()
         || FocusPauseGuard.holdsOptions()
-        || RecordingDisplayGuard.holdsOptions();
+        || RecordingDisplayGuard.holdsOptions()
+        || GuiScaleOverride.holdsOptions();
   }
 }

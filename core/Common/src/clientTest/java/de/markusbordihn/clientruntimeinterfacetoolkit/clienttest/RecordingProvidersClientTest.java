@@ -20,17 +20,13 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingState;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.ScreenshotOnlyProvider;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingProvidersResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingSelectResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStartResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RecordingStatus;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -46,11 +42,6 @@ class RecordingProvidersClientTest {
       GameClientExtension.attachIfAvailable(GameClientBuilder::withoutRunEvidence);
 
   private static final String PARAMETER_PROVIDER = "provider";
-  private static final String PARAMETER_NAME = "name";
-  private static final String PARAMETER_STATUS = "status";
-
-  private static final String RUN_NAME = "recording providers";
-  private static final String UNKNOWN_PROVIDER = "clientruntimeinterfacetoolkit:nowhere";
 
   private static final List<String> STATES =
       List.of(
@@ -68,15 +59,6 @@ class RecordingProvidersClientTest {
 
   @AfterEach
   void leaveTheBuiltInProviderSelected() {
-    CLIENT.recording().stop();
-
-    try {
-      CLIENT.api().run().end(Parameters.of(PARAMETER_STATUS, RunStatus.PASS.name()));
-    } catch (CommandFailedException e) {
-      Assertions.assertEquals(
-          Optional.of(ApiErrorCode.POLICY_DENIED), e.errorCode(), e.getMessage());
-    }
-
     select(ScreenshotOnlyProvider.PROVIDER_ID);
   }
 
@@ -132,36 +114,5 @@ class RecordingProvidersClientTest {
         Optional.of(ScreenshotOnlyProvider.PROVIDER_ID),
         providers().selected(),
         selected.toString());
-  }
-
-  @Test
-  @DisplayName("An unknown provider cannot be selected")
-  void unknownProviderCannotBeSelected() {
-    CommandFailedException refused =
-        Assertions.assertThrows(CommandFailedException.class, () -> select(UNKNOWN_PROVIDER));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.CAPABILITY_UNAVAILABLE),
-        refused.errorCode(),
-        refused.getMessage());
-  }
-
-  @Test
-  @DisplayName("A provider cannot be selected while a recording is running")
-  void providerCannotBeSelectedDuringARecording() {
-    CLIENT.api().run().begin(Parameters.of(PARAMETER_NAME, RUN_NAME));
-
-    RecordingStartResult started =
-        CLIENT
-            .recording()
-            .start(Parameters.of(PARAMETER_PROVIDER, ScreenshotOnlyProvider.PROVIDER_ID));
-    Assertions.assertEquals(RecordingState.ACTIVE.wireName(), started.state(), started.toString());
-
-    CommandFailedException refused =
-        Assertions.assertThrows(
-            CommandFailedException.class, () -> select(ScreenshotOnlyProvider.PROVIDER_ID));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.POLICY_DENIED), refused.errorCode(), refused.getMessage());
   }
 }

@@ -51,10 +51,9 @@ public final class EventRecorder implements AutoCloseable {
 
   public RuntimeEvent await(String name, Duration timeout) {
     return this.poll(name, timeout)
-        .orElseThrow(
-            () ->
-                new ConditionNotMetException(
-                    MODE_ALL, List.of(Until.eventReceived(name)), timeout, JsonValue.EMPTY));
+        .orElseThrow(() ->
+            new ConditionNotMetException(
+                MODE_ALL, List.of(Until.eventReceived(name)), timeout, JsonValue.EMPTY));
   }
 
   public Optional<RuntimeEvent> poll(String name, Duration timeout) {

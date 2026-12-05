@@ -87,7 +87,8 @@ public final class CameraDetachCommandHandler implements CommandHandler {
                   .noting("The point of the followed entity offset starts from; defaults to eyes."),
               of(PARAM_OFFSET, OBJECT)
                   .optional()
-                  .noting("Required for follow: the eye position relative to anchor as x, y and z."),
+                  .noting(
+                      "Required for follow: the eye position relative to anchor as x, y and z."),
               of(PARAM_SMOOTHING_TICKS, INTEGER)
                   .optional()
                   .noting(
@@ -186,8 +187,7 @@ public final class CameraDetachCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     CameraTarget lookAt = CameraResponses.lookAtOf(params);
-    boolean showsPlayer =
-        Parameters.optionalFlag(params, CameraResponses.FIELD_SHOW_PLAYER, false);
+    boolean showsPlayer = Parameters.optionalFlag(params, CameraResponses.FIELD_SHOW_PLAYER, false);
     String sessionId = context.session().id();
     Runnable detach;
     if (modeOf(params) == CameraMode.FOLLOW) {
@@ -197,8 +197,7 @@ public final class CameraDetachCommandHandler implements CommandHandler {
     } else {
       CameraPlacement placement = placementOf(params);
       detach =
-          () ->
-              this.cameraService.detachOnClientThread(sessionId, placement, lookAt, showsPlayer);
+          () -> this.cameraService.detachOnClientThread(sessionId, placement, lookAt, showsPlayer);
     }
 
     return CommandResult.deferred(

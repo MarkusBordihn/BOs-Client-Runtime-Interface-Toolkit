@@ -172,12 +172,21 @@ public final class RenderSettingsGuard {
     return isOff(active.nameTags());
   }
 
-  public static boolean hidesAutosaveIndicator() {
-    return isOff(active.autosaveIndicator());
+  public static boolean hidesAutosaveIndicator(boolean profileShowsAutosaveIndicator) {
+    Boolean autosaveIndicator = active.autosaveIndicator();
+    if (autosaveIndicator == null) {
+      return !profileShowsAutosaveIndicator;
+    }
+
+    return !autosaveIndicator;
   }
 
   public static boolean hidesActionBar() {
     return isOff(active.actionBar());
+  }
+
+  public static boolean hidesScoreboard() {
+    return isOff(active.scoreboard());
   }
 
   public static boolean showsPointer(boolean profileShowsPointer) {
@@ -303,6 +312,9 @@ public final class RenderSettingsGuard {
               soundVolumePreference,
               fractionOf(settings.soundVolume()));
     }
+    if (settings.guiScale() != null) {
+      GuiScaleOverride.hold(settings.guiScale());
+    }
     if (isOff(settings.toasts())) {
       minecraft.getToastManager().clear();
     }
@@ -347,6 +359,9 @@ public final class RenderSettingsGuard {
           fractionOf(active.soundVolume()));
       soundVolumePreference = null;
       optionsChanged = true;
+    }
+    if (keys.contains(RenderSettingKey.GUI_SCALE) && active.guiScale() != null) {
+      GuiScaleOverride.hold(null);
     }
     OptionsFileSaver.saveWhenNoOverrideHeld(options, optionsChanged);
   }

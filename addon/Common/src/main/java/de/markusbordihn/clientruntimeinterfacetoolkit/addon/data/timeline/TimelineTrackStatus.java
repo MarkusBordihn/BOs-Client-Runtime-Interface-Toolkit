@@ -47,13 +47,6 @@ public record TimelineTrackStatus(
     entryErrors = perEntryOf(entryErrors, entryCount);
   }
 
-  @Override
-  public List<JsonElement> entryResults() {
-    return this.entryResults.stream()
-        .map(result -> result == null ? null : result.deepCopy())
-        .toList();
-  }
-
   // An entry not started, without kept result or without error holds null, so List.copyOf is out.
   private static <T> List<T> perEntryOf(List<T> values, int entryCount) {
     if (values.size() != entryCount) {
@@ -62,5 +55,12 @@ public record TimelineTrackStatus(
     }
 
     return Collections.unmodifiableList(new ArrayList<>(values));
+  }
+
+  @Override
+  public List<JsonElement> entryResults() {
+    return this.entryResults.stream()
+        .map(result -> result == null ? null : result.deepCopy())
+        .toList();
   }
 }

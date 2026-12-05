@@ -33,10 +33,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.FileOverride;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient.TemporaryChange;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.ControlApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.InputApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.RenderApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.GameMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
@@ -71,6 +75,8 @@ class TimelineClientTest {
   private static final String MISSING_FILE_NAME = "client-test-missing";
   private static final String INVENTORY_SCREEN_ID = "minecraft:inventory";
   private static final String INVENTORY_KEY = "e";
+  private static final String WORLD_SETUP_CAPABILITY = "world.setup";
+  private static final String SCENE_OBJECTIVE_NAME = "scene_points";
   private static final double HEIGHT_ABOVE_PLAYER = 12.0d;
   private static final double PATH_HALF_WIDTH = 6.0d;
   private static final double CURSOR_TOLERANCE_PIXELS = 0.5d;
@@ -217,13 +223,7 @@ class TimelineClientTest {
     Assertions.assertEquals(0L, actor.get(0), timeline.toString());
     Assertions.assertEquals(ACTOR_WAIT_TICKS, actor.get(2) - actor.get(1), timeline.toString());
     Assertions.assertTrue(
-        timeline
-            .list("tracks")
-            .get(1)
-            .list("entryResults")
-            .get(0)
-            .find("player")
-            .isPresent(),
+        timeline.list("tracks").get(1).list("entryResults").get(0).find("player").isPresent(),
         timeline.toString());
     Assertions.assertTrue(
         timeline.integer("elapsedTicks") >= PATH_DURATION_TICKS, timeline.toString());
@@ -373,6 +373,46 @@ class TimelineClientTest {
     Assertions.assertTrue(
         Math.min(turnedDegrees, 360.0d - turnedDegrees) > YAW_TOLERANCE_DEGREES,
         completed.toString());
+  }
+
+  @Test
+  @DisplayName("A scene track switches the game mode and the scoreboard without slash commands")
+  void sceneTrackSetsUpTheWorldWithoutSlashCommands() throws InterruptedException {
+    assumeInputScenario(CLIENT);
+    CLIENT.awaitCapability(WORLD_SETUP_CAPABILITY, SCENARIO_TIMEOUT);
+
+    try (TemporaryChange survival = CLIENT.setGameMode(GameMode.SURVIVAL);
+        TemporaryChange objective =
+            CLIENT.addScoreboardObjective(SCENE_OBJECTIVE_NAME, SCENE_OBJECTIVE_NAME)) {
+      CLIENT.run(
+          TimelineStartCommandHandler.COMMAND,
+          tracks(
+              track(
+                  "scene",
+                  command(
+                      ControlApi.COMMAND_PLAYER_GAME_MODE,
+                      Parameters.of("gameMode", GameMode.CREATIVE.wireName())),
+                  command(
+                      ControlApi.COMMAND_SCOREBOARD_DISPLAY,
+                      Parameters.of("objective", SCENE_OBJECTIVE_NAME)),
+                  command(
+                      RenderApi.COMMAND_SETTINGS_SET, Parameters.of().with("scoreboard", false)),
+                  waitTicks(SETTLE_TICKS),
+                  command(StateApi.COMMAND_PLAYER_GET).with("keepResult", true),
+                  command(RenderApi.COMMAND_SETTINGS_GET).with("keepResult", true))));
+      JsonValue completed = awaitTimelineState(CLIENT, "completed");
+      List<JsonValue> results = entryResultsOf(completed);
+
+      Assertions.assertEquals(
+          GameMode.CREATIVE.wireName(),
+          results.get(4).get("player").string("gameMode"),
+          completed.toString());
+      Assertions.assertFalse(
+          results.get(5).get("settings").flag("scoreboard"), completed.toString());
+    } finally {
+      CLIENT.control().scoreboardDisplay();
+      CLIENT.render().settingsReset(Parameters.of().withStrings("keys", List.of("scoreboard")));
+    }
   }
 
   @Test

@@ -37,18 +37,28 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscri
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDifficultyCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopEntityClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopFillCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameModeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGameRulesCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopGiveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopInventoryClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopRemoveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSceneResetCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardDisplayCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardObjectiveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardScoreCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopScoreboardTeamCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopSpawnCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopStructureSaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopWeatherCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
@@ -56,6 +66,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ControlAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContract;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorDefaults;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.window.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.diagnostics.DiagnosticsService;
@@ -63,17 +74,20 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventDispatcher;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandGrants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.ChatClearCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderProfileCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsResetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
@@ -96,6 +110,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunCheckpoint
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunEndCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.verification.RunService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.window.GameWindowService;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -108,69 +123,71 @@ record ToolkitCommands(
     PlatformBindings platform,
     AccessPolicy accessPolicy) {
 
-  private static final List<ControlCommand> CONTROL_COMMANDS =
-      List.of(
-          new ControlCommand(
-              CommandContracts.INPUT_KEY,
-              ToolkitCapability.INPUT_KEY.capability(),
-              ActionParser::keyInput),
-          new ControlCommand(
-              CommandContracts.INPUT_TEXT,
-              ToolkitCapability.INPUT_TEXT.capability(),
-              ActionParser::textInput),
-          new ControlCommand(
-              CommandContracts.INPUT_MOUSE_MOVE,
-              ToolkitCapability.INPUT_MOUSE.capability(),
-              ActionParser::mouseMove),
-          new ControlCommand(
-              CommandContracts.INPUT_MOUSE_BUTTON,
-              ToolkitCapability.INPUT_MOUSE.capability(),
-              ActionParser::mouseButton),
-          new ControlCommand(
-              CommandContracts.INPUT_MOUSE_SCROLL,
-              ToolkitCapability.INPUT_MOUSE.capability(),
-              ActionParser::mouseScroll),
-          new ControlCommand(
-              CommandContracts.CAMERA_LOOK,
-              ToolkitCapability.CAMERA_LOOK.capability(),
-              ActionParser::cameraLook),
-          new ControlCommand(
-              CommandContracts.CONTROL_PLAYER_MOVE,
-              ToolkitCapability.CONTROL_PLAYER.capability(),
-              ActionParser::playerMove),
-          new ControlCommand(
-              CommandContracts.CONTROL_HOTBAR_SELECT,
-              ToolkitCapability.CONTROL_HOTBAR.capability(),
-              ActionParser::hotbarSelect),
-          new ControlCommand(
-              CommandContracts.GUI_CLICK,
-              ToolkitCapability.GUI_INTERACT.capability(),
-              ActionParser::guiClick),
-          new ControlCommand(
-              CommandContracts.GUI_DRAG,
-              ToolkitCapability.GUI_INTERACT.capability(),
-              ActionParser::guiDrag),
-          new ControlCommand(
-              CommandContracts.GUI_HOVER,
-              ToolkitCapability.GUI_INTERACT.capability(),
-              ActionParser::guiHover),
-          new ControlCommand(
-              CommandContracts.GUI_TYPE,
-              ToolkitCapability.GUI_INTERACT.capability(),
-              ActionParser::guiType),
-          new ControlCommand(
-              CommandContracts.GUI_CLOSE,
-              ToolkitCapability.GUI_INTERACT.capability(),
-              ActionParser::guiClose),
-          new ControlCommand(
-              CommandContracts.CONTROL_RELEASE_ALL,
-              ToolkitCapability.CONTROL_RELEASE.capability(),
-              ActionParser::releaseAll));
-
   private static CommandHandler reading(
       ToolkitCapability capability, Supplier<JsonObject> response) {
     return CommandHandler.of(
         capability.capability(), (context, params) -> CommandResult.ok(response.get()));
+  }
+
+  private List<ControlCommand> controlCommands() {
+    CursorDefaults cursorDefaults = this.config.cursorDefaults();
+    return List.of(
+        new ControlCommand(
+            CommandContracts.INPUT_KEY,
+            ToolkitCapability.INPUT_KEY.capability(),
+            ActionParser::keyInput),
+        new ControlCommand(
+            CommandContracts.INPUT_TEXT,
+            ToolkitCapability.INPUT_TEXT.capability(),
+            ActionParser::textInput),
+        new ControlCommand(
+            CommandContracts.INPUT_MOUSE_MOVE,
+            ToolkitCapability.INPUT_MOUSE.capability(),
+            params -> ActionParser.mouseMove(params, cursorDefaults)),
+        new ControlCommand(
+            CommandContracts.INPUT_MOUSE_BUTTON,
+            ToolkitCapability.INPUT_MOUSE.capability(),
+            ActionParser::mouseButton),
+        new ControlCommand(
+            CommandContracts.INPUT_MOUSE_SCROLL,
+            ToolkitCapability.INPUT_MOUSE.capability(),
+            ActionParser::mouseScroll),
+        new ControlCommand(
+            CommandContracts.CAMERA_LOOK,
+            ToolkitCapability.CAMERA_LOOK.capability(),
+            ActionParser::cameraLook),
+        new ControlCommand(
+            CommandContracts.CONTROL_PLAYER_MOVE,
+            ToolkitCapability.CONTROL_PLAYER.capability(),
+            ActionParser::playerMove),
+        new ControlCommand(
+            CommandContracts.CONTROL_HOTBAR_SELECT,
+            ToolkitCapability.CONTROL_HOTBAR.capability(),
+            ActionParser::hotbarSelect),
+        new ControlCommand(
+            CommandContracts.GUI_CLICK,
+            ToolkitCapability.GUI_INTERACT.capability(),
+            params -> ActionParser.guiClick(params, cursorDefaults)),
+        new ControlCommand(
+            CommandContracts.GUI_DRAG,
+            ToolkitCapability.GUI_INTERACT.capability(),
+            params -> ActionParser.guiDrag(params, cursorDefaults)),
+        new ControlCommand(
+            CommandContracts.GUI_HOVER,
+            ToolkitCapability.GUI_INTERACT.capability(),
+            params -> ActionParser.guiHover(params, cursorDefaults)),
+        new ControlCommand(
+            CommandContracts.GUI_TYPE,
+            ToolkitCapability.GUI_INTERACT.capability(),
+            ActionParser::guiType),
+        new ControlCommand(
+            CommandContracts.GUI_CLOSE,
+            ToolkitCapability.GUI_INTERACT.capability(),
+            ActionParser::guiClose),
+        new ControlCommand(
+            CommandContracts.CONTROL_RELEASE_ALL,
+            ToolkitCapability.CONTROL_RELEASE.capability(),
+            ActionParser::releaseAll));
   }
 
   void register() {
@@ -308,6 +325,14 @@ record ToolkitCommands(
         CommandContracts.WAIT_UNTIL,
         new WaitCommandHandler(this.services.waitService(), this.accessPolicy));
     this.register(
+        CommandContracts.WAIT_CANCEL,
+        CommandHandler.of(
+            ToolkitCapability.WAIT.capability(),
+            (context, params) ->
+                CommandResult.ok(
+                    WaitResponses.cancelled(
+                        this.services.waitService().cancel(context.session().id())))));
+    this.register(
         CommandContracts.ASSERT_STATE,
         new AssertStateCommandHandler(
             new AssertionService(
@@ -365,20 +390,20 @@ record ToolkitCommands(
   private void registerActions() {
     this.services
         .actionRuntime()
-        .ifPresent(
-            runtime -> {
-              for (ControlCommand controlCommand : CONTROL_COMMANDS) {
-                this.register(
-                    controlCommand.contract(),
-                    new ActionCommandHandler(
-                        controlCommand.capability(), controlCommand.parser(), runtime));
-              }
-            });
+        .ifPresent(runtime -> {
+          for (ControlCommand controlCommand : this.controlCommands()) {
+            this.register(
+                controlCommand.contract(),
+                new ActionCommandHandler(
+                    controlCommand.capability(), controlCommand.parser(), runtime));
+          }
+        });
   }
 
   private void registerControl() {
     ClientTaskExecutor clientTaskExecutor = this.services.clientTaskExecutor();
-    BooleanSupplier coopControlGranted = this.services.coopClientSession()::controlGranted;
+    BooleanSupplier multiplayerControlConsented =
+        this.services.multiplayerConsent()::controlConsented;
     RenderSettingsService renderSettingsService = this.services.renderSettingsService();
     this.register(
         CommandContracts.RENDER_PROFILE, new RenderProfileCommandHandler(renderSettingsService));
@@ -393,6 +418,7 @@ record ToolkitCommands(
     this.register(
         CommandContracts.RENDER_SETTINGS_RESET,
         new RenderSettingsResetCommandHandler(renderSettingsService));
+    this.register(CommandContracts.CHAT_CLEAR, new ChatClearCommandHandler(renderSettingsService));
     this.register(
         CommandContracts.RESOURCES_PACKS_SELECT,
         new ResourcePackSelectCommandHandler(this.services.resourcePackService()));
@@ -420,14 +446,17 @@ record ToolkitCommands(
     this.register(
         CommandContracts.CLIENT_QUIT,
         new ClientQuitCommandHandler(
-            this.config, clientTaskExecutor, this.platform.clientShutdown(), coopControlGranted));
+            clientTaskExecutor, this.platform.clientShutdown(), multiplayerControlConsented));
     this.register(
         CommandContracts.WORLD_CREATE,
         new WorldCreateCommandHandler(clientTaskExecutor, this.platform.worldCreator()));
     this.register(
+        CommandContracts.WORLD_JOIN,
+        new WorldJoinCommandHandler(clientTaskExecutor, this.platform.serverJoiner()));
+    this.register(
         CommandContracts.WORLD_LEAVE,
         new WorldLeaveCommandHandler(
-            this.config, clientTaskExecutor, this.platform.worldLeaver(), coopControlGranted));
+            clientTaskExecutor, this.platform.worldLeaver(), multiplayerControlConsented));
     this.register(
         CommandContracts.COMMAND_RUN,
         new GameCommandRunCommandHandler(
@@ -437,7 +466,7 @@ record ToolkitCommands(
                 this.services.runtimeStateService(),
                 this.platform.gameCommandSender(),
                 GameCommandGrants.INSTANCE,
-                coopControlGranted)));
+                multiplayerControlConsented)));
   }
 
   private void registerCoop(boolean controlEnabled) {
@@ -466,6 +495,19 @@ record ToolkitCommands(
           CommandContracts.CONTROL_WORLD_GAME_RULES,
           new CoopGameRulesCommandHandler(coopCommandService));
       this.register(
+          CommandContracts.CONTROL_WORLD_DIFFICULTY,
+          new CoopDifficultyCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_WORLD_DATA, new CoopDataCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_COMMAND_RUN,
+          new CoopCommandRunCommandHandler(
+              coopCommandService,
+              new GameCommandPolicy(
+                  this.config,
+                  GameCommandGrants.INSTANCE,
+                  this.services.multiplayerConsent()::controlConsented)));
+      this.register(
           CommandContracts.CONTROL_WORLD_FILL, new CoopFillCommandHandler(coopCommandService));
       this.register(
           CommandContracts.CONTROL_WORLD_STRUCTURE_PLACE,
@@ -477,6 +519,27 @@ record ToolkitCommands(
           CommandContracts.CONTROL_ENTITY_SPAWN, new CoopSpawnCommandHandler(coopCommandService));
       this.register(
           CommandContracts.CONTROL_ENTITY_REMOVE, new CoopRemoveCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_ENTITY_CLEAR,
+          new CoopEntityClearCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_WORLD_RESET,
+          new CoopSceneResetCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_WORLD_WEATHER,
+          new CoopWeatherCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_SCOREBOARD_OBJECTIVE,
+          new CoopScoreboardObjectiveCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_SCOREBOARD_DISPLAY,
+          new CoopScoreboardDisplayCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_SCOREBOARD_SCORE,
+          new CoopScoreboardScoreCommandHandler(coopCommandService));
+      this.register(
+          CommandContracts.CONTROL_SCOREBOARD_TEAM,
+          new CoopScoreboardTeamCommandHandler(coopCommandService));
     }
   }
 

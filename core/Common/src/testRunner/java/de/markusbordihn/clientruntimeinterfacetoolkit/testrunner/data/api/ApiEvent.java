@@ -24,6 +24,7 @@ import java.util.Optional;
 public enum ApiEvent {
   LIFECYCLE_WORLD_LOADED("lifecycle.world.loaded"),
   LIFECYCLE_WORLD_UNLOADED("lifecycle.world.unloaded"),
+  LIFECYCLE_RESOURCES_RELOADED("lifecycle.resources.reloaded"),
   SCREEN_CHANGED("screen.changed"),
   PLAYER_MOVEMENT_CHANGED("player.movement.changed"),
   PLAYER_HEALTH_CHANGED("player.health.changed"),

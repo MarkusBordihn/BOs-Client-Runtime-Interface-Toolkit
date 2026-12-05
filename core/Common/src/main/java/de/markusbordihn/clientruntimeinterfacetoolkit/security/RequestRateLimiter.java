@@ -19,6 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
+import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RateLimitFailureField;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
@@ -26,6 +30,7 @@ import java.util.function.LongSupplier;
 public final class RequestRateLimiter {
 
   private static final long NANOS_PER_SECOND = TimeUnit.SECONDS.toNanos(1);
+  private static final long NANOS_PER_MILLISECOND = TimeUnit.MILLISECONDS.toNanos(1);
 
   private final double permitsPerSecond;
   private final double burst;
@@ -59,6 +64,26 @@ public final class RequestRateLimiter {
   }
 
   public synchronized OptionalLong reserveWithin(long maxWaitNanos) {
+    long waitNanos = this.nanosUntilNextPermit();
+    if (waitNanos > maxWaitNanos) {
+      return OptionalLong.empty();
+    }
+
+    this.availablePermits -= 1.0d;
+    return OptionalLong.of(waitNanos);
+  }
+
+  public ApiError exceeded() {
+    long waitNanos = this.nanosUntilNextPermit();
+    JsonObject data = new JsonObject();
+    data.addProperty(
+        RateLimitFailureField.RETRY_AFTER_MILLIS.wireName(),
+        Math.max(1L, (waitNanos + NANOS_PER_MILLISECOND - 1) / NANOS_PER_MILLISECOND));
+
+    return new ApiError(ApiErrorCode.RATE_LIMITED, "Request budget exceeded.", data);
+  }
+
+  public synchronized long nanosUntilNextPermit() {
     long now = this.nanoTimeSource.getAsLong();
     double elapsedSeconds = (now - this.lastRefillNanos) / (double) NANOS_PER_SECOND;
     if (elapsedSeconds > 0) {
@@ -67,17 +92,11 @@ public final class RequestRateLimiter {
       this.lastRefillNanos = now;
     }
 
-    long waitNanos = 0L;
-    if (this.availablePermits < 1.0d) {
-      double missingPermits = 1.0d - this.availablePermits;
-      waitNanos = (long) Math.ceil(missingPermits / this.permitsPerSecond * NANOS_PER_SECOND);
+    if (this.availablePermits >= 1.0d) {
+      return 0L;
     }
 
-    if (waitNanos > maxWaitNanos) {
-      return OptionalLong.empty();
-    }
-
-    this.availablePermits -= 1.0d;
-    return OptionalLong.of(waitNanos);
+    double missingPermits = 1.0d - this.availablePermits;
+    return (long) Math.ceil(missingPermits / this.permitsPerSecond * NANOS_PER_SECOND);
   }
 }

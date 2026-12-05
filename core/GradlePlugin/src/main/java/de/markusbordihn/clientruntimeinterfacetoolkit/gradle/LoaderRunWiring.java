@@ -25,7 +25,8 @@ import org.gradle.api.Project;
 import org.gradle.api.artifacts.ExternalModuleDependency;
 import org.gradle.api.file.DirectoryProperty;
 
-// Loom, ForgeGradle and ModDevGradle are not on the plugin classpath, so their extensions are called
+// Loom, ForgeGradle and ModDevGradle are not on the plugin classpath, so their extensions are
+// called
 // dynamically.
 final class LoaderRunWiring {
 
@@ -42,16 +43,15 @@ final class LoaderRunWiring {
 
   static void wireBeforeLoaderPluginsCreateRunTasks(
       Project loaderProject, ClientTestExtension extension) {
-    loaderProject.afterEvaluate(
-        evaluatedProject -> {
-          if (evaluatedProject.getExtensions().findByName(FABRIC_EXTENSION_NAME) != null) {
-            wireFabric(evaluatedProject, extension);
-          } else if (evaluatedProject.getExtensions().findByName(NEOFORGE_EXTENSION_NAME) != null) {
-            wireNeoForge(evaluatedProject, extension);
-          } else if (evaluatedProject.getExtensions().findByName(FORGE_EXTENSION_NAME) != null) {
-            wireForge(evaluatedProject, extension);
-          }
-        });
+    loaderProject.afterEvaluate(evaluatedProject -> {
+      if (evaluatedProject.getExtensions().findByName(FABRIC_EXTENSION_NAME) != null) {
+        wireFabric(evaluatedProject, extension);
+      } else if (evaluatedProject.getExtensions().findByName(NEOFORGE_EXTENSION_NAME) != null) {
+        wireNeoForge(evaluatedProject, extension);
+      } else if (evaluatedProject.getExtensions().findByName(FORGE_EXTENSION_NAME) != null) {
+        wireForge(evaluatedProject, extension);
+      }
+    });
   }
 
   private static void wireFabric(Project loaderProject, ClientTestExtension extension) {
@@ -132,8 +132,7 @@ final class LoaderRunWiring {
   private static boolean declaresModule(Project loaderProject, String coordinate) {
     return loaderProject.getConfigurations().stream()
         .flatMap(configuration -> configuration.getDependencies().stream())
-        .anyMatch(
-            dependency ->
-                coordinate.startsWith(dependency.getGroup() + ":" + dependency.getName() + ":"));
+        .anyMatch(dependency ->
+            coordinate.startsWith(dependency.getGroup() + ":" + dependency.getName() + ":"));
   }
 }

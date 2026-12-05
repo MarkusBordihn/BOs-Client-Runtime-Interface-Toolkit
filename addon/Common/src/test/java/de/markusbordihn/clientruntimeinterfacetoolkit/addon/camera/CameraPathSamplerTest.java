@@ -98,8 +98,7 @@ class CameraPathSamplerTest {
     CameraPath linear = straightPath(Easing.LINEAR);
     CameraPath eased = straightPath(Easing.EASE_IN_OUT);
 
-    Assertions.assertTrue(
-        sample(eased, 7.0).eyeX() < sample(linear, 7.0).eyeX());
+    Assertions.assertTrue(sample(eased, 7.0).eyeX() < sample(linear, 7.0).eyeX());
     Assertions.assertEquals(5.0, sample(eased, 10.0).eyeX(), TOLERANCE);
   }
 

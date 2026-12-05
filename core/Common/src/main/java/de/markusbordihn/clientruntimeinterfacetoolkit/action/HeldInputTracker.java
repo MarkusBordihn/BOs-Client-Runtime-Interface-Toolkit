@@ -39,6 +39,11 @@ public final class HeldInputTracker {
         .put(hold.key(), new HeldEntry(toolkitTick + hold.holdTicks(), hold.release()));
   }
 
+  public void forget(HeldInputKey key) {
+    this.holdsBySession.values().forEach(holds -> holds.remove(key));
+    this.holdsBySession.values().removeIf(Map::isEmpty);
+  }
+
   public boolean isEmpty() {
     return this.holdsBySession.isEmpty();
   }

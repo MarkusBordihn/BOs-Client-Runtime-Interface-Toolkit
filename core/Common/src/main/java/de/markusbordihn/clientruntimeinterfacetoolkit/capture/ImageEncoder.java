@@ -26,6 +26,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -41,6 +42,12 @@ public final class ImageEncoder {
   private static final int MAXIMUM_COMPRESSION_BUDGET_OVERSHOOT = 2;
 
   private ImageEncoder() {}
+
+  public static void loadWriters() {
+    for (String formatName : List.of("png", "jpeg")) {
+      ImageIO.getImageWritersByFormatName(formatName).forEachRemaining(ImageWriter::dispose);
+    }
+  }
 
   public static EncodedImage encode(
       CapturedFrame frame, ImageFormat format, int transportBudgetBytes) throws IOException {

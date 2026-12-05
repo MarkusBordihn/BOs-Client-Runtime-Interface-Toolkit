@@ -26,6 +26,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Assertions;
@@ -38,15 +40,6 @@ class ClientTestPluginTest {
   private static final String TOOLKIT_VERSION = ToolkitMetadata.load().version();
   private static final String MINECRAFT_VERSION = "1.21.11";
   private static final String SECRET = "fixture-session-secret";
-
-  @TempDir Path projectDirectory;
-  @TempDir Path mavenLocalDirectory;
-
-  private static void write(Path file, String text) throws IOException {
-    Files.createDirectories(file.getParent());
-    Files.writeString(file, text, StandardCharsets.UTF_8);
-  }
-
   private static final String LOADER_PLUGIN_STANDINS =
       """
       class StandInRun {
@@ -86,6 +79,13 @@ class ClientTestPluginTest {
         println "Forge runtimeOnly ${modulesOf(project(':Forge').configurations.runtimeOnly)}"
       }
       """;
+  @TempDir Path projectDirectory;
+  @TempDir Path mavenLocalDirectory;
+
+  private static void write(Path file, String text) throws IOException {
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, text, StandardCharsets.UTF_8);
+  }
 
   private void writeSettings(String... subprojects) throws IOException {
     write(
@@ -165,6 +165,30 @@ class ClientTestPluginTest {
               .resolve(TOOLKIT_VERSION);
       write(versionDirectory.resolve(artifactId + "-" + TOOLKIT_VERSION + classifier + ".jar"), "");
     }
+  }
+
+  private void writeStandInClientTest(String testSuiteXml, String lastStatement)
+      throws IOException {
+    this.writeBuild(
+        "",
+        """
+        gradle.projectsEvaluated {
+          project(':Fabric').tasks.named('clientTest') { test ->
+            test.testClassesDirs = test.project.files('standInClasses')
+            test.classpath = test.project.files()
+            test.actions.clear()
+            test.doLast {
+              def results = test.reports.junitXml.outputLocation.get().asFile
+              results.mkdirs()
+              new File(results, 'TEST-ExampleClientTest.xml').text = '''%s'''
+              %s
+            }
+          }
+        }
+        """
+            .formatted(testSuiteXml, lastStatement));
+    this.installToolkitJars();
+    write(this.projectDirectory.resolve("Fabric/standInClasses/ExampleClientTest.class"), "");
   }
 
   private Path gameDirectory() {
@@ -261,8 +285,7 @@ class ClientTestPluginTest {
     Assertions.assertFalse(output.contains("Forge run clientTest"), output);
     Assertions.assertTrue(output.contains("has no 'clientTest' run"), output);
     Assertions.assertTrue(
-        output.contains(
-            "Fabric modLocalRuntime [client_runtime_interface_toolkit-fabric-1.21.11]"),
+        output.contains("Fabric modLocalRuntime [client_runtime_interface_toolkit-fabric-1.21.11]"),
         output);
     Assertions.assertTrue(
         output.contains("Forge runtimeOnly [client_runtime_interface_toolkit-forge-1.21.11]"),
@@ -326,8 +349,7 @@ class ClientTestPluginTest {
                 + " gameDirectory run/clienttest"),
         output);
     Assertions.assertTrue(
-        output.contains(
-            "NeoForge runtimeOnly [client_runtime_interface_toolkit-neoforge-1.21.11]"),
+        output.contains("NeoForge runtimeOnly [client_runtime_interface_toolkit-neoforge-1.21.11]"),
         output);
   }
 
@@ -397,15 +419,12 @@ class ClientTestPluginTest {
     Assertions.assertTrue(
         output
             .lines()
-            .anyMatch(
-                line ->
-                    line.startsWith("clientObsTest needs")
-                        && line.contains(":Fabric:prepareClientObsTest")),
+            .anyMatch(line ->
+                line.startsWith("clientObsTest needs")
+                    && line.contains(":Fabric:prepareClientObsTest")),
         output);
     Assertions.assertTrue(
-        output.contains(
-            "Forge clientObsTest after [clientSmokeTest, clientSmokeTestLog]"),
-        output);
+        output.contains("Forge clientObsTest after [clientSmokeTest, clientSmokeTestLog]"), output);
   }
 
   @Test
@@ -446,7 +465,8 @@ class ClientTestPluginTest {
 
     Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("saves")));
     Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("options.txt")));
-    Assertions.assertFalse(Files.exists(this.gameDirectory().resolve("config/example-common.toml")));
+    Assertions.assertFalse(
+        Files.exists(this.gameDirectory().resolve("config/example-common.toml")));
     Assertions.assertTrue(
         Files.isRegularFile(this.gameDirectory().resolve(".fabric/processedMods/mod.jar")));
     Assertions.assertTrue(Files.isRegularFile(this.gameDirectory().resolve("config/fml.toml")));
@@ -467,6 +487,8 @@ class ClientTestPluginTest {
     Files.setLastModifiedTime(result, FileTime.from(Instant.now().minus(Duration.ofMinutes(61))));
     Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), window));
     Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), Duration.ZERO));
+    Files.setLastModifiedTime(result, FileTime.from(Instant.now().plus(Duration.ofMinutes(5))));
+    Assertions.assertFalse(ClientTestPlugin.passedWithin(results.toFile(), window));
   }
 
   @Test
@@ -520,6 +542,134 @@ class ClientTestPluginTest {
   }
 
   @Test
+  @DisplayName("The results block names a failed test with its reason and location")
+  void resultsBlockNamesAFailedTest() throws IOException {
+    this.writeStandInClientTest(
+        """
+        <testsuite name="ExampleClientTest" tests="2" failures="1" errors="0" skipped="0">
+          <testcase name="first" classname="ExampleClientTest" time="0.1"/>
+          <testcase name="second" classname="ExampleClientTest" time="0.1">
+            <failure message="expected: 1 but was: 2" type="AssertionError">
+              AssertionError: expected: 1 but was: 2
+              at org.junit.Assertions.fail(Assertions.java:1)
+              at ExampleClientTest.second(ExampleClientTest.java:12)
+            </failure>
+          </testcase>
+        </testsuite>\
+        """,
+        "throw new GradleException('There were failing tests.')");
+    write(this.gameDirectory().resolve("logs/latest.log"), "[12:00:00] [Render thread/INFO]: ok\n");
+
+    String output = this.runner(":Fabric:clientTest").buildAndFail().getOutput();
+
+    Assertions.assertTrue(output.contains("Test results"), output);
+    Assertions.assertTrue(
+        output.contains("Fabric clientTest  2 tests, 1 passed, 0 skipped, 1 failed"), output);
+    Assertions.assertTrue(output.contains("FAILED ExampleClientTest.second"), output);
+    Assertions.assertTrue(output.contains("expected: 1 but was: 2"), output);
+    Assertions.assertTrue(
+        output.contains("at ExampleClientTest.second(ExampleClientTest.java:12)"), output);
+  }
+
+  @Test
+  @DisplayName("The results block does not report a run without test classes as passed")
+  void resultsBlockReportsARunWithoutTestClasses() throws IOException {
+    this.writeBuild("");
+    this.installToolkitJars();
+    write(this.gameDirectory().resolve("logs/latest.log"), "[12:00:00] [Render thread/INFO]: ok\n");
+
+    String output = this.runner(":Fabric:clientTest").build().getOutput();
+
+    Assertions.assertTrue(output.contains("Fabric clientTest  it has no test classes"), output);
+    Assertions.assertFalse(output.contains("a passed run with unchanged inputs"), output);
+  }
+
+  @Test
+  @DisplayName("Reports a reused passed run, and the rerun property runs it again")
+  void rerunPropertyRunsAReusedRunAgain() throws IOException {
+    this.writeStandInClientTest(
+        """
+        <testsuite name="ExampleClientTest" tests="1" failures="0" errors="0" skipped="0">
+          <testcase name="first" classname="ExampleClientTest" time="0.1"/>
+        </testsuite>\
+        """,
+        "println 'The stand-in client test ran.'");
+
+    String firstOutput = this.runner(":Fabric:clientTest").build().getOutput();
+    String reusedOutput = this.runner(":Fabric:clientTest").build().getOutput();
+    String rerunOutput =
+        this.runner(":Fabric:clientTest", "-P" + ClientTestPlugin.RERUN_PROPERTY)
+            .build()
+            .getOutput();
+
+    Assertions.assertTrue(firstOutput.contains("The stand-in client test ran."), firstOutput);
+    Assertions.assertTrue(
+        firstOutput.contains("Fabric clientTest  1 tests, 1 passed, 0 skipped"), firstOutput);
+    Assertions.assertFalse(reusedOutput.contains("The stand-in client test ran."), reusedOutput);
+    Assertions.assertTrue(reusedOutput.contains("REUSED"), reusedOutput);
+    Assertions.assertTrue(
+        reusedOutput.contains("Fabric clientTest  a passed run with unchanged inputs"),
+        reusedOutput);
+    Assertions.assertTrue(rerunOutput.contains("The stand-in client test ran."), rerunOutput);
+  }
+
+  @Test
+  @DisplayName("The fail fast property stops at the first failure instead of continuing")
+  void failFastPropertyStopsAtTheFirstFailure() throws IOException {
+    this.writeBuild(
+        "",
+        """
+        gradle.projectsEvaluated {
+          def failFast = project(':Fabric').tasks.named('clientTest').get().failFast
+          println "continue ${gradle.startParameter.continueOnFailure}, failFast ${failFast}"
+        }
+        """);
+    this.installToolkitJars();
+
+    String defaultOutput = this.runner("allClientTests", "--dry-run").build().getOutput();
+    String failFastOutput =
+        this.runner("allClientTests", "--dry-run", "-P" + ClientTestPlugin.FAIL_FAST_PROPERTY)
+            .build()
+            .getOutput();
+
+    Assertions.assertTrue(defaultOutput.contains("continue true, failFast false"), defaultOutput);
+    Assertions.assertTrue(failFastOutput.contains("continue false, failFast true"), failFastOutput);
+  }
+
+  @Test
+  @DisplayName("The results block reports a game test run with the reason and errors of a failure")
+  void resultsBlockReportsAGameTestRun() throws IOException {
+    this.writeBuild(
+        "  gameTestArtifacts(':Forge', 'runGameTestServer', 'run/gametestserver')",
+        """
+        project(':Forge').tasks.register('runGameTestServer') {
+          doLast {
+            if (project.hasProperty('failGameTests')) {
+              throw new GradleException('2 required game tests failed')
+            }
+          }
+        }
+        """);
+    this.installToolkitJars();
+    write(
+        this.projectDirectory.resolve("Forge/run/gametestserver/logs/latest.log"),
+        "[12:00:00] [Server thread/INFO]: Running 3 game tests\n"
+            + "[12:00:01] [Server thread/ERROR]: example:broken_block failed\n");
+
+    String passedOutput = this.runner(":Forge:runGameTestServer").build().getOutput();
+    String failedOutput =
+        this.runner(":Forge:runGameTestServer", "-PfailGameTests").buildAndFail().getOutput();
+
+    Assertions.assertTrue(
+        passedOutput.contains("Forge runGameTestServer  all game tests passed"), passedOutput);
+    Assertions.assertTrue(
+        failedOutput.contains("Forge runGameTestServer  the game test run failed"), failedOutput);
+    Assertions.assertTrue(failedOutput.contains("2 required game tests failed"), failedOutput);
+    Assertions.assertTrue(failedOutput.contains("example:broken_block failed"), failedOutput);
+    Assertions.assertTrue(failedOutput.contains("game-errors.log"), failedOutput);
+  }
+
+  @Test
   @DisplayName("Fails on a left-over session file and redacts its secret from the copied log")
   void failsOnLeftOverSessionFile() throws IOException {
     this.writeBuild("");
@@ -539,5 +689,34 @@ class ClientTestPluginTest {
         Files.readString(this.projectDirectory.resolve(".client_test/fabric-clientTest/game.log"));
     Assertions.assertFalse(copiedLog.contains(SECRET), copiedLog);
     Assertions.assertTrue(copiedLog.contains("<redacted>"), copiedLog);
+  }
+
+  @Test
+  @DisplayName("JAVA_HOME is added only when missing and the Gradle JVM reports its home")
+  void javaHomeIsAddedOnlyWhenMissing() {
+    String gradleJavaHome = "C:/jdks/gradle-jvm";
+
+    Assertions.assertEquals(
+        Optional.of(gradleJavaHome), ClientTestPlugin.missingJavaHomeOf(Map.of(), gradleJavaHome));
+    Assertions.assertEquals(
+        Optional.of(gradleJavaHome),
+        ClientTestPlugin.missingJavaHomeOf(Map.of("JAVA_HOME", " "), gradleJavaHome));
+  }
+
+  @Test
+  @DisplayName("A configured JAVA_HOME is never overwritten")
+  void configuredJavaHomeIsKept() {
+    Assertions.assertEquals(
+        Optional.empty(),
+        ClientTestPlugin.missingJavaHomeOf(
+            Map.of("JAVA_HOME", "D:/jdks/configured"), "C:/jdks/gradle-jvm"));
+  }
+
+  @Test
+  @DisplayName("JAVA_HOME is not set to an empty value")
+  void emptyJavaHomeIsNotSet() {
+    Assertions.assertEquals(Optional.empty(), ClientTestPlugin.missingJavaHomeOf(Map.of(), null));
+    Assertions.assertEquals(Optional.empty(), ClientTestPlugin.missingJavaHomeOf(Map.of(), ""));
+    Assertions.assertEquals(Optional.empty(), ClientTestPlugin.missingJavaHomeOf(Map.of(), "  "));
   }
 }
