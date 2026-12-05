@@ -95,8 +95,12 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
       #                                  effect until it is restarted: editing this line in a
       #                                  running client changes nothing, so no mod and no other
       #                                  program can widen it behind your back.
-      # allow_multiplayer_control        Allows synthetic input while connected to a server. Chat
-      #                                  input stays denied there either way.
+      # allow_multiplayer_control        Allows synthetic input on an offline-mode server running on
+      #                                  this machine (loopback address) without its consent; false
+      #                                  denies it there too. Any other server has to consent: the
+      #                                  toolkit or its Paper plugin grants this player, or its MOTD
+      #                                  shows [client_runtime_interface_toolkit:allow]. Chat input
+      #                                  stays denied on every server.
       # server_cooperation               Whether a server that runs the toolkit may grant this client
       #                                  extra capabilities on its own world. accept lets a granted
       #                                  capability appear with source server, reject refuses every
@@ -417,12 +421,6 @@ public final class ToolkitConfigLoader extends ConfigLoader<ToolkitConfig> {
     if (!sanitized.authentication()) {
       log.warn("authentication=false is refused, authentication stays enabled.");
       sanitized = sanitized.with(ConfigKey.AUTHENTICATION, true);
-    }
-    if (sanitized.allowMultiplayerControl()) {
-      log.warn(
-          "{}=true, a session may control this client on a multiplayer server. Chat input stays"
-              + " denied there.",
-          ConfigKey.ALLOW_MULTIPLAYER_CONTROL);
     }
     sanitized = applyWindowSize(sanitized);
     warnAboutCommandLists(sanitized);

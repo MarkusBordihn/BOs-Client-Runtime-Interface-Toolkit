@@ -3,6 +3,23 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 2.3.0
+
+- Fixed a session render profile's day time and weather missing a world the session creates.
+- Fixed a state read right after a command sometimes still showing the state before it.
+- Fixed `control_access=none` leaving add-on commands such as the camera and timeline usable.
+- Changed client test worlds to stay at a clear noon, with day and weather cycles stopped.
+  For a running clock or rain, set `daylightCycle` or `weatherCycle` in `withRenderSettings`.
+- Changed client test worlds to stop natural mob spawning; spawn eggs and commands still spawn.
+- Changed `withRenderSettings` to add to the session defaults instead of replacing them.
+- Changed control on multiplayer servers to need the server's consent, see the "Multiplayer" wiki.
+- Changed `allow_multiplayer_control` to cover only offline-mode servers on this machine.
+  It now defaults to `true`.
+- Changed `ensureWorld` to refuse on a multiplayer server instead of touching its world.
+- Changed the cooperation protocol to version 5, so client and server must run the same version.
+- Added a Paper plugin and a MOTD marker for servers to grant control, see the "Multiplayer" wiki.
+- Added `world.join` and `joinServer` to connect the client to a server from the title screen.
+
 ### 2.2.0 (beta)
 
 - Fixed a held attack not mining blocks while the toolkit drives the client.

@@ -244,4 +244,12 @@ class UntilTest {
     Assertions.assertFalse(Until.rotationWithin(90, -30).isWaitOnly());
     Assertions.assertFalse(Until.chunksRendered().isWaitOnly());
   }
+
+  @Test
+  @DisplayName("Only a present entity wait waits for an entity to appear")
+  void onlyPresentEntityWaitWaitsForAppearance() {
+    Assertions.assertTrue(Until.entityPresent(VILLAGERS_NEARBY).waitsForAnEntityToAppear());
+    Assertions.assertFalse(Until.entityAbsent(VILLAGERS_NEARBY).waitsForAnEntityToAppear());
+    Assertions.assertFalse(Until.worldLoaded(true).waitsForAnEntityToAppear());
+  }
 }

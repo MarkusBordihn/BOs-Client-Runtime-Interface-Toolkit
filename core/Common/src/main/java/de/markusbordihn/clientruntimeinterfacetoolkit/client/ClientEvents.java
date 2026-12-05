@@ -91,6 +91,7 @@ public final class ClientEvents {
             MinecraftClientShutdown::stop,
             MinecraftWorldCreator::startCreatingInFreeFolder,
             MinecraftWorldLeaver::leaveToTitleScreen,
+            MinecraftServerJoiner::startJoining,
             new MinecraftRenderSettingsController(),
             new MinecraftResourcePackController(),
             new MinecraftRecordingDisplayController(),
@@ -124,6 +125,9 @@ public final class ClientEvents {
         ClientRuntimeToolkitManager.showMinimizedWindowOnAttach(), isToolkitAttached());
     if (++ticksWithoutRenderFrame > STALLED_RENDER_TICKS) {
       ClientRuntimeToolkitManager.drainRenderFrame();
+    }
+    if (ClientRuntimeToolkitManager.isRunning()) {
+      ClientRuntimeToolkitManager.serverObserved(MinecraftServerIdentity.current());
     }
     ClientRuntimeToolkitManager.drainClientTick();
     announceSessionOnceStartupReloadEnded();

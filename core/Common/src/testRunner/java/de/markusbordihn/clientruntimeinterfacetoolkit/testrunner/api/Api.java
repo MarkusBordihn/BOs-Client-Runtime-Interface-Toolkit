@@ -112,6 +112,7 @@ public final class Api {
           "window.reset",
           "window.set",
           "world.create",
+          "world.join",
           "world.leave");
 
   private final AssertApi assertions;

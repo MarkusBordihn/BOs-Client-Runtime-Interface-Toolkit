@@ -149,6 +149,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.input.CursorPaths;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputRouter;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
@@ -219,7 +220,11 @@ public final class CommandContracts {
               arrayOf("capabilities", ShapeName.CAPABILITY),
               object("limits", ShapeName.LIMITS),
               arrayOf("grantedOrigins", ShapeName.GRANTED_ORIGIN),
-              object("cooperation", ShapeName.COOPERATION));
+              object("cooperation", ShapeName.COOPERATION),
+              of("multiplayerConsent", STRING)
+                  .noting(
+                      "Why this client may be controlled on a multiplayer server: none,"
+                          + " loopback_server, server_marker or server_grant."));
 
   public static final CommandContract CONTRACT =
       CommandContract.of(
@@ -882,6 +887,26 @@ public final class CommandContracts {
                       "The save folder. An existing save is never replaced, a taken name gets a"
                           + " numbered folder instead."),
               of(WorldCreateCommandHandler.FIELD_SEED, INTEGER))
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract WORLD_JOIN =
+      CommandContract.of(
+              WorldJoinCommandHandler.COMMAND,
+              "Joins a multiplayer server from the menu the way Direct Connect does; wait for"
+                  + " worldLoaded before the next step. Control there needs the server's consent,"
+                  + " see multiplayerConsent of status.get.")
+          .withParams(
+              of(WorldJoinCommandHandler.PARAM_ADDRESS, STRING)
+                  .noting(
+                      "Host with an optional port, such as localhost:25565, at most "
+                          + WorldJoinCommandHandler.MAXIMUM_ADDRESS_LENGTH
+                          + " characters."))
+          .withResult(
+              of(WorldJoinCommandHandler.FIELD_JOINING, BOOLEAN)
+                  .noting(
+                      "True means the connection started, never that the server accepted it. A"
+                          + " refused login opens the disconnected screen instead."),
+              of(WorldJoinCommandHandler.FIELD_ADDRESS, STRING))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract WORLD_LEAVE =

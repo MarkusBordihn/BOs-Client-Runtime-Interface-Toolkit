@@ -2028,7 +2028,10 @@
         {"name": "capabilities", "type": "array", "itemType": "object", "shape": "capability"},
         {"name": "limits", "type": "object", "shape": "limits"},
         {"name": "grantedOrigins", "type": "array", "itemType": "object", "shape": "grantedOrigin"},
-        {"name": "cooperation", "type": "object", "shape": "cooperation"}
+        {"name": "cooperation", "type": "object", "shape": "cooperation"},
+        {
+          "name": "multiplayerConsent", "type": "string", "notes": "Why this client may be controlled on a multiplayer server: none, loopback_server, server_marker or server_grant."
+        }
       ]
     },
     {
@@ -2151,6 +2154,24 @@
           "name": "levelId", "type": "string", "notes": "The save folder. An existing save is never replaced, a taken name gets a numbered folder instead."
         },
         {"name": "seed", "type": "integer"}
+      ],
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "world.join",
+      "summary": "Joins a multiplayer server from the menu the way Direct Connect does; wait for worldLoaded before the next step. Control there needs the server's consent, see multiplayerConsent of status.get.",
+      "capability": "client.lifecycle",
+      "params": [
+        {
+          "name": "address", "type": "string",
+          "notes": "Host with an optional port, such as localhost:25565, at most 255 characters."
+        }
+      ],
+      "result": [
+        {
+          "name": "joining", "type": "boolean", "notes": "True means the connection started, never that the server accepted it. A refused login opens the disconnected screen instead."
+        },
+        {"name": "address", "type": "string"}
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },

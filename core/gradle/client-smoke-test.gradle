@@ -26,6 +26,8 @@ def announcedSession = {
 
 def fingerprintInputs = [
     rootProject.file('Common/src'),
+    rootProject.file('Paper/src'),
+    rootProject.file('Paper/build.gradle'),
     project.file('src'),
     rootProject.file('gradle'),
     rootProject.file('build.gradle'),
@@ -314,6 +316,7 @@ def registerClientRun = {
   // Test task finalizers skip a test task that never ran, which would leave the client running.
   startClient.configure {
     dependsOn project(':Common').tasks.named('clientTestClasses')
+    dependsOn(runSettings.testDependsOn ?: [])
     finalizedBy stopClient, collectArtifacts
   }
 
@@ -360,9 +363,14 @@ def registerClientRun = {
         systemProperty 'clientruntime.benchmarkSeconds',
             project.property('clientruntime.benchmarkSeconds')
       }
+      (runSettings.testSystemProperties ?: [:]).each { name, value ->
+        systemProperty name, value instanceof Closure ? value.call().toString() : value.toString()
+      }
     }
   }
 }
+
+ext.registerClientRun = registerClientRun
 
 // Only the smoke test asserts a capture above the 1 MiB frame limit, which needs a large window.
 // Window focus and the desktop can break a run, and no fingerprint input covers them.
@@ -382,6 +390,31 @@ registerClientRun('clientInputTest', 'input', developmentWindow,
     "Starts the ${project.name} client, lets it create a world that changes nothing on its own," +
         " drives it with synthetic input through the toolkit and stops it again.",
     [reuseMinutes: focusDependentRunReuseMinutes])
+
+def paperServerRunSettings = { String testFilter ->
+  return [
+      testFilter: testFilter,
+      testDependsOn: [':Paper:jar', ':Paper:downloadPaperServer'],
+      testSystemProperties: [
+          'clientruntime.paperServerJar': { project(':Paper').paperServerJar.absolutePath },
+          'clientruntime.paperPluginJar': {
+            project(':Paper').tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+          },
+          'clientruntime.paperServerDirectory': {
+            project(':Paper').file("run/server-${project.name.toLowerCase(Locale.ROOT)}").absolutePath
+          }]]
+}
+
+registerClientRun('clientServerTest', '', developmentWindow,
+    "Starts the ${project.name} client, lets it join local Paper servers with and without the" +
+        ' Paper plugin and the MOTD marker and stops it again.',
+    paperServerRunSettings('*PaperServerClientTest'))
+
+registerClientRun('clientServerDeniedTest', '', developmentWindow,
+    "Starts the ${project.name} client with allow_multiplayer_control=false, lets it join a local" +
+        ' Paper server that never consents and stops it again.',
+    paperServerRunSettings('*PaperServerWithoutConsentClientTest') +
+        [profileOverrides: [allow_multiplayer_control: 'false']])
 
 // The baseline keeps every other value of the test profile, so both runs differ only in the
 // performance limit and the mipmaps.

@@ -21,7 +21,9 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
-import java.util.function.Supplier;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,32 +31,33 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.network.event.EventNetworkChannel;
+import org.apache.commons.lang3.tuple.Pair;
 
+// Forge SimpleChannel prefixes a discriminator byte that Fabric, NeoForge and Paper never send.
 public final class CoopEventHandler {
 
   private static final ResourceLocation CHANNEL_NAME =
       new ResourceLocation(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
 
-  private static final SimpleChannel CHANNEL =
+  private static final int NO_LOGIN_INDEX = Integer.MIN_VALUE;
+
+  private static final EventNetworkChannel CHANNEL =
       NetworkRegistry.ChannelBuilder.named(CHANNEL_NAME)
           .networkProtocolVersion(() -> CoopProtocol.NETWORK_VERSION)
           .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(CoopProtocol.NETWORK_VERSION))
           .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(CoopProtocol.NETWORK_VERSION))
-          .simpleChannel();
+          .eventNetworkChannel();
 
   private CoopEventHandler() {}
 
   public static void registerServerEvents() {
-    CHANNEL
-        .messageBuilder(CoopPayloadMessage.class, 0)
-        .decoder(CoopPayloadMessage::decode)
-        .encoder(CoopPayloadMessage::encode)
-        .consumerMainThread(CoopEventHandler::handle)
-        .add();
+    CHANNEL.addListener(CoopEventHandler::onPayloadFromClient);
+    CHANNEL.addListener(CoopEventHandler::onPayloadFromServer);
 
     MinecraftForge.EVENT_BUS.addListener(CoopEventHandler::onServerStarted);
     MinecraftForge.EVENT_BUS.addListener(CoopEventHandler::onServerStopping);
@@ -62,20 +65,35 @@ public final class CoopEventHandler {
   }
 
   public static void sendToServer(byte[] payload) {
-    CHANNEL.sendToServer(new CoopPayloadMessage(payload));
+    PacketDistributor.SERVER.noArg().send(packetOf(payload, NetworkDirection.PLAY_TO_SERVER));
   }
 
-  private static void handle(
-      CoopPayloadMessage message, Supplier<NetworkEvent.Context> contextSupplier) {
-    NetworkEvent.Context context = contextSupplier.get();
+  private static Packet<?> packetOf(byte[] payload, NetworkDirection direction) {
+    FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    new CoopPayloadMessage(payload).encode(buffer);
+    return direction.buildPacket(Pair.of(buffer, NO_LOGIN_INDEX), CHANNEL_NAME).getThis();
+  }
+
+  private static void onPayloadFromClient(NetworkEvent.ClientCustomPayloadEvent event) {
+    NetworkEvent.Context context = event.getSource().get();
     ServerPlayer sender = context.getSender();
+    byte[] payload = CoopPayloadMessage.decode(event.getPayload()).payload();
+    context.setPacketHandled(true);
     if (sender == null) {
-      ClientRuntimeToolkitManager.coopReceived(message.payload());
       return;
     }
 
-    CoopServerEvents.receive(
-        sender.getUUID(), sender.getGameProfile().getName(), message.payload());
+    context.enqueueWork(
+        () ->
+            CoopServerEvents.receive(
+                sender.getUUID(), sender.getGameProfile().getName(), payload));
+  }
+
+  private static void onPayloadFromServer(NetworkEvent.ServerCustomPayloadEvent event) {
+    NetworkEvent.Context context = event.getSource().get();
+    byte[] payload = CoopPayloadMessage.decode(event.getPayload()).payload();
+    context.setPacketHandled(true);
+    context.enqueueWork(() -> ClientRuntimeToolkitManager.coopReceived(payload));
   }
 
   private static void onServerStarted(ServerStartedEvent event) {
@@ -98,7 +116,9 @@ public final class CoopEventHandler {
         return;
       }
 
-      CHANNEL.send(PacketDistributor.PLAYER.with(() -> receiver), new CoopPayloadMessage(payload));
+      PacketDistributor.PLAYER
+          .with(() -> receiver)
+          .send(packetOf(payload, NetworkDirection.PLAY_TO_CLIENT));
     };
   }
 }

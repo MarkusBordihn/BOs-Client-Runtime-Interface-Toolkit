@@ -80,6 +80,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandSer
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
@@ -402,7 +403,8 @@ record ToolkitCommands(
 
   private void registerControl() {
     ClientTaskExecutor clientTaskExecutor = this.services.clientTaskExecutor();
-    BooleanSupplier coopControlGranted = this.services.coopClientSession()::controlGranted;
+    BooleanSupplier multiplayerControlConsented =
+        this.services.multiplayerConsent()::controlConsented;
     RenderSettingsService renderSettingsService = this.services.renderSettingsService();
     this.register(
         CommandContracts.RENDER_PROFILE, new RenderProfileCommandHandler(renderSettingsService));
@@ -445,14 +447,17 @@ record ToolkitCommands(
     this.register(
         CommandContracts.CLIENT_QUIT,
         new ClientQuitCommandHandler(
-            this.config, clientTaskExecutor, this.platform.clientShutdown(), coopControlGranted));
+            clientTaskExecutor, this.platform.clientShutdown(), multiplayerControlConsented));
     this.register(
         CommandContracts.WORLD_CREATE,
         new WorldCreateCommandHandler(clientTaskExecutor, this.platform.worldCreator()));
     this.register(
+        CommandContracts.WORLD_JOIN,
+        new WorldJoinCommandHandler(clientTaskExecutor, this.platform.serverJoiner()));
+    this.register(
         CommandContracts.WORLD_LEAVE,
         new WorldLeaveCommandHandler(
-            this.config, clientTaskExecutor, this.platform.worldLeaver(), coopControlGranted));
+            clientTaskExecutor, this.platform.worldLeaver(), multiplayerControlConsented));
     this.register(
         CommandContracts.COMMAND_RUN,
         new GameCommandRunCommandHandler(
@@ -462,7 +467,7 @@ record ToolkitCommands(
                 this.services.runtimeStateService(),
                 this.platform.gameCommandSender(),
                 GameCommandGrants.INSTANCE,
-                coopControlGranted)));
+                multiplayerControlConsented)));
   }
 
   private void registerCoop(boolean controlEnabled) {
@@ -502,7 +507,7 @@ record ToolkitCommands(
               new GameCommandPolicy(
                   this.config,
                   GameCommandGrants.INSTANCE,
-                  this.services.coopClientSession()::controlGranted)));
+                  this.services.multiplayerConsent()::controlConsented)));
       this.register(
           CommandContracts.CONTROL_WORLD_FILL, new CoopFillCommandHandler(coopCommandService));
       this.register(

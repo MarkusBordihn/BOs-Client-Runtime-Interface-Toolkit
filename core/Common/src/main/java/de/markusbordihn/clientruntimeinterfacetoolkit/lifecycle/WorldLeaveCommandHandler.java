@@ -27,11 +27,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.MultiplayerConsent;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
@@ -48,18 +48,16 @@ public final class WorldLeaveCommandHandler implements CommandHandler {
 
   private final ClientTaskExecutor clientTaskExecutor;
   private final WorldLeaver worldLeaver;
-  private final boolean allowMultiplayerControl;
-  private final BooleanSupplier coopControlGranted;
+  private final BooleanSupplier multiplayerControlConsented;
 
   public WorldLeaveCommandHandler(
-      ToolkitConfig config,
       ClientTaskExecutor clientTaskExecutor,
       WorldLeaver worldLeaver,
-      BooleanSupplier coopControlGranted) {
+      BooleanSupplier multiplayerControlConsented) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.worldLeaver = worldLeaver;
-    this.allowMultiplayerControl = config.allowMultiplayerControl();
-    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
+    this.multiplayerControlConsented =
+        Objects.requireNonNull(multiplayerControlConsented, "multiplayerControlConsented");
   }
 
   private static CommandResult leftResult(boolean left) {
@@ -80,12 +78,11 @@ public final class WorldLeaveCommandHandler implements CommandHandler {
           ApiError.capabilityUnavailable(COMMAND + ", no world leaver is installed"));
     }
     if (context.connectionMode() == ConnectionMode.MULTIPLAYER
-        && !this.allowMultiplayerControl
-        && !this.coopControlGranted.getAsBoolean()) {
+        && !this.multiplayerControlConsented.getAsBoolean()) {
       return CommandResult.failed(
           ApiError.policyDenied(
-              "Leaving the world is denied on multiplayer servers, enable"
-                  + " allow_multiplayer_control to change this."));
+              "Leaving the world is denied on this multiplayer server. "
+                  + MultiplayerConsent.DENIAL_REASON));
     }
 
     CompletableFuture<CommandResult> result =

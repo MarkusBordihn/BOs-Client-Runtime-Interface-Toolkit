@@ -170,6 +170,8 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_COUNT = "count";
   private static final String PARAM_SLOT = "slot";
   private static final String PARAM_COMMAND = "command";
+  private static final String PARAM_ADDRESS = "address";
+  private static final String MULTIPLAYER_CONNECTION = "MULTIPLAYER";
   private static final String PARAM_GAME_RULES = "gameRules";
   private static final String PARAM_KEYS = "keys";
   private static final String PARAM_KEY = "key";
@@ -217,6 +219,14 @@ public class GameClient implements AutoCloseable {
   private static final int GENERATED_STRUCTURE_HASH_LENGTH = 16;
   private static final String BLOCK_AIR = "minecraft:air";
   private static final String GAME_RULE_SEND_COMMAND_FEEDBACK = "sendCommandFeedback";
+  private static final String GAME_RULE_DO_MOB_SPAWNING = "doMobSpawning";
+  private static final String NATURAL_SPAWNING_OFF_NOTE =
+      "Client test worlds turn natural mob spawning off ("
+          + GAME_RULE_DO_MOB_SPAWNING
+          + "=false). Spawn the entity in the test, or turn it back on with"
+          + " WorldSetup.withGameRule(\""
+          + GAME_RULE_DO_MOB_SPAWNING
+          + "\", true).";
   private static final String TERRAIN_LOADING_SCREEN_ID = "minecraft:receiving_level";
   private static final String ACTION_TAP = "tap";
   private static final String ACTION_PRESS = "press";
@@ -263,15 +273,16 @@ public class GameClient implements AutoCloseable {
   private static final int CLIENT_ENTITY_MAXIMUM_RADIUS = 32;
   private static final int PLAYER_HEIGHT_MARGIN = 2;
   private static final double TELEPORT_RADIUS = 1.0;
-  private static final long CURSOR_PARK_TICKS = 2L;
-  private static final String NOT_CONNECTED =
+  private static final long CURSOR_PARK_TICKS = 2L;  private static final String NOT_CONNECTED =
       "The client is not connected yet. Register the GameClientExtension as a static field, so"
           + " JUnit connects it before the first test, or call start() on a GameClientBuilder.";
 
   private static final System.Logger log = System.getLogger(GameClient.class.getName());
+  private static final AtomicBoolean naturalSpawningNoteGiven = new AtomicBoolean();
 
   private static volatile CreatedWorld lastCreatedWorld;
   private static volatile SettledPosition firstSettledPosition;
+  private static volatile boolean naturalSpawningOffByDefault;
 
   private final GameClientBuilder builder;
   private final Duration requestTimeout;
@@ -845,14 +856,15 @@ public class GameClient implements AutoCloseable {
       return;
     }
 
+    if (this.changedRenderSettings.isEmpty()) {
+      runUnlessUnavailableOrBusy(this::pinSessionWorld);
+      return;
+    }
+
     this.resetChangedRenderSettings();
   }
 
   private void resetChangedRenderSettings() {
-    if (this.changedRenderSettings.isEmpty()) {
-      return;
-    }
-
     List<String> changedKeys = List.copyOf(this.changedRenderSettings);
     this.changedRenderSettings.clear();
     runUnlessUnavailableOrBusy(
@@ -1016,7 +1028,13 @@ public class GameClient implements AutoCloseable {
   }
 
   public void ensureWorld(WorldSetup worldSetup) {
-    WorldSetup completeSetup = withQuietCommandsByDefault(worldSetup);
+    if (this.onMultiplayerServer()) {
+      throw new IllegalStateException(
+          "ensureWorld creates a singleplayer world, but this client is on a multiplayer server."
+              + " Call leaveWorld first, or test the server without ensureWorld.");
+    }
+
+    WorldSetup completeSetup = withTestGameRuleDefaults(worldSetup);
     if (this.checkState(Until.worldLoaded(true)).passed()
         && this.loadedWorldMatches(completeSetup)) {
       this.alignWorld(completeSetup);
@@ -1025,6 +1043,7 @@ public class GameClient implements AutoCloseable {
       this.leaveWorld();
       this.createWorld(completeSetup);
     }
+    this.pinTestWorld(worldSetup, completeSetup);
     this.rememberFirstSettledPosition(this.awaitPlayerSettled());
   }
 
@@ -1033,8 +1052,10 @@ public class GameClient implements AutoCloseable {
   }
 
   public void recreateWorld(WorldSetup worldSetup) {
+    WorldSetup completeSetup = withTestGameRuleDefaults(worldSetup);
     this.leaveWorld();
-    this.createWorld(withQuietCommandsByDefault(worldSetup));
+    this.createWorld(completeSetup);
+    this.pinTestWorld(worldSetup, completeSetup);
     this.rememberFirstSettledPosition(this.awaitPlayerSettled());
   }
 
@@ -1047,12 +1068,50 @@ public class GameClient implements AutoCloseable {
     this.await(Until.worldLoaded(false));
   }
 
-  private static WorldSetup withQuietCommandsByDefault(WorldSetup worldSetup) {
-    if (worldSetup.gameRules().has(GAME_RULE_SEND_COMMAND_FEEDBACK)) {
-      return worldSetup;
+  public void joinServer(String address) {
+    this.leaveWorld();
+    this.await(Until.resourcesLoaded());
+    this.api.world().join(Parameters.of(PARAM_ADDRESS, address));
+    this.await(
+        Until.worldLoaded(true),
+        Until.playerAvailable(true),
+        Until.screenNot(TERRAIN_LOADING_SCREEN_ID));
+  }
+
+  public boolean onMultiplayerServer() {
+    return MULTIPLAYER_CONNECTION.equals(this.api.status().get().connectionMode());
+  }
+
+  static WorldSetup withTestGameRuleDefaults(WorldSetup worldSetup) {
+    WorldSetup completeSetup = worldSetup;
+    if (!worldSetup.gameRules().has(GAME_RULE_SEND_COMMAND_FEEDBACK)) {
+      completeSetup = completeSetup.withGameRule(GAME_RULE_SEND_COMMAND_FEEDBACK, false);
+    }
+    if (!worldSetup.gameRules().has(GAME_RULE_DO_MOB_SPAWNING)) {
+      completeSetup = completeSetup.withGameRule(GAME_RULE_DO_MOB_SPAWNING, false);
     }
 
-    return worldSetup.withGameRule(GAME_RULE_SEND_COMMAND_FEEDBACK, false);
+    return completeSetup;
+  }
+
+  private void pinTestWorld(WorldSetup requestedSetup, WorldSetup completeSetup) {
+    naturalSpawningOffByDefault = !requestedSetup.gameRules().has(GAME_RULE_DO_MOB_SPAWNING);
+    this.pinSessionWorld();
+    log.log(
+        System.Logger.Level.INFO,
+        "Pinned the client test world: render settings {0}, game rules {1}",
+        this.sessionSetup.worldRenderSettings(),
+        completeSetup.gameRules());
+  }
+
+  private void pinSessionWorld() {
+    Parameters worldRenderSettings = this.sessionSetup.worldRenderSettings();
+    if (worldRenderSettings.isEmpty() || !this.offersCommand(RenderApi.COMMAND_SETTINGS_SET)) {
+      return;
+    }
+
+    retryWhileClientTickStalls(
+        () -> this.render().settingsSet(worldRenderSettings), this.waitTimeout);
   }
 
   private void createWorld(WorldSetup worldSetup) {
@@ -2727,8 +2786,19 @@ public class GameClient implements AutoCloseable {
     try {
       return this.waitInSlices(mode, timeout, conditions);
     } catch (ConditionNotMetException e) {
-      throw this.withObservation(e, conditions);
+      throw withNaturalSpawningNote(this.withObservation(e, conditions), conditions);
     }
+  }
+
+  private static ConditionNotMetException withNaturalSpawningNote(
+      ConditionNotMetException notMet, Until... conditions) {
+    if (!naturalSpawningOffByDefault
+        || Stream.of(conditions).noneMatch(Until::waitsForAnEntityToAppear)
+        || naturalSpawningNoteGiven.getAndSet(true)) {
+      return notMet;
+    }
+
+    return notMet.withNote(NATURAL_SPAWNING_OFF_NOTE);
   }
 
   private ConditionNotMetException withObservation(

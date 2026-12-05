@@ -61,6 +61,7 @@ def pinRuntimeProfile = { Map profileOverrides ->
   properties.setProperty('screenshot_rate_limit_per_second', '10')
   properties.setProperty('rate_limit_per_second', '100')
   properties.setProperty('rate_limit_burst', '200')
+  properties.setProperty('allow_multiplayer_control', 'true')
   profileOverrides.each { key, value -> properties.setProperty(key, value) }
   toolkitPropertiesFile.parentFile.mkdirs()
   toolkitPropertiesFile.withOutputStream { stream -> properties.store(stream, null) }

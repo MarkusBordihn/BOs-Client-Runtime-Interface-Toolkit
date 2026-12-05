@@ -370,7 +370,9 @@ public final class GameClientBuilder {
   public GameClientBuilder withRenderSettings(Parameters renderSettings) {
     this.sessionSetup =
         this.sessionSetup.withRenderSettings(
-            Objects.requireNonNull(renderSettings, "renderSettings"));
+            this.sessionSetup
+                .renderSettings()
+                .withAll(Objects.requireNonNull(renderSettings, "renderSettings")));
 
     return this;
   }

@@ -65,7 +65,8 @@ class GameClientCommandEffectsTest {
        "limits": {"maxTextFrameBytes": 1048576, "maxBinaryFrameBytes": 1048576,
                   "maxWaitTimeoutMillis": 600000, "companionFeedMaxRatePerSecond": 10},
        "cooperation": {"accepted": false, "granted": false, "grantId": "", "grantNumber": 0,
-                       "revocationReason": ""}}
+                       "revocationReason": ""},
+       "multiplayerConsent": "none"}
       """;
   private static final Map<String, String> RESPONSES =
       Map.of(

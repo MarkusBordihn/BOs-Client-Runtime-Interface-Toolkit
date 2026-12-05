@@ -418,10 +418,9 @@ class ActionRuntimeTest {
   }
 
   @Test
-  @DisplayName("Accepts an action on a multiplayer server once control is opted in")
-  void acceptsOnAMultiplayerServerWhenOptedIn() {
-    ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true));
+  @DisplayName("Accepts an action on a multiplayer server that consents")
+  void acceptsOnAMultiplayerServerWithConsent() {
+    ActionRuntime runtime = this.consentedRuntime();
 
     Assertions.assertInstanceOf(
         CommandResult.Deferred.class,
@@ -432,8 +431,7 @@ class ActionRuntimeTest {
   @DisplayName("Denies the chat screen of a multiplayer server when the action runs")
   void deniesTheChatScreenWhenTheActionRuns() {
     this.gateway.environment(InputFixtures.chatScreen(ConnectionMode.MULTIPLAYER));
-    ActionRuntime runtime =
-        this.runtime(ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true));
+    ActionRuntime runtime = this.consentedRuntime();
     CompletableFuture<CommandResult> answer =
         this.deferred(
             runtime.submit(
@@ -744,6 +742,11 @@ class ActionRuntimeTest {
   private ActionRuntime runtime(ToolkitConfig config) {
     return new ActionRuntime(
         config, this.gateway, this.inspector, () -> false, () -> this.nanoTime);
+  }
+
+  private ActionRuntime consentedRuntime() {
+    return new ActionRuntime(
+        ToolkitConfig.DEFAULT, this.gateway, this.inspector, () -> true, () -> this.nanoTime);
   }
 
   private ClientAction clickExpecting(String screen) {

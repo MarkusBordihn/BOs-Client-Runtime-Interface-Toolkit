@@ -98,18 +98,18 @@ public final class ActionRuntime {
       ToolkitConfig config,
       InputGateway gateway,
       ScreenInspector screenInspector,
-      BooleanSupplier coopControlGranted) {
-    this(config, gateway, screenInspector, coopControlGranted, System::nanoTime);
+      BooleanSupplier multiplayerControlConsented) {
+    this(config, gateway, screenInspector, multiplayerControlConsented, System::nanoTime);
   }
 
   public ActionRuntime(
       ToolkitConfig config,
       InputGateway gateway,
       ScreenInspector screenInspector,
-      BooleanSupplier coopControlGranted,
+      BooleanSupplier multiplayerControlConsented,
       LongSupplier nanoTimeSource) {
     this.queue = new ActionQueue(config.actionQueueCapacity());
-    this.policy = new ActionPolicy(config.allowMultiplayerControl(), coopControlGranted);
+    this.policy = new ActionPolicy(multiplayerControlConsented);
     this.deadlineNanos = TimeUnit.MILLISECONDS.toNanos(config.actionDeadlineMillis());
     this.gateway = gateway;
     this.screenInspector = screenInspector;
