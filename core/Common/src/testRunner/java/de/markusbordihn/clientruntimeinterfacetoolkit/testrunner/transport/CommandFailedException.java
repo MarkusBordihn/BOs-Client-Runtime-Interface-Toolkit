@@ -55,7 +55,6 @@ public class CommandFailedException extends RuntimeException {
     return this.code;
   }
 
-  // docs/COMPATIBILITY.md allows api/v1 to add error codes, so a newer code stays empty here.
   public Optional<ApiErrorCode> errorCode() {
     return ApiErrorCode.from(this.code);
   }

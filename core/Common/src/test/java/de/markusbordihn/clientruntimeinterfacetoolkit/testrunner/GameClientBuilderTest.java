@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.SessionSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
@@ -62,10 +63,21 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 class GameClientBuilderTest {
 
+  private static final String MISSING_LAUNCH_COMMAND =
+      "client-runtime-interface-toolkit-does-not-exist";
+
   @TempDir Path gameDirectory;
 
   private static ToolkitProperties propertiesOf(GameClientBuilder builder) {
     return new ToolkitProperties(builder.discovery().toolkitDirectory());
+  }
+
+  private static CommandFailedException commandFailure(ApiErrorCode code) {
+    return new CommandFailedException("render.settings.set", code.name(), "", JsonValue.EMPTY);
+  }
+
+  private Path fmlConfigurationFile() {
+    return this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME);
   }
 
   @Test
@@ -142,14 +154,12 @@ class GameClientBuilderTest {
   @Test
   @DisplayName("A shared client ignores launch options while it attaches")
   void sharedClientIgnoresLaunchOptionsWhileAttaching() {
-    Assertions.assertDoesNotThrow(
-        () ->
-            GameClientExtension.shared(
-                builder ->
-                    builder
-                        .withWindowSize(854, 480)
-                        .withRuntimeProfile(RuntimeProfile.TEST)
-                        .withResourcePack(this.gameDirectory)));
+    Assertions.assertDoesNotThrow(() ->
+        GameClientExtension.shared(builder ->
+            builder
+                .withWindowSize(854, 480)
+                .withRuntimeProfile(RuntimeProfile.TEST)
+                .withResourcePack(this.gameDirectory)));
   }
 
   @Test
@@ -171,7 +181,7 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withResourcePack(zippedPack)
             .withResourcePack(folderPack)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
@@ -356,7 +366,7 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withWindowSize(854, 480)
             .withGuiScale(2)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
@@ -373,7 +383,9 @@ class GameClientBuilderTest {
   }
 
   @ParameterizedTest
-  @EnumSource(value = Loader.class, names = {"FORGE", "NEOFORGE"})
+  @EnumSource(
+      value = Loader.class,
+      names = {"FORGE", "NEOFORGE"})
   @DisplayName("A Forge or NeoForge launch pins the early window size into fml.toml")
   void fmlLaunchPinsTheEarlyWindowSize(Loader loader) {
     GameClientBuilder builder =
@@ -381,12 +393,11 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withLoader(loader)
             .withWindowSize(854, 480)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
-    Assertions.assertTrue(
-        Files.exists(this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+    Assertions.assertTrue(Files.exists(this.fmlConfigurationFile()));
   }
 
   @Test
@@ -396,14 +407,12 @@ class GameClientBuilderTest {
         GameClient.launch()
             .withGameDirectory(this.gameDirectory)
             .withLoader(Loader.FORGE)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
     Assertions.assertEquals(
-        List.of("versionCheck = false"),
-        Files.readAllLines(
-            this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+        List.of("versionCheck = false"), Files.readAllLines(this.fmlConfigurationFile()));
   }
 
   @Test
@@ -414,12 +423,11 @@ class GameClientBuilderTest {
             .withGameDirectory(this.gameDirectory)
             .withLoader(Loader.FABRIC)
             .withWindowSize(854, 480)
-            .withLaunchCommand("client-runtime-interface-toolkit-does-not-exist");
+            .withLaunchCommand(MISSING_LAUNCH_COMMAND);
 
     Assertions.assertThrows(SessionUnavailableException.class, builder::start);
 
-    Assertions.assertFalse(
-        Files.exists(this.gameDirectory.resolve("config").resolve(FmlConfiguration.FILE_NAME)));
+    Assertions.assertFalse(Files.exists(this.fmlConfigurationFile()));
   }
 
   @Test
@@ -493,16 +501,53 @@ class GameClientBuilderTest {
   }
 
   @Test
-  @DisplayName("A session hides chat and toasts until other render settings replace them")
-  void sessionHidesChatAndToastsByDefault() {
-    Parameters shownChat = Parameters.of().with("chat", true);
+  @DisplayName("A session hides chat and toasts and pins a clear noon, overridable per setting")
+  void sessionHidesChatAndToastsAndPinsAClearNoonByDefault() {
+    Parameters clearNoon =
+        Parameters.of()
+            .with("dayTime", 6000L)
+            .with("daylightCycle", false)
+            .with("weather", "clear")
+            .with("weatherCycle", false);
+    SessionSetup shownChat =
+        GameClient.attach().withRenderSettings(Parameters.of().with("chat", true)).sessionSetup();
 
     Assertions.assertEquals(
-        Parameters.of().with("chat", false).with("toasts", false),
+        Parameters.of().with("chat", false).with("toasts", false).withAll(clearNoon),
         GameClient.attach().sessionSetup().renderSettings());
     Assertions.assertEquals(
-        shownChat,
-        GameClient.attach().withRenderSettings(shownChat).sessionSetup().renderSettings());
+        Parameters.of().with("chat", true).with("toasts", false).withAll(clearNoon),
+        shownChat.renderSettings());
+    Assertions.assertEquals(clearNoon, shownChat.worldRenderSettings());
+  }
+
+  @Test
+  @DisplayName("A session render profile takes over the pinned day time and weather it names")
+  void sessionRenderProfileTakesOverItsDayTimeAndWeather() {
+    SessionSetup midnight =
+        GameClient.attach()
+            .withRenderProfile(Parameters.of("preset", "deterministic").with("dayTime", 18000L))
+            .sessionSetup();
+
+    Assertions.assertEquals(
+        Parameters.of()
+            .with("dayTime", 18000L)
+            .with("daylightCycle", false)
+            .with("weather", "clear")
+            .with("weatherCycle", false),
+        midnight.worldRenderSettings());
+  }
+
+  @Test
+  @DisplayName("Client test worlds stop natural mob spawning unless the setup names the rule")
+  void clientTestWorldsStopNaturalMobSpawningUnlessNamed() {
+    Assertions.assertEquals(
+        Parameters.of().with("send_command_feedback", false).with("spawn_mobs", false),
+        GameClient.withTestGameRuleDefaults(WorldSetup.DEFAULT).gameRules());
+    Assertions.assertEquals(
+        Parameters.of().with("spawn_mobs", true).with("send_command_feedback", false),
+        GameClient.withTestGameRuleDefaults(WorldSetup.DEFAULT.withGameRule("spawn_mobs", true))
+            .gameRules());
   }
 
   @Test
@@ -562,10 +607,6 @@ class GameClientBuilderTest {
     Assertions.assertEquals(Optional.of(ApiErrorCode.POLICY_DENIED), policyDenied.errorCode());
     Assertions.assertEquals(Optional.of(ApiErrorCode.TIMEOUT), timeout.errorCode());
     Assertions.assertEquals(2, attempts.get());
-  }
-
-  private static CommandFailedException commandFailure(ApiErrorCode code) {
-    return new CommandFailedException("render.settings.set", code.name(), "", JsonValue.EMPTY);
   }
 
   @Test

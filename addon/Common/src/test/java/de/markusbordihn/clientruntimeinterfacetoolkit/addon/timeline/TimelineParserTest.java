@@ -42,17 +42,6 @@ class TimelineParserTest {
 
   @TempDir Path timelineDirectory;
 
-  private Timeline parse(String json) {
-    return new TimelineParser(this.timelineDirectory, MAXIMUM_WAIT_MILLIS)
-        .parse(JsonParser.parseString(json).getAsJsonObject());
-  }
-
-  private void assertRefused(String json, String messagePart) {
-    InvalidParameterException exception =
-        Assertions.assertThrows(InvalidParameterException.class, () -> this.parse(json));
-    Assertions.assertTrue(exception.getMessage().contains(messagePart), exception.getMessage());
-  }
-
   private static String trackOf(String id, String entries) {
     return "{\"id\":\"" + id + "\",\"entries\":[" + entries + "]}";
   }
@@ -63,6 +52,17 @@ class TimelineParserTest {
 
   private static String nestedObjectOf(int levels) {
     return "{\"a\":".repeat(levels) + "{}" + "}".repeat(levels);
+  }
+
+  private Timeline parse(String json) {
+    return new TimelineParser(this.timelineDirectory, MAXIMUM_WAIT_MILLIS)
+        .parse(JsonParser.parseString(json).getAsJsonObject());
+  }
+
+  private void assertRefused(String json, String messagePart) {
+    InvalidParameterException exception =
+        Assertions.assertThrows(InvalidParameterException.class, () -> this.parse(json));
+    Assertions.assertTrue(exception.getMessage().contains(messagePart), exception.getMessage());
   }
 
   private void writeTimeline(String fileName, String content) throws IOException {
@@ -201,7 +201,8 @@ class TimelineParserTest {
     this.assertRefused(timelineOf(trackOf("Camera", "{\"waitTicks\":1}")), "must match");
     this.assertRefused(timelineOf(trackOf("a", "")), "needs between 1 and");
     this.assertRefused(
-        timelineOf(trackOf("a", fullTrack), trackOf("b", fullTrack), trackOf("c", "{\"atTick\":1}")),
+        timelineOf(
+            trackOf("a", fullTrack), trackOf("b", fullTrack), trackOf("c", "{\"atTick\":1}")),
         "up to " + Timeline.MAXIMUM_ENTRIES);
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":0}")), "waitTicks");
     this.assertRefused(
@@ -270,7 +271,8 @@ class TimelineParserTest {
   void refusesWrongValueTypes() {
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":\"5\"}")), "must be a number");
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":1.5}")), "whole number");
-    this.assertRefused(timelineOf(trackOf("a", "{\"atTick\":1e30}")), "atTick must be a whole number");
+    this.assertRefused(
+        timelineOf(trackOf("a", "{\"atTick\":1e30}")), "atTick must be a whole number");
     this.assertRefused(timelineOf(trackOf("a", "{\"atTick\":-1}")), "must be between");
     this.assertRefused(timelineOf(trackOf("a", "{\"waitTicks\":null}")), "needs the field");
     this.assertRefused(timelineOf(trackOf("a", "{\"command\":null}")), "must be a string");
@@ -382,8 +384,7 @@ class TimelineParserTest {
     JsonObject request =
         JsonParser.parseString(
                 timelineOf(
-                    trackOf(
-                        "a", "{\"command\":\"gui.click\",\"params\":{\"x\":1,\"y\":2}}")))
+                    trackOf("a", "{\"command\":\"gui.click\",\"params\":{\"x\":1,\"y\":2}}")))
             .getAsJsonObject();
     Timeline timeline =
         new TimelineParser(this.timelineDirectory, MAXIMUM_WAIT_MILLIS).parse(request);
@@ -427,9 +428,70 @@ class TimelineParserTest {
     Assertions.assertEquals("intro", timeline.marker());
     Assertions.assertTrue(timeline.startRecording());
     this.assertRefused(
-        "{\"marker\":\"" + "m".repeat(65) + "\",\"tracks\":["
+        "{\"marker\":\""
+            + "m".repeat(65)
+            + "\",\"tracks\":["
             + trackOf("a", "{\"waitTicks\":1}")
             + "]}",
         "marker");
+  }
+
+  @Test
+  @DisplayName("Without renderSettings or chat the timeline changes no render setting")
+  void renderSettingsDefaultToNone() {
+    Timeline timeline = this.parse(timelineOf(trackOf("a", "{\"waitTicks\":1}")));
+
+    Assertions.assertEquals(new JsonObject(), timeline.renderSettings());
+    Assertions.assertFalse(timeline.clearChat());
+  }
+
+  @Test
+  @DisplayName("chat is short for the chat render setting, shownClean also clears the chat")
+  void chatShortcutSetsTheChatRenderSetting() {
+    String tracks = ",\"tracks\":[" + trackOf("a", "{\"waitTicks\":1}") + "]}";
+
+    Timeline hidden = this.parse("{\"chat\":\"hidden\"" + tracks);
+    Timeline shown = this.parse("{\"chat\":\"shown\",\"renderSettings\":{\"hud\":false}" + tracks);
+    Timeline shownClean = this.parse("{\"chat\":\"shownClean\"" + tracks);
+
+    Assertions.assertFalse(hidden.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertFalse(hidden.clearChat());
+    Assertions.assertTrue(shown.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertFalse(shown.renderSettings().get("hud").getAsBoolean());
+    Assertions.assertFalse(shown.clearChat());
+    Assertions.assertTrue(shownClean.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertTrue(shownClean.clearChat());
+  }
+
+  @Test
+  @DisplayName("Unknown or invalid render settings and a doubled chat are refused")
+  void refusesInvalidRenderSettings() {
+    String tracks = ",\"tracks\":[" + trackOf("a", "{\"waitTicks\":1}") + "]}";
+
+    this.assertRefused("{\"renderSettings\":{\"colour\":true}" + tracks, "renderSettings");
+    this.assertRefused("{\"renderSettings\":{\"hud\":\"no\"}" + tracks, "renderSettings");
+    this.assertRefused("{\"renderSettings\":true" + tracks, "renderSettings");
+    this.assertRefused("{\"chat\":\"loud\"" + tracks, "chat");
+    this.assertRefused(
+        "{\"chat\":\"shown\",\"renderSettings\":{\"chat\":false}" + tracks, "not both");
+  }
+
+  @Test
+  @DisplayName("A file brings its own renderSettings unless the request names some")
+  void requestRenderSettingsReplaceThoseOfTheFile() throws IOException {
+    this.writeTimeline(
+        "scene",
+        "{\"chat\":\"shownClean\",\"renderSettings\":{\"hud\":false},\"tracks\":["
+            + trackOf("a", "{\"waitTicks\":1}")
+            + "]}");
+
+    Timeline fromFile = this.parse("{\"file\":\"scene\"}");
+    Timeline fromRequest = this.parse("{\"file\":\"scene\",\"chat\":\"hidden\"}");
+
+    Assertions.assertFalse(fromFile.renderSettings().get("hud").getAsBoolean());
+    Assertions.assertTrue(fromFile.clearChat());
+    Assertions.assertEquals(1, fromRequest.renderSettings().size());
+    Assertions.assertFalse(fromRequest.renderSettings().get("chat").getAsBoolean());
+    Assertions.assertFalse(fromRequest.clearChat());
   }
 }

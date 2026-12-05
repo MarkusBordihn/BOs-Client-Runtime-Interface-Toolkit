@@ -1,0 +1,217 @@
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.time.Duration
+
+plugins {
+  id 'nu.studer.credentials' version '3.0'
+  id "com.modrinth.minotaur" version "2.+"
+}
+
+evaluationDependsOn(':Common')
+
+base {
+  archivesName = "${mod_id}-paper-${minecraft_version}"
+}
+
+repositories {
+  maven {
+    name = 'PaperMC'
+    url = 'https://repo.papermc.io/repository/maven-public/'
+  }
+}
+
+def commonClasses = project(':Common').sourceSets.main.output.classesDirs
+def pluginClasses = sourceSets.main.output.classesDirs
+def embeddedCommonClassList = layout.buildDirectory.file('embedded-common/classes.txt')
+
+def classNamesIn = { Iterable<File> classDirectories ->
+  def classNames = [] as Set
+  classDirectories.findAll { it.isDirectory() }.each { classDirectory ->
+    classDirectory.eachFileRecurse(groovy.io.FileType.FILES) { classFile ->
+      if (classFile.name.endsWith('.class')) {
+        classNames << classDirectory.toPath().relativize(classFile.toPath()).toString()
+            .replace(File.separatorChar, '.' as char).replaceAll(/\.class$/, '')
+      }
+    }
+  }
+  return classNames
+}
+
+def embeddedCommonClasses = tasks.register('embeddedCommonClasses') {
+  description = 'Lists the Common classes the Paper plugin reaches, found by jdeps.'
+  inputs.files(pluginClasses).withPropertyName('pluginClasses')
+  inputs.files(commonClasses).withPropertyName('commonClasses')
+  outputs.file(embeddedCommonClassList)
+
+  doLast {
+    def jdeps = java.util.spi.ToolProvider.findFirst('jdeps').orElseThrow {
+      new GradleException('jdeps is missing, run Gradle with a full JDK.')
+    }
+    def jdepsOutput = new StringWriter()
+    def jdepsErrors = new StringWriter()
+    def classDirectories = (pluginClasses.files + commonClasses.files).findAll { it.isDirectory() }
+    def exitCode = jdeps.run(new PrintWriter(jdepsOutput), new PrintWriter(jdepsErrors),
+        (['-verbose:class', '-filter:none'] + classDirectories*.absolutePath) as String[])
+    if (exitCode != 0) {
+      throw new GradleException("jdeps failed with exit code ${exitCode}: ${jdepsErrors}")
+    }
+
+    def dependenciesByClass = [:].withDefault { [] as Set }
+    jdepsOutput.toString().eachLine { line ->
+      def dependency = line =~ /^\s+(\S+)\s+->\s+(\S+)\s/
+      if (dependency.find()) {
+        dependenciesByClass[dependency.group(1)] << dependency.group(2)
+      }
+    }
+
+    def commonClassNames = classNamesIn(commonClasses.files)
+    def reachedCommonClasses = new TreeSet<String>()
+    def pendingClasses = new ArrayDeque<String>(classNamesIn(pluginClasses.files))
+    while (!pendingClasses.isEmpty()) {
+      def className = pendingClasses.poll()
+      dependenciesByClass[className].each { dependencyName ->
+        if (dependencyName.startsWith('net.minecraft.') || dependencyName.startsWith('com.mojang.')) {
+          throw new GradleException(
+              "The Paper plugin reaches ${className}, which uses the game class ${dependencyName}.")
+        }
+        if (commonClassNames.contains(dependencyName) && reachedCommonClasses.add(dependencyName)) {
+          pendingClasses << dependencyName
+        }
+      }
+    }
+
+    embeddedCommonClassList.get().asFile.text =
+        reachedCommonClasses.collect { it.replace('.', '/') + '.class' }.join('\n')
+  }
+}
+
+// The unit tests run against this subset alone, so a class jdeps misses fails them instead of a
+// Paper server.
+def embeddedCommonJar = tasks.register('embeddedCommonJar', Jar) {
+  dependsOn embeddedCommonClasses
+  archiveFileName = 'embedded-common.jar'
+  destinationDirectory = layout.buildDirectory.dir('embedded-common')
+  includeEmptyDirs = false
+  inputs.file(embeddedCommonClassList)
+  def embeddedClassPaths = null
+  from(commonClasses) {
+    include { element ->
+      if (element.directory) {
+        return true
+      }
+      if (embeddedClassPaths == null) {
+        embeddedClassPaths = embeddedCommonClassList.get().asFile.readLines() as Set
+      }
+      return embeddedClassPaths.contains(element.relativePath.pathString)
+    }
+  }
+}
+
+dependencies {
+  compileOnly "io.papermc.paper:paper-api:${paper_api_version}"
+  compileOnly commonClasses
+
+  testImplementation files(embeddedCommonJar)
+  testImplementation "io.papermc.paper:paper-api:${paper_api_version}"
+  testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('processResources') {
+  def pluginProperties = [
+      version    : project.version,
+      plugin_name: paper_plugin_name,
+      author     : mod_author,
+  ]
+  inputs.properties pluginProperties
+  filesMatching('plugin.yml') {
+    expand pluginProperties
+  }
+}
+
+tasks.named('jar') {
+  dependsOn embeddedCommonJar
+  from({ zipTree(embeddedCommonJar.get().archiveFile) })
+}
+
+tasks.named('test') {
+  useJUnitPlatform()
+}
+
+def paperServerJar = new File(gradle.gradleUserHomeDir,
+    "caches/${mod_id}/paper/paper-${minecraft_version}-${paper_server_build}.jar")
+def paperServerUrl = "https://fill-data.papermc.io/v1/objects/${paper_server_sha256}/" +
+    "paper-${minecraft_version}-${paper_server_build}.jar"
+
+def sha256Of = { File file ->
+  def digest = MessageDigest.getInstance('SHA-256')
+  file.withInputStream { stream ->
+    byte[] buffer = new byte[64 * 1024]
+    int read
+    while ((read = stream.read(buffer)) > 0) {
+      digest.update(buffer, 0, read)
+    }
+  }
+  return digest.digest().encodeHex().toString()
+}
+
+ext.paperServerJar = paperServerJar
+
+tasks.register('downloadPaperServer') {
+  group = 'verification'
+  description = "Downloads Paper ${minecraft_version} build ${paper_server_build} for the client" +
+      ' server tests into the Gradle user home.'
+  inputs.property('sha256', paper_server_sha256)
+  outputs.file(paperServerJar)
+
+  doLast {
+    if (paperServerJar.isFile() && sha256Of(paperServerJar) == paper_server_sha256) {
+      return
+    }
+
+    paperServerJar.parentFile.mkdirs()
+    def downloadFile = new File(paperServerJar.parentFile, "${paperServerJar.name}.download")
+    def client = HttpClient.newBuilder()
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .connectTimeout(Duration.ofSeconds(30))
+        .build()
+    def request = HttpRequest.newBuilder(URI.create(paperServerUrl))
+        .header('User-Agent', "${mod_id}-build/${project.version}")
+        .timeout(Duration.ofMinutes(5))
+        .build()
+    def response = client.send(request, HttpResponse.BodyHandlers.ofFile(downloadFile.toPath()))
+    if (response.statusCode() != 200) {
+      downloadFile.delete()
+      throw new GradleException(
+          "Downloading ${paperServerUrl} answered HTTP ${response.statusCode()}.")
+    }
+
+    def downloadedSha256 = sha256Of(downloadFile)
+    if (downloadedSha256 != paper_server_sha256) {
+      downloadFile.delete()
+      throw new GradleException("${paperServerUrl} has the SHA-256 ${downloadedSha256}," +
+          " paper_server_sha256 expects ${paper_server_sha256}.")
+    }
+
+    Files.move(downloadFile.toPath(), paperServerJar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+  }
+}
+
+// Modrinth Publishing
+if (project.hasProperty('paper_modrinth_project_id') && project.paper_modrinth_project_id) {
+  modrinth {
+    token = "${credentials.forKey('modrinth_api_token')}"
+    projectId = "${project.paper_modrinth_project_id}"
+    versionNumber = "${version}"
+    versionType = "${project.modrinth_release_type}"
+    versionName = "${project.mod_name} ${project.version} for Paper"
+    changelog = rootProject.file("../CHANGELOG.md").text
+    uploadFile = jar
+    gameVersions = ["${minecraft_version}"]
+    loaders = ["paper"]
+  }
+}

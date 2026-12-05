@@ -327,16 +327,15 @@ public final class ObsConnection implements ObsRequestSender {
         .option(ChannelOption.TCP_NODELAY, true)
         .handler(new PipelineInitializer(uri))
         .connect(this.endpoint.host(), this.endpoint.port())
-        .addListener(
-            future -> {
-              if (future.isSuccess()) {
-                return;
-              }
+        .addListener(future -> {
+          if (future.isSuccess()) {
+            return;
+          }
 
-              this.connectionFailed(future.cause());
-              this.logConnectionFailure();
-              this.scheduleReconnect();
-            });
+          this.connectionFailed(future.cause());
+          this.logConnectionFailure();
+          this.scheduleReconnect();
+        });
   }
 
   private void logConnectionFailure() {

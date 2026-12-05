@@ -23,6 +23,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,20 @@ public final class Parameters {
     entries.forEach(array::add);
 
     return this.withElement(name, array);
+  }
+
+  public Parameters withAll(Parameters other) {
+    Map<String, JsonElement> extended = new LinkedHashMap<>(this.values);
+    extended.putAll(other.values);
+
+    return new Parameters(extended);
+  }
+
+  public Parameters only(Collection<String> names) {
+    Map<String, JsonElement> kept = new LinkedHashMap<>(this.values);
+    kept.keySet().retainAll(names);
+
+    return new Parameters(kept);
   }
 
   public boolean isEmpty() {

@@ -34,12 +34,11 @@ public final class FakeCameraView implements CameraView {
 
   static final CameraKeyframe PLAYER_EYES =
       new CameraKeyframe(new PositionSnapshot(4.5, 65.62, -8.5), 45.0f, 15.0f);
-
+  private final Map<UUID, PositionSnapshot> entities = new HashMap<>();
   private CameraShot shot;
   private List<PositionSnapshot> requiredPositions = List.of();
   private RuntimeException showFailure;
   private boolean worldTicking = true;
-  private final Map<UUID, PositionSnapshot> entities = new HashMap<>();
   private List<CameraSightBlock> sightBlocks = List.of();
 
   void failingWith(RuntimeException failure) {

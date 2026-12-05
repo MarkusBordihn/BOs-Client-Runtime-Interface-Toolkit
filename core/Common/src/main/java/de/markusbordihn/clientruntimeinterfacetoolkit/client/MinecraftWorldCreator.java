@@ -218,10 +218,9 @@ public final class MinecraftWorldCreator {
     T parsedValue =
         rule.deserialize(value)
             .result()
-            .orElseThrow(
-                () ->
-                    new IllegalArgumentException(
-                        "Game rule " + ruleName + " must be " + expectationOf(rule) + "."));
+            .orElseThrow(() ->
+                new IllegalArgumentException(
+                    "Game rule " + ruleName + " must be " + expectationOf(rule) + "."));
     gameRules.set(rule, parsedValue, null);
   }
 

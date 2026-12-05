@@ -37,7 +37,8 @@ public enum PlayerField implements ShapeField {
   ON_FIRE(of(BOOLEAN)),
   EFFECTS(
       arrayOf(ShapeName.EFFECT)
-          .noting("Only the own player is covered, the server sends no effects of other entities.")),
+          .noting(
+              "Only the own player is covered, the server sends no effects of other entities.")),
   SHOULDER_ENTITIES(object(ShapeName.SHOULDER_ENTITIES));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.PLAYER, values());

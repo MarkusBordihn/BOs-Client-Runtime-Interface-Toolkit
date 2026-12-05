@@ -57,18 +57,16 @@ public abstract class ClientTestExtension {
     this.runs.whenObjectAdded(run -> this.runNamesInDeclarationOrder.add(run.getName()));
     this.getLoaders()
         .convention(
-            project.provider(
-                () ->
-                    WIRED_LOADER_PROJECT_NAMES.stream()
-                        .filter(loader -> project.findProject(":" + loader) != null)
-                        .toList()));
+            project.provider(() ->
+                WIRED_LOADER_PROJECT_NAMES.stream()
+                    .filter(loader -> project.findProject(":" + loader) != null)
+                    .toList()));
     this.getErrorLogMarkers()
         .convention(
-            project.provider(
-                () ->
-                    Stream.of(this.projectProperty("mod_name"), this.projectProperty("mod_id"))
-                        .filter(marker -> marker != null && !marker.isBlank())
-                        .toList()));
+            project.provider(() ->
+                Stream.of(this.projectProperty("mod_name"), this.projectProperty("mod_id"))
+                    .filter(marker -> marker != null && !marker.isBlank())
+                    .toList()));
     this.getGameDirectory().convention("run/clienttest");
     this.getReusePassedRunMinutes().convention(60);
     this.getTestTimeoutSeconds().convention(DEFAULT_TEST_TIMEOUT_SECONDS);
@@ -119,10 +117,9 @@ public abstract class ClientTestExtension {
 
   public boolean isClientTestRun() {
     return this.requestedTaskNames()
-        .anyMatch(
-            taskName ->
-                taskName.equals(ClientTestPlugin.RUN_TASK_NAME)
-                    || this.entryPoints().contains(taskName));
+        .anyMatch(taskName ->
+            taskName.equals(ClientTestPlugin.RUN_TASK_NAME)
+                || this.entryPoints().contains(taskName));
   }
 
   boolean isEntryPointRequested() {

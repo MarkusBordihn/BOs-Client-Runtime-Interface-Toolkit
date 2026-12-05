@@ -114,11 +114,10 @@ public final class RecordingStartCommandHandler implements CommandHandler {
     return CommandResult.deferred(
         this.recordingDisplayService
             .takeOver(preset, recordsGameWindow)
-            .thenCompose(
-                display ->
-                    this.recordingRegistry
-                        .start(providerId, descriptor, preset)
-                        .thenApply(status -> this.started(status, display, descriptor)))
+            .thenCompose(display ->
+                this.recordingRegistry
+                    .start(providerId, descriptor, preset)
+                    .thenApply(status -> this.started(status, display, descriptor)))
             .exceptionally(RecordingStartCommandHandler::displayRefused));
   }
 

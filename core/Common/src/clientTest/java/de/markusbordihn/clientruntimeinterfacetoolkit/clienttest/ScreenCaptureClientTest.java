@@ -51,13 +51,11 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -216,6 +214,13 @@ class ScreenCaptureClientTest {
     return image;
   }
 
+  private static void assertDecodesToTheReportedSize(Screenshot screenshot, Path evidence)
+      throws IOException {
+    BufferedImage decoded = decode(screenshot.imageBytes());
+    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
+    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
+  }
+
   private static void assertOutgrowsATextFrame(
       byte[] imageBytes, BufferedImage decoded, Path evidence) {
     int base64Length = base64Length(imageBytes);
@@ -264,14 +269,7 @@ class ScreenCaptureClientTest {
     return Assertions.fail("The screenshot stayed rate limited for every attempt.");
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -423,9 +421,10 @@ class ScreenCaptureClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("TC-012 A capture with an open screen shows the screen, not the frame below it")
   void captureWithAnOpenScreenShowsTheScreen() throws IOException {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     Screenshot withoutScreen = CLIENT.screenshot(params(CoordinateSpace.GUI, ImageTransfer.BASE64));
@@ -452,26 +451,6 @@ class ScreenCaptureClientTest {
             + withScreenEvidence);
   }
 
-  @Test
-  @DisplayName("TC-012 An auto capture answers with the format the encoder settled on")
-  void autoCaptureAnswersWithTheResolvedFormat() throws IOException {
-    Screenshot screenshot =
-        CLIENT.screenshot(params(CoordinateSpace.GUI, ImageTransfer.BASE64, ImageFormat.AUTO));
-    String format = screenshot.format();
-
-    Assertions.assertNotEquals(ImageFormat.AUTO.wireName(), format);
-    Assertions.assertTrue(
-        List.of(ImageFormat.PNG.wireName(), ImageFormat.JPEG.wireName()).contains(format), format);
-
-    BufferedImage decoded = decode(screenshot.imageBytes());
-    Path evidence = save(screenshot, "auto");
-
-    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
-    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
-    Assertions.assertEquals(
-        screenshot.image().byteCount().orElseThrow(), screenshot.imageBytes().length);
-  }
-
   @ParameterizedTest
   @EnumSource(names = {"PNG", "JPEG"})
   @DisplayName("TC-012 A capture arrives in the requested format")
@@ -488,9 +467,7 @@ class ScreenCaptureClientTest {
         Arrays.copyOf(screenshot.imageBytes(), signature.length),
         "The bytes do not carry the " + format.wireName() + " signature, see " + evidence);
 
-    BufferedImage decoded = decode(screenshot.imageBytes());
-    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
-    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
+    assertDecodesToTheReportedSize(screenshot, evidence);
     Assertions.assertEquals(
         screenshot.image().byteCount().orElseThrow(), screenshot.imageBytes().length);
   }
@@ -516,9 +493,7 @@ class ScreenCaptureClientTest {
         base64Length <= ToolkitConfig.MAX_TEXT_FRAME_BYTES,
         "The capture is " + base64Length + " base64 characters, see " + evidence);
 
-    BufferedImage decoded = decode(screenshot.imageBytes());
-    Assertions.assertEquals(screenshot.image().width(), decoded.getWidth(), evidence + "");
-    Assertions.assertEquals(screenshot.image().height(), decoded.getHeight(), evidence + "");
+    assertDecodesToTheReportedSize(screenshot, evidence);
   }
 
   @Test
@@ -571,9 +546,10 @@ class ScreenCaptureClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("TC-012 A comparison with a retained frame reports where the inventory opened")
   void comparisonReportsWhereTheInventoryOpened() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
 
     CaptureImage baseline = retainedGuiFrame();

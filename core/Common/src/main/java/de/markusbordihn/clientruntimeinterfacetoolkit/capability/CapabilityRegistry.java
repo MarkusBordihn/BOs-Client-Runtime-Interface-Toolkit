@@ -40,6 +40,7 @@ public final class CapabilityRegistry {
   private final Map<String, Capability> capabilities = new ConcurrentSkipListMap<>();
   private final Map<String, Contributor> contributors = new ConcurrentHashMap<>();
   private final Set<String> grantedServerCapabilities = ConcurrentHashMap.newKeySet();
+  private final Set<String> consentedServerCapabilities = ConcurrentHashMap.newKeySet();
 
   public void register(Capability capability) {
     this.register(capability, Contributor.CORE);
@@ -57,10 +58,9 @@ public final class CapabilityRegistry {
 
   public List<CapabilityDescriptor> describe() {
     return this.capabilities.values().stream()
-        .map(
-            capability ->
-                new CapabilityDescriptor(
-                    capability, this.contributors.getOrDefault(capability.id(), Contributor.CORE)))
+        .map(capability ->
+            new CapabilityDescriptor(
+                capability, this.contributors.getOrDefault(capability.id(), Contributor.CORE)))
         .toList();
   }
 
@@ -69,15 +69,7 @@ public final class CapabilityRegistry {
   }
 
   public List<String> grantServerCapabilities(Collection<String> ids) {
-    List<String> activated =
-        ids.stream()
-            .distinct()
-            .filter(
-                id ->
-                    this.find(id)
-                        .filter(capability -> capability.source() == CapabilitySource.SERVER)
-                        .isPresent())
-            .toList();
+    List<String> activated = this.serverSourced(ids);
     this.grantedServerCapabilities.clear();
     this.grantedServerCapabilities.addAll(activated);
 
@@ -88,6 +80,28 @@ public final class CapabilityRegistry {
     this.grantedServerCapabilities.clear();
   }
 
+  public List<String> grantConsentedCapabilities(Collection<String> ids) {
+    List<String> activated = this.serverSourced(ids);
+    this.consentedServerCapabilities.clear();
+    this.consentedServerCapabilities.addAll(activated);
+
+    return activated;
+  }
+
+  public void revokeConsentedCapabilities() {
+    this.consentedServerCapabilities.clear();
+  }
+
+  private List<String> serverSourced(Collection<String> ids) {
+    return ids.stream()
+        .distinct()
+        .filter(id ->
+            this.find(id)
+                .filter(capability -> capability.source() == CapabilitySource.SERVER)
+                .isPresent())
+        .toList();
+  }
+
   public boolean isActive(Capability capability) {
     Capability registered = this.capabilities.get(capability.id());
     if (registered == null || !registered.equals(capability)) {
@@ -95,7 +109,8 @@ public final class CapabilityRegistry {
     }
 
     return registered.source() == CapabilitySource.CLIENT
-        || this.grantedServerCapabilities.contains(registered.id());
+        || this.grantedServerCapabilities.contains(registered.id())
+        || this.consentedServerCapabilities.contains(registered.id());
   }
 
   public List<Capability> active(ConnectionMode connectionMode) {

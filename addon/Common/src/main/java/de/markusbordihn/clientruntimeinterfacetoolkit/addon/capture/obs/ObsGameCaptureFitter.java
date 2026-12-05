@@ -43,10 +43,7 @@ final class ObsGameCaptureFitter {
   static final int ALIGNMENT_CENTER = 0;
   static final Set<String> GAME_WINDOW_INPUT_KINDS =
       Set.of(
-          "game_capture",
-          "window_capture",
-          "xcomposite_input",
-          "pipewire-window-capture-source");
+          "game_capture", "window_capture", "xcomposite_input", "pipewire-window-capture-source");
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
@@ -68,11 +65,11 @@ final class ObsGameCaptureFitter {
     return responseData.getAsJsonArray(FIELD_SCENE_ITEMS).asList().stream()
         .filter(JsonElement::isJsonObject)
         .map(JsonElement::getAsJsonObject)
-        .filter(
-            sceneItem ->
-                GAME_WINDOW_INPUT_KINDS.contains(
-                    ObsProtocolHandler.stringOrEmpty(sceneItem, FIELD_INPUT_KIND)))
-        .map(sceneItem -> ObsProtocolHandler.numberOrZero(sceneItem, FIELD_SCENE_ITEM_ID).intValue())
+        .filter(sceneItem ->
+            GAME_WINDOW_INPUT_KINDS.contains(
+                ObsProtocolHandler.stringOrEmpty(sceneItem, FIELD_INPUT_KIND)))
+        .map(
+            sceneItem -> ObsProtocolHandler.numberOrZero(sceneItem, FIELD_SCENE_ITEM_ID).intValue())
         .toList();
   }
 
@@ -92,19 +89,18 @@ final class ObsGameCaptureFitter {
 
   CompletableFuture<Void> fitToCanvas(String sceneName, int canvasWidth, int canvasHeight) {
     return this.fitSceneToCanvas(sceneName, canvasWidth, canvasHeight)
-        .handle(
-            (fitted, throwable) -> {
-              if (throwable != null) {
-                log.warn(
-                    "OBS did not fit the game capture of scene {} to the {}x{} canvas.",
-                    sceneName,
-                    canvasWidth,
-                    canvasHeight,
-                    throwable);
-              }
+        .handle((fitted, throwable) -> {
+          if (throwable != null) {
+            log.warn(
+                "OBS did not fit the game capture of scene {} to the {}x{} canvas.",
+                sceneName,
+                canvasWidth,
+                canvasHeight,
+                throwable);
+          }
 
-              return null;
-            });
+          return null;
+        });
   }
 
   private CompletableFuture<Void> fitSceneToCanvas(
@@ -114,25 +110,23 @@ final class ObsGameCaptureFitter {
 
     return this.sender
         .request(REQUEST_GET_SCENE_ITEM_LIST, sceneItemListRequest)
-        .thenCompose(
-            sceneItemList -> {
-              List<Integer> sceneItemIds = gameWindowSceneItemIds(sceneItemList);
-              if (sceneItemIds.isEmpty()) {
-                log.warn(
-                    "OBS scene {} holds no Game Capture or Window Capture to fit to the canvas.",
-                    sceneName);
-              }
+        .thenCompose(sceneItemList -> {
+          List<Integer> sceneItemIds = gameWindowSceneItemIds(sceneItemList);
+          if (sceneItemIds.isEmpty()) {
+            log.warn(
+                "OBS scene {} holds no Game Capture or Window Capture to fit to the canvas.",
+                sceneName);
+          }
 
-              CompletableFuture<Void> fitted = CompletableFuture.completedFuture(null);
-              for (int sceneItemId : sceneItemIds) {
-                fitted =
-                    fitted.thenCompose(
-                        previousFitted ->
-                            this.fitSceneItem(sceneName, sceneItemId, canvasWidth, canvasHeight));
-              }
+          CompletableFuture<Void> fitted = CompletableFuture.completedFuture(null);
+          for (int sceneItemId : sceneItemIds) {
+            fitted =
+                fitted.thenCompose(previousFitted ->
+                    this.fitSceneItem(sceneName, sceneItemId, canvasWidth, canvasHeight));
+          }
 
-              return fitted;
-            });
+          return fitted;
+        });
   }
 
   private CompletableFuture<Void> fitSceneItem(
@@ -144,16 +138,15 @@ final class ObsGameCaptureFitter {
 
     return this.sender
         .request(REQUEST_SET_SCENE_ITEM_TRANSFORM, request)
-        .thenApply(
-            response -> {
-              log.info(
-                  "OBS fitted scene item {} of scene {} to the {}x{} canvas.",
-                  sceneItemId,
-                  sceneName,
-                  canvasWidth,
-                  canvasHeight);
+        .thenApply(response -> {
+          log.info(
+              "OBS fitted scene item {} of scene {} to the {}x{} canvas.",
+              sceneItemId,
+              sceneName,
+              canvasWidth,
+              canvasHeight);
 
-              return null;
-            });
+          return null;
+        });
   }
 }

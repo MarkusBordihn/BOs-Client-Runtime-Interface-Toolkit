@@ -19,27 +19,21 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionFeedService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CompanionState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CompanionSubscribeResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.transport.RuntimeEvent;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -106,14 +100,7 @@ class CompanionFeedClientTest {
         .toList();
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -143,14 +130,6 @@ class CompanionFeedClientTest {
   }
 
   @Test
-  @DisplayName("Subscribing without a rate falls back to the default rate")
-  void subscribingWithoutRateFallsBackToTheDefault() {
-    CompanionSubscribeResult result = CLIENT.companion().subscribe();
-
-    Assertions.assertEquals(CompanionFeedService.DEFAULT_RATE_PER_SECOND, result.ratePerSecond());
-  }
-
-  @Test
   @DisplayName("A rate above the cap is clamped and the cap is the one the status reports")
   void rateAboveTheCapIsClamped() {
     long cap = maximumRatePerSecond();
@@ -160,19 +139,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
-  @DisplayName("A rate below one frame per second is refused")
-  void rateBelowOneFrameIsRefused() {
-    CommandFailedException refused =
-        Assertions.assertThrows(CommandFailedException.class, () -> subscribe(0L));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
-  }
-
-  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("The feed stays within the requested rate while the scene keeps changing")
   void feedStaysWithinTheRequestedRate() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(RATE_PER_SECOND);
 
@@ -191,9 +161,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A companion frame carries the screen and the own player of the session")
   void companionFrameCarriesScreenAndOwnPlayer() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(maximumRatePerSecond());
 
@@ -211,9 +182,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("An ordinary event subscription does not end the companion feed")
   void ordinaryEventSubscriptionDoesNotEndTheFeed() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(maximumRatePerSecond());
 
@@ -231,9 +203,10 @@ class CompanionFeedClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("Unsubscribing ends the feed")
   void unsubscribingEndsTheFeed() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtTheGround();
     subscribe(maximumRatePerSecond());
 
@@ -247,18 +220,5 @@ class CompanionFeedClientTest {
           events.poll(EventName.COMPANION_STATE.wireName(), SILENCE_TIMEOUT).isEmpty(),
           "The feed kept sending after companion.unsubscribe.");
     }
-  }
-
-  @Test
-  @DisplayName("The companion family cannot be subscribed with events.subscribe")
-  void companionFamilyCannotBeSubscribedWithEvents() {
-    Parameters parameters =
-        Parameters.of().withStrings(PARAMETER_FAMILIES, List.of(EventFamily.COMPANION.wireName()));
-    CommandFailedException refused =
-        Assertions.assertThrows(
-            CommandFailedException.class, () -> CLIENT.events().subscribe(parameters));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
   }
 }

@@ -83,6 +83,8 @@ public final class CaptureResponses {
   public static JsonObject comparison(
       RuntimeSnapshot snapshot,
       FrameDifference difference,
+      int spaceWidth,
+      int spaceHeight,
       String frameId,
       Integer capturedFrames,
       Boolean ratioReached) {
@@ -96,6 +98,8 @@ public final class CaptureResponses {
         difference.changedBounds() == null
             ? JsonNull.INSTANCE
             : describeRegion(difference.changedBounds()));
+    comparison.addProperty(CaptureCompareField.SPACE_WIDTH.wireName(), spaceWidth);
+    comparison.addProperty(CaptureCompareField.SPACE_HEIGHT.wireName(), spaceHeight);
     if (frameId != null) {
       comparison.addProperty(CaptureCompareField.FRAME_ID.wireName(), frameId);
     }

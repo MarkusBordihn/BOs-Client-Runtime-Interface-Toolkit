@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.completed;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
@@ -51,11 +53,6 @@ class RunCommandHandlersTest {
   private RunBeginCommandHandler beginHandler;
   private RunCheckpointCommandHandler checkpointHandler;
   private RunEndCommandHandler endHandler;
-
-  private static JsonObject completed(CommandResult result) {
-    return CommandFixtures.resultOf(
-        Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join());
-  }
 
   @BeforeEach
   void createHandlers() throws IOException {

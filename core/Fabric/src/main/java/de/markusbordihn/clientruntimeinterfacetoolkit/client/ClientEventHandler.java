@@ -40,8 +40,15 @@ public final class ClientEventHandler {
     KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
     KeyMapping.Category.register(keyMapping.getCategory().id());
     KeyMappingHelper.registerKeyMapping(keyMapping);
-    ClientLifecycleEvents.CLIENT_STARTED.register(
-        client -> ClientEvents.handleClientStartedEvent(client, new LoaderContainerScreenOrigin()));
+    ClientLifecycleEvents.CLIENT_STARTED.register(client ->
+        ClientEvents.handleClientStartedEvent(
+            client,
+            new LoaderContainerScreenOrigin(),
+            new LoaderUnclampedOptionWriter(),
+            new LoaderMouseHandlerPositionWriter(),
+            new LoaderMouseGrabFlagWriter()));
+    ClientTickEvents.START_CLIENT_TICK.register(
+        client -> ClientEvents.handleClientTickStartEvent());
     ClientTickEvents.END_CLIENT_TICK.register(client -> ClientEvents.handleClientTickEvent());
     ClientLifecycleEvents.CLIENT_STOPPING.register(ClientEvents::handleClientStoppingEvent);
     ClientReceiveMessageEvents.GAME.register(ClientEvents::handleChatMessage);
@@ -52,14 +59,12 @@ public final class ClientEventHandler {
     HudElementRegistry.addLast(
         Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
         (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
-    ScreenEvents.AFTER_INIT.register(
-        (client, screen, scaledWidth, scaledHeight) -> {
-          ClientEvents.pauseScreenDisconnectButton(screen)
-              .ifPresent(button -> Screens.getWidgets(screen).add(button));
-          ScreenEvents.afterExtract(screen)
-              .register(
-                  (renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
-                      ClientEvents.handleRenderScreenEvent(guiGraphics, tickDelta));
-        });
+    ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+      ClientEvents.pauseScreenDisconnectButton(screen)
+          .ifPresent(button -> Screens.getWidgets(screen).add(button));
+      ScreenEvents.afterExtract(screen)
+          .register((renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
+              ClientEvents.handleRenderScreenEvent(guiGraphics, tickDelta));
+    });
   }
 }

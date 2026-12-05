@@ -49,8 +49,7 @@ public class ClientRuntimeInterfaceToolkitMain {
     Constants.LOADER_NAME = "forge";
     Constants.MOD_VERSION = context.getContainer().getModInfo().getVersion().toString();
     Constants.MINECRAFT_VERSION = SharedConstants.getCurrentVersion().name();
-    Constants.LOADED_MOD_IDS =
-        ModList.getMods().stream().map(IModInfo::getModId).sorted().toList();
+    Constants.LOADED_MOD_IDS = ModList.getMods().stream().map(IModInfo::getModId).sorted().toList();
 
     log.debug("{} Cooperation Event Handler ...", Constants.LOG_REGISTER_PREFIX);
     CoopEventHandler.registerServerEvents();

@@ -95,12 +95,11 @@ public final class EvidenceWriter {
     this.logExcerptCollector = logExcerptCollector;
     this.keepRuns = keepRuns;
     this.worker =
-        Executors.newSingleThreadExecutor(
-            body -> {
-              Thread thread = new Thread(body, Constants.MOD_ID + "-evidence-worker");
-              thread.setDaemon(true);
-              return thread;
-            });
+        Executors.newSingleThreadExecutor(body -> {
+          Thread thread = new Thread(body, Constants.MOD_ID + "-evidence-worker");
+          thread.setDaemon(true);
+          return thread;
+        });
   }
 
   public static String directoryName(RunDescriptor descriptor) {

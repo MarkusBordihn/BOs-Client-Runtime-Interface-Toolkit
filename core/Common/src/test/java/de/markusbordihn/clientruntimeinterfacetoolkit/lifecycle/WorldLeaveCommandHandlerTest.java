@@ -23,8 +23,6 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
@@ -38,22 +36,21 @@ class WorldLeaveCommandHandlerTest {
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final AtomicInteger leaveCalls = new AtomicInteger();
 
-  private WorldLeaveCommandHandler handler(ToolkitConfig config, boolean worldLoaded) {
+  private WorldLeaveCommandHandler handler(boolean consented, boolean worldLoaded) {
     return new WorldLeaveCommandHandler(
-        config,
         this.clientTaskExecutor,
         () -> {
           this.leaveCalls.incrementAndGet();
           return worldLoaded;
         },
-        () -> false);
+        () -> consented);
   }
 
   @Test
   @DisplayName("A loaded world is left on the client tick and reported as left")
   void loadedWorldIsLeftOnTheClientTick() {
     CommandResult.Deferred deferred =
-        this.deferred(this.handler(ToolkitConfig.DEFAULT, true), ConnectionMode.SINGLEPLAYER);
+        this.deferred(this.handler(false, true), ConnectionMode.SINGLEPLAYER);
 
     Assertions.assertEquals(0, this.leaveCalls.get());
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
@@ -69,7 +66,7 @@ class WorldLeaveCommandHandlerTest {
   @DisplayName("Without a loaded world the command succeeds and reports nothing left")
   void withoutAWorldNothingIsLeft() {
     CommandResult.Deferred deferred =
-        this.deferred(this.handler(ToolkitConfig.DEFAULT, false), ConnectionMode.MENU);
+        this.deferred(this.handler(false, false), ConnectionMode.MENU);
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
 
     Assertions.assertFalse(
@@ -79,23 +76,19 @@ class WorldLeaveCommandHandlerTest {
   }
 
   @Test
-  @DisplayName("A multiplayer server is only left with allow_multiplayer_control")
-  void multiplayerNeedsTheMultiplayerControlSetting() {
-    ToolkitConfig multiplayerControl =
-        ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, "true");
+  @DisplayName("A multiplayer server is only left with its consent")
+  void multiplayerNeedsConsent() {
     CommandResult denied =
         CommandFixtures.handled(
-            this.handler(ToolkitConfig.DEFAULT, true),
+            this.handler(false, true),
             CommandFixtures.context(ConnectionMode.MULTIPLAYER),
             new JsonObject());
 
-    Assertions.assertEquals(
-        ApiErrorCode.POLICY_DENIED,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, denied).error().code());
+    Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, CommandFixtures.errorCodeOf(denied));
     Assertions.assertInstanceOf(
         CommandResult.Deferred.class,
         CommandFixtures.handled(
-            this.handler(multiplayerControl, true),
+            this.handler(true, true),
             CommandFixtures.context(ConnectionMode.MULTIPLAYER),
             new JsonObject()));
   }
@@ -105,14 +98,12 @@ class WorldLeaveCommandHandlerTest {
   void clientWithoutALeaverAnswersCapabilityUnavailable() {
     CommandResult result =
         CommandFixtures.handled(
-            new WorldLeaveCommandHandler(
-                ToolkitConfig.DEFAULT, this.clientTaskExecutor, null, () -> false),
+            new WorldLeaveCommandHandler(this.clientTaskExecutor, null, () -> false),
             CommandFixtures.context(ConnectionMode.SINGLEPLAYER),
             new JsonObject());
 
     Assertions.assertEquals(
-        ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        Assertions.assertInstanceOf(CommandResult.Failed.class, result).error().code());
+        ApiErrorCode.CAPABILITY_UNAVAILABLE, CommandFixtures.errorCodeOf(result));
   }
 
   private CommandResult.Deferred deferred(

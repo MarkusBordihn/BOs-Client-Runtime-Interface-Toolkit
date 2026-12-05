@@ -64,10 +64,9 @@ public final class ChatMessageQueue {
     List<ChatMessage> drained = new ArrayList<>();
     this.queuedMessages.drainTo(drained);
     return drained.stream()
-        .map(
-            message ->
-                new ToolkitEvent(
-                    EventName.CHAT_MESSAGE_RECEIVED, sequence, gameTick, dataOf(message), false))
+        .map(message ->
+            new ToolkitEvent(
+                EventName.CHAT_MESSAGE_RECEIVED, sequence, gameTick, dataOf(message), false))
         .toList();
   }
 }

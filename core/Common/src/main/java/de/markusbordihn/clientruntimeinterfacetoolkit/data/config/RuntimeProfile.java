@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.config;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseGrabPolicy;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ControlOverlayMode;
@@ -42,6 +43,9 @@ public enum RuntimeProfile implements WireNamed {
       false,
       false,
       false,
+      true,
+      0,
+      CursorPath.STRAIGHT,
       RecordingPreset.FULL_HD),
   TEST(
       MouseGrabPolicy.NEVER,
@@ -57,6 +61,9 @@ public enum RuntimeProfile implements WireNamed {
       true,
       true,
       false,
+      false,
+      0,
+      CursorPath.STRAIGHT,
       RecordingPreset.TEST),
   BENCHMARK(
       MouseGrabPolicy.NEVER,
@@ -72,6 +79,9 @@ public enum RuntimeProfile implements WireNamed {
       false,
       false,
       false,
+      true,
+      0,
+      CursorPath.STRAIGHT,
       RecordingPreset.TEST),
   MOVIE(
       MouseGrabPolicy.NEVER,
@@ -87,6 +97,9 @@ public enum RuntimeProfile implements WireNamed {
       false,
       false,
       true,
+      false,
+      8,
+      CursorPath.NATURAL,
       RecordingPreset.FULL_HD),
   OBSERVER(
       MouseGrabPolicy.VANILLA,
@@ -102,6 +115,9 @@ public enum RuntimeProfile implements WireNamed {
       false,
       false,
       false,
+      true,
+      0,
+      CursorPath.STRAIGHT,
       RecordingPreset.UNCHANGED),
   CUSTOM;
 
@@ -125,6 +141,9 @@ public enum RuntimeProfile implements WireNamed {
       boolean reducedGraphics,
       boolean moveWindowToOtherDesktop,
       boolean showPointer,
+      boolean showAutosaveIndicator,
+      int cursorGlideTicks,
+      CursorPath cursorPath,
       RecordingPreset recordingPreset) {
     Map<ConfigKey, String> values = new EnumMap<>(ConfigKey.class);
     values.put(ConfigKey.MOUSE_GRAB_POLICY, mouseGrabPolicy.wireName());
@@ -142,6 +161,9 @@ public enum RuntimeProfile implements WireNamed {
     values.put(ConfigKey.REDUCED_GRAPHICS, Boolean.toString(reducedGraphics));
     values.put(ConfigKey.MOVE_WINDOW_TO_OTHER_DESKTOP, Boolean.toString(moveWindowToOtherDesktop));
     values.put(ConfigKey.SHOW_POINTER, Boolean.toString(showPointer));
+    values.put(ConfigKey.SHOW_AUTOSAVE_INDICATOR, Boolean.toString(showAutosaveIndicator));
+    values.put(ConfigKey.CURSOR_GLIDE_TICKS, Integer.toString(cursorGlideTicks));
+    values.put(ConfigKey.CURSOR_PATH, cursorPath.wireName());
     values.put(ConfigKey.RECORDING_PRESET, recordingPreset.wireName());
     this.pinnedValues = Collections.unmodifiableMap(values);
   }

@@ -48,10 +48,9 @@ public final class CameraTargetTracker {
     CameraEntityTarget entityTarget = (CameraEntityTarget) target;
     return locator
         .locate(entityTarget, 1.0f)
-        .orElseThrow(
-            () ->
-                new IllegalArgumentException(
-                    "No entity " + entityTarget.entity() + " is loaded near the player."));
+        .orElseThrow(() ->
+            new IllegalArgumentException(
+                "No entity " + entityTarget.entity() + " is loaded near the player."));
   }
 
   public synchronized PositionSnapshot positionAt(float partialTick, EntityLocator locator) {

@@ -27,7 +27,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingDisplayRefusedException;
-import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingGuiScale;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -54,9 +53,6 @@ public final class RecordingDisplayGuard {
   private static int monitorHeight;
   private static Integer frameRatePreference;
   private static int appliedFrameRateLimit;
-  private static int pendingGuiScale;
-  private static Integer guiScalePreference;
-  private static int appliedGuiScale;
 
   private RecordingDisplayGuard() {}
 
@@ -92,8 +88,6 @@ public final class RecordingDisplayGuard {
       throw e;
     }
     lowerFrameRate(minecraft.options, preset.gameFrameRateLimit());
-    scheduleGuiScale(minecraft.options, preset);
-    applyGuiScaleOnceSized();
     log.info(
         "Showing the game window {} at {}x{} for the recording, frame rate limit {}.",
         mode.wireName(),
@@ -111,7 +105,6 @@ public final class RecordingDisplayGuard {
     if (placementPending) {
       placeOnceLeftFullscreen();
     }
-    applyGuiScaleOnceSized();
   }
 
   private static void placeOnceLeftFullscreen() {
@@ -138,7 +131,6 @@ public final class RecordingDisplayGuard {
     appliedMode = null;
     appliedPreset = null;
     placementPending = false;
-    pendingGuiScale = 0;
     Minecraft minecraft = Minecraft.getInstance();
     restoreFrameRateUnlessChangedMeanwhile(minecraft.options);
     Window window = minecraft.getWindow();
@@ -147,11 +139,9 @@ public final class RecordingDisplayGuard {
     } else {
       restoreFromWindow(window);
     }
-    restoreGuiScaleUnlessChangedMeanwhile(minecraft.options);
     log.info(
-        "Restored the game window, frame rate limit {} and GUI scale {} after the recording.",
-        minecraft.options.framerateLimit().get(),
-        minecraft.options.guiScale().get());
+        "Restored the game window and frame rate limit {} after the recording.",
+        minecraft.options.framerateLimit().get());
   }
 
   private static void readMonitor(Window window) {
@@ -281,56 +271,7 @@ public final class RecordingDisplayGuard {
   }
 
   static boolean holdsOptions() {
-    return frameRatePreference != null || guiScalePreference != null;
-  }
-
-  private static void scheduleGuiScale(Options options, RecordingPreset preset) {
-    int guiScaleOption = options.guiScale().get();
-    boolean forceUnicode = options.forceUnicodeFont().get();
-    int presetScale = RecordingGuiScale.scaleFor(preset, guiScaleOption, forceUnicode);
-    int unchangedScale =
-        RecordingGuiScale.scaleAt(preset.width(), preset.height(), guiScaleOption, forceUnicode);
-    if (presetScale == unchangedScale) {
-      return;
-    }
-
-    pendingGuiScale = presetScale;
-  }
-
-  private static void applyGuiScaleOnceSized() {
-    if (pendingGuiScale == 0) {
-      return;
-    }
-
-    Minecraft minecraft = Minecraft.getInstance();
-    Window window = minecraft.getWindow();
-    boolean sizedForPreset =
-        window.getWidth() == appliedPreset.width() && window.getHeight() == appliedPreset.height();
-    if (!sizedForPreset) {
-      return;
-    }
-
-    OptionInstance<Integer> guiScale = minecraft.options.guiScale();
-    guiScalePreference = guiScale.get();
-    appliedGuiScale = pendingGuiScale;
-    pendingGuiScale = 0;
-    guiScale.set(appliedGuiScale);
-    log.info(
-        "Scaled the GUI to {} for the {} recording.", appliedGuiScale, appliedPreset.wireName());
-  }
-
-  private static void restoreGuiScaleUnlessChangedMeanwhile(Options options) {
-    if (guiScalePreference == null) {
-      return;
-    }
-
-    OptionInstance<Integer> guiScale = options.guiScale();
-    boolean unchangedMeanwhile = guiScale.get() == appliedGuiScale;
-    if (unchangedMeanwhile) {
-      guiScale.set(guiScalePreference);
-    }
-    guiScalePreference = null;
-    OptionsFileSaver.saveWhenNoOverrideHeld(options, unchangedMeanwhile);
+    return frameRatePreference != null;
   }
 
   private static int clamp(int value, int minimum, int maximum) {

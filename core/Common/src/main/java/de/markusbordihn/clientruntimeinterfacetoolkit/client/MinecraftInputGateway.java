@@ -24,6 +24,7 @@ import com.mojang.blaze3d.platform.Window;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerControl;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
@@ -58,6 +59,12 @@ public final class MinecraftInputGateway implements InputGateway {
   private static Screen lastClickScreen;
   private static int lastClickButton;
   private static long lastClickTime;
+
+  private final MouseHandlerPositionWriter mouseHandlerPositionWriter;
+
+  public MinecraftInputGateway(MouseHandlerPositionWriter mouseHandlerPositionWriter) {
+    this.mouseHandlerPositionWriter = mouseHandlerPositionWriter;
+  }
 
   private static boolean isPublicTextScreen(Screen screen) {
     return screen instanceof ChatScreen
@@ -203,24 +210,41 @@ public final class MinecraftInputGateway implements InputGateway {
     return name.equals(bindingName) || name.equals(KEY_BINDING_NAME_PREFIX + bindingName);
   }
 
-  private static int keyboardCodeOf(KeyMapping keyMapping) {
-    InputConstants.Key key = InputConstants.getKey(keyMapping.saveString());
-    if (key.getType() != InputConstants.Type.KEYSYM) {
+  private static InputConstants.Key boundKeyOf(KeyMapping keyMapping) {
+    return InputConstants.getKey(keyMapping.saveString());
+  }
+
+  private static int keyboardCodeOf(InputConstants.Key boundKey) {
+    if (boundKey.getType() != InputConstants.Type.KEYSYM) {
       return KeyNames.UNKNOWN_GLFW_KEY_CODE;
     }
 
-    return key.getValue();
+    return boundKey.getValue();
+  }
+
+  private static MouseButton mouseButtonOf(InputConstants.Key boundKey) {
+    if (boundKey.getType() != InputConstants.Type.MOUSE) {
+      return null;
+    }
+
+    for (MouseButton mouseButton : MouseButton.values()) {
+      if (mouseButton.code() == boundKey.getValue()) {
+        return mouseButton;
+      }
+    }
+
+    return null;
   }
 
   private static List<String> bindingsSharing(
-      Minecraft minecraft, KeyMapping resolved, int keyCode) {
-    if (keyCode == KeyNames.UNKNOWN_GLFW_KEY_CODE) {
+      Minecraft minecraft, KeyMapping resolved, InputConstants.Key boundKey) {
+    if (boundKey.equals(InputConstants.UNKNOWN)) {
       return List.of();
     }
 
     List<String> shared = new ArrayList<>();
     for (KeyMapping keyMapping : minecraft.options.keyMappings) {
-      if (keyMapping != resolved && keyboardCodeOf(keyMapping) == keyCode) {
+      if (keyMapping != resolved && boundKeyOf(keyMapping).equals(boundKey)) {
         shared.add(shortBindingName(keyMapping));
       }
     }
@@ -284,8 +308,11 @@ public final class MinecraftInputGateway implements InputGateway {
 
     for (KeyMapping keyMapping : minecraft.options.keyMappings) {
       if (namesBinding(keyMapping, bindingName)) {
-        int keyCode = keyboardCodeOf(keyMapping);
-        return new KeyBindingResolution(keyCode, bindingsSharing(minecraft, keyMapping, keyCode));
+        InputConstants.Key boundKey = boundKeyOf(keyMapping);
+        return new KeyBindingResolution(
+            keyboardCodeOf(boundKey),
+            mouseButtonOf(boundKey),
+            bindingsSharing(minecraft, keyMapping, boundKey));
       }
     }
 
@@ -305,6 +332,9 @@ public final class MinecraftInputGateway implements InputGateway {
     }
 
     Screen screen = minecraft.gui.screen();
+    if (screen != null && delivery instanceof InputDelivery.ScreenPointer screenPointer) {
+      this.moveMouseHandlerTo(minecraft, screenPointer);
+    }
     if (screen != null && deliverToScreen(screen, delivery)) {
       return;
     }
@@ -346,5 +376,18 @@ public final class MinecraftInputGateway implements InputGateway {
     }
 
     deliverToPlayer(minecraft.player, delivery);
+  }
+
+  // GameRenderer passes MouseHandler.xpos/ypos to Screen.render, which decides hover and tooltips.
+  private void moveMouseHandlerTo(Minecraft minecraft, InputDelivery.ScreenPointer screenPointer) {
+    Window window = minecraft.getWindow();
+    if (window.getGuiScaledWidth() < 1 || window.getGuiScaledHeight() < 1) {
+      return;
+    }
+
+    this.mouseHandlerPositionWriter.write(
+        minecraft.mouseHandler,
+        screenPointer.guiX() * window.getScreenWidth() / window.getGuiScaledWidth(),
+        screenPointer.guiY() * window.getScreenHeight() / window.getGuiScaledHeight());
   }
 }

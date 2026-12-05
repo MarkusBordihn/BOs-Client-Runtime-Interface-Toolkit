@@ -89,9 +89,7 @@ public final class CameraPathPlayback implements CameraShot {
   @Override
   public synchronized CameraPlacement lastKnownPlacement() {
     return CameraPathSampler.sample(
-        this.path,
-        this.elapsedTicks,
-        this.lookAt == null ? null : this.lookAt.lastKnownPosition());
+        this.path, this.elapsedTicks, this.lookAt == null ? null : this.lookAt.lastKnownPosition());
   }
 
   @Override

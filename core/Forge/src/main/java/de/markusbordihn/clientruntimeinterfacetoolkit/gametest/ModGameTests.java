@@ -91,6 +91,14 @@ public final class ModGameTests {
         "game_mode_request_switches_the_player",
         COOPERATION_TESTS::testGameModeRequestSwitchesThePlayer);
     register(
+        "difficulty_request_sets_the_server_difficulty",
+        COOPERATION_TESTS::testDifficultyRequestSetsTheServerDifficulty);
+    register(
+        "data_command_reports_result_and_feedback_to_an_operator",
+        COOPERATION_TESTS::testDataCommandReportsResultAndFeedbackToAnOperator);
+    register(
+        "data_command_is_refused_to_a_guest", COOPERATION_TESTS::testDataCommandIsRefusedToAGuest);
+    register(
         "operator_items_are_refused_to_a_guest",
         COOPERATION_TESTS::testOperatorItemsAreRefusedToAGuest);
     register(
@@ -129,6 +137,30 @@ public final class ModGameTests {
     register(
         "structure_save_is_refused_to_a_guest",
         COOPERATION_TESTS::testStructureSaveIsRefusedToAGuest);
+    register(
+        "scoreboard_objective_is_shown_and_scored",
+        COOPERATION_TESTS::testScoreboardObjectiveIsShownAndScored);
+    register(
+        "scoreboard_team_is_joined_and_left", COOPERATION_TESTS::testScoreboardTeamIsJoinedAndLeft);
+    register(
+        "weather_request_sets_and_reports_the_previous_weather",
+        COOPERATION_TESTS::testWeatherRequestSetsAndReportsThePreviousWeather);
+    register(
+        "entity_clear_removes_only_the_given_type_nearby",
+        COOPERATION_TESTS::testEntityClearRemovesOnlyTheGivenTypeNearby);
+    register(
+        "entity_clear_is_refused_to_a_guest", COOPERATION_TESTS::testEntityClearIsRefusedToAGuest);
+    register(
+        "scene_reset_clears_the_scene_and_restores_the_player",
+        COOPERATION_TESTS::testSceneResetClearsTheSceneAndRestoresThePlayer);
+    register(
+        "scene_reset_is_refused_to_a_guest", COOPERATION_TESTS::testSceneResetIsRefusedToAGuest);
+    register(
+        "command_runs_silently_and_reports_its_result",
+        COOPERATION_TESTS::testCommandRunsSilentlyAndReportsItsResult);
+    register(
+        "command_runs_with_the_guests_own_rights",
+        COOPERATION_TESTS::testCommandRunsWithTheGuestsOwnRights);
   }
 
   private ModGameTests() {}

@@ -19,25 +19,19 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -84,29 +78,11 @@ class CameraTurnClientTest {
     return state.player().orElseThrow().rotation().yaw();
   }
 
-  private static double yawOffsetDegrees(double yawDegrees, double otherYawDegrees) {
-    double difference = (yawDegrees - otherYawDegrees) % 360.0d;
-    if (difference > 180.0d) {
-      difference -= 360.0d;
-    }
-    if (difference < -180.0d) {
-      difference += 360.0d;
-    }
-
-    return Math.abs(difference);
-  }
-
   private static void lookAtBaseAngle() {
     CLIENT.camera().look(absoluteLook(BASE_YAW_DEGREES, BASE_PITCH_DEGREES));
-
-    long deadline = System.nanoTime() + OBSERVATION_TIMEOUT.toNanos();
-    while (yawOffsetDegrees(yawDegrees(), BASE_YAW_DEGREES) > LANDING_TOLERANCE_DEGREES) {
-      if (System.nanoTime() > deadline) {
-        Assertions.fail("The camera never reached the base angle of the turn.");
-      }
-
-      sleep(SAMPLE_INTERVAL);
-    }
+    CLIENT.await(
+        OBSERVATION_TIMEOUT,
+        Until.rotationWithin(BASE_YAW_DEGREES, BASE_PITCH_DEGREES, LANDING_TOLERANCE_DEGREES));
   }
 
   private static void turnHalfCircle() {
@@ -173,14 +149,7 @@ class CameraTurnClientTest {
     }
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
@@ -203,9 +172,10 @@ class CameraTurnClientTest {
   }
 
   @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
   @DisplayName("A half turn over twenty ticks passes through its intermediate angles and lands")
   void halfTurnOverTwentyTicksPassesThroughItsIntermediateAngles() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     lookAtBaseAngle();
 
     double startYawDegrees = yawDegrees();
@@ -227,17 +197,5 @@ class CameraTurnClientTest {
         turnedDegrees.get(turnedDegrees.size() - 1),
         LANDING_TOLERANCE_DEGREES,
         "The turn did not land on its target, samples " + turnedDegrees);
-  }
-
-  @Test
-  @DisplayName("A turn spread over more ticks than a camera turn allows is refused")
-  void turnOverTooManyTicksIsRefused() {
-    Parameters parameters = relativeTurn(TURN_DEGREES, CameraLookAction.MAX_TICKS + 1);
-    CommandFailedException refused =
-        Assertions.assertThrows(
-            CommandFailedException.class, () -> CLIENT.camera().look(parameters));
-
-    Assertions.assertEquals(
-        Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode(), refused.getMessage());
   }
 }

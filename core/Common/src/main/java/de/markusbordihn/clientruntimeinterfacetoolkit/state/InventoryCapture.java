@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.InventorySnapsh
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ItemStackSnapshot;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
@@ -39,10 +40,11 @@ public final class InventoryCapture {
   public InventorySnapshot capture(Inventory inventory, ItemStack carried) {
     boolean changed =
         this.captured == null || this.captured.selectedSlot() != inventory.getSelectedSlot();
+    RegistryAccess registries = inventory.player.registryAccess();
     for (int slot = 0; slot < InventorySnapshot.SLOT_COUNT; slot++) {
-      changed |= this.refresh(slot, slot, inventory.getItem(slot));
+      changed |= this.refresh(slot, slot, inventory.getItem(slot), registries);
     }
-    changed |= this.refresh(CURSOR_INDEX, InventorySnapshot.CURSOR_SLOT, carried);
+    changed |= this.refresh(CURSOR_INDEX, InventorySnapshot.CURSOR_SLOT, carried, registries);
 
     if (!changed) {
       return this.captured;
@@ -56,14 +58,14 @@ public final class InventoryCapture {
     return this.captured;
   }
 
-  private boolean refresh(int index, int slot, ItemStack itemStack) {
+  private boolean refresh(int index, int slot, ItemStack itemStack, RegistryAccess registries) {
     ItemStack capturedStack = this.capturedStacks[index];
     if (capturedStack != null && ItemStack.matches(capturedStack, itemStack)) {
       return false;
     }
 
     this.capturedStacks[index] = itemStack.copy();
-    this.capturedSnapshots[index] = ItemStackCapture.capture(slot, itemStack);
+    this.capturedSnapshots[index] = ItemStackCapture.captureWithNbt(slot, itemStack, registries);
     return true;
   }
 }

@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
-import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.Advapi32Util;
 import com.sun.jna.platform.win32.COM.COMUtils;
@@ -36,9 +35,9 @@ import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -53,13 +52,13 @@ final class WindowsGameWindowMover {
   private static final String VIRTUAL_DESKTOPS_REGISTRY_KEY =
       "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops";
   private static final String VIRTUAL_DESKTOP_IDS_REGISTRY_VALUE = "VirtualDesktopIDs";
-  private static final int GUID_BYTES = 16;
 
   private static final String GLFW_WINDOW_CLASS_PREFIX = "GLFW";
   private static final int WINDOW_CLASS_NAME_LENGTH = 64;
   private static final int TOOL_WINDOW_EXTENDED_STYLE = 0x00000080;
   private static final Duration WINDOW_POLL_INTERVAL = Duration.ofMillis(50);
   private static final Duration WINDOW_TIMEOUT = Duration.ofMinutes(2);
+  private static final Duration WINDOW_DESKTOP_TIMEOUT = Duration.ofSeconds(10);
 
   private WindowsGameWindowMover() {}
 
@@ -80,7 +79,7 @@ final class WindowsGameWindowMover {
     }
   }
 
-  private static void moveWithVirtualDesktopManager(HWND gameWindow) {
+  private static void moveWithVirtualDesktopManager(HWND gameWindow) throws InterruptedException {
     PointerByReference managerPointer = new PointerByReference();
     int created =
         Ole32.INSTANCE
@@ -106,18 +105,27 @@ final class WindowsGameWindowMover {
     }
   }
 
-  private static void moveToOtherDesktop(VirtualDesktopManager manager, HWND gameWindow) {
-    Optional<String> windowDesktop = manager.desktopOf(gameWindow);
-    Optional<Guid.GUID> otherDesktop =
-        windowDesktop.flatMap(
-            desktop ->
-                virtualDesktops().stream()
-                    .filter(candidate -> !candidate.toGuidString().equals(desktop))
-                    .findFirst());
+  private static void moveToOtherDesktop(VirtualDesktopManager manager, HWND gameWindow)
+      throws InterruptedException {
+    WindowDesktopLookup windowDesktop = awaitWindowDesktop(manager, gameWindow);
+    if (!windowDesktop.found()) {
+      log.warn(
+          "Unable to read the virtual desktop of the game window within {} s ({}), it stays on"
+              + " the current one.",
+          WINDOW_DESKTOP_TIMEOUT.toSeconds(),
+          windowDesktop.failureReason());
+      return;
+    }
+
+    List<UUID> desktops = virtualDesktops();
+    Optional<UUID> otherDesktop = VirtualDesktopIds.otherDesktop(windowDesktop.desktop(), desktops);
     if (otherDesktop.isEmpty()) {
       log.info(
-          "No other virtual desktop exists, the game window stays on the current one. Add a"
-              + " desktop with Win+Ctrl+D to keep client tests off the desktop you work on.");
+          "No other virtual desktop found, Windows lists {} desktop(s) and the game window is on"
+              + " {}. Add a desktop with Win+Ctrl+D to keep client tests off the desktop you work"
+              + " on.",
+          desktops.size(),
+          windowDesktop.desktop());
       return;
     }
 
@@ -129,13 +137,28 @@ final class WindowsGameWindowMover {
       return;
     }
 
-    log.info("Moved the game window to another virtual desktop.");
+    log.info(
+        "Moved the game window to virtual desktop {} of {}.",
+        desktops.indexOf(otherDesktop.get()) + 1,
+        desktops.size());
     // User32.SetForegroundWindow only succeeds while this process still owns the foreground.
     if (isForeground(gameWindow)) {
       previouslyActiveWindow(manager, gameWindow)
           .filter(User32.INSTANCE::SetForegroundWindow)
           .ifPresent(window -> log.info("Handed the focus back to the previously active window."));
     }
+  }
+
+  // IVirtualDesktopManager.GetWindowDesktopId fails until the shell registers a newly shown window.
+  private static WindowDesktopLookup awaitWindowDesktop(
+      VirtualDesktopManager manager, HWND gameWindow) throws InterruptedException {
+    long deadline = System.nanoTime() + WINDOW_DESKTOP_TIMEOUT.toNanos();
+    WindowDesktopLookup windowDesktop = manager.desktopOf(gameWindow);
+    while (!windowDesktop.found() && System.nanoTime() < deadline) {
+      Thread.sleep(WINDOW_POLL_INTERVAL.toMillis());
+      windowDesktop = manager.desktopOf(gameWindow);
+    }
+    return windowDesktop;
   }
 
   private static Optional<HWND> awaitGameWindow() throws InterruptedException {
@@ -209,7 +232,7 @@ final class WindowsGameWindowMover {
     return foreground != null && foreground.getPointer().equals(window.getPointer());
   }
 
-  private static List<Guid.GUID> virtualDesktops() {
+  private static List<UUID> virtualDesktops() {
     if (!Advapi32Util.registryValueExists(
         WinReg.HKEY_CURRENT_USER,
         VIRTUAL_DESKTOPS_REGISTRY_KEY,
@@ -217,19 +240,26 @@ final class WindowsGameWindowMover {
       return List.of();
     }
 
-    byte[] desktopIds =
+    return VirtualDesktopIds.fromGuidStructBytes(
         Advapi32Util.registryGetBinaryValue(
             WinReg.HKEY_CURRENT_USER,
             VIRTUAL_DESKTOPS_REGISTRY_KEY,
-            VIRTUAL_DESKTOP_IDS_REGISTRY_VALUE);
-    List<Guid.GUID> desktops = new ArrayList<>();
-    for (int offset = 0; offset + GUID_BYTES <= desktopIds.length; offset += GUID_BYTES) {
-      // The registry stores each GUID in its in-memory layout, which Guid.GUID(byte[]) misreads.
-      Memory desktopId = new Memory(GUID_BYTES);
-      desktopId.write(0, desktopIds, offset, GUID_BYTES);
-      desktops.add(new Guid.GUID(desktopId));
+            VIRTUAL_DESKTOP_IDS_REGISTRY_VALUE));
+  }
+
+  private record WindowDesktopLookup(int result, UUID desktop) {
+
+    private boolean found() {
+      return COMUtils.SUCCEEDED(this.result) && !VirtualDesktopIds.NO_DESKTOP.equals(this.desktop);
     }
-    return desktops;
+
+    private String failureReason() {
+      if (COMUtils.FAILED(this.result)) {
+        return "0x" + Integer.toHexString(this.result);
+      }
+
+      return "no desktop assigned";
+    }
   }
 
   private static final class VirtualDesktopManager extends Unknown {
@@ -251,23 +281,26 @@ final class WindowsGameWindowMover {
       return COMUtils.SUCCEEDED(result) && onCurrentDesktop.getValue() != 0;
     }
 
-    private Optional<String> desktopOf(HWND window) {
+    private WindowDesktopLookup desktopOf(HWND window) {
       Guid.GUID.ByReference desktop = new Guid.GUID.ByReference();
       int result =
           this._invokeNativeInt(
               GET_WINDOW_DESKTOP_ID, new Object[] {this.getPointer(), window, desktop});
       if (COMUtils.FAILED(result)) {
-        return Optional.empty();
+        return new WindowDesktopLookup(result, VirtualDesktopIds.NO_DESKTOP);
       }
 
       desktop.read();
-      return Optional.of(desktop.toGuidString());
+      return new WindowDesktopLookup(
+          result, VirtualDesktopIds.fromGuidString(desktop.toGuidString()));
     }
 
-    private int move(HWND window, Guid.GUID desktop) {
+    private int move(HWND window, UUID desktop) {
       return this._invokeNativeInt(
           MOVE_WINDOW_TO_DESKTOP,
-          new Object[] {this.getPointer(), window, new Guid.GUID.ByReference(desktop)});
+          new Object[] {
+            this.getPointer(), window, new Guid.GUID.ByReference(new Guid.GUID(desktop.toString()))
+          });
     }
   }
 }

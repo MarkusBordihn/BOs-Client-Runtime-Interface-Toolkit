@@ -148,7 +148,8 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     }
 
     if (!session.isAuthenticated() && !session.tryAcquireHandshakeBudget()) {
-      session.send(MessageCodec.encode(new ErrorMessage(null, null, ApiError.rateLimited())));
+      session.send(
+          MessageCodec.encode(new ErrorMessage(null, null, session.handshakeBudgetExceeded())));
       this.metrics.recordRequest(startedAtNanos, ApiErrorCode.RATE_LIMITED);
       return;
     }
@@ -310,14 +311,12 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSo
     }
 
     CompletableFuture<CommandResult> future = ((CommandResult.Deferred) result).future();
-    future.whenComplete(
-        (completed, throwable) ->
-            channel
-                .eventLoop()
-                .execute(
-                    () ->
-                        this.completeDeferred(
-                            channel, session, request, completed, throwable, startedAtNanos)));
+    future.whenComplete((completed, throwable) ->
+        channel
+            .eventLoop()
+            .execute(() ->
+                this.completeDeferred(
+                    channel, session, request, completed, throwable, startedAtNanos)));
   }
 
   private void completeDeferred(

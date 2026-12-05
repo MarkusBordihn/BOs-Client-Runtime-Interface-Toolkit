@@ -55,6 +55,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -74,6 +75,8 @@ public final class ScreenshotService {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final long WORKER_SHUTDOWN_TIMEOUT_MILLIS = 2000L;
   private static final long MAX_QUEUE_WAIT_NANOS = TimeUnit.SECONDS.toNanos(1);
+  private static final int IMAGE_WORKER_THREADS = 2;
+  private static final AtomicInteger imageWorkerNumber = new AtomicInteger();
 
   private final ClientTaskExecutor clientTaskExecutor;
   private final RuntimeStateService runtimeStateService;
@@ -83,7 +86,7 @@ public final class ScreenshotService {
   private final long maxWindowPixels;
   private final int maxBinaryFrameBytes;
   private final ExecutorService imageWorker =
-      Executors.newSingleThreadExecutor(ScreenshotService::imageWorkerThread);
+      Executors.newFixedThreadPool(IMAGE_WORKER_THREADS, ScreenshotService::imageWorkerThread);
   private final AtomicLong frameSequence = new AtomicLong();
   private final RetainedFrameStore retainedFrames = new RetainedFrameStore();
 
@@ -102,10 +105,12 @@ public final class ScreenshotService {
             config.screenshotRateLimitPerSecond(), config.screenshotRateLimitPerSecond());
     this.maxWindowPixels = config.screenshotMaxWindowPixels();
     this.maxBinaryFrameBytes = config.maxBinaryFrameBytes();
+    this.imageWorker.execute(ImageEncoder::loadWriters);
   }
 
   private static Thread imageWorkerThread(Runnable body) {
-    Thread worker = new Thread(body, Constants.MOD_ID + "-image-worker");
+    Thread worker =
+        new Thread(body, Constants.MOD_ID + "-image-worker-" + imageWorkerNumber.incrementAndGet());
     worker.setDaemon(true);
     return worker;
   }
@@ -260,17 +265,16 @@ public final class ScreenshotService {
       String taskName,
       Callable<CapturedFrame> render,
       Function<CapturedFrame, CommandResult> encode) {
-    return this.throttled(
-        () ->
-            this.clientTaskExecutor
-                .submit(ThreadAffinity.RENDER_FRAME, taskName, render)
-                .thenApplyAsync(encode, this.imageWorker));
+    return this.throttled(() ->
+        this.clientTaskExecutor
+            .submit(ThreadAffinity.RENDER_FRAME, taskName, render)
+            .thenApplyAsync(encode, this.imageWorker));
   }
 
   private CommandResult throttled(Supplier<CompletableFuture<CommandResult>> capture) {
     OptionalLong waitNanos = this.rateLimiter.reserveWithin(MAX_QUEUE_WAIT_NANOS);
     if (waitNanos.isEmpty()) {
-      return CommandResult.failed(ApiError.rateLimited());
+      return CommandResult.failed(this.rateLimiter.exceeded());
     }
 
     CompletableFuture<CommandResult> result;
@@ -362,13 +366,12 @@ public final class ScreenshotService {
     }
 
     ScreenshotRequest retainedRequest = request.withSpace(retained.request().space());
-    return this.throttled(
-        () ->
-            CompletableFuture.supplyAsync(
-                () ->
-                    this.encodeScaled(
-                        context, retainedRequest, retained.frame(), retained.sourceWidth()),
-                this.imageWorker));
+    return this.throttled(() ->
+        CompletableFuture.supplyAsync(
+            () ->
+                this.encodeScaled(
+                    context, retainedRequest, retained.frame(), retained.sourceWidth()),
+            this.imageWorker));
   }
 
   private RetainedFrame retain(
@@ -614,9 +617,9 @@ public final class ScreenshotService {
       FrameDifference inCaptureSpace =
           difference.withChangedBounds(
               FrameRegionMapper.toCaptureSpace(this.baseline, difference.changedBounds()));
+      ScreenshotRequest baselineRequest = this.baseline.request();
       String frameId = null;
       if (this.request.retain()) {
-        ScreenshotRequest baselineRequest = this.baseline.request();
         frameId =
             ScreenshotService.this
                 .retain(
@@ -631,6 +634,8 @@ public final class ScreenshotService {
           CaptureResponses.comparison(
               ScreenshotService.this.runtimeStateService.latest(),
               inCaptureSpace,
+              spaceWidth(baselineRequest, frame),
+              spaceHeight(baselineRequest, frame),
               frameId,
               capturedFrames,
               ratioReached));

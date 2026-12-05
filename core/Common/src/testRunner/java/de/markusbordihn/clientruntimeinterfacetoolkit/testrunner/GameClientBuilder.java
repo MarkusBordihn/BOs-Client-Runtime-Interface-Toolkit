@@ -58,6 +58,8 @@ public final class GameClientBuilder {
   public static final String LAUNCH_LOG_FILE_NAME = "launch.log";
   public static final int EPHEMERAL_PORT = 0;
   public static final int MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND = 10;
+  public static final int TEST_RATE_LIMIT_PER_SECOND = 100;
+  public static final int TEST_RATE_LIMIT_BURST = 200;
   public static final Duration DEFAULT_STARTUP_TIMEOUT = Duration.ofMinutes(3);
   public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
   public static final Duration DEFAULT_WAIT_TIMEOUT = Duration.ofSeconds(30);
@@ -95,6 +97,11 @@ public final class GameClientBuilder {
       this.configuration.put(
           ToolkitProperties.KEY_SCREENSHOT_RATE_LIMIT_PER_SECOND,
           Integer.toString(MAX_SCREENSHOT_RATE_LIMIT_PER_SECOND));
+      this.configuration.put(
+          ToolkitProperties.KEY_RATE_LIMIT_PER_SECOND,
+          Integer.toString(TEST_RATE_LIMIT_PER_SECOND));
+      this.configuration.put(
+          ToolkitProperties.KEY_RATE_LIMIT_BURST, Integer.toString(TEST_RATE_LIMIT_BURST));
     }
   }
 
@@ -363,7 +370,9 @@ public final class GameClientBuilder {
   public GameClientBuilder withRenderSettings(Parameters renderSettings) {
     this.sessionSetup =
         this.sessionSetup.withRenderSettings(
-            Objects.requireNonNull(renderSettings, "renderSettings"));
+            this.sessionSetup
+                .renderSettings()
+                .withAll(Objects.requireNonNull(renderSettings, "renderSettings")));
 
     return this;
   }
@@ -459,12 +468,11 @@ public final class GameClientBuilder {
     }
 
     return SessionDiscovery.fromSystemProperty()
-        .orElseThrow(
-            () ->
-                new IllegalStateException(
-                    "A game directory, a session file or the system property "
-                        + SessionDiscovery.SESSION_FILE_PROPERTY
-                        + " is required."));
+        .orElseThrow(() ->
+            new IllegalStateException(
+                "A game directory, a session file or the system property "
+                    + SessionDiscovery.SESSION_FILE_PROPERTY
+                    + " is required."));
   }
 
   public GameClient start() {
@@ -486,9 +494,8 @@ public final class GameClientBuilder {
     this.validateLaunch();
     discovery
         .find()
-        .ifPresent(
-            leftoverSession ->
-                ClientProcess.stop(leftoverSession.processId(), this.shutdownTimeout));
+        .ifPresent(leftoverSession ->
+            ClientProcess.stop(leftoverSession.processId(), this.shutdownTimeout));
     new ToolkitProperties(discovery.toolkitDirectory()).merge(this.configuration);
     this.pinFmlConfiguration(discovery);
     this.copyResourcePacks(discovery);
@@ -531,7 +538,8 @@ public final class GameClientBuilder {
       return;
     }
 
-    FmlConfiguration fmlConfiguration = new FmlConfiguration(discovery.configDirectory(), this.loader);
+    FmlConfiguration fmlConfiguration =
+        new FmlConfiguration(discovery.configDirectory(), this.loader);
     String width = this.configuration.get(ToolkitProperties.KEY_WINDOW_WIDTH);
     String height = this.configuration.get(ToolkitProperties.KEY_WINDOW_HEIGHT);
     if (width == null || height == null) {

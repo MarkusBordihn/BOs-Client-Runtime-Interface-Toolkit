@@ -39,7 +39,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingSt
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.CommandRunner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.ChatClearCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.wait.WaitCommandHandler;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -66,6 +69,9 @@ final class TimelinePlayback {
   private long startNanos;
   private boolean started;
   private boolean sentCameraCommand;
+  private boolean sentRenderSettings;
+  private List<AsideCommand> pendingPreparation;
+  private boolean prepared;
   private String detail;
   private TimelineFailure failure;
   private CompletableFuture<CommandResult> pendingRecordingStart;
@@ -85,9 +91,59 @@ final class TimelinePlayback {
     this.nanoTimeSource = Objects.requireNonNull(nanoTimeSource, "nanoTimeSource");
     this.cursors = timeline.tracks().stream().map(TrackCursor::new).toList();
     this.state = timeline.startRecording() ? TimelineState.STARTING : TimelineState.RUNNING;
+    this.prepared = timeline.renderSettings().size() == 0;
+  }
+
+  private static boolean isMissing(CommandResult result) {
+    return result == null
+        || result instanceof CommandResult.Deferred deferred && deferred.future() == null;
+  }
+
+  private static boolean isActiveRecording(JsonElement recording) {
+    return recording instanceof JsonObject object
+        && object.get(RecordingStatusField.STATE.wireName()) instanceof JsonPrimitive state
+        && RecordingState.ACTIVE.wireName().equals(state.getAsString());
+  }
+
+  private static String commandOf(TimelineEntry entry) {
+    if (entry instanceof TimelineEntry.Command command) {
+      return command.command();
+    }
+
+    return WaitCommandHandler.COMMAND;
+  }
+
+  private static JsonElement resultValueOf(CommandResult result) {
+    if (result instanceof CommandResult.Ok ok) {
+      return ok.result();
+    }
+    if (result instanceof CommandResult.OkWithBinaryFrame okWithBinaryFrame) {
+      return okWithBinaryFrame.result();
+    }
+
+    return null;
+  }
+
+  private static CommandResult resultOf(CompletableFuture<CommandResult> future) {
+    try {
+      return future.join();
+    } catch (CompletionException | CancellationException e) {
+      return internalFailureOf(e);
+    }
+  }
+
+  private static CommandResult internalFailureOf(RuntimeException exception) {
+    return CommandResult.failed(
+        new ApiError(ApiErrorCode.INTERNAL, String.valueOf(exception.getMessage()), null));
   }
 
   void tick() {
+    if (!this.prepared) {
+      this.prepare();
+      if (!this.prepared) {
+        return;
+      }
+    }
     if (this.state == TimelineState.STARTING) {
       this.awaitRecordingStart();
     }
@@ -177,6 +233,14 @@ final class TimelinePlayback {
     return this.sentCameraCommand;
   }
 
+  List<String> sentRenderSettingKeys() {
+    if (!this.sentRenderSettings) {
+      return List.of();
+    }
+
+    return List.copyOf(this.timeline.renderSettings().keySet());
+  }
+
   TimelineStatus status() {
     return new TimelineStatus(
         this.timelineId,
@@ -187,6 +251,35 @@ final class TimelinePlayback {
         this.cursors.stream().map(TrackCursor::status).toList(),
         this.failure,
         this.marker);
+  }
+
+  private void prepare() {
+    if (this.pendingPreparation == null) {
+      this.pendingPreparation = new ArrayList<>();
+      if (this.timeline.clearChat()) {
+        this.pendingPreparation.add(
+            new AsideCommand(
+                ChatClearCommandHandler.COMMAND,
+                this.runAside(ChatClearCommandHandler.COMMAND, new JsonObject())));
+      }
+      this.sentRenderSettings = true;
+      this.pendingPreparation.add(
+          new AsideCommand(
+              RenderSettingsService.SET_COMMAND,
+              this.runAside(RenderSettingsService.SET_COMMAND, this.timeline.renderSettings())));
+    }
+    if (!this.pendingPreparation.stream().allMatch(aside -> aside.future().isDone())) {
+      return;
+    }
+
+    for (AsideCommand aside : this.pendingPreparation) {
+      if (resultOf(aside.future()) instanceof CommandResult.Failed failed) {
+        this.failAside(aside.command(), failed.error());
+        return;
+      }
+    }
+    this.pendingPreparation = null;
+    this.prepared = true;
   }
 
   private void awaitRecordingStart() {
@@ -359,48 +452,7 @@ final class TimelinePlayback {
     this.detail = timelineFailure.message();
   }
 
-  private static boolean isMissing(CommandResult result) {
-    return result == null
-        || result instanceof CommandResult.Deferred deferred && deferred.future() == null;
-  }
-
-  private static boolean isActiveRecording(JsonElement recording) {
-    return recording instanceof JsonObject object
-        && object.get(RecordingStatusField.STATE.wireName()) instanceof JsonPrimitive state
-        && RecordingState.ACTIVE.wireName().equals(state.getAsString());
-  }
-
-  private static String commandOf(TimelineEntry entry) {
-    if (entry instanceof TimelineEntry.Command command) {
-      return command.command();
-    }
-
-    return WaitCommandHandler.COMMAND;
-  }
-
-  private static JsonElement resultValueOf(CommandResult result) {
-    if (result instanceof CommandResult.Ok ok) {
-      return ok.result();
-    }
-    if (result instanceof CommandResult.OkWithBinaryFrame okWithBinaryFrame) {
-      return okWithBinaryFrame.result();
-    }
-
-    return null;
-  }
-
-  private static CommandResult resultOf(CompletableFuture<CommandResult> future) {
-    try {
-      return future.join();
-    } catch (CompletionException | CancellationException e) {
-      return internalFailureOf(e);
-    }
-  }
-
-  private static CommandResult internalFailureOf(RuntimeException exception) {
-    return CommandResult.failed(
-        new ApiError(ApiErrorCode.INTERNAL, String.valueOf(exception.getMessage()), null));
-  }
+  private record AsideCommand(String command, CompletableFuture<CommandResult> future) {}
 
   private static final class TrackCursor {
 

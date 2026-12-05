@@ -21,17 +21,23 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
 import java.util.Objects;
 
-public record CursorMotion(int durationTicks, Easing easing) {
+public record CursorMotion(
+    int durationTicks, Easing easing, CursorPath path, boolean durationRequested) {
 
   public static final int MAX_DURATION_TICKS = 200;
   public static final CursorMotion JUMP = new CursorMotion(0, Easing.LINEAR);
 
   public CursorMotion {
     Objects.requireNonNull(easing, "easing");
+    Objects.requireNonNull(path, "path");
     if (durationTicks < 0 || durationTicks > MAX_DURATION_TICKS) {
       throw new IllegalArgumentException(
           "A cursor motion runs for 0 to " + MAX_DURATION_TICKS + " ticks.");
     }
+  }
+
+  public CursorMotion(int durationTicks, Easing easing) {
+    this(durationTicks, easing, CursorPath.STRAIGHT, true);
   }
 
   public boolean glides() {

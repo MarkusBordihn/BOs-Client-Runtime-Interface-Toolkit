@@ -72,10 +72,6 @@ public final class TimelineAwaitCommandHandler implements CommandHandler {
   public CommandResult handle(CommandContext context, JsonObject params) {
     return this.timelineService.await(
         Parameters.optionalBoundedInt(
-            params,
-            PARAM_TIMEOUT_MILLIS,
-            this.maximumWaitMillis,
-            1,
-            this.maximumWaitMillis));
+            params, PARAM_TIMEOUT_MILLIS, this.maximumWaitMillis, 1, this.maximumWaitMillis));
   }
 }

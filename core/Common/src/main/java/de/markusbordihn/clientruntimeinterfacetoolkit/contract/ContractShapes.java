@@ -63,6 +63,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PointField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PresentationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RateLimitFailureField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettingRefusalField;
@@ -86,6 +87,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitItemSlot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitLayoutField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerEffectField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitPlayerShoulderField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitRotationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitSettleField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitTargetBlockField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.WaitWidgetField;
@@ -142,6 +144,7 @@ public final class ContractShapes {
           EventField.SHAPE,
           CompanionStateField.SHAPE,
           WaitAreaField.SHAPE,
+          WaitRotationField.SHAPE,
           WaitWidgetField.SHAPE,
           WaitTargetBlockField.SHAPE,
           WaitBlockStateField.SHAPE,
@@ -157,6 +160,7 @@ public final class ContractShapes {
           WaitConditionField.SHAPE,
           AssertOutcomeField.SHAPE,
           AssertionFailureField.SHAPE,
+          RateLimitFailureField.SHAPE,
           RecordingStatusField.SHAPE,
           RenderProfileField.SHAPE,
           RenderSettingsField.SHAPE,

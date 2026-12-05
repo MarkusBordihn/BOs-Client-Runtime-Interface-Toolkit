@@ -48,6 +48,12 @@ public final class RenderResponses {
     return result;
   }
 
+  public static JsonObject chatCleared(boolean sentHistory) {
+    JsonObject result = new JsonObject();
+    result.addProperty(ChatClearCommandHandler.PARAM_SENT_HISTORY, sentHistory);
+    return result;
+  }
+
   public static JsonObject settings(RenderSettingsStatus status) {
     JsonObject described = new JsonObject();
     RenderSettings settings = status.settings();

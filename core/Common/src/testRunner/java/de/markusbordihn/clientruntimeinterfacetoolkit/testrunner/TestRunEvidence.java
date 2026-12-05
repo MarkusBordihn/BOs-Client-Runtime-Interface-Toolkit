@@ -115,13 +115,11 @@ final class TestRunEvidence {
 
     Parameters parameters =
         failure
-            .map(
-                throwable ->
-                    Parameters.of(PARAM_STATUS, runStatusOf(throwable))
-                        .with(
-                            PARAM_REASON,
-                            GameClient.shortened(
-                                String.valueOf(throwable), MAXIMUM_RUN_REASON_LENGTH)))
+            .map(throwable ->
+                Parameters.of(PARAM_STATUS, runStatusOf(throwable))
+                    .with(
+                        PARAM_REASON,
+                        GameClient.shortened(String.valueOf(throwable), MAXIMUM_RUN_REASON_LENGTH)))
             .orElse(Parameters.of(PARAM_STATUS, RUN_STATUS_PASS));
     try {
       return this.client

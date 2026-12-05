@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.object;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.INTEGER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.NUMBER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.STRING;
 
@@ -31,7 +32,13 @@ public enum TargetField implements ShapeField {
   ID(of(STRING).optional()),
   POSITION(object(ShapeName.POSITION).optional()),
   SIDE(of(STRING).optional()),
-  DISTANCE(of(NUMBER).optional());
+  DISTANCE(of(NUMBER).optional()),
+  DESTROY_STAGE(
+      of(INTEGER)
+          .optional()
+          .noting(
+              "The crack stage from 0 to 9 while the player mines a block, missing otherwise. Read"
+                  + " from the mining of the player, not from the targeted block."));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.TARGET, values());
 

@@ -216,7 +216,7 @@ public final class SnapshotFixtures {
 
   public static TargetSnapshot entityTarget() {
     return new TargetSnapshot.Entity(
-        "minecraft:cow", new PositionSnapshot(10.5d, 64.0d, -3.5d), 2.1d);
+        "minecraft:cow", 42, new PositionSnapshot(10.5d, 64.0d, -3.5d), 2.1d);
   }
 
   public static EntitySnapshot entity(String uuid, String type, double distance) {
@@ -225,10 +225,49 @@ public final class SnapshotFixtures {
 
   public static EntitySnapshot entity(
       String uuid, String type, double distance, boolean onFire, String vehicle) {
+    return entity(uuid, type, null, distance, onFire, vehicle);
+  }
+
+  public static EntitySnapshot namedEntity(
+      String uuid, String type, String customName, double distance) {
+    return entity(uuid, type, customName, distance, false, null);
+  }
+
+  public static EntitySnapshot targetedEntityWithoutHealth(
+      String uuid, String type, double distance) {
+    EntitySnapshot entity = entity(uuid, type, distance);
+    return new EntitySnapshot(
+        entity.uuid(),
+        entity.type(),
+        entity.customName(),
+        entity.customNameVisible(),
+        entity.position(),
+        entity.rotation(),
+        entity.headYaw(),
+        entity.boundingBox(),
+        entity.eyeHeight(),
+        entity.pose(),
+        entity.invisible(),
+        entity.onFire(),
+        null,
+        null,
+        entity.vehicle(),
+        entity.passengers(),
+        entity.distance(),
+        true);
+  }
+
+  private static EntitySnapshot entity(
+      String uuid,
+      String type,
+      String customName,
+      double distance,
+      boolean onFire,
+      String vehicle) {
     return new EntitySnapshot(
         uuid,
         type,
-        null,
+        customName,
         false,
         new PositionSnapshot(distance, 64.0d, 0.0d),
         new RotationSnapshot(90.0f, 0.0f),
@@ -240,9 +279,12 @@ public final class SnapshotFixtures {
         "standing",
         false,
         onFire,
+        12.5f,
+        20.0f,
         vehicle,
         List.of(),
-        distance);
+        distance,
+        false);
   }
 
   public static WorldSnapshot world() {
@@ -255,7 +297,8 @@ public final class SnapshotFixtures {
         Difficulty.NORMAL,
         false,
         new BlockPositionSnapshot(0, 64, 0),
-        "New World");
+        "New World",
+        true);
   }
 
   public static ProfileSource profileSource() {

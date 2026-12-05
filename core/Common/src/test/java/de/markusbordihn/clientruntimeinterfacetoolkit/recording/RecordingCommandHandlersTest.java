@@ -19,7 +19,13 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.recording;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.completed;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.errorCodeOf;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.joined;
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures.params;
+
 import com.google.gson.JsonObject;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtures;
@@ -65,11 +71,6 @@ class RecordingCommandHandlersTest {
   private RecordingMarkerCommandHandler markerHandler;
   private RecordingSelectCommandHandler selectHandler;
 
-  private static JsonObject completed(CommandResult result) {
-    return CommandFixtures.resultOf(
-        Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join());
-  }
-
   @BeforeEach
   void createHandlers() throws IOException {
     this.registry.register(this.other);
@@ -101,13 +102,20 @@ class RecordingCommandHandlersTest {
         .getAsString();
   }
 
+  private CommandResult handled(CommandHandler handler, JsonObject params) {
+    return CommandFixtures.handled(handler, this.context, params);
+  }
+
+  private JsonObject startedRecording() {
+    return completed(this.handled(this.startHandler, new JsonObject()));
+  }
+
   @Test
   @DisplayName("Starting records the run with the preferred provider and lists all providers")
   void startingRecordsTheRun() {
     String runId = this.beginRun();
 
-    JsonObject started =
-        completed(CommandFixtures.handled(this.startHandler, this.context, new JsonObject()));
+    JsonObject started = this.startedRecording();
 
     Assertions.assertEquals("built-in", started.get("provider").getAsString());
     Assertions.assertEquals("active", started.get("state").getAsString());
@@ -126,9 +134,7 @@ class RecordingCommandHandlersTest {
 
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(
-                this.startHandler, this.context, CommandFixtures.params("preset", "1080p"))));
+        errorCodeOf(this.handled(this.startHandler, params("preset", "1080p"))));
     Assertions.assertFalse(this.registry.isRecording());
   }
 
@@ -138,9 +144,7 @@ class RecordingCommandHandlersTest {
     this.other.recordsGameWindow = true;
     this.beginRun();
 
-    CommandResult result =
-        CommandFixtures.handled(
-            this.startHandler, this.context, CommandFixtures.params("provider", "other"));
+    CommandResult result = this.handled(this.startHandler, params("provider", "other"));
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
     JsonObject started = completed(result);
     this.registry.stop().join();
@@ -159,15 +163,10 @@ class RecordingCommandHandlersTest {
     this.displayController.refusal = "The monitor is too small.";
     this.beginRun();
 
-    CommandResult result =
-        CommandFixtures.handled(
-            this.startHandler, this.context, CommandFixtures.params("provider", "other"));
+    CommandResult result = this.handled(this.startHandler, params("provider", "other"));
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
 
-    Assertions.assertEquals(
-        ApiErrorCode.INVALID_PARAMS,
-        CommandFixtures.errorCodeOf(
-            Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join()));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, errorCodeOf(joined(result)));
     Assertions.assertFalse(this.registry.isRecording());
   }
 
@@ -179,16 +178,11 @@ class RecordingCommandHandlersTest {
     this.beginRun();
 
     CommandResult result =
-        CommandFixtures.handled(
-            this.startHandler,
-            this.context,
-            CommandFixtures.params("{\"provider\": \"other\", \"preset\": \"unchanged\"}"));
+        this.handled(
+            this.startHandler, params("{\"provider\": \"other\", \"preset\": \"unchanged\"}"));
     this.clientTaskExecutor.drain(ThreadAffinity.CLIENT_TICK);
 
-    Assertions.assertEquals(
-        ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        CommandFixtures.errorCodeOf(
-            Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join()));
+    Assertions.assertEquals(ApiErrorCode.CAPABILITY_UNAVAILABLE, errorCodeOf(joined(result)));
     Assertions.assertFalse(this.registry.isRecording());
     Assertions.assertNull(this.displayController.takenPreset);
   }
@@ -199,7 +193,7 @@ class RecordingCommandHandlersTest {
     this.displayController.minimized = true;
     this.beginRun();
 
-    completed(CommandFixtures.handled(this.startHandler, this.context, new JsonObject()));
+    this.startedRecording();
 
     Assertions.assertTrue(this.registry.isRecording());
   }
@@ -208,9 +202,7 @@ class RecordingCommandHandlersTest {
   @DisplayName("Starting needs an active run of the session")
   void startingNeedsAnActiveRun() {
     Assertions.assertEquals(
-        ApiErrorCode.POLICY_DENIED,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(this.startHandler, this.context, new JsonObject())));
+        ApiErrorCode.POLICY_DENIED, errorCodeOf(this.handled(this.startHandler, new JsonObject())));
     Assertions.assertFalse(this.registry.isRecording());
   }
 
@@ -219,16 +211,13 @@ class RecordingCommandHandlersTest {
   void startingAnUnknownProviderIsRefused() {
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(
-                this.startHandler, this.context, CommandFixtures.params("provider", "missing"))));
+        errorCodeOf(this.handled(this.startHandler, params("provider", "missing"))));
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(
+        errorCodeOf(
+            this.handled(
                 this.startHandler,
-                this.context,
-                CommandFixtures.params(
+                params(
                     "provider",
                     "p".repeat(RecordingStartCommandHandler.MAXIMUM_PROVIDER_LENGTH + 1)))));
   }
@@ -237,12 +226,9 @@ class RecordingCommandHandlersTest {
   @DisplayName("A marker names its label and keeps the evidence of a passing run")
   void markerKeepsTheEvidenceOfAPassingRun() {
     this.beginRun();
-    completed(CommandFixtures.handled(this.startHandler, this.context, new JsonObject()));
+    this.startedRecording();
 
-    JsonObject marked =
-        completed(
-            CommandFixtures.handled(
-                this.markerHandler, this.context, CommandFixtures.params("label", "click")));
+    JsonObject marked = completed(this.handled(this.markerHandler, params("label", "click")));
     JsonObject ended = completed(this.runService.end(this.context, RunStatus.PASS, null, false));
 
     Assertions.assertEquals("click", marked.get("label").getAsString());
@@ -255,25 +241,19 @@ class RecordingCommandHandlersTest {
   void markerNeedsARecordingAndALabel() {
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(
-                this.markerHandler, this.context, CommandFixtures.params("label", "click"))));
+        errorCodeOf(this.handled(this.markerHandler, params("label", "click"))));
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(this.markerHandler, this.context, new JsonObject())));
+        errorCodeOf(this.handled(this.markerHandler, new JsonObject())));
   }
 
   @Test
   @DisplayName("Selecting a provider makes it record the next run started without a name")
   void selectedProviderRecordsTheNextRun() {
     JsonObject selected =
-        CommandFixtures.resultOf(
-            CommandFixtures.handled(
-                this.selectHandler, this.context, CommandFixtures.params("provider", "other")));
+        CommandFixtures.resultOf(this.handled(this.selectHandler, params("provider", "other")));
     this.beginRun();
-    JsonObject started =
-        completed(CommandFixtures.handled(this.startHandler, this.context, new JsonObject()));
+    JsonObject started = this.startedRecording();
 
     Assertions.assertEquals("other", selected.get("provider").getAsString());
     Assertions.assertEquals("idle", selected.get("state").getAsString());
@@ -285,18 +265,14 @@ class RecordingCommandHandlersTest {
   void selectingIsRefusedForUnknownProvidersAndDuringARecording() {
     Assertions.assertEquals(
         ApiErrorCode.CAPABILITY_UNAVAILABLE,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(
-                this.selectHandler, this.context, CommandFixtures.params("provider", "missing"))));
+        errorCodeOf(this.handled(this.selectHandler, params("provider", "missing"))));
 
     this.beginRun();
-    completed(CommandFixtures.handled(this.startHandler, this.context, new JsonObject()));
+    this.startedRecording();
 
     Assertions.assertEquals(
         ApiErrorCode.POLICY_DENIED,
-        CommandFixtures.errorCodeOf(
-            CommandFixtures.handled(
-                this.selectHandler, this.context, CommandFixtures.params("provider", "other"))));
+        errorCodeOf(this.handled(this.selectHandler, params("provider", "other"))));
     Assertions.assertNull(this.registry.selectedProviderId());
   }
 }

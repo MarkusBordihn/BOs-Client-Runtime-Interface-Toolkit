@@ -223,21 +223,20 @@ public final class ObsWebSocketProvider implements RecordingProvider {
         .thenCompose(sceneResponse -> this.sender.request(REQUEST_START_RECORD, new JsonObject()))
         .thenCompose(startResponse -> started)
         .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
-        .handle(
-            (confirmed, throwable) -> {
-              this.startConfirmation = null;
-              if (throwable != null) {
-                throw this.failure(throwable, "the start");
-              }
+        .handle((confirmed, throwable) -> {
+          this.startConfirmation = null;
+          if (throwable != null) {
+            throw this.failure(throwable, "the start");
+          }
 
-              this.markerCounter.set(0);
-              this.markerInputName = markerInputName;
-              this.recordingStartStats = startStats.join();
-              this.recordingStopStats = null;
-              this.descriptor = runDescriptor;
+          this.markerCounter.set(0);
+          this.markerInputName = markerInputName;
+          this.recordingStartStats = startStats.join();
+          this.recordingStopStats = null;
+          this.descriptor = runDescriptor;
 
-              return this.status();
-            });
+          return this.status();
+        });
   }
 
   @Override
@@ -249,18 +248,16 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
     return this.prepareObs(preset)
         .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
-        .handle(
-            (prepared, throwable) -> {
-              if (throwable != null) {
-                throw this.failure(throwable, "the setup");
-              }
+        .handle((prepared, throwable) -> {
+          if (throwable != null) {
+            throw this.failure(throwable, "the setup");
+          }
 
-              return prepared;
-            })
-        .thenCompose(
-            prepared ->
-                this.startRecording(
-                    runDescriptor, this.presetMarkerInputName(), () -> this.showScene(preset)))
+          return prepared;
+        })
+        .thenCompose(prepared ->
+            this.startRecording(
+                runDescriptor, this.presetMarkerInputName(), () -> this.showScene(preset)))
         .whenComplete(this::restoreObsAfterFailure);
   }
 
@@ -308,16 +305,15 @@ public final class ObsWebSocketProvider implements RecordingProvider {
     CompletableFuture<String> timecode =
         this.sender
             .request(REQUEST_GET_RECORD_STATUS, new JsonObject())
-            .handle(
-                (response, throwable) -> {
-                  if (throwable != null) {
-                    log.warn("OBS did not report the timecode of the marker {}.", label, throwable);
-                    return null;
-                  }
+            .handle((response, throwable) -> {
+              if (throwable != null) {
+                log.warn("OBS did not report the timecode of the marker {}.", label, throwable);
+                return null;
+              }
 
-                  return ObsProtocolHandler.responseString(
-                      response, ObsProtocolHandler.KEY_OUTPUT_TIMECODE);
-                });
+              return ObsProtocolHandler.responseString(
+                  response, ObsProtocolHandler.KEY_OUTPUT_TIMECODE);
+            });
 
     return timecode.thenCombine(
         this.showMarker(label),
@@ -339,14 +335,13 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
     return this.sender
         .request(REQUEST_SET_INPUT_SETTINGS, request)
-        .handle(
-            (response, throwable) -> {
-              if (throwable != null) {
-                log.warn("OBS did not show the marker {}.", label, throwable);
-              }
+        .handle((response, throwable) -> {
+          if (throwable != null) {
+            log.warn("OBS did not show the marker {}.", label, throwable);
+          }
 
-              return null;
-            });
+          return null;
+        });
   }
 
   @Override
@@ -362,38 +357,33 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
     return this.sender
         .request(REQUEST_STOP_RECORD, new JsonObject())
-        .handle(
-            (response, throwable) -> {
-              this.descriptor = null;
-              this.stopRequested = false;
-              if (throwable != null) {
-                throw this.failure(throwable, "the stop");
-              }
+        .handle((response, throwable) -> {
+          this.descriptor = null;
+          this.stopRequested = false;
+          if (throwable != null) {
+            throw this.failure(throwable, "the stop");
+          }
 
-              return ObsProtocolHandler.responseString(
-                  response, ObsProtocolHandler.KEY_OUTPUT_PATH);
-            })
-        .thenCompose(
-            outputPath ->
-                this.statsOrNull("the stop")
-                    .thenApply(
-                        stopStats -> {
-                          this.recordingStopStats = stopStats;
-                          this.runNotes.add(
-                              stopped,
-                              NOTE_STATS,
-                              statsNote(
-                                  this.recordingStartStats,
-                                  stopStats,
-                                  this.markerCounter.get(),
-                                  outputPath));
+          return ObsProtocolHandler.responseString(response, ObsProtocolHandler.KEY_OUTPUT_PATH);
+        })
+        .thenCompose(outputPath ->
+            this.statsOrNull("the stop")
+                .thenApply(stopStats -> {
+                  this.recordingStopStats = stopStats;
+                  this.runNotes.add(
+                      stopped,
+                      NOTE_STATS,
+                      statsNote(
+                          this.recordingStartStats,
+                          stopStats,
+                          this.markerCounter.get(),
+                          outputPath));
 
-                          return outputPath;
-                        }))
-        .thenCompose(
-            outputPath ->
-                this.awaitOutputStoppedThenRestoreObs(outputStopped)
-                    .thenApply(restored -> this.status().withOutputPath(outputPath)));
+                  return outputPath;
+                }))
+        .thenCompose(outputPath ->
+            this.awaitOutputStoppedThenRestoreObs(outputStopped)
+                .thenApply(restored -> this.status().withOutputPath(outputPath)));
   }
 
   @Override
@@ -406,23 +396,21 @@ public final class ObsWebSocketProvider implements RecordingProvider {
       CompletableFuture<Void> outputStopped) {
     return outputStopped
         .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
-        .handle(
-            (stopped, throwable) -> {
-              this.stopConfirmation = null;
-              if (throwable != null) {
-                log.warn("OBS did not report the end of the recording.");
-              }
+        .handle((stopped, throwable) -> {
+          this.stopConfirmation = null;
+          if (throwable != null) {
+            log.warn("OBS did not report the end of the recording.");
+          }
 
-              return null;
-            })
-        .thenCompose(
-            stopped -> {
-              if (!this.hasObsStateToRestore()) {
-                return CompletableFuture.completedFuture(null);
-              }
+          return null;
+        })
+        .thenCompose(stopped -> {
+          if (!this.hasObsStateToRestore()) {
+            return CompletableFuture.completedFuture(null);
+          }
 
-              return this.restoreObs();
-            });
+          return this.restoreObs();
+        });
   }
 
   private boolean hasObsStateToRestore() {
@@ -446,15 +434,14 @@ public final class ObsWebSocketProvider implements RecordingProvider {
 
   private CompletableFuture<ObsStats> statsOrNull(String action) {
     return this.stats()
-        .handle(
-            (stats, throwable) -> {
-              if (throwable != null) {
-                log.warn("OBS did not report its stats at {} of the recording.", action, throwable);
-                return null;
-              }
+        .handle((stats, throwable) -> {
+          if (throwable != null) {
+            log.warn("OBS did not report its stats at {} of the recording.", action, throwable);
+            return null;
+          }
 
-              return stats;
-            });
+          return stats;
+        });
   }
 
   private CompletableFuture<Void> switchToConfiguredScene() {

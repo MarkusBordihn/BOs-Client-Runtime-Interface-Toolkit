@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
-import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
@@ -33,11 +32,11 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+@EnabledInScenario(ScenarioRequirement.INPUT)
 class GuiTextWidthClientTest {
 
   @RegisterExtension
@@ -50,7 +49,7 @@ class GuiTextWidthClientTest {
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
 
   private static StateGuiGetResult pauseScreen() {
-    assumeInputScenario();
+    awaitScenarioWorld();
     closeOpenScreen();
     CLIENT.input().key(Parameters.of(PARAMETER_KEY, KeyNames.KEY_ESCAPE));
     CLIENT.await(OBSERVATION_TIMEOUT, Until.screen(PAUSE_SCREEN_ID));
@@ -89,23 +88,12 @@ class GuiTextWidthClientTest {
     CLIENT.await(OBSERVATION_TIMEOUT, Until.noScreen());
   }
 
-  private static void assumeInputScenario() {
-    Assumptions.assumeTrue(
-        ClientScenarios.INPUT.equals(ClientScenarios.requested()),
-        "The input client test scenario is not running, start it with -D"
-            + ClientScenarios.SCENARIO_PROPERTY
-            + "="
-            + ClientScenarios.INPUT.id());
-
+  private static void awaitScenarioWorld() {
     CLIENT.await(SCENARIO_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
   }
 
   @AfterEach
   void leaveEveryScreenClosed() {
-    if (!ClientScenarios.INPUT.equals(ClientScenarios.requested())) {
-      return;
-    }
-
     closeOpenScreen();
   }
 

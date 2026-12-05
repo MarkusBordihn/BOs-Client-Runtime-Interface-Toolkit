@@ -19,6 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.security;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Assertions;
@@ -94,6 +96,21 @@ class RequestRateLimiterTest {
     Assertions.assertFalse(limiter.tryAcquire());
     this.advanceMillis(500);
     Assertions.assertTrue(limiter.tryAcquire());
+  }
+
+  @Test
+  @DisplayName("A spent budget tells when the next permit is available")
+  void spentBudgetTellsWhenToRetry() {
+    RequestRateLimiter limiter = new RequestRateLimiter(4, 1, this.clock::get);
+    Assertions.assertEquals(0L, limiter.nanosUntilNextPermit());
+    limiter.tryAcquire();
+
+    this.advanceMillis(100);
+    ApiError error = limiter.exceeded();
+
+    Assertions.assertEquals(ApiErrorCode.RATE_LIMITED, error.code());
+    Assertions.assertEquals(150L, error.data().get("retryAfterMillis").getAsLong());
+    Assertions.assertEquals(TimeUnit.MILLISECONDS.toNanos(150), limiter.nanosUntilNextPermit());
   }
 
   @Test
