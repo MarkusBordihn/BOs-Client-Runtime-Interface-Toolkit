@@ -23,13 +23,13 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.resources.ResourcePackDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.resources.ResourcePackListing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.ThreadAffinity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskFailures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.MultiplayerConsent;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -53,19 +53,17 @@ public final class ResourcePackService {
 
   private final ClientTaskExecutor clientTaskExecutor;
   private final ResourcePackController resourcePackController;
-  private final boolean allowMultiplayerControl;
-  private final BooleanSupplier coopControlGranted;
+  private final BooleanSupplier multiplayerControlConsented;
   private final AtomicReference<List<String>> selectionBeforeFirstChange = new AtomicReference<>();
 
   public ResourcePackService(
-      ToolkitConfig config,
       ClientTaskExecutor clientTaskExecutor,
       ResourcePackController resourcePackController,
-      BooleanSupplier coopControlGranted) {
+      BooleanSupplier multiplayerControlConsented) {
     this.clientTaskExecutor = Objects.requireNonNull(clientTaskExecutor, "clientTaskExecutor");
     this.resourcePackController = resourcePackController;
-    this.allowMultiplayerControl = config.allowMultiplayerControl();
-    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
+    this.multiplayerControlConsented =
+        Objects.requireNonNull(multiplayerControlConsented, "multiplayerControlConsented");
   }
 
   private static CommandResult listed(ResourcePackListing listing) {
@@ -79,8 +77,8 @@ public final class ResourcePackService {
   private static CommandResult deniedOnServer() {
     return CommandResult.failed(
         ApiError.policyDenied(
-            "Changing the resource packs is denied on multiplayer servers, enable"
-                + " allow_multiplayer_control to change this."));
+            "Changing the resource packs is denied on this multiplayer server. "
+                + MultiplayerConsent.DENIAL_REASON));
   }
 
   private static CommandResult unavailable(String command) {
@@ -215,7 +213,6 @@ public final class ResourcePackService {
 
   private boolean isDeniedOnServer(CommandContext context) {
     return context.connectionMode() == ConnectionMode.MULTIPLAYER
-        && !this.allowMultiplayerControl
-        && !this.coopControlGranted.getAsBoolean();
+        && !this.multiplayerControlConsented.getAsBoolean();
   }
 }

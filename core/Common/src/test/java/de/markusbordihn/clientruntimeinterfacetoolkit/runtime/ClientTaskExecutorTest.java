@@ -58,6 +58,26 @@ class ClientTaskExecutorTest {
   }
 
   @Test
+  @DisplayName("A held result runs the task at once but answers only on release")
+  void heldResultAnswersOnlyOnRelease() {
+    AtomicInteger runCount = new AtomicInteger();
+    CompletableFuture<Integer> future =
+        this.clientTaskExecutor.submit(
+            ThreadAffinity.CLIENT_TICK, TASK_NAME, runCount::incrementAndGet);
+
+    this.clientTaskExecutor.drainHoldingResults(ThreadAffinity.CLIENT_TICK);
+
+    Assertions.assertEquals(1, runCount.get());
+    Assertions.assertFalse(future.isDone());
+    Assertions.assertTrue(this.clientTaskExecutor.holdsResults());
+
+    this.clientTaskExecutor.releaseHeldResults();
+
+    Assertions.assertEquals(1, future.getNow(null));
+    Assertions.assertFalse(this.clientTaskExecutor.holdsResults());
+  }
+
+  @Test
   @DisplayName("A drain stops once the budget is spent and resumes on the next drain")
   void drainStopsOnceTheBudgetIsSpent() {
     AtomicInteger runCount = new AtomicInteger();

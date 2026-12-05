@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
@@ -47,6 +48,7 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent;
 public class ClientTestPlugin implements Plugin<Project> {
 
   public static final String EXTENSION_NAME = "clientRuntimeTest";
+  static final String JAVA_HOME_VARIABLE = "JAVA_HOME";
   static final String ALL_CLIENT_TESTS_TASK_NAME = "allClientTests";
   static final String DEFAULT_RUN_NAME = "clientTest";
   static final String CLIENT_TEST_SOURCE_SET_NAME = "clientTest";
@@ -126,6 +128,20 @@ public class ClientTestPlugin implements Plugin<Project> {
   // Loom runs the client on the Gradle JVM, and the Mixin of fabric-loader 0.16 fails on Java 25.
   private static String gradleJavaHomeOption() {
     return "-Dorg.gradle.java.home=" + System.getProperty("java.home");
+  }
+
+  // gradlew.bat and gradlew need a Java to start the wrapper before org.gradle.java.home applies.
+  static Optional<String> missingJavaHomeOf(Map<String, ?> environment, String javaHome) {
+    Object configuredJavaHome = environment.get(JAVA_HOME_VARIABLE);
+    if (configuredJavaHome != null && !configuredJavaHome.toString().isBlank()) {
+      return Optional.empty();
+    }
+
+    if (javaHome == null || javaHome.isBlank()) {
+      return Optional.empty();
+    }
+
+    return Optional.of(javaHome);
   }
 
   private static SourceSet clientTestSourceSetOf(Project commonProject) {
@@ -408,6 +424,9 @@ public class ClientTestPlugin implements Plugin<Project> {
                       TEST_METHOD_TIMEOUT_PROPERTY, extension.getTestTimeoutSeconds().get() + " s");
                   task.systemProperties(run.getSystemProperties().get());
                   task.environment("GRADLE_OPTS", gradleJavaHomeOption());
+                  missingJavaHomeOf(task.getEnvironment(), System.getProperty("java.home"))
+                      .ifPresent(
+                          javaHome -> task.environment(JAVA_HOME_VARIABLE, javaHome));
                   task.environment(
                       "ORG_GRADLE_PROJECT_" + LoaderRunWiring.SCENARIO_PROPERTY,
                       run.getScenario().get());

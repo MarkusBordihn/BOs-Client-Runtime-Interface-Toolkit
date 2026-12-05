@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.PerformanceLi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.SoundLimit;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.runtime.StartupWindow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ServerIdentity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionPaths;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SessionShutdownReason;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CaptureDemand;
@@ -354,6 +355,10 @@ public final class ClientRuntimeToolkitManager {
 
   public static void coopReceived(byte[] payload) {
     ifRunning(runningServices -> runningServices.coopClientSession().receive(payload));
+  }
+
+  public static void serverObserved(ServerIdentity server) {
+    ifRunning(runningServices -> runningServices.multiplayerConsent().serverObserved(server));
   }
 
   public static ConnectionMode connectionMode() {

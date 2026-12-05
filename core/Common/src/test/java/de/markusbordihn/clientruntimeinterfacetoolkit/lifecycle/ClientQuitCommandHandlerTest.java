@@ -23,8 +23,6 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.Session;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
@@ -44,43 +42,31 @@ class ClientQuitCommandHandlerTest {
   @DisplayName("Quitting is accepted in singleplayer")
   void quittingIsAcceptedInSingleplayer() {
     Assertions.assertInstanceOf(
-        CommandResult.Ok.class,
-        this.quit(ToolkitConfig.DEFAULT, () -> false, ConnectionMode.SINGLEPLAYER));
+        CommandResult.Ok.class, this.quit(() -> false, ConnectionMode.SINGLEPLAYER));
   }
 
   @Test
-  @DisplayName("Quitting is denied on a multiplayer server without the explicit opt in")
+  @DisplayName("Quitting is denied on a multiplayer server without its consent")
   void quittingIsDeniedInMultiplayer() {
     CommandResult.Failed failed =
         Assertions.assertInstanceOf(
-            CommandResult.Failed.class,
-            this.quit(ToolkitConfig.DEFAULT, () -> false, ConnectionMode.MULTIPLAYER));
+            CommandResult.Failed.class, this.quit(() -> false, ConnectionMode.MULTIPLAYER));
 
     Assertions.assertEquals(ApiErrorCode.POLICY_DENIED, failed.error().code());
   }
 
   @Test
-  @DisplayName("A server granting control lets the client quit without the opt in")
-  void serverGrantLetsTheClientQuit() {
+  @DisplayName("A consenting server lets the client quit")
+  void consentingServerLetsTheClientQuit() {
     Assertions.assertInstanceOf(
-        CommandResult.Ok.class,
-        this.quit(ToolkitConfig.DEFAULT, () -> true, ConnectionMode.MULTIPLAYER));
-  }
-
-  @Test
-  @DisplayName("allow_multiplayer_control lets the client quit without a server grant")
-  void explicitOptInLetsTheClientQuit() {
-    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true);
-
-    Assertions.assertInstanceOf(
-        CommandResult.Ok.class, this.quit(config, () -> false, ConnectionMode.MULTIPLAYER));
+        CommandResult.Ok.class, this.quit(() -> true, ConnectionMode.MULTIPLAYER));
   }
 
   private CommandResult quit(
-      ToolkitConfig config, BooleanSupplier coopControlGranted, ConnectionMode connectionMode) {
+      BooleanSupplier multiplayerControlConsented, ConnectionMode connectionMode) {
     ClientQuitCommandHandler handler =
         new ClientQuitCommandHandler(
-            config, this.clientTaskExecutor, this.clientShutdown, coopControlGranted);
+            this.clientTaskExecutor, this.clientShutdown, multiplayerControlConsented);
 
     return handler.handle(
         new CommandContext(this.session(), connectionMode, "r1"), new JsonObject());

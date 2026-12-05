@@ -24,18 +24,18 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.security.MultiplayerConsent;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 public final class ActionPolicy {
 
-  private final boolean allowMultiplayerControl;
-  private final BooleanSupplier coopControlGranted;
+  private final BooleanSupplier multiplayerControlConsented;
 
-  public ActionPolicy(boolean allowMultiplayerControl, BooleanSupplier coopControlGranted) {
-    this.allowMultiplayerControl = allowMultiplayerControl;
-    this.coopControlGranted = Objects.requireNonNull(coopControlGranted, "coopControlGranted");
+  public ActionPolicy(BooleanSupplier multiplayerControlConsented) {
+    this.multiplayerControlConsented =
+        Objects.requireNonNull(multiplayerControlConsented, "multiplayerControlConsented");
   }
 
   public Optional<ApiError> refusalFor(ClientAction action, ConnectionMode connectionMode) {
@@ -43,11 +43,11 @@ public final class ActionPolicy {
       return Optional.empty();
     }
 
-    if (!this.allowMultiplayerControl && !this.coopControlGranted.getAsBoolean()) {
+    if (!this.multiplayerControlConsented.getAsBoolean()) {
       return Optional.of(
           ApiError.policyDenied(
-              "Synthetic input is denied on multiplayer servers, enable"
-                  + " allow_multiplayer_control to change this."));
+              "Synthetic input is denied on this multiplayer server. "
+                  + MultiplayerConsent.DENIAL_REASON));
     }
 
     return Optional.empty();

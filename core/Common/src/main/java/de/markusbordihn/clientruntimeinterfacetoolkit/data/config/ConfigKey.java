@@ -44,7 +44,7 @@ public enum ConfigKey implements WireNamed {
   SCREENSHOT_MAX_WINDOW_PIXELS("8294400"),
   MAX_BINARY_FRAME_BYTES("8388608"),
   CONTROL_ACCESS(ControlAccess.FULL.wireName()),
-  ALLOW_MULTIPLAYER_CONTROL("false"),
+  ALLOW_MULTIPLAYER_CONTROL("true"),
   SERVER_COOPERATION(ServerCooperation.ACCEPT.wireName()),
   MOUSE_GRAB_POLICY(MouseGrabPolicy.ATTENDED.wireName()),
   CONTROL_OVERLAY(ControlOverlayMode.HINT.wireName()),

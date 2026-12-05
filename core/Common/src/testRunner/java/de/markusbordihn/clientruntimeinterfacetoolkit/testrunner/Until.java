@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.BlockPosition;
 import java.util.List;
@@ -56,6 +57,7 @@ public record Until(Parameters condition) {
   private static final String ITEM_IN_SLOT = "itemInSlot";
   private static final String ITEM_COUNT = "itemCount";
   private static final String ENTITY_PRESENT = "entityPresent";
+  private static final String PRESENT = "present";
   private static final String TICKS_ELAPSED = "ticksElapsed";
   private static final String SETTLED = "settled";
   private static final String DESTROY_STAGE_AT_LEAST = "destroyStageAtLeast";
@@ -296,7 +298,7 @@ public record Until(Parameters condition) {
   }
 
   public static Until entityAbsent(Parameters query) {
-    return entityPresent(query.with("present", false));
+    return entityPresent(query.with(PRESENT, false));
   }
 
   public static Until ticksElapsed(long ticks) {
@@ -333,5 +335,14 @@ public record Until(Parameters condition) {
 
   public boolean isWaitOnly() {
     return this.countsFromTheRequest() || SETTLED.equals(this.name());
+  }
+
+  boolean waitsForAnEntityToAppear() {
+    return ENTITY_PRESENT.equals(this.name())
+        && JsonValue.parse(this.condition.toJson())
+            .get(ENTITY_PRESENT)
+            .find(PRESENT)
+            .map(JsonValue::asBoolean)
+            .orElse(true);
   }
 }

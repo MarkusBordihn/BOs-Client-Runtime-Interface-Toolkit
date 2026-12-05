@@ -35,6 +35,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCap
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopGrantState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.MultiplayerConsentSource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.SubjectScope;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
@@ -91,7 +92,8 @@ class StatusServiceTest {
             this.runtimeStateService,
             ToolkitConfig.DEFAULT,
             this.grantService,
-            () -> this.grantState);
+            () -> this.grantState,
+            () -> MultiplayerConsentSource.SERVER_MARKER);
   }
 
   @AfterEach
@@ -120,6 +122,7 @@ class StatusServiceTest {
     Assertions.assertEquals("MENU", status.get("connectionMode").getAsString());
     Assertions.assertFalse(status.get("worldLoaded").getAsBoolean());
     Assertions.assertFalse(status.get("playerAvailable").getAsBoolean());
+    Assertions.assertEquals("server_marker", status.get("multiplayerConsent").getAsString());
   }
 
   @Test

@@ -292,7 +292,8 @@
       "grantNumber": 0,
       "capabilities": [],
       "revocationReason": ""
-    }
+    },
+    "multiplayerConsent": "none"
   },
   "state.player.get": {
     "id": "state.player.get",

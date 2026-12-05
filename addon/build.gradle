@@ -1,4 +1,8 @@
+// ForgeGradle and NeoGradle each apply their own gradle-idea-ext copy to the root project, which
+// clashes over the "settings" extension unless the root project owns the plugin.
 plugins {
+  id 'idea'
+  id 'org.jetbrains.gradle.plugin.idea-ext' version '1.1.8'
   id 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
 }
 
@@ -80,8 +84,8 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.14.7'
-    distributionSha256Sum = '903bfc4bc7622323124054c10f509246212a1902948bdaf26c379cca8735e856'
+    gradleVersion = '8.14.8'
+    distributionSha256Sum = '94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651'
     distributionType = Wrapper.DistributionType.BIN
   }
 

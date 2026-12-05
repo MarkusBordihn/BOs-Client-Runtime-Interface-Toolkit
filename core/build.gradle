@@ -41,10 +41,19 @@ tasks.register('allClientInputTests') {
   dependsOn ':Fabric:clientInputTest', ':Forge:clientInputTest', ':NeoForge:clientInputTest'
 }
 
+tasks.register('allClientServerTests') {
+  group = 'verification'
+  description = 'Runs the Fabric, Forge and NeoForge client tests against a local Paper server.'
+  dependsOn ':Fabric:clientServerTest', ':Fabric:clientServerDeniedTest',
+      ':Forge:clientServerTest', ':Forge:clientServerDeniedTest',
+      ':NeoForge:clientServerTest', ':NeoForge:clientServerDeniedTest'
+}
+
 tasks.register('allClientTests') {
   group = 'verification'
-  description = 'Runs every client smoke, scenario and input test on Fabric, Forge and NeoForge.'
-  dependsOn 'allClientSmokeTests', 'allClientScenarioTests', 'allClientInputTests'
+  description = 'Runs every client smoke, scenario, input and server test.'
+  dependsOn 'allClientSmokeTests', 'allClientScenarioTests', 'allClientInputTests',
+      'allClientServerTests'
 }
 
 // Not part of allClientTests or fullCheck: a benchmark only measures and adds minutes per loader.
@@ -67,6 +76,12 @@ def clientTestRuns = [
     [loader: 'Fabric', task: 'clientInputTest'],
     [loader: 'Forge', task: 'clientInputTest'],
     [loader: 'NeoForge', task: 'clientInputTest'],
+    [loader: 'Fabric', task: 'clientServerTest'],
+    [loader: 'Forge', task: 'clientServerTest'],
+    [loader: 'NeoForge', task: 'clientServerTest'],
+    [loader: 'Fabric', task: 'clientServerDeniedTest'],
+    [loader: 'Forge', task: 'clientServerDeniedTest'],
+    [loader: 'NeoForge', task: 'clientServerDeniedTest'],
     [loader: 'Fabric', task: 'clientBenchmarkBaseline'],
     [loader: 'Fabric', task: 'clientBenchmark'],
     [loader: 'Forge', task: 'clientBenchmarkBaseline'],
@@ -95,14 +110,16 @@ def clientTestEntryPoints = [
     'allClientSmokeTests',
     'allClientScenarioTests',
     'allClientInputTests',
+    'allClientServerTests',
     'allClientBenchmarks',
     'clientSmokeTest',
     'clientScenarioTest',
     'clientInputTest',
+    'clientServerTest',
+    'clientServerDeniedTest',
     'clientBenchmarkBaseline',
     'clientBenchmark',
-    'fullCheck',
-    'publishMods'
+    'fullCheck'
 ]
 
 // The execution plan reads this before taskGraph.whenReady, so only task names can decide it.
@@ -401,14 +418,17 @@ tasks.register('fullCheck') {
   group = 'verification'
   description = 'Runs the standard checks and every unit, game and client test.'
   dependsOn ':Common:check', ':Fabric:check', ':Forge:check', ':NeoForge:check',
-      ':GradlePlugin:check'
+      ':GradlePlugin:check', ':Paper:check'
   dependsOn 'allUnitTests', 'allGameTests', 'allClientTests'
 }
 
 tasks.register('publishModrinth') {
   group = 'publishing'
-  description = 'Publishes Forge, NeoForge and Fabric to Modrinth.'
+  description = 'Publishes Forge, NeoForge, Fabric and, once its project id is set, Paper to Modrinth.'
   dependsOn ':Forge:modrinth', ':NeoForge:modrinth', ':Fabric:modrinth'
+  if (findProperty('paper_modrinth_project_id')) {
+    dependsOn ':Paper:modrinth'
+  }
   mustRunAfter 'fullCheck'
 }
 
@@ -432,6 +452,29 @@ tasks.register('publishMods') {
   group = 'publishing'
   description = 'Builds, runs full checks, then publishes to Modrinth and (after a 5s pause) CurseForge.'
   dependsOn 'fullCheck', 'publishModrinth', 'publishDelay', 'publishCurseForge'
+}
+
+// Publishing stays out of clientTestEntryPoints: with continueOnFailure the uploads would still run
+// after a failed fullCheck, because mustRunAfter only orders them.
+// Windows refuses to replace a jar another process holds open, such as an idle daemon of an earlier
+// run; checking before the first task fails in seconds instead of after fullCheck.
+gradle.taskGraph.whenReady { taskGraph ->
+  if (![':publishMods', ':publishModrinth', ':publishCurseForge'].any { taskGraph.hasTask(it) }) {
+    return
+  }
+
+  def lockedJars = [':Fabric', ':Forge', ':NeoForge', ':Paper'].collectMany { projectPath ->
+    def libraryDirectory = project(projectPath).layout.buildDirectory.dir('libs').get().asFile
+    (libraryDirectory.listFiles() ?: []).findAll { file -> file.name.endsWith("-${version}.jar") }
+  }.findAll { jar ->
+    def probe = new File(jar.parentFile, "${jar.name}.lock-probe")
+    return !jar.renameTo(probe) || !probe.renameTo(jar)
+  }
+  if (lockedJars) {
+    throw new GradleException("Another process holds ${lockedJars*.name.join(', ')} open, so" +
+        ' publishing could not rebuild it. Usually an idle Gradle daemon of an earlier run;' +
+        ' run gradlew --stop and start again.')
+  }
 }
 
 subprojects {
@@ -460,8 +503,8 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.14.7'
-    distributionSha256Sum = '903bfc4bc7622323124054c10f509246212a1902948bdaf26c379cca8735e856'
+    gradleVersion = '8.14.8'
+    distributionSha256Sum = '94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651'
     distributionType = Wrapper.DistributionType.BIN
   }
 

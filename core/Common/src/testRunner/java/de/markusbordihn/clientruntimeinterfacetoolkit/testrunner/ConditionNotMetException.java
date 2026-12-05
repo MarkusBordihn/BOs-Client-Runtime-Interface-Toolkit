@@ -47,9 +47,8 @@ public class ConditionNotMetException extends RuntimeException {
     this.result = result;
   }
 
-  private ConditionNotMetException(
-      ConditionNotMetException original, List<AssertOutcome> outcomes, String screenId) {
-    super(original.getMessage() + observation(outcomes, screenId), original.getCause());
+  private ConditionNotMetException(ConditionNotMetException original, String addition) {
+    super(original.getMessage() + addition, original.getCause());
     this.mode = original.mode;
     this.conditions = original.conditions;
     this.timeout = original.timeout;
@@ -105,7 +104,11 @@ public class ConditionNotMetException extends RuntimeException {
   }
 
   public ConditionNotMetException withObservation(List<AssertOutcome> outcomes, String screenId) {
-    return new ConditionNotMetException(this, outcomes, screenId);
+    return new ConditionNotMetException(this, observation(outcomes, screenId));
+  }
+
+  public ConditionNotMetException withNote(String note) {
+    return new ConditionNotMetException(this, System.lineSeparator() + "  note: " + note);
   }
 
   public String mode() {

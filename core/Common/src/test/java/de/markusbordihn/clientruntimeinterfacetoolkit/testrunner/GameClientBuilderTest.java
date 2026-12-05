@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Loader;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.RuntimeProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.SessionSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WindowState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
@@ -500,16 +501,55 @@ class GameClientBuilderTest {
   }
 
   @Test
-  @DisplayName("A session hides chat and toasts until other render settings replace them")
-  void sessionHidesChatAndToastsByDefault() {
-    Parameters shownChat = Parameters.of().with("chat", true);
+  @DisplayName("A session hides chat and toasts and pins a clear noon, overridable per setting")
+  void sessionHidesChatAndToastsAndPinsAClearNoonByDefault() {
+    Parameters clearNoon =
+        Parameters.of()
+            .with("dayTime", 6000L)
+            .with("daylightCycle", false)
+            .with("weather", "clear")
+            .with("weatherCycle", false);
+    SessionSetup shownChat =
+        GameClient.attach()
+            .withRenderSettings(Parameters.of().with("chat", true))
+            .sessionSetup();
 
     Assertions.assertEquals(
-        Parameters.of().with("chat", false).with("toasts", false),
+        Parameters.of().with("chat", false).with("toasts", false).withAll(clearNoon),
         GameClient.attach().sessionSetup().renderSettings());
     Assertions.assertEquals(
-        shownChat,
-        GameClient.attach().withRenderSettings(shownChat).sessionSetup().renderSettings());
+        Parameters.of().with("chat", true).with("toasts", false).withAll(clearNoon),
+        shownChat.renderSettings());
+    Assertions.assertEquals(clearNoon, shownChat.worldRenderSettings());
+  }
+
+  @Test
+  @DisplayName("A session render profile takes over the pinned day time and weather it names")
+  void sessionRenderProfileTakesOverItsDayTimeAndWeather() {
+    SessionSetup midnight =
+        GameClient.attach()
+            .withRenderProfile(Parameters.of("preset", "deterministic").with("dayTime", 18000L))
+            .sessionSetup();
+
+    Assertions.assertEquals(
+        Parameters.of()
+            .with("dayTime", 18000L)
+            .with("daylightCycle", false)
+            .with("weather", "clear")
+            .with("weatherCycle", false),
+        midnight.worldRenderSettings());
+  }
+
+  @Test
+  @DisplayName("Client test worlds stop natural mob spawning unless the setup names the rule")
+  void clientTestWorldsStopNaturalMobSpawningUnlessNamed() {
+    Assertions.assertEquals(
+        Parameters.of().with("sendCommandFeedback", false).with("doMobSpawning", false),
+        GameClient.withTestGameRuleDefaults(WorldSetup.DEFAULT).gameRules());
+    Assertions.assertEquals(
+        Parameters.of().with("doMobSpawning", true).with("sendCommandFeedback", false),
+        GameClient.withTestGameRuleDefaults(WorldSetup.DEFAULT.withGameRule("doMobSpawning", true))
+            .gameRules());
   }
 
   @Test

@@ -26,6 +26,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Assertions;
@@ -678,5 +680,34 @@ class ClientTestPluginTest {
         Files.readString(this.projectDirectory.resolve(".client_test/fabric-clientTest/game.log"));
     Assertions.assertFalse(copiedLog.contains(SECRET), copiedLog);
     Assertions.assertTrue(copiedLog.contains("<redacted>"), copiedLog);
+  }
+
+  @Test
+  @DisplayName("JAVA_HOME is added only when missing and the Gradle JVM reports its home")
+  void javaHomeIsAddedOnlyWhenMissing() {
+    String gradleJavaHome = "C:/jdks/gradle-jvm";
+
+    Assertions.assertEquals(
+        Optional.of(gradleJavaHome), ClientTestPlugin.missingJavaHomeOf(Map.of(), gradleJavaHome));
+    Assertions.assertEquals(
+        Optional.of(gradleJavaHome),
+        ClientTestPlugin.missingJavaHomeOf(Map.of("JAVA_HOME", " "), gradleJavaHome));
+  }
+
+  @Test
+  @DisplayName("A configured JAVA_HOME is never overwritten")
+  void configuredJavaHomeIsKept() {
+    Assertions.assertEquals(
+        Optional.empty(),
+        ClientTestPlugin.missingJavaHomeOf(
+            Map.of("JAVA_HOME", "D:/jdks/configured"), "C:/jdks/gradle-jvm"));
+  }
+
+  @Test
+  @DisplayName("JAVA_HOME is not set to an empty value")
+  void emptyJavaHomeIsNotSet() {
+    Assertions.assertEquals(Optional.empty(), ClientTestPlugin.missingJavaHomeOf(Map.of(), null));
+    Assertions.assertEquals(Optional.empty(), ClientTestPlugin.missingJavaHomeOf(Map.of(), ""));
+    Assertions.assertEquals(Optional.empty(), ClientTestPlugin.missingJavaHomeOf(Map.of(), "  "));
   }
 }

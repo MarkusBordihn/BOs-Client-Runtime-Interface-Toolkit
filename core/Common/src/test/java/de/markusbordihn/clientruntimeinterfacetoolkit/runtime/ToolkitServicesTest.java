@@ -86,6 +86,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.gamecommand.GameCommandRun
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiStateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
@@ -165,6 +166,7 @@ class ToolkitServicesTest {
           GameWindowService.RESET_COMMAND,
           ClientQuitCommandHandler.COMMAND,
           WorldCreateCommandHandler.COMMAND,
+          WorldJoinCommandHandler.COMMAND,
           WorldLeaveCommandHandler.COMMAND,
           CoopTeleportCommandHandler.COMMAND,
           CoopGameModeCommandHandler.COMMAND,
@@ -281,6 +283,7 @@ class ToolkitServicesTest {
             GameWindowService.RESET_COMMAND,
             ClientQuitCommandHandler.COMMAND,
             WorldCreateCommandHandler.COMMAND,
+            WorldJoinCommandHandler.COMMAND,
             WorldLeaveCommandHandler.COMMAND,
             ContractCommandHandler.COMMAND,
             CommandContracts.DIAGNOSTICS.command(),

@@ -109,8 +109,8 @@ class GameCommandPolicyTest {
   }
 
   @Test
-  @DisplayName("A multiplayer server refuses a released command without the explicit opt in")
-  void multiplayerRefusesWithoutTheExplicitOptIn() {
+  @DisplayName("A multiplayer server refuses a released command without its consent")
+  void multiplayerRefusesWithoutConsent() {
     Optional<ApiError> refusal =
         this.policy(ToolkitConfig.DEFAULT)
             .refusalFor(GameCommandRequest.of("mstructure list"), ConnectionMode.MULTIPLAYER);
@@ -119,19 +119,8 @@ class GameCommandPolicyTest {
   }
 
   @Test
-  @DisplayName("allow_multiplayer_control runs a released command on a server")
-  void multiplayerRunsWithTheExplicitOptIn() {
-    ToolkitConfig config = ToolkitConfig.DEFAULT.with(ConfigKey.ALLOW_MULTIPLAYER_CONTROL, true);
-
-    Assertions.assertEquals(
-        Optional.empty(),
-        this.policy(config)
-            .refusalFor(GameCommandRequest.of("mstructure list"), ConnectionMode.MULTIPLAYER));
-  }
-
-  @Test
-  @DisplayName("A server granting control runs a released command without the opt in")
-  void multiplayerRunsWithAServerGrant() {
+  @DisplayName("A consenting server runs a released command")
+  void multiplayerRunsWithConsent() {
     GameCommandPolicy policy =
         new GameCommandPolicy(ToolkitConfig.DEFAULT, this.grants, () -> true);
 
