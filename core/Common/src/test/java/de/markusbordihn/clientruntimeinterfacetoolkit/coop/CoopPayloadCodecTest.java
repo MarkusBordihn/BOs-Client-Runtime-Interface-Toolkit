@@ -69,7 +69,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamVisibility;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
@@ -259,7 +258,7 @@ class CoopPayloadCodecTest {
                 true,
                 true)),
         new CoopRequestEnvelope(
-            "secret", 28, new CoopCommandRequest("€".repeat(GameCommandRequest.MAX_LENGTH))),
+            "secret", 28, new CoopCommandRequest("€".repeat(CoopCommandRequest.MAX_COMMAND_LENGTH))),
         new CoopResponseEnvelope(21, new CoopChangeAcknowledgement(4242L, true)),
         new CoopResponseEnvelope(27, new CoopSceneResetAcknowledgement(4242L, 5, 9)),
         new CoopResponseEnvelope(23, new CoopScoreAcknowledgement(4242L, -7)),

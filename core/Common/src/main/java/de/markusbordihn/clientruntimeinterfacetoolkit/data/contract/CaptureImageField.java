@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.contract;
 
+import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.object;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract.of;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.INTEGER;
 import static de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ValueType.NUMBER;
@@ -34,6 +35,12 @@ public enum CaptureImageField implements ShapeField {
   HEIGHT(of(INTEGER)),
   SPACE(of(STRING).allowing(CoordinateSpace.class)),
   SCALE(of(NUMBER)),
+  CROP(
+      object(ShapeName.CAPTURE_CROP)
+          .optional()
+          .noting(
+              "The cut region in the space of the request, absent when the image shows the whole"
+                  + " frame, also when cropTo screen found no screen panel.")),
   TRANSFER(of(STRING).allowing(ImageTransfer.class)),
   BYTE_COUNT(of(INTEGER).optional().noting("Absent with transfer retain.")),
   BASE64(of(STRING).optional()),

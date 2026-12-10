@@ -29,10 +29,14 @@ final class CaptureParameters {
   private static final String PARAM_SPACE = "space";
   private static final String PARAM_MAX_WIDTH = "maxWidth";
   private static final String PARAM_CROP = "crop";
+  private static final String PARAM_CROP_TO = "cropTo";
   private static final String PARAM_BASELINE = "baseline";
   private static final String PARAM_TOLERANCE = "tolerance";
+  private static final String PARAM_MINIMUM_CLUSTER_SIZE = "minimumClusterSize";
   private static final String PARAM_RETAIN = "retain";
   private static final String PARAM_REGION = "region";
+  private static final String PARAM_REGION_TO = "regionTo";
+  private static final String CROP_TARGET_SCREEN = "screen";
   private static final String PARAM_AWAIT_STABLE = "awaitStable";
   private static final String PARAM_AWAIT_RATIO = "awaitRatio";
   private static final String PARAM_ABOVE = "above";
@@ -54,6 +58,9 @@ final class CaptureParameters {
     if (options.cropRegion().isPresent()) {
       parameters = parameters.with(PARAM_CROP, region(options.cropRegion().get()));
     }
+    if (options.cropsToScreen()) {
+      parameters = parameters.with(PARAM_CROP_TO, CROP_TARGET_SCREEN);
+    }
 
     return parameters;
   }
@@ -63,8 +70,14 @@ final class CaptureParameters {
         Parameters.of(PARAM_BASELINE, Objects.requireNonNull(baselineFrameId, "baselineFrameId"))
             .with(PARAM_TOLERANCE, options.tolerance())
             .with(PARAM_RETAIN, options.retainsFrame());
+    if (options.minimumClusterSize() > CompareOptions.EVERY_CHANGED_PIXEL) {
+      parameters = parameters.with(PARAM_MINIMUM_CLUSTER_SIZE, options.minimumClusterSize());
+    }
     if (options.region().isPresent()) {
       parameters = parameters.with(PARAM_REGION, region(options.region().get()));
+    }
+    if (options.limitsToScreen()) {
+      parameters = parameters.with(PARAM_REGION_TO, CROP_TARGET_SCREEN);
     }
     if (options.awaitStable().isPresent()) {
       CompareOptions.StableFrames awaitStable = options.awaitStable().get();

@@ -184,6 +184,15 @@ class TimelineParserTest {
   }
 
   @Test
+  @DisplayName("Opening or joining another world is refused inside a timeline")
+  void refusesWorldChanges() {
+    for (String command : List.of("world.open", "world.join")) {
+      this.assertRefused(
+          timelineOf(trackOf("a", "{\"command\":\"" + command + "\"}")), "cannot run " + command);
+    }
+  }
+
+  @Test
   @DisplayName("Track count, ids, entry count and tick bounds are enforced")
   void enforcesTrackLimits() {
     String[] tracks = new String[Timeline.MAXIMUM_TRACKS + 1];

@@ -35,6 +35,13 @@ public record WidgetBounds(int x, int y, int width, int height) {
     return this.y + this.height / 2.0d;
   }
 
+  public boolean contains(double pointX, double pointY) {
+    return pointX >= this.x
+        && pointY >= this.y
+        && pointX < this.x + this.width
+        && pointY < this.y + this.height;
+  }
+
   public boolean contains(WidgetBounds other) {
     return other.x >= this.x
         && other.y >= this.y

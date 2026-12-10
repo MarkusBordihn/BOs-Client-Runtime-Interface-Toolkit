@@ -64,12 +64,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PositionFiel
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.PresentationField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RateLimitFailureField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecipeViewerStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettingRefusalField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettingsField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ResourcePackField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RotationField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.SavedWorldField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ScreenField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShoulderEntitiesField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.SkinTextureField;
@@ -165,7 +167,9 @@ public final class ContractShapes {
           RenderProfileField.SHAPE,
           RenderSettingsField.SHAPE,
           RenderSettingRefusalField.SHAPE,
+          RecipeViewerStateField.SHAPE,
           ResourcePackField.SHAPE,
+          SavedWorldField.SHAPE,
           DiagnosticsSnapshotField.SHAPE,
           DiagnosticsRequestsField.SHAPE,
           DiagnosticsExecutorField.SHAPE,

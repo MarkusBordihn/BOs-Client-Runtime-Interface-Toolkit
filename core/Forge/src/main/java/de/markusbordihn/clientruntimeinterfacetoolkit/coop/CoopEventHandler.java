@@ -34,9 +34,13 @@ import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.EventNetworkChannel;
 import net.minecraftforge.network.PacketDistributor;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 // Forge SimpleChannel prefixes a discriminator byte that Fabric, NeoForge and Paper never send.
 public final class CoopEventHandler {
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final ResourceLocation CHANNEL_NAME =
       ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
@@ -71,17 +75,22 @@ public final class CoopEventHandler {
   private static void onPayload(CustomPayloadEvent event) {
     CustomPayloadEvent.Context context = event.getSource();
     ServerPlayer sender = context.getSender();
-    byte[] payload = CoopPayloadMessage.decode(event.getPayload()).payload();
     context.setPacketHandled(true);
+    String senderName = sender == null ? "the server" : sender.getGameProfile().getName();
+    byte[] payload;
+    try {
+      payload = CoopPayloadMessage.decode(event.getPayload()).payload();
+    } catch (RuntimeException e) {
+      log.warn("Cooperation: {} sent an unreadable payload: {}", senderName, e.getMessage());
+      return;
+    }
+
     if (sender == null) {
       context.enqueueWork(() -> ClientRuntimeToolkitManager.coopReceived(payload));
       return;
     }
 
-    context.enqueueWork(
-        () ->
-            CoopServerEvents.receive(
-                sender.getUUID(), sender.getGameProfile().getName(), payload));
+    context.enqueueWork(() -> CoopServerEvents.receive(sender.getUUID(), senderName, payload));
   }
 
   private static void onServerStarted(ServerStartedEvent event) {

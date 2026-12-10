@@ -19,14 +19,15 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.coop;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import java.util.Objects;
 
 public record CoopCommandRequest(String command) implements CoopRequest {
 
+  // The server runs it directly, so the 256 characters of a chat command packet do not apply.
+  public static final int MAX_COMMAND_LENGTH = 8192;
+
   private static final int MAX_UTF8_BYTES_PER_CHAR = 3;
-  public static final int MAX_COMMAND_BYTES =
-      GameCommandRequest.MAX_LENGTH * MAX_UTF8_BYTES_PER_CHAR;
+  public static final int MAX_COMMAND_BYTES = MAX_COMMAND_LENGTH * MAX_UTF8_BYTES_PER_CHAR;
 
   public CoopCommandRequest {
     Objects.requireNonNull(command, "command");

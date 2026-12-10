@@ -129,8 +129,14 @@
           "notes": "Allowed difference per color channel, 0 to 255, defaults to 0."
         },
         {
+          "name": "minimumClusterSize", "type": "integer", "optional": true, "notes": "Ignores changed areas smaller than this many touching frame pixels, such as drifting clouds, in changedPixels, changedBounds and awaitStable. 1 to 65536, defaults to 1."
+        },
+        {
           "name": "region", "type": "object", "shape": "captureCrop", "optional": true,
           "notes": "Limits the comparison, read in the space of the baseline like crop."
+        },
+        {
+          "name": "regionTo", "type": "string", "optional": true, "allowedValues": ["screen"], "notes": "screen limits the comparison to the screen panel open in the baseline, as cropTo finds it. Exclusive with region."
         },
         {
           "name": "awaitStable", "type": "object", "shape": "captureStable", "optional": true,
@@ -204,7 +210,10 @@
           "name": "crop", "type": "object", "shape": "captureCrop", "optional": true, "notes": "Cuts a region out of the frame, read in the space of the request, so GUI pixels unless space is window."
         },
         {
-          "name": "frameId", "type": "string", "optional": true, "notes": "Encodes a frame kept with transfer retain instead of capturing a new one; refuses space, maxWidth and crop."
+          "name": "cropTo", "type": "string", "optional": true, "allowedValues": ["screen"], "notes": "screen cuts the panel of the open screen out of the frame: a container screen, or a mod screen with leftPos, topPos, imageWidth and imageHeight fields. Any other screen keeps the whole frame; image.crop tells which. Exclusive with crop."
+        },
+        {
+          "name": "frameId", "type": "string", "optional": true, "notes": "Encodes a frame kept with transfer retain instead of capturing a new one; refuses space, maxWidth, crop and cropTo."
         }
       ],
       "result": [
@@ -317,7 +326,7 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "command", "type": "string", "notes": "The same commands as command.run releases. A syntax error refuses the request, a failure while the command runs answers result 0 with the error in feedback."
+          "name": "command", "type": "string", "notes": "The same commands as command.run releases, at most 8192 characters instead of the chat's 256. A syntax error refuses the request, a failure while the command runs answers result 0 with the error in feedback."
         }
       ],
       "result": [
@@ -330,7 +339,7 @@
           "notes": "The command result, as /execute store result reads it."
         },
         {
-          "name": "feedback", "type": "string", "notes": "The feedback and error lines of the command, joined by line breaks and cut to 2048 bytes."
+          "name": "feedback", "type": "string", "notes": "The feedback and error lines of the command, joined by line breaks and cut to 16384 bytes."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
@@ -398,7 +407,7 @@
           "notes": "Degrees from -90, looking up, to 90, looking down."
         },
         {
-          "name": "nbt", "type": "string", "optional": true, "notes": "SNBT merged into the entity as /summon does, such as {Color:14b,Sheared:1b} for a shorn red sheep, at most 2048 bytes. Reserved for operators and the host of a singleplayer world. Passengers and UUID are refused, and x, y, z, yaw and pitch win over Pos and Rotation."
+          "name": "nbt", "type": "string", "optional": true, "notes": "SNBT merged into the entity as /summon does, such as {Color:14b,Sheared:1b} for a shorn red sheep, at most 16384 bytes. Reserved for operators and the host of a singleplayer world. Passengers and UUID are refused, and x, y, z, yaw and pitch win over Pos and Rotation."
         },
         {
           "name": "noAi", "type": "boolean", "optional": true, "notes": "Applies to mobs only, NoAI in nbt is kept. A spawned mob never despawns on its own."
@@ -691,7 +700,7 @@
       "availability": ["singleplayer", "server-granted"],
       "params": [
         {
-          "name": "arguments", "type": "string", "notes": "Everything after /data, such as merge block 1 64 1 {Command:\"...\"}, at most 1024 bytes. Needs operator rights or the singleplayer host; a syntax error refuses the request, a command failing while it runs answers result 0 with its message as feedback."
+          "name": "arguments", "type": "string", "notes": "Everything after /data, such as merge block 1 64 1 {Command:\"...\"}, at most 17408 bytes. Needs operator rights or the singleplayer host; a syntax error refuses the request, a command failing while it runs answers result 0 with its message as feedback."
         }
       ],
       "result": [
@@ -704,8 +713,7 @@
           "notes": "The command result, as /execute store result reads it."
         },
         {
-          "name": "feedback", "type": "string",
-          "notes": "The feedback lines of the command, joined by line breaks and cut to 2048 bytes."
+          "name": "feedback", "type": "string", "notes": "The feedback lines of the command, joined by line breaks and cut to 16384 bytes."
         }
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
@@ -1027,7 +1035,7 @@
         {
           "name": "role", "type": "string", "optional": true, "allowedValues": [
           "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-          "container", "unknown"
+          "container", "region", "unknown"
         ],"notes": "Matches the role state.gui.get reports, e.g. the second checkbox."
         },
         {
@@ -1137,7 +1145,7 @@
         {
           "name": "role", "type": "string", "optional": true, "allowedValues": [
           "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-          "container", "unknown"
+          "container", "region", "unknown"
         ]
         },
         {
@@ -1184,7 +1192,7 @@
         {
           "name": "role", "type": "string", "optional": true, "allowedValues": [
           "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-          "container", "unknown"
+          "container", "region", "unknown"
         ],"notes": "Only editbox leads to an edit box; with index it picks the nth one."
         },
         {
@@ -1488,6 +1496,10 @@
           "name": "unsupported", "type": "array", "itemType": "object",
           "shape": "renderSettingRefusal",
           "notes": "Always empty, only render.settings.set reports settings it could not apply."
+        },
+        {
+          "name": "recipeViewers", "type": "array", "itemType": "object",
+          "shape": "recipeViewerState", "notes": "Every loaded recipe viewer and whether its item list shows right now, empty when none is loaded."
         }
       ],
       "errors": ["QUEUE_FULL", "TIMEOUT"]
@@ -1502,7 +1514,7 @@
           "gui", "hud", "crosshair", "hand", "chat", "nameTags", "dayTime", "daylightCycle",
           "weather", "weatherCycle", "particles", "clouds", "toasts", "autosaveIndicator", "fog",
           "perspective", "pointer", "actionBar", "scoreboard", "brightness", "renderDistance",
-          "simulationDistance", "soundVolume", "systemCursor", "guiScale"
+          "simulationDistance", "soundVolume", "systemCursor", "guiScale", "recipeViewer"
         ],"notes": "Without it every setting goes back."
         }
       ],
@@ -1515,6 +1527,10 @@
           "name": "unsupported", "type": "array", "itemType": "object",
           "shape": "renderSettingRefusal",
           "notes": "Always empty, only render.settings.set reports settings it could not apply."
+        },
+        {
+          "name": "recipeViewers", "type": "array", "itemType": "object",
+          "shape": "recipeViewerState", "notes": "Every loaded recipe viewer and whether its item list shows right now, empty when none is loaded."
         }
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
@@ -1593,6 +1609,9 @@
         },
         {
           "name": "guiScale", "type": "integer", "optional": true, "notes": "GUI scale from 0 to 8, 0 is the game's automatic scale. The game shows at most the largest scale the window fits. The vanilla profile keeps it, the end of the session or a reset that names it puts the scale back. The toolkit never saves it to options.txt."
+        },
+        {
+          "name": "recipeViewer", "type": "boolean", "optional": true, "notes": "false hides the item list of EMI, JEI and REI, true shows it. Each goes back to its own state at the end of the session or a reset that names it. The vanilla profile keeps it."
         }
       ],
       "result": [
@@ -1602,7 +1621,11 @@
         },
         {
           "name": "unsupported", "type": "array", "itemType": "object",
-          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, a server owns the simulation distance, a distance this client does not offer stays as it is, every other setting still applies."
+          "shape": "renderSettingRefusal", "notes": "Settings this call could not apply. Time and weather need a single player world, a server owns the simulation distance, a distance this client does not offer stays as it is, recipeViewer needs EMI, JEI or REI, every other setting still applies."
+        },
+        {
+          "name": "recipeViewers", "type": "array", "itemType": "object",
+          "shape": "recipeViewerState", "notes": "Every loaded recipe viewer and whether its item list shows right now, empty when none is loaded."
         }
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
@@ -2186,6 +2209,41 @@
         }
       ],
       "errors": ["POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "world.list",
+      "summary": "Lists the saved singleplayer worlds the way the world list shows them, also while a world is loaded.",
+      "capability": "client.lifecycle",
+      "params": [],
+      "result": [
+        {
+          "name": "worlds", "type": "array", "itemType": "object", "shape": "savedWorld",
+          "notes": "The most recently played world first."
+        }
+      ],
+      "errors": ["QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "world.open",
+      "summary": "Opens a saved singleplayer world from the menu the way the world list does; wait for worldLoaded before the next step. world.leave followed by world.open enters the same world again, for example in the middle of a recording.",
+      "capability": "client.lifecycle",
+      "params": [
+        {
+          "name": "levelId", "type": "string", "optional": true, "notes": "The save folder as world.list and world.create report it. Exactly one of levelId and name is required."
+        },
+        {
+          "name": "name", "type": "string", "optional": true, "notes": "The name shown in the world list. Two worlds with that name are refused; open one of them by levelId instead."
+        }
+      ],
+      "result": [
+        {
+          "name": "opening", "type": "boolean",
+          "notes": "True means loading started, never that the world is ready."
+        },
+        {"name": "levelId", "type": "string"},
+        {"name": "levelName", "type": "string"}
+      ],
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     }
   ],
   "events": [
@@ -2321,11 +2379,11 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "capture.screenshot", "version": "1.1", "stability": "stable", "environment": "ANY",
+      "id": "capture.screenshot", "version": "1.2", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "client.lifecycle", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "id": "client.lifecycle", "version": "1.1", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2385,7 +2443,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "render.profile", "version": "1.2", "stability": "experimental", "environment": "ANY",
+      "id": "render.profile", "version": "1.3", "stability": "experimental", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2417,7 +2475,7 @@
       "scope": "SELF", "source": "server"
     },
     {
-      "id": "state.gui", "version": "1.1", "stability": "stable", "environment": "ANY",
+      "id": "state.gui", "version": "1.2", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2469,7 +2527,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "world.setup", "version": "1.1", "stability": "stable", "environment": "WORLD",
+      "id": "world.setup", "version": "1.2", "stability": "stable", "environment": "WORLD",
       "scope": "SELF", "source": "server"
     }
   ],
@@ -2758,17 +2816,16 @@
     ],
     "guiWidget": [
       {
-        "name": "id", "type": "string", "nullable": true,
-        "notes": "The path of the widget in the screen, which addresses it unambiguously."
+        "name": "id", "type": "string", "nullable": true, "notes": "The path of the widget in the screen, which addresses it unambiguously. A region a mod registered for a part it draws itself keeps the mod's namespaced id, such as daily_rewards:day_3."
       },
       {
         "name": "role", "type": "string", "allowedValues": [
         "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-        "container", "unknown"
-      ]
+        "container", "region", "unknown"
+      ],"notes": "A registered region reports region unless the mod chose another role."
       },
       {
-        "name": "className", "type": "string", "notes": "Fully qualified, so it names the mod a widget comes from; a vanilla GUI class is reported under its official name on every loader, never under the obfuscated name a release runs against."
+        "name": "className", "type": "string", "notes": "Fully qualified, so it names the mod a widget comes from; a vanilla GUI class is reported under its official name on every loader, never under the obfuscated name a release runs against. A registered region reports its screen's class."
       },
       {"name": "text", "type": "string", "nullable": true},
       {
@@ -2800,7 +2857,7 @@
       {
         "name": "role", "type": "string", "allowedValues": [
         "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-        "container", "unknown"
+        "container", "region", "unknown"
       ]
       },
       {"name": "slot", "type": "integer", "nullable": true},
@@ -2848,6 +2905,9 @@
       {"name": "height", "type": "integer"},
       {"name": "space", "type": "string", "allowedValues": ["gui", "window"]},
       {"name": "scale", "type": "number"},
+      {
+        "name": "crop", "type": "object", "shape": "captureCrop", "optional": true, "notes": "The cut region in the space of the request, absent when the image shows the whole frame, also when cropTo screen found no screen panel."
+      },
       {
         "name": "transfer", "type": "string",
         "allowedValues": ["binary", "base64", "file", "retain"]
@@ -2960,7 +3020,7 @@
       {
         "name": "role", "type": "string", "optional": true, "allowedValues": [
         "button", "checkbox", "slider", "editbox", "list", "listentry", "tab", "cycle", "image",
-        "container", "unknown"
+        "container", "region", "unknown"
       ]
       },
       {
@@ -3226,7 +3286,8 @@
       {"name": "simulationDistance", "type": "integer", "nullable": true},
       {"name": "soundVolume", "type": "integer", "nullable": true},
       {"name": "systemCursor", "type": "boolean", "nullable": true},
-      {"name": "guiScale", "type": "integer", "nullable": true}
+      {"name": "guiScale", "type": "integer", "nullable": true},
+      {"name": "recipeViewer", "type": "boolean", "nullable": true}
     ],
     "renderSettingRefusal": [
       {
@@ -3234,10 +3295,14 @@
         "gui", "hud", "crosshair", "hand", "chat", "nameTags", "dayTime", "daylightCycle",
         "weather", "weatherCycle", "particles", "clouds", "toasts", "autosaveIndicator", "fog",
         "perspective", "pointer", "actionBar", "scoreboard", "brightness", "renderDistance",
-        "simulationDistance", "soundVolume", "systemCursor", "guiScale"
+        "simulationDistance", "soundVolume", "systemCursor", "guiScale", "recipeViewer"
       ]
       },
       {"name": "reason", "type": "string"}
+    ],
+    "recipeViewerState": [
+      {"name": "viewer", "type": "string", "allowedValues": ["emi", "jei", "rei"]},
+      {"name": "visible", "type": "boolean"}
     ],
     "resourcePack": [
       {
@@ -3260,6 +3325,35 @@
       {
         "name": "compatible", "type": "boolean",
         "notes": "False when the pack was made for another game version; it still loads."
+      }
+    ],
+    "savedWorld": [
+      {
+        "name": "levelId", "type": "string",
+        "notes": "The save folder, unique among the saved worlds."
+      },
+      {
+        "name": "levelName", "type": "string",
+        "notes": "The name shown in the world list; two worlds may share it."
+      },
+      {"name": "lastPlayedEpochMillis", "type": "integer"},
+      {
+        "name": "gameMode", "type": "string",
+        "allowedValues": ["survival", "creative", "adventure", "spectator"]
+      },
+      {"name": "hardcore", "type": "boolean"},
+      {"name": "cheats", "type": "boolean"},
+      {
+        "name": "experimental", "type": "boolean", "notes": "Opening it asks to confirm the experimental settings, which the toolkit answers only with confirm_experimental_world_warning=true."
+      },
+      {
+        "name": "versionName", "type": "string",
+        "notes": "The game version that saved the world last."
+      },
+      {
+        "name": "availability", "type": "string", "allowedValues": [
+        "openable", "locked", "needs_conversion", "incompatible", "newer_version"
+      ],"notes": "world.open refuses every value except openable."
       }
     ],
     "diagnosticsSnapshot": [

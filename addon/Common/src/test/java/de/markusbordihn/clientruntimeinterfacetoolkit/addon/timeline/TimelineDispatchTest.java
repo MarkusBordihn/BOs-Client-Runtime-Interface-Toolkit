@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraStateCo
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraOffsetSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capability.CapabilityRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandDispatcher;
@@ -45,6 +46,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -298,6 +301,21 @@ class TimelineDispatchTest {
     @Override
     public Optional<PositionSnapshot> locate(CameraEntityTarget target, float partialTick) {
       return Optional.empty();
+    }
+
+    @Override
+    public Optional<Float> yawDegrees(CameraEntityTarget target, CameraOffsetSpace space) {
+      return Optional.empty();
+    }
+
+    @Override
+    public PositionSnapshot unblockedEye(PositionSnapshot anchor, PositionSnapshot eye) {
+      return eye;
+    }
+
+    @Override
+    public CompletableFuture<UUID> findEntityTagged(String tag) {
+      return CompletableFuture.failedFuture(new IllegalArgumentException("No tags in this test."));
     }
 
     @Override

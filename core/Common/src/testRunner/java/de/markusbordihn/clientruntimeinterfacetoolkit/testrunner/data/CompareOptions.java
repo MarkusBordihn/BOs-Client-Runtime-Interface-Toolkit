@@ -26,15 +26,26 @@ import java.util.Optional;
 
 public record CompareOptions(
     int tolerance,
+    int minimumClusterSize,
     Optional<CropRegion> region,
+    boolean limitsToScreen,
     Optional<StableFrames> awaitStable,
     Optional<AwaitedRatio> awaitRatio,
     boolean retainsFrame) {
 
   public static final int EXACT = 0;
   public static final int MAXIMUM_TOLERANCE = 255;
+  public static final int EVERY_CHANGED_PIXEL = 1;
+  public static final int MAXIMUM_CLUSTER_SIZE = 65536;
   public static final CompareOptions DEFAULT =
-      new CompareOptions(EXACT, Optional.empty(), Optional.empty(), Optional.empty(), false);
+      new CompareOptions(
+          EXACT,
+          EVERY_CHANGED_PIXEL,
+          Optional.empty(),
+          false,
+          Optional.empty(),
+          Optional.empty(),
+          false);
 
   public CompareOptions {
     Objects.requireNonNull(region, "region");
@@ -44,6 +55,17 @@ public record CompareOptions(
       throw new IllegalArgumentException(
           "A tolerance is a difference per color channel, from 0 to 255, not " + tolerance + ".");
     }
+    if (minimumClusterSize < EVERY_CHANGED_PIXEL || minimumClusterSize > MAXIMUM_CLUSTER_SIZE) {
+      throw new IllegalArgumentException(
+          "A minimum cluster size counts touching frame pixels, from 1 to "
+              + MAXIMUM_CLUSTER_SIZE
+              + ", not "
+              + minimumClusterSize
+              + ".");
+    }
+    if (region.isPresent() && limitsToScreen) {
+      throw new IllegalArgumentException("A region and a limit to the screen exclude each other.");
+    }
     if (awaitStable.isPresent() && awaitRatio.isPresent()) {
       throw new IllegalArgumentException("awaitStable and awaitRatio exclude each other.");
     }
@@ -51,13 +73,43 @@ public record CompareOptions(
 
   public CompareOptions withTolerance(int tolerance) {
     return new CompareOptions(
-        tolerance, this.region, this.awaitStable, this.awaitRatio, this.retainsFrame);
+        tolerance,
+        this.minimumClusterSize,
+        this.region,
+        this.limitsToScreen,
+        this.awaitStable,
+        this.awaitRatio,
+        this.retainsFrame);
+  }
+
+  public CompareOptions withMinimumClusterSize(int minimumClusterSize) {
+    return new CompareOptions(
+        this.tolerance,
+        minimumClusterSize,
+        this.region,
+        this.limitsToScreen,
+        this.awaitStable,
+        this.awaitRatio,
+        this.retainsFrame);
   }
 
   public CompareOptions withRegion(int x, int y, int width, int height) {
     return new CompareOptions(
         this.tolerance,
+        this.minimumClusterSize,
         Optional.of(new CropRegion(x, y, width, height)),
+        false,
+        this.awaitStable,
+        this.awaitRatio,
+        this.retainsFrame);
+  }
+
+  public CompareOptions withRegionToScreen() {
+    return new CompareOptions(
+        this.tolerance,
+        this.minimumClusterSize,
+        Optional.empty(),
+        true,
         this.awaitStable,
         this.awaitRatio,
         this.retainsFrame);
@@ -73,7 +125,13 @@ public record CompareOptions(
 
   private CompareOptions withAwaitStable(StableFrames awaitStable) {
     return new CompareOptions(
-        this.tolerance, this.region, Optional.of(awaitStable), Optional.empty(), this.retainsFrame);
+        this.tolerance,
+        this.minimumClusterSize,
+        this.region,
+        this.limitsToScreen,
+        Optional.of(awaitStable),
+        Optional.empty(),
+        this.retainsFrame);
   }
 
   public CompareOptions withAwaitChangedRatioAbove(double ratio, Duration timeout) {
@@ -86,12 +144,24 @@ public record CompareOptions(
 
   private CompareOptions withAwaitRatio(AwaitedRatio awaitRatio) {
     return new CompareOptions(
-        this.tolerance, this.region, Optional.empty(), Optional.of(awaitRatio), this.retainsFrame);
+        this.tolerance,
+        this.minimumClusterSize,
+        this.region,
+        this.limitsToScreen,
+        Optional.empty(),
+        Optional.of(awaitRatio),
+        this.retainsFrame);
   }
 
   public CompareOptions withRetainedFrame(boolean retainsFrame) {
     return new CompareOptions(
-        this.tolerance, this.region, this.awaitStable, this.awaitRatio, retainsFrame);
+        this.tolerance,
+        this.minimumClusterSize,
+        this.region,
+        this.limitsToScreen,
+        this.awaitStable,
+        this.awaitRatio,
+        retainsFrame);
   }
 
   public enum RatioBound {
