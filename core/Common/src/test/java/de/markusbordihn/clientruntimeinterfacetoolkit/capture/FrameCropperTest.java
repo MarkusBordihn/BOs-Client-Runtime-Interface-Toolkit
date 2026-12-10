@@ -89,6 +89,16 @@ class FrameCropperTest {
   }
 
   @Test
+  @DisplayName("A crop whose end overflows an int is refused, not wrapped into the frame")
+  void cropOverflowingIntIsRefused() {
+    CapturedFrame source = frame();
+    CropRegion overflowing = new CropRegion(Integer.MAX_VALUE, 0, Integer.MAX_VALUE, 6);
+
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> FrameCropper.crop(source, overflowing, 64, 36));
+  }
+
+  @Test
   @DisplayName("A crop keeps the window and screen of the frame it was cut from")
   void cropKeepsTheWindowAndScreen() {
     CapturedFrame cropped = FrameCropper.crop(frame(), new CropRegion(5, 3, 10, 6), 64, 36);

@@ -305,6 +305,7 @@ class GameClientBuilderTest {
                     1,
                     "gui",
                     1,
+                    Optional.empty(),
                     "binary",
                     Optional.of(0L),
                     Optional.empty(),
@@ -494,8 +495,8 @@ class GameClientBuilderTest {
   }
 
   @Test
-  @DisplayName("A session hides chat and toasts and pins a clear noon, overridable per setting")
-  void sessionHidesChatAndToastsAndPinsAClearNoonByDefault() {
+  @DisplayName("A session hides chat, toasts and recipe viewers and pins a clear noon, overridable")
+  void sessionHidesOverlaysAndPinsAClearNoonByDefault() {
     Parameters clearNoon =
         Parameters.of()
             .with("dayTime", 6000L)
@@ -508,10 +509,18 @@ class GameClientBuilderTest {
             .sessionSetup();
 
     Assertions.assertEquals(
-        Parameters.of().with("chat", false).with("toasts", false).withAll(clearNoon),
+        Parameters.of()
+            .with("chat", false)
+            .with("toasts", false)
+            .withAll(clearNoon)
+            .with("recipeViewer", false),
         GameClient.attach().sessionSetup().renderSettings());
     Assertions.assertEquals(
-        Parameters.of().with("chat", true).with("toasts", false).withAll(clearNoon),
+        Parameters.of()
+            .with("chat", true)
+            .with("toasts", false)
+            .withAll(clearNoon)
+            .with("recipeViewer", false),
         shownChat.renderSettings());
     Assertions.assertEquals(clearNoon, shownChat.worldRenderSettings());
   }

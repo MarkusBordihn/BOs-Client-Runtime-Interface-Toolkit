@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.runtime;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.RejectedExecutionException;
@@ -41,6 +42,12 @@ public final class ClientTaskFailures {
         CommandResult.failed(apiErrorOf(throwable, timeoutMessage, failureLogMessage));
   }
 
+  public static Function<Throwable, CommandResult> refusedOrFailedResult(
+      String timeoutMessage, String failureLogMessage) {
+    return throwable ->
+        CommandResult.failed(refusalOrApiErrorOf(throwable, timeoutMessage, failureLogMessage));
+  }
+
   public static Throwable causeOf(Throwable throwable) {
     return throwable instanceof CompletionException ? throwable.getCause() : throwable;
   }
@@ -58,5 +65,19 @@ public final class ClientTaskFailures {
 
     log.error(failureLogMessage, cause);
     return ApiError.internal();
+  }
+
+  private static ApiError refusalOrApiErrorOf(
+      Throwable throwable, String timeoutMessage, String failureLogMessage) {
+    Throwable cause = causeOf(throwable);
+    if (cause instanceof IllegalArgumentException) {
+      return ApiError.invalidParams(cause.getMessage());
+    }
+
+    if (cause instanceof IllegalStateException) {
+      return new ApiError(ApiErrorCode.CAPABILITY_UNAVAILABLE, cause.getMessage());
+    }
+
+    return apiErrorOf(cause, timeoutMessage, failureLogMessage);
   }
 }

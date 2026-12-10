@@ -50,7 +50,6 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.ScoreboardTeamAc
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureMirror;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.WeatherKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.Difficulty;
@@ -147,7 +146,7 @@ class CoopRequestValidatorTest {
         new CoopDataRequest("merge block 0 64 0 {Command:\"say hi\"}"),
         new CoopDataRequest("a".repeat(CoopDataRequest.MAX_ARGUMENTS_BYTES)),
         new CoopCommandRequest("kill @e[type=minecraft:arrow]"),
-        new CoopCommandRequest("a".repeat(GameCommandRequest.MAX_LENGTH)),
+        new CoopCommandRequest("a".repeat(CoopCommandRequest.MAX_COMMAND_LENGTH)),
         fill(0, 64, 0, 0, 64, 0),
         fill(31, 95, 31, 0, 64, 0),
         fill(
@@ -232,7 +231,7 @@ class CoopRequestValidatorTest {
         new CoopCommandRequest("/kill @e[type=minecraft:arrow]"),
         new CoopCommandRequest(" time set day"),
         new CoopCommandRequest("say §cred"),
-        new CoopCommandRequest("a".repeat(GameCommandRequest.MAX_LENGTH + 1)),
+        new CoopCommandRequest("a".repeat(CoopCommandRequest.MAX_COMMAND_LENGTH + 1)),
         fill(0, 64, 0, 32, 95, 31),
         fill(Integer.MIN_VALUE, 64, 0, Integer.MIN_VALUE, 64, 0),
         fill(MAX_HORIZONTAL + 1, 64, 0, MAX_HORIZONTAL + 1, 64, 0),

@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Assertions;
@@ -628,5 +629,21 @@ class ClientTestPluginTest {
         Files.readString(this.projectDirectory.resolve(".client_test/fabric-clientTest/game.log"));
     Assertions.assertFalse(copiedLog.contains(SECRET), copiedLog);
     Assertions.assertTrue(copiedLog.contains("<redacted>"), copiedLog);
+  }
+
+  @Test
+  @DisplayName("A missing or blank JAVA_HOME is reported as lacking")
+  void missingOrBlankJavaHomeIsLacking() {
+    Assertions.assertTrue(ClientTestPlugin.lacksJavaHome(Map.of()));
+    Assertions.assertTrue(
+        ClientTestPlugin.lacksJavaHome(Map.of(ClientTestPlugin.JAVA_HOME_VARIABLE, " ")));
+  }
+
+  @Test
+  @DisplayName("A configured JAVA_HOME is never overwritten")
+  void configuredJavaHomeIsKept() {
+    Assertions.assertFalse(
+        ClientTestPlugin.lacksJavaHome(
+            Map.of(ClientTestPlugin.JAVA_HOME_VARIABLE, "D:/jdks/configured")));
   }
 }

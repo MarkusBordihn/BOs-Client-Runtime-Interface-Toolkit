@@ -33,6 +33,18 @@ public final class ClientScenarios {
       "effect give @s minecraft:instant_health 1 10 true";
   public static final String NON_LETHAL_DAMAGE_COMMAND = "damage @s 4";
 
+  public static final String ENABLED_GUI_REGION_PATH = "scenario_enabled_region";
+  public static final String ENABLED_GUI_REGION_TEXT = "Region";
+  public static final String ENABLED_GUI_REGION_TOOLTIP = "Registered by the client test scenario";
+  public static final String ENABLED_GUI_REGION_VALUE = "ready";
+  public static final String DISABLED_GUI_REGION_PATH = "scenario_disabled_region";
+  public static final String DISABLED_GUI_REGION_TEXT = "Off";
+  public static final int GUI_REGION_X = 4;
+  public static final int ENABLED_GUI_REGION_Y = 4;
+  public static final int DISABLED_GUI_REGION_Y = 24;
+  public static final int GUI_REGION_WIDTH = 48;
+  public static final int GUI_REGION_HEIGHT = 16;
+
   public static final ClientScenario HOTBAR =
       new ClientScenario(
           "hotbar",

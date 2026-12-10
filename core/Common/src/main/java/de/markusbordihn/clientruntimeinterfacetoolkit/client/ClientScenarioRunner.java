@@ -63,6 +63,7 @@ public final class ClientScenarioRunner {
 
     if (stage != Stage.DISABLED) {
       log.info("Preparing the client test scenario {} ...", scenario.id());
+      ScenarioGuiRegions.registerOnce();
     }
   }
 

@@ -169,7 +169,8 @@ public final class CooperationTestHelper {
   private static final String FAKE_PLAYER_NAME = "#toolkit";
   private static final String TEAM_NAME = "toolkit_red";
   private static final String ALLAY_ENTITY_ID = "minecraft:allay";
-  private static final int ENTITY_CLEAR_RADIUS = 8;
+  // Game tests of a batch run side by side a few blocks apart, a wider radius reaches a neighbour.
+  private static final int FIXTURE_RADIUS = 2;
   private static final String KEEP_TAG = "toolkit_keep";
   private static final int EFFECT_TICKS = 200;
   private static final int EXPERIENCE_LEVEL = 5;
@@ -1227,7 +1228,7 @@ public final class CooperationTestHelper {
                   helper,
                   bridge.apply(
                       guest.getUUID(),
-                      new CoopEntityClearRequest(ALLAY_ENTITY_ID, ENTITY_CLEAR_RADIUS)),
+                      new CoopEntityClearRequest(ALLAY_ENTITY_ID, FIXTURE_RADIUS)),
                   CoopEntityClearAcknowledgement.class);
           GameTestHelpers.assertEquals(
               helper, "The clear removed the wrong number!", 2, acknowledgement.removed());
@@ -1241,7 +1242,7 @@ public final class CooperationTestHelper {
               helper,
               bridge.apply(
                   guest.getUUID(),
-                  new CoopEntityClearRequest(PLAYER_ENTITY_ID, ENTITY_CLEAR_RADIUS)),
+                  new CoopEntityClearRequest(PLAYER_ENTITY_ID, FIXTURE_RADIUS)),
               ApiErrorCode.POLICY_DENIED);
           GameTestHelpers.assertFalse(
               helper, "The clear removed the player!", guest.isRemoved());
@@ -1258,7 +1259,7 @@ public final class CooperationTestHelper {
                 helper,
                 bridge.apply(
                     guest.getUUID(),
-                    new CoopEntityClearRequest(ALLAY_ENTITY_ID, ENTITY_CLEAR_RADIUS)),
+                    new CoopEntityClearRequest(ALLAY_ENTITY_ID, FIXTURE_RADIUS)),
                 ApiErrorCode.POLICY_DENIED));
 
     helper.succeed();
@@ -1422,13 +1423,13 @@ public final class CooperationTestHelper {
   }
 
   private static String killNearby(String entityType) {
-    return "kill @e[type=" + entityType + ",distance=.." + ENTITY_CLEAR_RADIUS + "]";
+    return "kill @e[type=" + entityType + ",distance=.." + FIXTURE_RADIUS + "]";
   }
 
   private static CoopSceneResetRequest sceneReset(
       List<String> entityTypes, List<String> keepTags) {
     return new CoopSceneResetRequest(
-        ENTITY_CLEAR_RADIUS,
+        FIXTURE_RADIUS,
         true,
         entityTypes,
         keepTags,

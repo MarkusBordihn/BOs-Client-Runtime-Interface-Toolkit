@@ -72,6 +72,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Comman
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlCommandRunResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntityClearResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntitySpawnResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldDataResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldResetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructurePlaceResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructureSaveResult;
@@ -85,6 +86,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Moveme
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Player;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsSetResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.SavedWorld;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Target;
@@ -171,6 +173,7 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_SLOT = "slot";
   private static final String PARAM_COMMAND = "command";
   private static final String PARAM_ADDRESS = "address";
+  private static final String PARAM_LEVEL_ID = "levelId";
   private static final String MULTIPLAYER_CONNECTION = "MULTIPLAYER";
   private static final String PARAM_GAME_RULES = "gameRules";
   private static final String PARAM_KEYS = "keys";
@@ -192,6 +195,7 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_RADIUS = "radius";
   private static final String PARAM_NO_AI = "noAi";
   private static final String PARAM_NBT = "nbt";
+  private static final String PARAM_ARGUMENTS = "arguments";
   private static final String PARAM_UUID = "uuid";
   private static final String PARAM_STRUCTURE = "structure";
   private static final String PARAM_POSITION = "position";
@@ -1072,10 +1076,35 @@ public class GameClient implements AutoCloseable {
     this.leaveWorld();
     this.await(Until.resourcesLoaded());
     this.api.world().join(Parameters.of(PARAM_ADDRESS, address));
-    this.await(
-        Until.worldLoaded(true),
-        Until.playerAvailable(true),
-        Until.screenNot(TERRAIN_LOADING_SCREEN_ID));
+    this.awaitWorldEntered();
+  }
+
+  public List<SavedWorld> savedWorlds() {
+    return this.api.world().list().worlds();
+  }
+
+  public void openWorld(String levelName) {
+    this.openSavedWorld(Parameters.of(PARAM_NAME, levelName));
+  }
+
+  public void openWorldByLevelId(String levelId) {
+    this.openSavedWorld(Parameters.of(PARAM_LEVEL_ID, levelId));
+  }
+
+  public void reopenWorld() {
+    String levelId =
+        this.loadedLevelId()
+            .orElseThrow(
+                () -> new IllegalStateException("No singleplayer world is loaded to reopen."));
+    this.openWorldByLevelId(levelId);
+  }
+
+  private void openSavedWorld(Parameters parameters) {
+    this.leaveWorld();
+    this.await(Until.resourcesLoaded());
+    this.api.world().open(parameters);
+    this.awaitWorldEntered();
+    this.pinSessionWorld();
   }
 
   public boolean onMultiplayerServer() {
@@ -1118,6 +1147,10 @@ public class GameClient implements AutoCloseable {
     this.await(Until.resourcesLoaded());
     WorldCreateResult result = this.api.world().create(worldSetup.toWorldCreate());
     lastCreatedWorld = new CreatedWorld(result.levelId(), worldSetup.type(), result.seed());
+    this.awaitWorldEntered();
+  }
+
+  private void awaitWorldEntered() {
     this.await(
         Until.worldLoaded(true),
         Until.playerAvailable(true),
@@ -1536,6 +1569,14 @@ public class GameClient implements AutoCloseable {
     requireApplied(
         this.control().entityRemove(Parameters.of().with(PARAM_UUID, entity.toString())).applied(),
         "remove the entity " + entity);
+  }
+
+  public ControlWorldDataResult mergeEntityNbt(UUID entity, String snbt) {
+    ControlWorldDataResult result =
+        this.control()
+            .worldData(Parameters.of(PARAM_ARGUMENTS, "merge entity " + entity + " " + snbt));
+    requireApplied(result.applied(), "merge NBT into the entity " + entity);
+    return result;
   }
 
   public TestArea placeStructure(String structure, int x, int y, int z) {

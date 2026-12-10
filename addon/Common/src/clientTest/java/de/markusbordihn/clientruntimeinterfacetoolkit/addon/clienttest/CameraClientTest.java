@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.scenario.ClientScenarios;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot;
@@ -84,6 +85,14 @@ class CameraClientTest {
   private static final String PILLAR_BLOCK = "minecraft:stone";
   private static final String PILLAR_MIDDLE_BLOCK = "minecraft:cobweb";
   private static final int CHECK_SAMPLES = 3;
+  private static final String FOLLOW_TAG = "camera_client_test";
+  private static final float FACING_WEST_DEGREES = 90.0f;
+  private static final double BEHIND_HEAD_BLOCKS = 3.0d;
+  private static final double FOLLOW_TOLERANCE_BLOCKS = 0.05d;
+  private static final int WALL_DISTANCE_BLOCKS = 2;
+  private static final double BEHIND_WALL_BLOCKS = 4.0d;
+  private static final long EYE_HEIGHT_SETTLE_TICKS = 20;
+  private static final double SAME_VIEW_CHANGED_RATIO_MAXIMUM = 0.05d;
 
   private static void assumeInputScenario() {
     Assumptions.assumeTrue(
@@ -209,6 +218,36 @@ class CameraClientTest {
         "The detached view still shows the player's picture: " + detachedView);
     Assertions.assertEquals(before.position(), during.position());
     Assertions.assertEquals(before.rotation(), during.rotation());
+  }
+
+  @Test
+  @DisplayName("A view detached at the player's eyes stays at their height")
+  void aViewAtThePlayersEyesStaysAtTheirHeight() {
+    assumeInputScenario();
+    Position standing = player().position();
+    CLIENT.lookAtPoint(standing.x(), standing.y() - 1.0d, standing.z());
+    JsonValue eyes = CLIENT.run(CameraKeyframeCaptureCommandHandler.COMMAND);
+    JsonValue eyePosition = eyes.get("position");
+    Screenshot playerScreenshot = CLIENT.screenshot();
+    String playerView = CLIENT.retainFrame();
+
+    CLIENT.run(
+        CameraDetachCommandHandler.COMMAND,
+        Parameters.of()
+            .with(
+                "position",
+                positionOf(
+                    eyePosition.number("x"), eyePosition.number("y"), eyePosition.number("z")))
+            .with("yaw", eyes.number("yaw"))
+            .with("pitch", eyes.number("pitch")));
+    CLIENT.await(Until.ticksElapsed(EYE_HEIGHT_SETTLE_TICKS));
+    CLIENT.saveScreenshot("detached-at-eyes", CLIENT.screenshot());
+    CaptureComparison detachedView =
+        CLIENT.compare(playerView, centerOf(playerScreenshot.image())).comparison();
+
+    Assertions.assertTrue(
+        detachedView.changedRatio() <= SAME_VIEW_CHANGED_RATIO_MAXIMUM,
+        "The view left the player's eye height: " + detachedView);
   }
 
   @Test
@@ -358,6 +397,78 @@ class CameraClientTest {
         expectedPitch, detached.number("pitch"), ROTATION_TOLERANCE_DEGREES, detached.toString());
     Assertions.assertEquals(
         detached.number("yaw"), lost.number("yaw"), ROTATION_TOLERANCE_DEGREES, lost.toString());
+  }
+
+  @Test
+  @DisplayName("A tagged entity is followed from behind its head")
+  void aTaggedEntityIsFollowedFromBehindItsHead() throws InterruptedException {
+    assumeInputScenario();
+    Position standing = player().position();
+    double entityX = standing.x() + FIXTURE_ENTITY_DISTANCE_BLOCKS;
+    UUID entity =
+        CLIENT.spawnEntity(
+            EntitySpawn.of(FIXTURE_ENTITY, entityX, standing.y(), standing.z())
+                .withRotation(FACING_WEST_DEGREES, 0.0f)
+                .withNbt("{Tags:[\"" + FOLLOW_TAG + "\"]}")
+                .withNoAi(true));
+    try {
+      CLIENT.run(
+          CameraDetachCommandHandler.COMMAND,
+          Parameters.of()
+              .with("mode", "follow")
+              .with("tag", FOLLOW_TAG)
+              .with("offset", positionOf(0.0d, 1.0d, -BEHIND_HEAD_BLOCKS))
+              .with("offsetSpace", "head"));
+      JsonValue behindTheHead =
+          awaitState(
+              "the view behind the entity's head",
+              state ->
+                  Math.abs(state.get("position").number("x") - (entityX + BEHIND_HEAD_BLOCKS))
+                      < FOLLOW_TOLERANCE_BLOCKS);
+
+      Assertions.assertEquals(
+          standing.z(),
+          behindTheHead.get("position").number("z"),
+          FOLLOW_TOLERANCE_BLOCKS,
+          behindTheHead.toString());
+      Assertions.assertFalse(behindTheHead.flag("targetLost"), behindTheHead.toString());
+    } finally {
+      CLIENT.removeEntity(entity);
+    }
+  }
+
+  @Test
+  @DisplayName("avoidBlocks keeps a following view in front of a wall")
+  void avoidBlocksKeepsAFollowingViewInFrontOfAWall() {
+    assumeInputScenario();
+    Position standing = player().position();
+    int entityBlockX = (int) Math.floor(standing.x()) + (int) FIXTURE_ENTITY_DISTANCE_BLOCKS;
+    int blockY = (int) Math.floor(standing.y());
+    int blockZ = (int) Math.floor(standing.z());
+    int wallZ = blockZ - WALL_DISTANCE_BLOCKS;
+    TestArea wall =
+        TestArea.between(entityBlockX - 1, blockY, wallZ, entityBlockX + 1, blockY + 3, wallZ);
+    CLIENT.fill(wall, PILLAR_BLOCK);
+    CLIENT.await(SCENARIO_TIMEOUT, Until.blockState(entityBlockX, blockY + 1, wallZ, PILLAR_BLOCK));
+    UUID entity =
+        CLIENT.spawnEntity(FIXTURE_ENTITY, entityBlockX + 0.5d, blockY, blockZ + 0.5d, true);
+    try {
+      JsonValue detached =
+          CLIENT.run(
+              CameraDetachCommandHandler.COMMAND,
+              Parameters.of()
+                  .with("mode", "follow")
+                  .with("entity", entity.toString())
+                  .with("offset", positionOf(0.0d, 0.5d, -BEHIND_WALL_BLOCKS))
+                  .with("avoidBlocks", true));
+      double eyeZ = detached.get("position").number("z");
+
+      Assertions.assertTrue(eyeZ > wallZ + 1.0d, "The view went behind the wall: " + detached);
+      Assertions.assertTrue(eyeZ < blockZ + 0.5d, "The view passed the entity: " + detached);
+    } finally {
+      CLIENT.removeEntity(entity);
+      CLIENT.fill(wall, "minecraft:air");
+    }
   }
 
   @Test

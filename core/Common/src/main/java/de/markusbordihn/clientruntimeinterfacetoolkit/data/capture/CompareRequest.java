@@ -24,13 +24,17 @@ import java.util.Objects;
 public record CompareRequest(
     String baseline,
     int tolerance,
+    int minimumClusterSize,
     CropRegion region,
+    CropTarget regionTarget,
     int stableFrames,
     int stableTimeoutMillis,
     AwaitedRatio awaitedRatio,
     boolean retain) {
 
   public static final int MAXIMUM_TOLERANCE = 255;
+  public static final int EVERY_CHANGED_PIXEL = 1;
+  public static final int MAXIMUM_CLUSTER_SIZE = 65536;
   public static final int NO_STABLE_FRAMES = 0;
   public static final int MINIMUM_STABLE_FRAMES = 2;
   public static final int MAXIMUM_STABLE_FRAMES = 20;
@@ -41,6 +45,18 @@ public record CompareRequest(
     Objects.requireNonNull(baseline, "baseline");
     if (tolerance < 0 || tolerance > MAXIMUM_TOLERANCE) {
       throw new IllegalArgumentException("tolerance must be within 0.." + MAXIMUM_TOLERANCE);
+    }
+
+    if (minimumClusterSize < EVERY_CHANGED_PIXEL || minimumClusterSize > MAXIMUM_CLUSTER_SIZE) {
+      throw new IllegalArgumentException(
+          "minimumClusterSize must be within "
+              + EVERY_CHANGED_PIXEL
+              + ".."
+              + MAXIMUM_CLUSTER_SIZE);
+    }
+
+    if (region != null && regionTarget != null) {
+      throw new IllegalArgumentException("region and regionTo exclude each other.");
     }
 
     if (stableFrames != NO_STABLE_FRAMES
@@ -60,7 +76,15 @@ public record CompareRequest(
 
   public static CompareRequest of(String baseline) {
     return new CompareRequest(
-        baseline, 0, null, NO_STABLE_FRAMES, DEFAULT_STABLE_TIMEOUT_MILLIS, null, false);
+        baseline,
+        0,
+        EVERY_CHANGED_PIXEL,
+        null,
+        null,
+        NO_STABLE_FRAMES,
+        DEFAULT_STABLE_TIMEOUT_MILLIS,
+        null,
+        false);
   }
 
   public boolean awaitsStableFrames() {
@@ -75,7 +99,22 @@ public record CompareRequest(
     return new CompareRequest(
         this.baseline,
         tolerance,
+        this.minimumClusterSize,
         this.region,
+        this.regionTarget,
+        this.stableFrames,
+        this.stableTimeoutMillis,
+        this.awaitedRatio,
+        this.retain);
+  }
+
+  public CompareRequest withMinimumClusterSize(int minimumClusterSize) {
+    return new CompareRequest(
+        this.baseline,
+        this.tolerance,
+        minimumClusterSize,
+        this.region,
+        this.regionTarget,
         this.stableFrames,
         this.stableTimeoutMillis,
         this.awaitedRatio,
@@ -86,7 +125,22 @@ public record CompareRequest(
     return new CompareRequest(
         this.baseline,
         this.tolerance,
+        this.minimumClusterSize,
         region,
+        this.regionTarget,
+        this.stableFrames,
+        this.stableTimeoutMillis,
+        this.awaitedRatio,
+        this.retain);
+  }
+
+  public CompareRequest withRegionTarget(CropTarget regionTarget) {
+    return new CompareRequest(
+        this.baseline,
+        this.tolerance,
+        this.minimumClusterSize,
+        this.region,
+        regionTarget,
         this.stableFrames,
         this.stableTimeoutMillis,
         this.awaitedRatio,
@@ -97,7 +151,9 @@ public record CompareRequest(
     return new CompareRequest(
         this.baseline,
         this.tolerance,
+        this.minimumClusterSize,
         this.region,
+        this.regionTarget,
         stableFrames,
         stableTimeoutMillis,
         this.awaitedRatio,
@@ -108,7 +164,9 @@ public record CompareRequest(
     return new CompareRequest(
         this.baseline,
         this.tolerance,
+        this.minimumClusterSize,
         this.region,
+        this.regionTarget,
         this.stableFrames,
         this.stableTimeoutMillis,
         awaitedRatio,
@@ -119,7 +177,9 @@ public record CompareRequest(
     return new CompareRequest(
         this.baseline,
         this.tolerance,
+        this.minimumClusterSize,
         this.region,
+        this.regionTarget,
         this.stableFrames,
         this.stableTimeoutMillis,
         this.awaitedRatio,

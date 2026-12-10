@@ -33,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraView;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.CaptureStatsCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraOffsetSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineAwaitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.timeline.TimelineCancelCommandHandler;
@@ -57,6 +58,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -158,6 +161,21 @@ public final class ExtensionTestHelper {
     @Override
     public Optional<PositionSnapshot> locate(CameraEntityTarget target, float partialTick) {
       return Optional.empty();
+    }
+
+    @Override
+    public Optional<Float> yawDegrees(CameraEntityTarget target, CameraOffsetSpace space) {
+      return Optional.empty();
+    }
+
+    @Override
+    public PositionSnapshot unblockedEye(PositionSnapshot anchor, PositionSnapshot eye) {
+      return eye;
+    }
+
+    @Override
+    public CompletableFuture<UUID> findEntityTagged(String tag) {
+      return CompletableFuture.failedFuture(new UnsupportedOperationException(NO_CLIENT));
     }
 
     @Override

@@ -37,9 +37,13 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.event.EventNetworkChannel;
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 // Forge SimpleChannel prefixes a discriminator byte that Fabric, NeoForge and Paper never send.
 public final class CoopEventHandler {
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final ResourceLocation CHANNEL_NAME =
       new ResourceLocation(Constants.MOD_ID, CoopProtocol.CHANNEL_PATH);
@@ -77,22 +81,34 @@ public final class CoopEventHandler {
   private static void onPayloadFromClient(NetworkEvent.ClientCustomPayloadEvent event) {
     NetworkEvent.Context context = event.getSource().get();
     ServerPlayer sender = context.getSender();
-    byte[] payload = CoopPayloadMessage.decode(event.getPayload()).payload();
     context.setPacketHandled(true);
     if (sender == null) {
       return;
     }
 
-    context.enqueueWork(
-        () ->
-            CoopServerEvents.receive(
-                sender.getUUID(), sender.getGameProfile().getName(), payload));
+    String playerName = sender.getGameProfile().getName();
+    byte[] payload;
+    try {
+      payload = CoopPayloadMessage.decode(event.getPayload()).payload();
+    } catch (RuntimeException e) {
+      log.warn("Cooperation: {} sent an unreadable payload: {}", playerName, e.getMessage());
+      return;
+    }
+
+    context.enqueueWork(() -> CoopServerEvents.receive(sender.getUUID(), playerName, payload));
   }
 
   private static void onPayloadFromServer(NetworkEvent.ServerCustomPayloadEvent event) {
     NetworkEvent.Context context = event.getSource().get();
-    byte[] payload = CoopPayloadMessage.decode(event.getPayload()).payload();
     context.setPacketHandled(true);
+    byte[] payload;
+    try {
+      payload = CoopPayloadMessage.decode(event.getPayload()).payload();
+    } catch (RuntimeException e) {
+      log.warn("Cooperation: the server sent an unreadable payload: {}", e.getMessage());
+      return;
+    }
+
     context.enqueueWork(() -> ClientRuntimeToolkitManager.coopReceived(payload));
   }
 

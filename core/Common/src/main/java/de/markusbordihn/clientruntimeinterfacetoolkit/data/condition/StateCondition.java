@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.condition;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.ChatMessage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockPositionSnapshot;
@@ -41,8 +40,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Predicate;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public sealed interface StateCondition {
@@ -267,27 +264,6 @@ public sealed interface StateCondition {
     @Override
     public boolean requiresObservation() {
       return true;
-    }
-
-    public boolean matchesAny(List<ChatMessage> messages) {
-      Predicate<String> textMatches = this.textMatcher();
-
-      return messages.stream()
-          .filter(this::overlayMatches)
-          .map(ChatMessage::text)
-          .anyMatch(textMatches);
-    }
-
-    private Predicate<String> textMatcher() {
-      if (this.contains != null) {
-        return text -> text.contains(this.contains);
-      }
-
-      return Pattern.compile(this.pattern).asPredicate();
-    }
-
-    private boolean overlayMatches(ChatMessage message) {
-      return this.overlay == null || this.overlay == message.overlay();
     }
   }
 

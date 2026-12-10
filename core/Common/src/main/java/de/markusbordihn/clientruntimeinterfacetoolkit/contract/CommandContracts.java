@@ -84,6 +84,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllActi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.browser.PairingAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ItemCaptureRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.BlockPositionField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandAvailability;
@@ -91,6 +93,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContr
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopSceneResetRequest;
@@ -111,6 +114,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamColor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.TeamVisibility;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gamecommand.GameCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorMotion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CursorPath;
@@ -151,6 +155,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldListCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldOpenCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingStartCommandHandler;
@@ -489,11 +495,19 @@ public final class CommandContracts {
                   .noting(
                       "Cuts a region out of the frame, read in the space of the request, so GUI"
                           + " pixels unless space is window."),
+              of("cropTo", STRING)
+                  .optional()
+                  .allowing(CropTarget.class)
+                  .noting(
+                      "screen cuts the panel of the open screen out of the frame: a container"
+                          + " screen, or a mod screen with leftPos, topPos, imageWidth and"
+                          + " imageHeight fields. Any other screen keeps the whole frame;"
+                          + " image.crop tells which. Exclusive with crop."),
               of("frameId", STRING)
                   .optional()
                   .noting(
                       "Encodes a frame kept with transfer retain instead of capturing a new one;"
-                          + " refuses space, maxWidth and crop."))
+                          + " refuses space, maxWidth, crop and cropTo."))
           .withResult(
               of(ResponseField.SEQUENCE, INTEGER),
               of(ResponseField.GAME_TICK, INTEGER).orNull(),
@@ -515,9 +529,23 @@ public final class CommandContracts {
               of("tolerance", INTEGER)
                   .optional()
                   .noting("Allowed difference per color channel, 0 to 255, defaults to 0."),
+              of("minimumClusterSize", INTEGER)
+                  .optional()
+                  .noting(
+                      "Ignores changed areas smaller than this many touching frame pixels, such as"
+                          + " drifting clouds, in changedPixels, changedBounds and awaitStable."
+                          + " 1 to "
+                          + CompareRequest.MAXIMUM_CLUSTER_SIZE
+                          + ", defaults to 1."),
               object("region", ShapeName.CAPTURE_CROP)
                   .optional()
                   .noting("Limits the comparison, read in the space of the baseline like crop."),
+              of("regionTo", STRING)
+                  .optional()
+                  .allowing(CropTarget.class)
+                  .noting(
+                      "screen limits the comparison to the screen panel open in the baseline, as"
+                          + " cropTo finds it. Exclusive with region."),
               object("awaitStable", ShapeName.CAPTURE_STABLE)
                   .optional()
                   .noting("Captures until this many frames in a row are equal, then compares."),
@@ -921,6 +949,40 @@ public final class CommandContracts {
                           + " A world that is still loading counts as not loaded."))
           .withErrors(POLICY_DENIED, QUEUE_FULL, TIMEOUT);
 
+  public static final CommandContract WORLD_LIST =
+      CommandContract.of(
+              WorldListCommandHandler.COMMAND,
+              "Lists the saved singleplayer worlds the way the world list shows them, also while a"
+                  + " world is loaded.")
+          .withResult(
+              arrayOf(WorldListCommandHandler.FIELD_WORLDS, ShapeName.SAVED_WORLD)
+                  .noting("The most recently played world first."))
+          .withErrors(QUEUE_FULL, TIMEOUT);
+
+  public static final CommandContract WORLD_OPEN =
+      CommandContract.of(
+              WorldOpenCommandHandler.COMMAND,
+              "Opens a saved singleplayer world from the menu the way the world list does; wait for"
+                  + " worldLoaded before the next step. world.leave followed by world.open enters"
+                  + " the same world again, for example in the middle of a recording.")
+          .withParams(
+              of(WorldOpenCommandHandler.PARAM_LEVEL_ID, STRING)
+                  .optional()
+                  .noting(
+                      "The save folder as world.list and world.create report it. Exactly one of"
+                          + " levelId and name is required."),
+              of(WorldOpenCommandHandler.PARAM_NAME, STRING)
+                  .optional()
+                  .noting(
+                      "The name shown in the world list. Two worlds with that name are refused;"
+                          + " open one of them by levelId instead."))
+          .withResult(
+              of(WorldOpenCommandHandler.FIELD_OPENING, BOOLEAN)
+                  .noting("True means loading started, never that the world is ready."),
+              of(WorldOpenCommandHandler.FIELD_LEVEL_ID, STRING),
+              of(WorldOpenCommandHandler.FIELD_LEVEL_NAME, STRING))
+          .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
+
   public static final CommandContract RENDER_PROFILE =
       CommandContract.of(
               RenderProfileCommandHandler.COMMAND,
@@ -1068,12 +1130,19 @@ public final class CommandContracts {
                           + ", 0 is the game's automatic scale. The game shows at most the largest"
                           + " scale the window fits. The vanilla profile keeps it, the end of the"
                           + " session or a reset that names it puts the scale back. The toolkit"
-                          + " never saves it to options.txt."))
+                          + " never saves it to options.txt."),
+              of(RenderSettingKey.RECIPE_VIEWER, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "false hides the item list of EMI, JEI and REI, true shows it. Each goes"
+                          + " back to its own state at the end of the session or a reset that"
+                          + " names it. The vanilla profile keeps it."))
           .withResult(
               renderSettingsListing(
                   "Settings this call could not apply. Time and weather need a single player"
                       + " world, a server owns the simulation distance, a distance this client does"
-                      + " not offer stays as it is, every other setting still applies."))
+                      + " not offer stays as it is, recipeViewer needs EMI, JEI or REI, every"
+                      + " other setting still applies."))
           .withErrors(INVALID_PARAMS, QUEUE_FULL, TIMEOUT);
 
   public static final CommandContract RENDER_SETTINGS_GET =
@@ -1540,8 +1609,12 @@ public final class CommandContracts {
                   .noting(
                       "The same commands as "
                           + GameCommandRunCommandHandler.COMMAND
-                          + " releases. A syntax error refuses the request, a failure while the"
-                          + " command runs answers result 0 with the error in feedback."))
+                          + " releases, at most "
+                          + CoopCommandRequest.MAX_COMMAND_LENGTH
+                          + " characters instead of the chat's "
+                          + GameCommandRequest.MAX_LENGTH
+                          + ". A syntax error refuses the request, a failure while the command"
+                          + " runs answers result 0 with the error in feedback."))
           .withResult(
               coopResultWith(
                   of(CoopResponses.FIELD_RESULT, INTEGER)
@@ -1975,7 +2048,11 @@ public final class CommandContracts {
     return new FieldContract[] {
       object(RenderResponses.SETTINGS, ShapeName.RENDER_SETTINGS)
           .noting("null means the toolkit leaves that setting as the player has it."),
-      arrayOf(RenderResponses.UNSUPPORTED, ShapeName.RENDER_SETTING_REFUSAL).noting(unsupportedNote)
+      arrayOf(RenderResponses.UNSUPPORTED, ShapeName.RENDER_SETTING_REFUSAL).noting(unsupportedNote),
+      arrayOf(RenderResponses.RECIPE_VIEWERS, ShapeName.RECIPE_VIEWER_STATE)
+          .noting(
+              "Every loaded recipe viewer and whether its item list shows right now, empty when"
+                  + " none is loaded.")
     };
   }
 

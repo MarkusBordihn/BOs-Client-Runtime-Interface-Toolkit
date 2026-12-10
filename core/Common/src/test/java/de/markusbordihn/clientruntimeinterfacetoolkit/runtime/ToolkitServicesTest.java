@@ -88,6 +88,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldListCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldOpenCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.network.message.MessageCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingSelectCommandHandler;
@@ -168,6 +170,8 @@ class ToolkitServicesTest {
           WorldCreateCommandHandler.COMMAND,
           WorldJoinCommandHandler.COMMAND,
           WorldLeaveCommandHandler.COMMAND,
+          WorldListCommandHandler.COMMAND,
+          WorldOpenCommandHandler.COMMAND,
           CoopTeleportCommandHandler.COMMAND,
           CoopGameModeCommandHandler.COMMAND,
           CoopGiveCommandHandler.COMMAND,
@@ -285,6 +289,8 @@ class ToolkitServicesTest {
             WorldCreateCommandHandler.COMMAND,
             WorldJoinCommandHandler.COMMAND,
             WorldLeaveCommandHandler.COMMAND,
+            WorldListCommandHandler.COMMAND,
+            WorldOpenCommandHandler.COMMAND,
             ContractCommandHandler.COMMAND,
             CommandContracts.DIAGNOSTICS.command(),
             SessionRotateCommandHandler.COMMAND,

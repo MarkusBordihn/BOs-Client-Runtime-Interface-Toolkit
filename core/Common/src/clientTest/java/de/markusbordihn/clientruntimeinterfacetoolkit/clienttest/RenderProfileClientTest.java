@@ -37,6 +37,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Screenshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Presentation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettings;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsSetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateWorldGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import java.nio.file.Path;
@@ -72,6 +73,7 @@ class RenderProfileClientTest {
   private static final String PARAMETER_CLOUDS = "clouds";
   private static final String PARAMETER_KEYS = "keys";
   private static final String PARAMETER_GUI_SCALE = "guiScale";
+  private static final String PARAMETER_RECIPE_VIEWER = "recipeViewer";
   private static final double SKY_YAW_DEGREES = 0.0d;
   private static final double SKY_PITCH_DEGREES = -90.0d;
   private static final long NOON = 6000L;
@@ -183,6 +185,20 @@ class RenderProfileClientTest {
     if (!sessionRenderSettings.isEmpty()) {
       applySettings(sessionRenderSettings);
     }
+  }
+
+  @Test
+  @DisplayName("Without EMI, JEI or REI the recipe viewer setting is reported unsupported")
+  void recipeViewerWithoutViewerIsUnsupported() {
+    RenderSettingsSetResult result =
+        CLIENT.render().settingsSet(Parameters.of().with(PARAMETER_RECIPE_VIEWER, false));
+
+    Assertions.assertTrue(result.recipeViewers().isEmpty(), result.toString());
+    Assertions.assertTrue(result.settings().recipeViewer().isEmpty(), result.toString());
+    Assertions.assertTrue(
+        result.unsupported().stream()
+            .anyMatch(refusal -> refusal.key().equals(PARAMETER_RECIPE_VIEWER)),
+        result.toString());
   }
 
   @Test

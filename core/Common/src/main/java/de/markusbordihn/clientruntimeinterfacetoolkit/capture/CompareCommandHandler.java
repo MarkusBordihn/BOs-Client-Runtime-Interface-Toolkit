@@ -40,7 +40,9 @@ public final class CompareCommandHandler implements CommandHandler {
 
   private static final String PARAM_BASELINE = "baseline";
   private static final String PARAM_TOLERANCE = "tolerance";
+  private static final String PARAM_MINIMUM_CLUSTER_SIZE = "minimumClusterSize";
   private static final String PARAM_REGION = "region";
+  private static final String PARAM_REGION_TO = "regionTo";
   private static final String PARAM_AWAIT_STABLE = "awaitStable";
   private static final String PARAM_AWAIT_RATIO = "awaitRatio";
   private static final String PARAM_RETAIN = "retain";
@@ -57,7 +59,16 @@ public final class CompareCommandHandler implements CommandHandler {
             .withTolerance(
                 Parameters.optionalBoundedInt(
                     params, PARAM_TOLERANCE, 0, 0, CompareRequest.MAXIMUM_TOLERANCE))
+            .withMinimumClusterSize(
+                Parameters.optionalBoundedInt(
+                    params,
+                    PARAM_MINIMUM_CLUSTER_SIZE,
+                    CompareRequest.EVERY_CHANGED_PIXEL,
+                    CompareRequest.EVERY_CHANGED_PIXEL,
+                    CompareRequest.MAXIMUM_CLUSTER_SIZE))
             .withRegion(ScreenshotCommandHandler.region(params, PARAM_REGION))
+            .withRegionTarget(
+                ScreenshotCommandHandler.cropTarget(params, PARAM_REGION, PARAM_REGION_TO))
             .withRetain(Parameters.optionalFlag(params, PARAM_RETAIN, false));
     JsonObject awaitStable = Parameters.optionalObject(params, PARAM_AWAIT_STABLE);
     JsonObject awaitRatio = Parameters.optionalObject(params, PARAM_AWAIT_RATIO);

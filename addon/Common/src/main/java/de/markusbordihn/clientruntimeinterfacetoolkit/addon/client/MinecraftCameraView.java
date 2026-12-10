@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.client;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraShot;
@@ -27,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.SightLine;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraAnchor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraOffsetSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
@@ -35,6 +37,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapsho
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
@@ -42,15 +46,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -58,6 +70,8 @@ import org.apache.logging.log4j.Logger;
 public final class MinecraftCameraView implements CameraView {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  private static final double VIEW_CLEARANCE = 0.1d;
+  private static final double MINIMUM_VIEW_DISTANCE = 1.0e-6d;
 
   private final AtomicReference<CameraShot> shot = new AtomicReference<>();
   private Marker viewpoint;
@@ -201,6 +215,100 @@ public final class MinecraftCameraView implements CameraView {
   }
 
   @Override
+  public Optional<Float> yawDegrees(CameraEntityTarget target, CameraOffsetSpace space) {
+    ClientLevel level = Minecraft.getInstance().level;
+    if (level == null) {
+      return Optional.empty();
+    }
+
+    Entity entity = this.entityIn(level, target);
+    if (entity == null) {
+      return Optional.empty();
+    }
+
+    if (!(entity instanceof LivingEntity livingEntity)) {
+      return Optional.of(entity.getYRot());
+    }
+
+    if (space == CameraOffsetSpace.HEAD) {
+      return Optional.of(livingEntity.yHeadRot);
+    }
+
+    return Optional.of(livingEntity.yBodyRot);
+  }
+
+  @Override
+  public PositionSnapshot unblockedEye(PositionSnapshot anchor, PositionSnapshot eye) {
+    Minecraft minecraft = Minecraft.getInstance();
+    ClientLevel level = minecraft.level;
+    Vec3 start = vectorOf(anchor);
+    Vec3 offset = vectorOf(eye).subtract(start);
+    double distance = offset.length();
+    if (level == null || distance < MINIMUM_VIEW_DISTANCE) {
+      return eye;
+    }
+
+    double clearDistance = distance;
+    for (int corner = 0; corner < 8; corner++) {
+      Vec3 cornerShift =
+          new Vec3(
+              ((corner & 1) * 2 - 1) * VIEW_CLEARANCE,
+              ((corner >> 1 & 1) * 2 - 1) * VIEW_CLEARANCE,
+              ((corner >> 2 & 1) * 2 - 1) * VIEW_CLEARANCE);
+      Vec3 cornerStart = start.add(cornerShift);
+      HitResult hit =
+          level.clip(
+              new ClipContext(
+                  cornerStart,
+                  cornerStart.add(offset),
+                  ClipContext.Block.VISUAL,
+                  ClipContext.Fluid.NONE,
+                  minecraft.player));
+      if (hit.getType() != HitResult.Type.MISS) {
+        clearDistance = Math.min(clearDistance, hit.getLocation().distanceTo(cornerStart));
+      }
+    }
+
+    Vec3 clearEye = start.add(offset.scale(clearDistance / distance));
+    return new PositionSnapshot(clearEye.x, clearEye.y, clearEye.z);
+  }
+
+  @Override
+  public CompletableFuture<UUID> findEntityTagged(String tag) {
+    IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+    if (server == null) {
+      return CompletableFuture.failedFuture(
+          new IllegalStateException("Only a singleplayer world can look up entity tags."));
+    }
+
+    return server.submit(() -> entityTaggedInHostDimension(server, tag));
+  }
+
+  private static UUID entityTaggedInHostDimension(IntegratedServer server, String tag) {
+    GameProfile host = server.getSingleplayerProfile();
+    ServerPlayer player = host == null ? null : server.getPlayerList().getPlayer(host.getId());
+    if (player == null) {
+      throw new IllegalStateException("The player has not joined the world yet.");
+    }
+
+    List<UUID> tagged = new ArrayList<>();
+    for (Entity entity : player.serverLevel().getAllEntities()) {
+      if (entity.getTags().contains(tag)) {
+        tagged.add(entity.getUUID());
+      }
+    }
+    if (tagged.size() != 1) {
+      throw new IllegalArgumentException(
+          tagged.size()
+              + " loaded entities in the player's dimension carry the tag "
+              + tag
+              + ", the camera needs exactly one.");
+    }
+
+    return tagged.get(0);
+  }
+
+  @Override
   public void renderFrameStarting(float partialTick) {
     CameraShot current = this.shot.get();
     if (current == null) {
@@ -221,7 +329,7 @@ public final class MinecraftCameraView implements CameraView {
     Marker marker = this.viewpointIn(minecraft.level);
     marker.moveTo(
         placement.eyeX(),
-        placement.eyeY() - minecraft.player.getEyeHeight(),
+        placement.eyeY() - marker.getEyeHeight(),
         placement.eyeZ(),
         placement.yawDegrees(),
         placement.pitchDegrees());
@@ -310,9 +418,23 @@ public final class MinecraftCameraView implements CameraView {
 
   private Marker viewpointIn(ClientLevel level) {
     if (this.viewpoint == null || this.viewpoint.level() != level) {
-      this.viewpoint = new Marker(EntityType.MARKER, level);
+      this.viewpoint = new Viewpoint(level);
     }
 
     return this.viewpoint;
+  }
+
+  // Camera.tick eases its eye height towards the camera entity's between frames. A plain marker has
+  // none, so the view would sink by the player's eye height a few ticks after detaching.
+  private static final class Viewpoint extends Marker {
+
+    private Viewpoint(Level level) {
+      super(EntityType.MARKER, level);
+    }
+
+    @Override
+    protected float getEyeHeight(Pose pose, EntityDimensions dimensions) {
+      return Player.DEFAULT_EYE_HEIGHT;
+    }
   }
 }

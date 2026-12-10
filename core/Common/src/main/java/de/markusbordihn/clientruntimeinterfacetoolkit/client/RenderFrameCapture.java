@@ -21,27 +21,73 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FramePixels;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetBounds;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 public final class RenderFrameCapture {
 
-  private RenderFrameCapture() {}
+  private final ContainerScreenBounds containerScreenBounds;
 
-  public static CapturedFrame capture() {
+  public RenderFrameCapture(ContainerScreenBounds containerScreenBounds) {
+    this.containerScreenBounds = containerScreenBounds;
+  }
+
+  public CapturedFrame capture() {
     Minecraft minecraft = Minecraft.getInstance();
     RenderTarget renderTarget = minecraft.getMainRenderTarget();
-    NativeImage image = Screenshot.takeScreenshot(renderTarget);
-    try {
-      return new CapturedFrame(
-          renderTarget.width,
-          renderTarget.height,
-          image.makePixelArray(),
-          ScreenStateCapture.captureWindow(minecraft),
-          ScreenStateCapture.captureScreen(minecraft));
-    } finally {
-      image.close();
+    int[] abgrBottomUp;
+    try (NativeImage image = new NativeImage(renderTarget.width, renderTarget.height, false)) {
+      RenderSystem.bindTexture(renderTarget.getColorTextureId());
+      // Screenshot.takeScreenshot makes it opaque and flips it pixel by pixel, 4K stalls the frame.
+      image.downloadTexture(0, false);
+      abgrBottomUp = image.getPixelsRGBA();
     }
+
+    return new CapturedFrame(
+        renderTarget.width,
+        renderTarget.height,
+        FramePixels.toOpaqueArgbTopDown(abgrBottomUp, renderTarget.width, renderTarget.height),
+        ScreenStateCapture.captureWindow(minecraft),
+        ScreenStateCapture.captureScreen(minecraft),
+        this.guiScreenPanel(minecraft));
+  }
+
+  private CropRegion guiScreenPanel(Minecraft minecraft) {
+    WidgetBounds panel = this.panelOf(minecraft.screen);
+    if (panel == null) {
+      return null;
+    }
+
+    int left = Math.max(0, panel.x());
+    int top = Math.max(0, panel.y());
+    int right = Math.min(minecraft.getWindow().getGuiScaledWidth(), panel.x() + panel.width());
+    int bottom = Math.min(minecraft.getWindow().getGuiScaledHeight(), panel.y() + panel.height());
+    if (right <= left || bottom <= top) {
+      return null;
+    }
+
+    return new CropRegion(left, top, right - left, bottom - top);
+  }
+
+  private WidgetBounds panelOf(Screen screen) {
+    if (screen == null) {
+      return null;
+    }
+
+    if (screen instanceof AbstractContainerScreen<?> containerScreen) {
+      return new WidgetBounds(
+          this.containerScreenBounds.left(containerScreen),
+          this.containerScreenBounds.top(containerScreen),
+          this.containerScreenBounds.width(containerScreen),
+          this.containerScreenBounds.height(containerScreen));
+    }
+
+    return ScreenPanelFields.panelOf(screen);
   }
 }

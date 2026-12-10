@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetDescriptor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetRole;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
+import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiRegionWidgets;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.VanillaClassNames;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.WidgetRoleMapper;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.ItemStackCapture;
@@ -59,10 +60,10 @@ public final class MinecraftScreenInspector {
   private static final String ROOT_ID = "w:";
   private static final String ID_SEPARATOR = ".";
 
-  private final ContainerScreenOrigin containerScreenOrigin;
+  private final ContainerScreenBounds containerScreenBounds;
 
-  public MinecraftScreenInspector(ContainerScreenOrigin containerScreenOrigin) {
-    this.containerScreenOrigin = containerScreenOrigin;
+  public MinecraftScreenInspector(ContainerScreenBounds containerScreenBounds) {
+    this.containerScreenBounds = containerScreenBounds;
   }
 
   public GuiSnapshot inspect(GuiQuery query) {
@@ -72,13 +73,18 @@ public final class MinecraftScreenInspector {
       return GuiSnapshot.CLOSED;
     }
 
-    ScreenWalk walk =
-        new ScreenWalk(
-            query,
-            ScreenStateCapture.captureCursor(minecraft),
-            minecraft.font,
-            ScreenRenderObservation.guiBounds());
+    CursorSnapshot cursor = ScreenStateCapture.captureCursor(minecraft);
+    WidgetBounds frameBounds = ScreenRenderObservation.guiBounds();
+    ScreenWalk walk = new ScreenWalk(query, cursor, minecraft.font, frameBounds);
     walk.visitChildren(screen.children(), "", 1);
+    walk.addRegions(
+        GuiRegionWidgets.widgetsOf(
+            GuiRegions.INSTANCE.regionsOf(screen),
+            VanillaClassNames.officialNameOf(screen.getClass().getName()),
+            cursor,
+            frameBounds,
+            minecraft.font::width,
+            GuiRegions.INSTANCE::reportDuplicateId));
     return new GuiSnapshot(
         ScreenStateCapture.captureScreen(minecraft),
         screen.shouldCloseOnEsc(),
@@ -93,8 +99,8 @@ public final class MinecraftScreenInspector {
       return List.of();
     }
 
-    int left = this.containerScreenOrigin.left(containerScreen);
-    int top = this.containerScreenOrigin.top(containerScreen);
+    int left = this.containerScreenBounds.left(containerScreen);
+    int top = this.containerScreenBounds.top(containerScreen);
     List<Slot> menuSlots = containerScreen.getMenu().slots;
     List<SlotDescriptor> slots = new ArrayList<>(menuSlots.size());
     for (Slot slot : menuSlots) {
@@ -278,6 +284,17 @@ public final class MinecraftScreenInspector {
       }
 
       return this.frameBounds != null && !this.frameBounds.contains(bounds);
+    }
+
+    private void addRegions(List<WidgetDescriptor> regionWidgets) {
+      for (WidgetDescriptor regionWidget : regionWidgets) {
+        if (this.widgets.size() >= this.query.maxWidgets()) {
+          this.truncated = true;
+          return;
+        }
+
+        this.widgets.add(regionWidget);
+      }
     }
 
     private void visitEntries(AbstractSelectionList<?> selectionList, String parentId, int depth) {

@@ -47,6 +47,7 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent;
 public class ClientTestPlugin implements Plugin<Project> {
 
   public static final String EXTENSION_NAME = "clientRuntimeTest";
+  static final String JAVA_HOME_VARIABLE = "JAVA_HOME";
   static final String ALL_CLIENT_TESTS_TASK_NAME = "allClientTests";
   static final String DEFAULT_RUN_NAME = "clientTest";
   static final String CLIENT_TEST_SOURCE_SET_NAME = "clientTest";
@@ -127,6 +128,12 @@ public class ClientTestPlugin implements Plugin<Project> {
   // Loom runs the client on the Gradle JVM, and the Mixin of fabric-loader 0.16 fails on Java 25.
   private static String gradleJavaHomeOption() {
     return "-Dorg.gradle.java.home=" + System.getProperty("java.home");
+  }
+
+  // gradlew.bat and gradlew need a Java to start the wrapper before org.gradle.java.home applies.
+  static boolean lacksJavaHome(Map<String, ?> environment) {
+    Object javaHome = environment.get(JAVA_HOME_VARIABLE);
+    return javaHome == null || javaHome.toString().isBlank();
   }
 
   private static SourceSet clientTestSourceSetOf(Project commonProject) {
@@ -413,6 +420,9 @@ public class ClientTestPlugin implements Plugin<Project> {
                       extension.getTestTimeoutSeconds().get() + " s");
                   task.systemProperties(run.getSystemProperties().get());
                   task.environment("GRADLE_OPTS", gradleJavaHomeOption());
+                  if (lacksJavaHome(task.getEnvironment())) {
+                    task.environment(JAVA_HOME_VARIABLE, System.getProperty("java.home"));
+                  }
                   task.environment(
                       "ORG_GRADLE_PROJECT_" + LoaderRunWiring.SCENARIO_PROPERTY,
                       run.getScenario().get());
