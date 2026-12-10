@@ -25,8 +25,10 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecipeViewerStateField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderProfileField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RenderSettingRefusalField;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RecipeViewerState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderProfileStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.render.RenderSettingKey;
@@ -39,6 +41,7 @@ public final class RenderResponses {
   public static final String PROFILE = "profile";
   public static final String SETTINGS = "settings";
   public static final String UNSUPPORTED = "unsupported";
+  public static final String RECIPE_VIEWERS = "recipeViewers";
 
   private RenderResponses() {}
 
@@ -68,9 +71,19 @@ public final class RenderResponses {
       unsupported.add(entry);
     }
 
+    JsonArray recipeViewers = new JsonArray();
+    for (RecipeViewerState recipeViewer : status.recipeViewers()) {
+      JsonObject entry = new JsonObject();
+      entry.addProperty(
+          RecipeViewerStateField.VIEWER.wireName(), recipeViewer.viewer().wireName());
+      entry.addProperty(RecipeViewerStateField.VISIBLE.wireName(), recipeViewer.visible());
+      recipeViewers.add(entry);
+    }
+
     JsonObject result = new JsonObject();
     result.add(SETTINGS, described);
     result.add(UNSUPPORTED, unsupported);
+    result.add(RECIPE_VIEWERS, recipeViewers);
     return result;
   }
 

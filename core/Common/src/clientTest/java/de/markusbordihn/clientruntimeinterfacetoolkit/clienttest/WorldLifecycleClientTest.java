@@ -25,8 +25,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldType;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.SavedWorld;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.transport.CommandFailedException;
 import java.time.Duration;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,5 +72,49 @@ class WorldLifecycleClientTest {
 
     CLIENT.leaveWorld();
     CLIENT.await(WORLD_TIMEOUT, Until.screen(GameClient.TITLE_SCREEN_ID));
+  }
+
+  @Test
+  @DisplayName("A left world is listed, then opened again by name and reopened by level id")
+  void leftWorldIsOpenedAgain() {
+    String levelName = "Client Test Reopen " + UUID.randomUUID().toString().substring(0, 8);
+    WorldCreateResult created =
+        CLIENT.world().create(Parameters.of("name", levelName).with("type", "void"));
+    CLIENT.await(WORLD_TIMEOUT, Until.worldLoaded(true), Until.playerAvailable(true));
+    CLIENT.leaveWorld();
+
+    SavedWorld savedWorld =
+        CLIENT.savedWorlds().stream()
+            .filter(listedWorld -> listedWorld.levelId().equals(created.levelId()))
+            .findFirst()
+            .orElseThrow();
+    Assertions.assertEquals(levelName, savedWorld.levelName());
+    Assertions.assertEquals("openable", savedWorld.availability());
+    Assertions.assertEquals("creative", savedWorld.gameMode());
+
+    CLIENT.openWorld(levelName);
+    Assertions.assertEquals(Optional.of(created.levelId()), loadedLevelId());
+
+    CLIENT.reopenWorld();
+    Assertions.assertEquals(Optional.of(created.levelId()), loadedLevelId());
+    CLIENT.leaveWorld();
+  }
+
+  @Test
+  @DisplayName("Opening an unknown world is refused and the client stays at the title screen")
+  void unknownWorldIsRefused() {
+    CLIENT.leaveWorld();
+    Parameters unknownWorld = Parameters.of("levelId", "No Such World " + UUID.randomUUID());
+
+    CommandFailedException refused =
+        Assertions.assertThrows(
+            CommandFailedException.class, () -> CLIENT.world().open(unknownWorld));
+
+    Assertions.assertEquals(Optional.of(ApiErrorCode.INVALID_PARAMS), refused.errorCode());
+    CLIENT.await(Until.screen(GameClient.TITLE_SCREEN_ID));
+  }
+
+  private static Optional<String> loadedLevelId() {
+    return CLIENT.state().worldGet().world().flatMap(World::levelId);
   }
 }

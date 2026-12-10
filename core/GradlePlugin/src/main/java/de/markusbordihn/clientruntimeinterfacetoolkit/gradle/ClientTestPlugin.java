@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
@@ -142,17 +141,9 @@ public class ClientTestPlugin implements Plugin<Project> {
   }
 
   // gradlew.bat and gradlew need a Java to start the wrapper before org.gradle.java.home applies.
-  static Optional<String> missingJavaHomeOf(Map<String, ?> environment, String javaHome) {
-    Object configuredJavaHome = environment.get(JAVA_HOME_VARIABLE);
-    if (configuredJavaHome != null && !configuredJavaHome.toString().isBlank()) {
-      return Optional.empty();
-    }
-
-    if (javaHome == null || javaHome.isBlank()) {
-      return Optional.empty();
-    }
-
-    return Optional.of(javaHome);
+  static boolean lacksJavaHome(Map<String, ?> environment) {
+    Object javaHome = environment.get(JAVA_HOME_VARIABLE);
+    return javaHome == null || javaHome.toString().isBlank();
   }
 
   private static SourceSet clientTestSourceSetOf(Project commonProject) {
@@ -505,9 +496,9 @@ public class ClientTestPlugin implements Plugin<Project> {
                       extension.getTestTimeoutSeconds().get() + " s");
                   task.systemProperties(run.getSystemProperties().get());
                   task.environment("GRADLE_OPTS", gradleJavaHomeOption());
-                  missingJavaHomeOf(task.getEnvironment(), System.getProperty("java.home"))
-                      .ifPresent(
-                          javaHome -> task.environment(JAVA_HOME_VARIABLE, javaHome));
+                  if (lacksJavaHome(task.getEnvironment())) {
+                    task.environment(JAVA_HOME_VARIABLE, System.getProperty("java.home"));
+                  }
                   task.environment(
                       "ORG_GRADLE_PROJECT_" + LoaderRunWiring.SCENARIO_PROPERTY,
                       run.getScenario().get());

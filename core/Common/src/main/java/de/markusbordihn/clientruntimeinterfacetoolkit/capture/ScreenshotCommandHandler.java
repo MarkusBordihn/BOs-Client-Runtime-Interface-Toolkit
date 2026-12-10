@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
@@ -45,6 +46,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
   private static final String PARAM_FORMAT = "format";
   private static final String PARAM_TRANSFER = "transfer";
   private static final String PARAM_CROP = "crop";
+  private static final String PARAM_CROP_TO = "cropTo";
   private static final String PARAM_FRAME_ID = "frameId";
 
   private final ScreenshotService screenshotService;
@@ -61,6 +63,7 @@ public final class ScreenshotCommandHandler implements CommandHandler {
             .withMaxWidth(Parameters.boxedBoundedInt(params, PARAM_MAX_WIDTH, 1, Integer.MAX_VALUE))
             .withTransfer(Parameters.optionalEnum(params, PARAM_TRANSFER, request.transfer()))
             .withCrop(region(params, PARAM_CROP))
+            .withCropTarget(cropTarget(params, PARAM_CROP, PARAM_CROP_TO))
             .withFrameId(Parameters.optionalString(params, PARAM_FRAME_ID, null));
     if (!Parameters.isAbsent(params, PARAM_FORMAT)) {
       request = request.withFormat(format(Parameters.requiredString(params, PARAM_FORMAT)));
@@ -76,10 +79,11 @@ public final class ScreenshotCommandHandler implements CommandHandler {
   private static void requireRetainedFrameParameters(JsonObject params, ScreenshotRequest request) {
     if (!Parameters.isAbsent(params, PARAM_SPACE)
         || !Parameters.isAbsent(params, PARAM_MAX_WIDTH)
-        || !Parameters.isAbsent(params, PARAM_CROP)) {
+        || !Parameters.isAbsent(params, PARAM_CROP)
+        || !Parameters.isAbsent(params, PARAM_CROP_TO)) {
       throw new InvalidParameterException(
-          "Parameter frameId encodes the retained frame as it is and refuses space, maxWidth and"
-              + " crop.");
+          "Parameter frameId encodes the retained frame as it is and refuses space, maxWidth,"
+              + " crop and cropTo.");
     }
 
     if (request.transfer() == ImageTransfer.RETAIN) {
@@ -102,6 +106,16 @@ public final class ScreenshotCommandHandler implements CommandHandler {
                 regionValue(region, name, CaptureCropField.Y),
                 regionValue(region, name, CaptureCropField.WIDTH),
                 regionValue(region, name, CaptureCropField.HEIGHT)));
+  }
+
+  static CropTarget cropTarget(JsonObject params, String regionName, String targetName) {
+    CropTarget cropTarget = Parameters.boxedEnum(params, targetName, CropTarget.class);
+    if (cropTarget != null && !Parameters.isAbsent(params, regionName)) {
+      throw new InvalidParameterException(
+          "Parameters " + regionName + " and " + targetName + " exclude each other.");
+    }
+
+    return cropTarget;
   }
 
   private static int regionValue(JsonObject region, String name, CaptureCropField field) {

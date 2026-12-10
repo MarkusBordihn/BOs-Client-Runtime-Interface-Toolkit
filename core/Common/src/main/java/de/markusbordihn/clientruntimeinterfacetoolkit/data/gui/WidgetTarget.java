@@ -64,11 +64,7 @@ public sealed interface WidgetTarget {
   record ByPosition(double x, double y) implements WidgetTarget {
     @Override
     public boolean matches(WidgetDescriptor widget) {
-      WidgetBounds bounds = widget.bounds();
-      return this.x >= bounds.x()
-          && this.y >= bounds.y()
-          && this.x < bounds.x() + bounds.width()
-          && this.y < bounds.y() + bounds.height();
+      return widget.bounds().contains(this.x, this.y);
     }
   }
 }

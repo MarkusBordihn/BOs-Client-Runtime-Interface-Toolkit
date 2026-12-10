@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ToolkitAddonExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraFollow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPath;
@@ -28,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPa
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPointTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightSample;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraTaggedTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.Capability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.CapabilitySource;
@@ -43,6 +45,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.extension.ToolkitLifecycle
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 public final class CameraService
     implements ToolkitLifecycleListener, RunLifecycleListener, ClientTickHook {
@@ -50,7 +54,7 @@ public final class CameraService
   public static final Capability CAPABILITY =
       new Capability(
           ToolkitAddonExtension.COMMAND_PREFIX + ".camera",
-          "1.0",
+          "1.1",
           CapabilityStability.EXPERIMENTAL,
           RequiredEnvironment.SINGLEPLAYER,
           SubjectScope.SELF,
@@ -60,6 +64,7 @@ public final class CameraService
   static final String REPLACED_BY_FOLLOWING_VIEW = "A following view replaced the path.";
   static final String REPLACED_BY_PATH = "Another path replaced it.";
   static final String RELEASED = "The view was returned to the player.";
+  private static final long TAG_LOOKUP_TIMEOUT_SECONDS = 5;
 
   private final CameraView view;
   private String ownerSessionId;
@@ -78,7 +83,8 @@ public final class CameraService
     return positions;
   }
 
-  private static List<PositionSnapshot> positionsOf(CameraPlacement placement, CameraTarget lookAt) {
+  private static List<PositionSnapshot> positionsOf(
+      CameraPlacement placement, CameraTarget lookAt) {
     List<PositionSnapshot> positions = new ArrayList<>();
     positions.add(eyeOf(placement));
     addPointOf(lookAt, positions);
@@ -98,6 +104,17 @@ public final class CameraService
 
   public CameraView view() {
     return this.view;
+  }
+
+  public CompletableFuture<CameraTarget> resolved(CameraTarget target) {
+    if (!(target instanceof CameraTaggedTarget taggedTarget)) {
+      return CompletableFuture.completedFuture(target);
+    }
+
+    return this.view
+        .findEntityTagged(taggedTarget.tag())
+        .orTimeout(TAG_LOOKUP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .thenApply(entity -> new CameraEntityTarget(entity, taggedTarget.anchor()));
   }
 
   public CameraShot shot() {
@@ -122,7 +139,11 @@ public final class CameraService
     CameraTargetTracker followed = CameraTargetTracker.of(follow.target(), this.view);
     FollowCameraShot shot =
         new FollowCameraShot(
-            follow, followed, lookAt == null ? followed : this.trackerOf(lookAt), showsPlayer);
+            follow,
+            followed,
+            lookAt == null ? followed : this.trackerOf(lookAt),
+            showsPlayer,
+            this.view);
     this.view.showOnClientThread(shot, positionsOf(shot.lastKnownPlacement(), lookAt));
     this.cancelPath(REPLACED_BY_FOLLOWING_VIEW);
     this.ownerSessionId = sessionId;

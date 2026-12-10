@@ -58,7 +58,8 @@ public final class CoopCommandRunCommandHandler implements CommandHandler {
   public CommandResult handle(CommandContext context, JsonObject params) {
     String command = Parameters.requiredString(params, PARAM_COMMAND);
     GameCommandRequest request =
-        InvalidParameterException.rejecting(() -> GameCommandRequest.of(command));
+        InvalidParameterException.rejecting(
+            () -> GameCommandRequest.of(command, CoopCommandRequest.MAX_COMMAND_LENGTH));
     Optional<ApiError> refusal = this.policy.refusalFor(request, context.connectionMode());
     if (refusal.isPresent()) {
       return CommandResult.failed(refusal.get());

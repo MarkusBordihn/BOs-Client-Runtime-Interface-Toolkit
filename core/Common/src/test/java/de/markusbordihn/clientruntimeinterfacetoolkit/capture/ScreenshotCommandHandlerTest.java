@@ -152,6 +152,18 @@ class ScreenshotCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("cropTo screen is accepted alone and refused together with a crop")
+  void cropToScreenExcludesCrop() {
+    JsonObject both = params("cropTo", "screen");
+    both.add("crop", crop(2, 3, 8, 6));
+
+    Assertions.assertInstanceOf(
+        CommandResult.Deferred.class,
+        CommandFixtures.handled(this.handler, params("cropTo", "screen")));
+    Assertions.assertEquals(ApiErrorCode.INVALID_PARAMS, this.errorCodeOf(both));
+  }
+
+  @Test
   @DisplayName("A crop with a missing, non-numeric or empty side is refused")
   void incompleteOrEmptyCropIsRefused() {
     JsonObject missingHeight = crop(2, 3, 8, 6);

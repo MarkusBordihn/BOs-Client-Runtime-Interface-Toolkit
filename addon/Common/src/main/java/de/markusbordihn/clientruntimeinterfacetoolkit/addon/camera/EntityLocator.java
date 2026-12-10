@@ -20,10 +20,15 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraOffsetSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Optional;
 
 public interface EntityLocator {
 
   Optional<PositionSnapshot> locate(CameraEntityTarget target, float partialTick);
+
+  Optional<Float> yawDegrees(CameraEntityTarget target, CameraOffsetSpace space);
+
+  PositionSnapshot unblockedEye(PositionSnapshot anchor, PositionSnapshot eye);
 }

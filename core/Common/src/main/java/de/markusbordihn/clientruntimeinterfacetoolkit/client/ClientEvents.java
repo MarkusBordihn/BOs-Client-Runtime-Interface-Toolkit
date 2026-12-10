@@ -73,7 +73,7 @@ public final class ClientEvents {
 
   public static void handleClientStartedEvent(
       Minecraft client,
-      ContainerScreenOrigin containerScreenOrigin,
+      ContainerScreenBounds containerScreenBounds,
       UnclampedOptionWriter unclampedOptionWriter,
       MouseHandlerPositionWriter mouseHandlerPositionWriter,
       MouseGrabFlagWriter mouseGrabFlagWriter) {
@@ -81,9 +81,9 @@ public final class ClientEvents {
     HeldAttackMouseGrab.install(mouseGrabFlagWriter);
     if (!ClientRuntimeToolkitManager.start(
         new PlatformBindings(
-            RenderFrameCapture::capture,
+            new RenderFrameCapture(containerScreenBounds)::capture,
             new OffscreenItemRender(),
-            new MinecraftScreenInspector(containerScreenOrigin)::inspect,
+            new MinecraftScreenInspector(containerScreenBounds)::inspect,
             MinecraftBlockInspector::inspect,
             MinecraftEntityInspector::inspect,
             MinecraftItemModelInspector::inspectRegisteredItem,
@@ -92,6 +92,7 @@ public final class ClientEvents {
             MinecraftClientShutdown::stop,
             MinecraftWorldCreator::startCreatingInFreeFolder,
             MinecraftWorldLeaver::leaveToTitleScreen,
+            new MinecraftWorldOpener(),
             MinecraftServerJoiner::startJoining,
             new MinecraftRenderSettingsController(),
             new MinecraftResourcePackController(),

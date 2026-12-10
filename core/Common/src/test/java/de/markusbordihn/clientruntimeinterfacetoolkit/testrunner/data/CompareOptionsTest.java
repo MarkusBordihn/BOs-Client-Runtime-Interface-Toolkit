@@ -36,6 +36,9 @@ class CompareOptionsTest {
   @DisplayName("The runner limits match the ones the mod enforces")
   void limitsMatchTheMod() {
     Assertions.assertEquals(CompareRequest.MAXIMUM_TOLERANCE, CompareOptions.MAXIMUM_TOLERANCE);
+    Assertions.assertEquals(CompareRequest.EVERY_CHANGED_PIXEL, CompareOptions.EVERY_CHANGED_PIXEL);
+    Assertions.assertEquals(
+        CompareRequest.MAXIMUM_CLUSTER_SIZE, CompareOptions.MAXIMUM_CLUSTER_SIZE);
     Assertions.assertEquals(CompareRequest.MINIMUM_STABLE_FRAMES, StableFrames.MINIMUM_FRAMES);
   }
 
@@ -44,7 +47,13 @@ class CompareOptionsTest {
   void defaultComparesExactlyOnce() {
     Assertions.assertEquals(
         new CompareOptions(
-            CompareOptions.EXACT, Optional.empty(), Optional.empty(), Optional.empty(), false),
+            CompareOptions.EXACT,
+            CompareOptions.EVERY_CHANGED_PIXEL,
+            Optional.empty(),
+            false,
+            Optional.empty(),
+            Optional.empty(),
+            false),
         CompareOptions.DEFAULT);
   }
 
@@ -56,6 +65,7 @@ class CompareOptionsTest {
     CompareOptions options =
         CompareOptions.DEFAULT
             .withTolerance(24)
+            .withMinimumClusterSize(20)
             .withRegion(1, 2, 30, 40)
             .withAwaitStable(3, timeout)
             .withRetainedFrame(true);
@@ -63,7 +73,9 @@ class CompareOptionsTest {
     Assertions.assertEquals(
         new CompareOptions(
             24,
+            20,
             Optional.of(new CropRegion(1, 2, 30, 40)),
+            false,
             Optional.of(new StableFrames(3, Optional.of(timeout))),
             Optional.empty(),
             true),

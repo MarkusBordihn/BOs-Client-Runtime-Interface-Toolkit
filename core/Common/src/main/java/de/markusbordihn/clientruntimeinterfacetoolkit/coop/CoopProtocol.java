@@ -21,15 +21,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 public final class CoopProtocol {
 
-  public static final int VERSION = 5;
+  public static final int VERSION = 6;
   public static final String CHANNEL_PATH = "coop";
 
   // Forge NetworkRegistry drops the whole connection on a mismatch, so only VERSION is raised.
   public static final String NETWORK_VERSION = "1";
 
-  public static final int MAX_PAYLOAD_BYTES = 8 * 1024;
+  // Stays below the 32767 bytes of a vanilla serverbound custom payload packet.
+  public static final int MAX_PAYLOAD_BYTES = 30 * 1024;
   public static final int MAX_STRING_BYTES = 256;
-  public static final int MAX_NBT_BYTES = 2048;
+  public static final int MAX_NBT_BYTES = 16 * 1024;
   public static final int MAX_CAPABILITIES = 16;
   public static final int MAX_REQUESTS_PER_SECOND = 10;
   public static final long REQUEST_TIMEOUT_MILLIS = 5000L;

@@ -40,6 +40,11 @@ public final class CoopClientEventHandler {
   }
 
   private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    // Forge also posts LoggingOut without a player while it creates an integrated server.
+    if (event.getPlayer() == null) {
+      return;
+    }
+
     ClientRuntimeToolkitManager.coopLeft();
   }
 }

@@ -93,6 +93,22 @@ public final class FrameRegionMapper {
     return new CropRegion(left, top, Math.max(right - left, 1), Math.max(bottom - top, 1));
   }
 
+  public static CropRegion intersection(CropRegion first, CropRegion second) {
+    if (first == null || second == null) {
+      return null;
+    }
+
+    int left = Math.max(first.x(), second.x());
+    int top = Math.max(first.y(), second.y());
+    int right = Math.min(first.x() + first.width(), second.x() + second.width());
+    int bottom = Math.min(first.y() + first.height(), second.y() + second.height());
+    if (right <= left || bottom <= top) {
+      return null;
+    }
+
+    return new CropRegion(left, top, right - left, bottom - top);
+  }
+
   private static double horizontalScale(RetainedFrame retained) {
     return (double) retained.frame().width() / retained.capturedRegion().width();
   }

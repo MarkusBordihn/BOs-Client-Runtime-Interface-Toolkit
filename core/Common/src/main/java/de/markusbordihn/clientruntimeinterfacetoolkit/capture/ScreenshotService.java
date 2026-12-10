@@ -28,6 +28,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFile;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.EncodedImage;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.FrameDifference;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
@@ -143,6 +144,39 @@ public final class ScreenshotService {
     return frame.window().guiHeight();
   }
 
+  private static ScreenshotRequest withScreenCrop(ScreenshotRequest request, CapturedFrame frame) {
+    if (request.cropTarget() != CropTarget.SCREEN) {
+      return request;
+    }
+
+    CropRegion screenPanel = screenPanelIn(request.space(), frame);
+    if (screenPanel == null) {
+      return request;
+    }
+
+    return request.withCropTarget(null).withCrop(screenPanel);
+  }
+
+  private static CropRegion screenPanelIn(CoordinateSpace space, CapturedFrame frame) {
+    CropRegion guiScreenPanel = frame.guiScreenPanel();
+    if (guiScreenPanel == null || space == CoordinateSpace.GUI) {
+      return guiScreenPanel;
+    }
+
+    int guiScale = frame.window().guiScale();
+    if (guiScale < 1) {
+      return null;
+    }
+
+    return FrameRegionMapper.intersection(
+        new CropRegion(
+            guiScreenPanel.x() * guiScale,
+            guiScreenPanel.y() * guiScale,
+            guiScreenPanel.width() * guiScale,
+            guiScreenPanel.height() * guiScale),
+        new CropRegion(0, 0, frame.window().width(), frame.window().height()));
+  }
+
   private static CapturedFrame cropped(ScreenshotRequest request, CapturedFrame frame) {
     if (request.crop() == null) {
       return frame;
@@ -241,7 +275,9 @@ public final class ScreenshotService {
     }
 
     return this.renderAndEncode(
-        TASK_NAME, this.frameSource::captureFrame, frame -> this.encode(context, request, frame));
+        TASK_NAME,
+        this.frameSource::captureFrame,
+        frame -> this.encode(context, withScreenCrop(request, frame), frame));
   }
 
   public CommandResult requestItem(
@@ -305,9 +341,23 @@ public final class ScreenshotService {
       return CommandResult.failed(ApiError.invalidParams(notRetained(request.baseline())));
     }
 
+    CropRegion spaceRegion = request.region();
+    if (request.regionTarget() == CropTarget.SCREEN) {
+      spaceRegion =
+          FrameRegionMapper.intersection(
+              screenPanelIn(baseline.request().space(), baseline.frame()),
+              baseline.capturedRegion());
+      if (spaceRegion == null) {
+        return CommandResult.failed(
+            ApiError.invalidParams(
+                "The baseline shows no screen panel inside its captured region, regionTo screen"
+                    + " has nothing to compare."));
+      }
+    }
+
     CropRegion pixelRegion;
     try {
-      pixelRegion = FrameRegionMapper.toFramePixels(baseline, request.region());
+      pixelRegion = FrameRegionMapper.toFramePixels(baseline, spaceRegion);
     } catch (InvalidParameterException e) {
       return CommandResult.failed(ApiError.invalidParams(e.getMessage()));
     }
@@ -367,7 +417,8 @@ public final class ScreenshotService {
       return CommandResult.failed(ApiError.invalidParams(notRetained(request.frameId())));
     }
 
-    ScreenshotRequest retainedRequest = request.withSpace(retained.request().space());
+    ScreenshotRequest retainedRequest =
+        request.withSpace(retained.request().space()).withCrop(retained.request().crop());
     return this.throttled(
         () ->
             CompletableFuture.supplyAsync(
@@ -444,6 +495,7 @@ public final class ScreenshotService {
             scaled,
             sourceWidth,
             request.space(),
+            request.crop(),
             encoded.resolvedFormat(),
             request.transfer(),
             imageBytes.length);
@@ -593,13 +645,22 @@ public final class ScreenshotService {
 
     private boolean matchesPrevious(CapturedFrame previous, CapturedFrame current) {
       return previous != null
-          && FrameComparator.compare(previous, current, this.pixelRegion, this.request.tolerance())
+          && FrameComparator.compare(
+                  previous,
+                  current,
+                  this.pixelRegion,
+                  this.request.tolerance(),
+                  this.request.minimumClusterSize())
               .unchanged();
     }
 
     private FrameDifference differenceTo(CapturedFrame current) {
       return FrameComparator.compare(
-          this.baseline.frame(), current, this.pixelRegion, this.request.tolerance());
+          this.baseline.frame(),
+          current,
+          this.pixelRegion,
+          this.request.tolerance(),
+          this.request.minimumClusterSize());
     }
 
     private boolean reaches(double changedRatio) {

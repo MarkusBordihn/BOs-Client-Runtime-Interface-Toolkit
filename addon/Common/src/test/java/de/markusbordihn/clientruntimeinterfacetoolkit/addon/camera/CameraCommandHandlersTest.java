@@ -409,6 +409,98 @@ class CameraCommandHandlersTest {
   }
 
   @Test
+  @DisplayName("A body offset turns with the entity, x to its left and z forward")
+  void aBodyOffsetTurnsWithTheEntity() {
+    this.view.placeEntity(ENTITY, new PositionSnapshot(0.0, 64.0, 0.0));
+
+    this.detach(
+        "{\"mode\":\"follow\",\"entity\":\""
+            + ENTITY
+            + "\",\"offset\":{\"x\":1,\"y\":2,\"z\":-4},\"offsetSpace\":\"body\"}");
+    Assertions.assertEquals(1.0, this.view.placement().eyeX(), 1.0e-9);
+    Assertions.assertEquals(-4.0, this.view.placement().eyeZ(), 1.0e-9);
+
+    this.view.turnEntity(ENTITY, 90.0f);
+    this.service.clientTick();
+    Assertions.assertEquals(4.0, this.view.placement().eyeX(), 1.0e-9);
+    Assertions.assertEquals(66.0, this.view.placement().eyeY(), 1.0e-9);
+    Assertions.assertEquals(1.0, this.view.placement().eyeZ(), 1.0e-9);
+  }
+
+  @Test
+  @DisplayName("Look smoothing lets the view direction trail while the position keeps up")
+  void lookSmoothingTrailsTheDirection() {
+    this.view.placeEntity(ENTITY, new PositionSnapshot(0.0, 64.0, 0.0));
+    this.detach(
+        "{\"mode\":\"follow\",\"entity\":\""
+            + ENTITY
+            + "\",\"offset\":{\"x\":0,\"y\":0,\"z\":-4},\"lookSmoothingTicks\":1}");
+
+    this.view.placeEntity(ENTITY, new PositionSnapshot(4.0, 64.0, 0.0));
+    this.service.clientTick();
+
+    Assertions.assertEquals(4.0, this.view.placement().eyeX(), 1.0e-9);
+    Assertions.assertEquals(
+        CameraPathSampler.placementFacing(
+                new PositionSnapshot(4.0, 64.0, -4.0), new PositionSnapshot(2.0, 64.0, 0.0))
+            .yawDegrees(),
+        this.view.placement().yawDegrees(),
+        1.0e-4);
+  }
+
+  @Test
+  @DisplayName("avoidBlocks keeps the view in front of a wall between it and the entity")
+  void avoidBlocksKeepsTheViewInFrontOfAWall() {
+    this.view.placeEntity(ENTITY, new PositionSnapshot(0.0, 64.0, 0.0));
+    this.view.placeWallAt(2.0);
+
+    this.detach("{\"mode\":\"follow\",\"entity\":\"" + ENTITY + "\"," + FOLLOW_OFFSET + "}");
+    Assertions.assertEquals(-4.0, this.view.placement().eyeZ(), 1.0e-9);
+
+    this.detach(
+        "{\"mode\":\"follow\",\"entity\":\""
+            + ENTITY
+            + "\","
+            + FOLLOW_OFFSET
+            + ",\"avoidBlocks\":true}");
+    Assertions.assertEquals(-2.0 * 4.0 / Math.sqrt(20.0), this.view.placement().eyeZ(), 1.0e-9);
+  }
+
+  @Test
+  @DisplayName("A tag picks the followed entity and an unknown tag leaves the view alone")
+  void aTagPicksTheFollowedEntity() {
+    this.view.placeEntity(ENTITY, new PositionSnapshot(0.0, 64.0, 0.0));
+    this.view.tagEntity("star", ENTITY);
+
+    CommandResult unknown =
+        this.detach("{\"mode\":\"follow\",\"tag\":\"nobody\"," + FOLLOW_OFFSET + "}");
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        Assertions.assertInstanceOf(CommandResult.Failed.class, unknown).error().code());
+    Assertions.assertNull(this.view.shot());
+
+    this.detach("{\"mode\":\"follow\",\"tag\":\"star\"," + FOLLOW_OFFSET + "}");
+    Assertions.assertEquals(-4.0, this.view.placement().eyeZ(), 1.0e-9);
+    Assertions.assertFalse(this.view.shot().targetLost());
+  }
+
+  @Test
+  @DisplayName("Follow refuses entity and tag together and a blank tag")
+  void followRefusesEntityAndTagTogether() {
+    this.assertDetachRejected(
+        "{\"mode\":\"follow\",\"entity\":\""
+            + ENTITY
+            + "\",\"tag\":\"star\","
+            + FOLLOW_OFFSET
+            + "}");
+    this.assertDetachRejected("{\"mode\":\"follow\",\"tag\":\" \"," + FOLLOW_OFFSET + "}");
+    this.assertDetachRejected(
+        "{\"position\":{\"x\":0,\"y\":64,\"z\":0},\"lookAt\":{\"entity\":\""
+            + ENTITY
+            + "\",\"tag\":\"star\"}}");
+  }
+
+  @Test
   @DisplayName("Check lists the blocks of evenly spaced samples without moving the view")
   void checkListsTheBlocksOfEachSample() {
     this.view.blockingSightWith(

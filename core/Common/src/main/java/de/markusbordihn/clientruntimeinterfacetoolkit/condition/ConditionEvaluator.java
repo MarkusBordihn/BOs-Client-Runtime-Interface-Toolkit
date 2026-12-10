@@ -52,9 +52,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class ConditionEvaluator {
+
+  static final long CHAT_PATTERN_BUDGET_MILLIS = 50;
 
   private static final int MAXIMUM_DESCRIBED_LAYOUT_ISSUES = 20;
 
@@ -253,7 +258,7 @@ public final class ConditionEvaluator {
           WaitConditionField.CHAT_MESSAGE,
           describeExpectedChatMessage(chatMessageReceived),
           describeChatMessages(context.chatMessages()),
-          chatMessageReceived.matchesAny(context.chatMessages()));
+          chatMessageMatches(chatMessageReceived, context.chatMessages()));
     }
     if (condition instanceof StateCondition.DimensionIs dimensionIs) {
       WorldSnapshot world = snapshot.world();
@@ -561,6 +566,32 @@ public final class ConditionEvaluator {
   // The snapshot before the first capture claims no loading overlay while the client still loads.
   private static boolean resourcesLoaded(RuntimeSnapshot snapshot) {
     return snapshot.sequence() > 0 && !snapshot.screen().loadingOverlay();
+  }
+
+  private static boolean chatMessageMatches(
+      StateCondition.ChatMessageReceived chatMessageReceived, List<ChatMessage> messages) {
+    Predicate<String> textMatches = chatTextMatcher(chatMessageReceived);
+
+    return messages.stream()
+        .filter(
+            message ->
+                chatMessageReceived.overlay() == null
+                    || chatMessageReceived.overlay() == message.overlay())
+        .map(ChatMessage::text)
+        .anyMatch(textMatches);
+  }
+
+  private static Predicate<String> chatTextMatcher(
+      StateCondition.ChatMessageReceived chatMessageReceived) {
+    if (chatMessageReceived.contains() != null) {
+      return text -> text.contains(chatMessageReceived.contains());
+    }
+
+    Pattern pattern = Pattern.compile(chatMessageReceived.pattern());
+    long deadlineNanos =
+        System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CHAT_PATTERN_BUDGET_MILLIS);
+
+    return text -> pattern.matcher(new TimeBoundedText(text, deadlineNanos)).find();
   }
 
   private static boolean targetMatches(

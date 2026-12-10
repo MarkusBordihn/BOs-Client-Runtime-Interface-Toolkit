@@ -17,19 +17,14 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.client;
+package de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle;
 
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 
-public final class LoaderContainerScreenOrigin implements ContainerScreenOrigin {
-
-  @Override
-  public int left(AbstractContainerScreen<?> screen) {
-    return screen.getLeftPos();
-  }
-
-  @Override
-  public int top(AbstractContainerScreen<?> screen) {
-    return screen.getTopPos();
-  }
+public enum SavedWorldAvailability implements WireNamed {
+  OPENABLE,
+  LOCKED,
+  NEEDS_CONVERSION,
+  INCOMPATIBLE,
+  NEWER_VERSION
 }

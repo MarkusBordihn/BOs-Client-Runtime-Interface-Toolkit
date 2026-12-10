@@ -32,7 +32,7 @@ public record CropRegion(int x, int y, int width, int height) {
   }
 
   public boolean fitsInside(int spaceWidth, int spaceHeight) {
-    return this.x + this.width <= spaceWidth && this.y + this.height <= spaceHeight;
+    return (long) this.x + this.width <= spaceWidth && (long) this.y + this.height <= spaceHeight;
   }
 
   public String describe() {

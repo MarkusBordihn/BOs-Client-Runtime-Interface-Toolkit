@@ -34,15 +34,19 @@ public record GameCommandRequest(String command) {
   }
 
   public static GameCommandRequest of(String requestedCommand) {
+    return of(requestedCommand, MAX_LENGTH);
+  }
+
+  public static GameCommandRequest of(String requestedCommand, int maximumLength) {
     String command = withoutLeadingSlash(requestedCommand.trim());
     if (command.isEmpty()) {
       throw new IllegalArgumentException("Parameter command must not be empty.");
     }
 
-    if (command.length() > MAX_LENGTH) {
+    if (command.length() > maximumLength) {
       throw new IllegalArgumentException(
           "Parameter command must be at most "
-              + MAX_LENGTH
+              + maximumLength
               + " characters but was "
               + command.length()
               + ".");
