@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// Forge 66 has no event between the level extraction and LevelRenderer submitting the entities.
+// Forge 67 has no event between the level extraction and LevelRenderer submitting the entities.
 @Mixin(LevelExtractor.class)
 public class LevelExtractorMixin {
 

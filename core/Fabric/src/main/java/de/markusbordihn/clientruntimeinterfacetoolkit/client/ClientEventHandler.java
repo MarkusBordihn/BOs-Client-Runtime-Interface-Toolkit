@@ -59,15 +59,16 @@ public final class ClientEventHandler {
 
     HudElementRegistry.addLast(
         Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
-        (guiGraphics, deltaTracker) -> ClientEvents.handleRenderHudEvent());
+        guiGraphics -> ClientEvents.handleRenderHudEvent());
     ScreenEvents.AFTER_INIT.register(
         (client, screen, scaledWidth, scaledHeight) -> {
           ClientEvents.pauseScreenDisconnectButton(screen)
               .ifPresent(button -> Screens.getWidgets(screen).add(button));
           ScreenEvents.afterExtract(screen)
               .register(
-                  (renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) ->
-                      ClientEvents.handleRenderScreenEvent(guiGraphics, tickDelta));
+                  (renderedScreen, guiGraphics) ->
+                      ClientEvents.handleRenderScreenEvent(
+                          guiGraphics, client.getDeltaTracker().getGameTimeDeltaTicks()));
         });
   }
 }

@@ -28,6 +28,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.lwjgl.sdl.SDLMouse;
 
 public final class MouseGrabGuard {
 
@@ -53,9 +54,9 @@ public final class MouseGrabGuard {
     MouseHandler mouseHandler = minecraft.mouseHandler;
     boolean windowFocused = WindowFocus.isFocusedAccordingToOperatingSystem(minecraft);
     boolean mouseButtonPressed =
-        mouseHandler.isLeftPressed()
-            || mouseHandler.isRightPressed()
-            || mouseHandler.isMiddlePressed();
+        (SDLMouse.SDL_GetMouseState(null, null)
+                & (SDLMouse.SDL_BUTTON_LMASK | SDLMouse.SDL_BUTTON_MMASK | SDLMouse.SDL_BUTTON_RMASK))
+            != 0;
     MouseGrabDecision decision =
         arbiter.decide(
             new MouseGrabSignals(

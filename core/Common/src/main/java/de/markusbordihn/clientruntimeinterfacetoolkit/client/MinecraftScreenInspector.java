@@ -41,6 +41,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.ItemTabButton;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -216,7 +218,7 @@ public final class MinecraftScreenInspector {
       }
 
       if (element instanceof AbstractWidget widget
-          && !widget.visible
+          && !widget.isVisible()
           && !this.query.includeInvisible()) {
         return;
       }
@@ -254,7 +256,7 @@ public final class MinecraftScreenInspector {
                 null,
                 bounds,
                 widget.active,
-                widget.visible,
+                widget.isVisible(),
                 widget.isFocused(),
                 widget.isHovered(),
                 this.clipped(bounds),
@@ -281,13 +283,25 @@ public final class MinecraftScreenInspector {
           null);
     }
 
-    // SpriteIconButton.CenteredIcon draws only its sprite, the message is narration.
     private int drawnTextWidth(AbstractWidget widget, Component message) {
-      if (widget instanceof SpriteIconButton.CenteredIcon) {
+      if (drawsOnlyItsIconAndNarratesTheMessage(widget)) {
         return 0;
       }
 
       return this.font.width(message);
+    }
+
+    private static boolean drawsOnlyItsIconAndNarratesTheMessage(AbstractWidget widget) {
+      if (widget instanceof ImageButton || widget instanceof ItemTabButton) {
+        return true;
+      }
+
+      if (widget instanceof CycleButton<?> cycleButton) {
+        return cycleButton.displayState == CycleButton.DisplayState.HIDE;
+      }
+
+      return widget instanceof SpriteIconButton spriteIconButton
+          && spriteIconButton.displayState == SpriteIconButton.DisplayState.ICON_ONLY;
     }
 
     private boolean clipped(WidgetBounds bounds) {

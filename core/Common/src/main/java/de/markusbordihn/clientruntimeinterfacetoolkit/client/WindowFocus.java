@@ -25,7 +25,7 @@ public final class WindowFocus {
 
   private WindowFocus() {}
 
-  // 26.3 Window.isFocused only follows the SDL focus events, unlike Minecraft.isWindowActive.
+  // Since 26.3 Window.isFocused only follows the SDL focus events, unlike Minecraft.isWindowActive.
   public static boolean isFocusedAccordingToOperatingSystem(Minecraft minecraft) {
     return minecraft.getWindow().isFocused();
   }

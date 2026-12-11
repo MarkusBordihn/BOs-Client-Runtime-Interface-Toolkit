@@ -135,7 +135,7 @@ public final class RenderSettingsGuard {
     return statusOf(minecraft, List.of());
   }
 
-  // Options.notificationDisplayTime only shortens a toast, 26.3 has no option turning them off.
+  // Options.notificationDisplayTime only shortens a toast, 26.4 has no option turning them off.
   public static void tick() {
     Minecraft minecraft = Minecraft.getInstance();
     dropLeftWorld(minecraft);

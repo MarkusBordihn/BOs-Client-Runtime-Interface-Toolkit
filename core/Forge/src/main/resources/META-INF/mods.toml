@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[66,)"
+loaderVersion = "[67,)"
 license = "MIT"
 issueTrackerURL = "https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/issues"
 
@@ -17,7 +17,7 @@ information, events and controlled interaction capabilities to external tools.''
 [[dependencies.client_runtime_interface_toolkit]]
 modId = "forge"
 mandatory = true
-versionRange = "[66,)"
+versionRange = "[67,)"
 ordering = "NONE"
 side = "BOTH"
 
@@ -25,6 +25,6 @@ side = "BOTH"
 modId = "minecraft"
 mandatory = true
 # The reported screen, widget and network surface is version specific, so the range stays exact.
-versionRange = "[26.3]"
+versionRange = "[26.4]"
 ordering = "NONE"
 side = "BOTH"

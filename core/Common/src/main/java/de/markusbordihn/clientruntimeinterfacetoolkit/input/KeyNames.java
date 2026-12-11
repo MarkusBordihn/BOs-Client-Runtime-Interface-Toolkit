@@ -66,7 +66,7 @@ public final class KeyNames {
     return Map.copyOf(names);
   }
 
-  // 26.3 InputConstants.KEY_* are SDL scancodes, which end at KEY_F24.
+  // Since 26.3 InputConstants.KEY_* are SDL scancodes, which end at KEY_F24.
   private static Map<String, Integer> buildKeyCodesByName() {
     Map<String, Integer> codes = new LinkedHashMap<>();
     for (char letter = 'a'; letter <= 'z'; letter++) {

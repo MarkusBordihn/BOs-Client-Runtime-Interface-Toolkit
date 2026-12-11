@@ -87,6 +87,9 @@ class GuiClientTest {
   private static final String LANGUAGE_TRANSLATION_KEY = "options.language";
   private static final String DONE_TRANSLATION_KEY = "gui.done";
   private static final String RETURN_TO_GAME_TRANSLATION_KEY = "menu.returnToGame";
+  private static final String RECIPE_BOOK_TOGGLE_TRANSLATION_KEY = "narrator.button.recipe_book";
+  private static final String RECIPE_BOOK_ALL_TAB_TRANSLATION_KEY = "gui.recipebook.tab.all";
+  private static final String TEXT_OVERFLOW_CHECK = "textOverflow";
   private static final String INVENTORY_KEY = "e";
   private static final String CHAT_KEY = "t";
   private static final String TYPED_TEXT = "toolkit";
@@ -556,6 +559,26 @@ class GuiClientTest {
         inventorySlotCarrying(item) != NO_SLOT,
         "No hotbar slot of the inventory carries " + item + " again.");
     Assertions.assertEquals(ItemStackSnapshot.AIR_ITEM, inventoryItem(storageSlot));
+  }
+
+  @Test
+  @DisplayName("The icon-only recipe book buttons report no text overflow")
+  void iconOnlyRecipeBookButtonsReportNoTextOverflow() {
+    awaitScenarioWorld();
+    openInventory();
+
+    By recipeBookToggle = By.translationKey(RECIPE_BOOK_TOGGLE_TRANSLATION_KEY);
+    By allRecipesTab = By.translationKey(RECIPE_BOOK_ALL_TAB_TRANSLATION_KEY);
+    click(target(recipeBookToggle));
+    try {
+      CLIENT.await(OBSERVATION_TIMEOUT, Until.widgetPresent(allRecipesTab));
+
+      Assertions.assertEquals(
+          List.of(), CLIENT.layoutIssues(List.of(TEXT_OVERFLOW_CHECK), List.of()));
+    } finally {
+      click(target(recipeBookToggle));
+      CLIENT.await(OBSERVATION_TIMEOUT, Until.not(Until.widgetPresent(allRecipesTab)));
+    }
   }
 
   @Test

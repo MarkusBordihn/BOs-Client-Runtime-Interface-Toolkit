@@ -33,15 +33,13 @@ public class ChatComponentMixin {
 
   @Inject(
       method =
-          "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+          "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
       at = @At("HEAD"),
       cancellable = true)
   private void clientruntimeinterfacetoolkit$onRender(
       GuiGraphicsExtractor guiGraphics,
       Font font,
       int tickCount,
-      int mouseX,
-      int mouseY,
       ChatComponent.DisplayMode displayMode,
       boolean changeCursorOnInsertions,
       CallbackInfo callbackInfo) {

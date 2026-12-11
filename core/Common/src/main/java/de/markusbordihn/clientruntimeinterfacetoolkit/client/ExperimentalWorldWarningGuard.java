@@ -65,7 +65,7 @@ public final class ExperimentalWorldWarningGuard {
           && LOAD_BUTTON_KEYS.contains(ScreenStateCapture.translationKeyOf(button.getMessage()))) {
         confirmedScreen = new WeakReference<>(screen);
         log.info("Confirmed the experimental settings warning of the world being loaded.");
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
         return;
       }
     }

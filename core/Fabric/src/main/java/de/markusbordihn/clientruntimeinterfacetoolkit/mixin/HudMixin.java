@@ -35,7 +35,7 @@ public class HudMixin {
 
   @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRender(
-      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+      GuiGraphicsExtractor guiGraphics, CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipGuiRender()) {
       callbackInfo.cancel();
     }
@@ -43,7 +43,7 @@ public class HudMixin {
 
   @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRenderCrosshair(
-      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+      GuiGraphicsExtractor guiGraphics, CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipCrosshairRender()) {
       callbackInfo.cancel();
     }
@@ -51,13 +51,13 @@ public class HudMixin {
 
   @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRenderHotbarAndDecorations(
-      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+      GuiGraphicsExtractor guiGraphics, CallbackInfo callbackInfo) {
     this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
   }
 
   @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRenderEffects(
-      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+      GuiGraphicsExtractor guiGraphics, CallbackInfo callbackInfo) {
     this.clientruntimeinterfacetoolkit$skipHud(callbackInfo);
   }
 
@@ -79,7 +79,7 @@ public class HudMixin {
 
   @Inject(method = "extractOverlayMessage", at = @At("HEAD"), cancellable = true)
   private void clientruntimeinterfacetoolkit$onRenderOverlayMessage(
-      GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo callbackInfo) {
+      GuiGraphicsExtractor guiGraphics, CallbackInfo callbackInfo) {
     if (ClientEvents.shouldSkipActionBarRender()) {
       callbackInfo.cancel();
     }

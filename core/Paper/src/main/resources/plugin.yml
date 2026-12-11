@@ -1,7 +1,7 @@
 name: ${plugin_name}
 version: '${version}'
 main: de.markusbordihn.clientruntimeinterfacetoolkit.paper.ClientRuntimeInterfaceToolkitPlugin
-api-version: '26.3'
+api-version: '26.4'
 author: ${author}
 description: Lets the Client Runtime Interface Toolkit control listed players on this server.
 commands:

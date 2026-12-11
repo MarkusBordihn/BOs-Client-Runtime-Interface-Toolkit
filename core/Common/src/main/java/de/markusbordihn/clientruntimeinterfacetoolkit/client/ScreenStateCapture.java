@@ -91,8 +91,8 @@ public final class ScreenStateCapture {
 
     MouseHandler mouseHandler = minecraft.mouseHandler;
     return new CursorSnapshot(
-        mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth(),
-        mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight(),
+        mouseHandler.getScaledXPos(window),
+        mouseHandler.getScaledYPos(window),
         CoordinateSpace.GUI);
   }
 

@@ -19,9 +19,8 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
@@ -77,7 +76,7 @@ import java.util.stream.Collectors;
 import net.minecraft.IdentifierException;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.commands.arguments.item.ItemParser;
@@ -132,6 +131,7 @@ import net.minecraft.world.phys.AABB;
 public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
   private static final String DATA_COMMAND_PREFIX = "data ";
+  private static final String UNKNOWN_STRUCTURE_AUTHOR = "?";
   private static final Set<Item> OPERATOR_ITEMS =
       Set.of(Items.DEBUG_STICK, Items.COMMAND_BLOCK_MINECART, Items.STRUCTURE_VOID);
   // Riders would skip the type check and the fixture tag, and a given UUID could clash.
@@ -429,20 +429,17 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
       CommandSourceStack source,
       CommandFeedbackCollector feedback,
       String command) {
-    CommandDispatcher<CommandSourceStack> dispatcher = this.server.getCommands().getDispatcher();
-    ParseResults<CommandSourceStack> parsed = dispatcher.parse(command, source);
-    CommandSyntaxException parseException = Commands.getParseException(parsed);
-    if (parseException != null) {
-      return refusal(ApiErrorCode.INVALID_PARAMS, parseException.getMessage());
-    }
-
-    if (parsed.getContext().getLastChild().getCommand() == null) {
-      return refusal(ApiErrorCode.INVALID_PARAMS, "Incomplete command " + command + ".");
+    ContextChain<CommandSourceStack> contextChain;
+    try {
+      contextChain =
+          this.server.getCommands().parseBox().parse(command, ParseContext.of(source)).unpack();
+    } catch (CommandSyntaxException e) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, e.getMessage());
     }
 
     int result;
     try {
-      result = dispatcher.execute(parsed);
+      result = contextChain.executeAll(source, (context, success, commandResult) -> {});
     } catch (CommandSyntaxException e) {
       feedback.sendSystemMessage(ComponentUtils.fromMessage(e.getRawMessage()));
       result = 0;
@@ -862,14 +859,15 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
 
     StructureTemplateManager structureManager = this.server.getStructureTemplateManager();
     try {
-      structureManager
-          .getOrCreate(id)
-          .fillFromWorld(
+      structureManager.store(
+          id,
+          StructureTemplate.createFromWorld(
               level,
               new BlockPos(box.minX(), box.minY(), box.minZ()),
               new Vec3i(box.getXSpan(), box.getYSpan(), box.getZSpan()),
+              UNKNOWN_STRUCTURE_AUTHOR,
               false,
-              List.of(Blocks.STRUCTURE_VOID));
+              List.of(Blocks.STRUCTURE_VOID)));
       if (!structureManager.save(id)) {
         return refusal(ApiErrorCode.INTERNAL, "Unable to write structure " + id + ".");
       }

@@ -63,7 +63,7 @@ public final class DisconnectKeyMapping {
       return false;
     }
 
-    InputConstants.Key key = InputConstants.getKey(KEY_MAPPING.saveString());
+    InputConstants.Key key = KEY_MAPPING.key;
     if (key.getType() == InputConstants.Type.MOUSE) {
       return (SDLMouse.SDL_GetMouseState(null, null) & sdlMouseButtonMask(key.getValue())) != 0;
     }

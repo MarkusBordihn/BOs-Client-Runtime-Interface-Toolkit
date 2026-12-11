@@ -31,6 +31,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.input.InputGateway;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.InputType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -78,6 +79,24 @@ public final class MinecraftInputGateway implements InputGateway {
     return minecraft != null && minecraft.isSameThread();
   }
 
+  // 26.4 AbstractWidget.isMouseOver needs InputType.MOUSE; mirrors KeyboardHandler.keyPress.
+  private static void recordKeyboardInputType(Screen screen, KeyEvent keyEvent) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (keyEvent.isCycleFocus()) {
+      minecraft.setLastInputType(InputType.KEYBOARD_TAB);
+    } else if (!screen.isInputCaptured()) {
+      if (keyEvent.isSelection()) {
+        minecraft.setLastInputType(InputType.KEYBOARD_SELECTION);
+      } else if (keyEvent.isLeft() || keyEvent.isRight() || keyEvent.isUp() || keyEvent.isDown()) {
+        minecraft.setLastInputType(InputType.KEYBOARD_ARROW);
+      }
+    }
+  }
+
+  private static void recordMouseInputType() {
+    Minecraft.getInstance().setLastInputType(InputType.MOUSE);
+  }
+
   private static boolean deliverToScreen(Screen screen, InputDelivery delivery) {
     if (delivery instanceof InputDelivery.ScreenKey screenKey) {
       KeyEvent keyEvent =
@@ -85,7 +104,9 @@ public final class MinecraftInputGateway implements InputGateway {
               screenKey.keyCode(),
               SDLKeyboard.SDL_GetKeyFromScancode(
                   screenKey.keyCode(), (short) screenKey.modifierBits(), false),
-              screenKey.modifierBits());
+              screenKey.modifierBits(),
+              false);
+      recordKeyboardInputType(screen, keyEvent);
       if (screenKey.pressed()) {
         screen.keyPressed(keyEvent);
       } else {
@@ -97,6 +118,13 @@ public final class MinecraftInputGateway implements InputGateway {
     if (delivery instanceof InputDelivery.ScreenCharacter screenCharacter) {
       screen.charTyped(new CharacterEvent(screenCharacter.codePoint()));
       return true;
+    }
+
+    if (delivery instanceof InputDelivery.ScreenMouseMove
+        || delivery instanceof InputDelivery.ScreenMouseButton
+        || delivery instanceof InputDelivery.ScreenMouseDrag
+        || delivery instanceof InputDelivery.ScreenMouseScroll) {
+      recordMouseInputType();
     }
 
     if (delivery instanceof InputDelivery.ScreenMouseMove screenMouseMove) {
@@ -215,8 +243,9 @@ public final class MinecraftInputGateway implements InputGateway {
     return name.equals(bindingName) || name.equals(KEY_BINDING_NAME_PREFIX + bindingName);
   }
 
+  // NeoForge appends the key modifier to KeyMapping.saveString, which InputConstants.getKey rejects.
   private static InputConstants.Key boundKeyOf(KeyMapping keyMapping) {
-    return InputConstants.getKey(keyMapping.saveString());
+    return keyMapping.key;
   }
 
   private static int keyboardCodeOf(InputConstants.Key boundKey) {
@@ -383,7 +412,7 @@ public final class MinecraftInputGateway implements InputGateway {
     deliverToPlayer(minecraft.player, delivery);
   }
 
-  // GameRenderer passes MouseHandler.xpos/ypos to Screen.render, which decides hover and tooltips.
+  // Gui hands MouseHandler.getScaledXPos/YPos to the screen extraction, deciding hover and tooltips.
   private void moveMouseHandlerTo(Minecraft minecraft, InputDelivery.ScreenPointer screenPointer) {
     Window window = minecraft.getWindow();
     if (window.getGuiScaledWidth() < 1 || window.getGuiScaledHeight() < 1) {

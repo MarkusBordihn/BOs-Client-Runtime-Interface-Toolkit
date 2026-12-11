@@ -26,7 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CoordinateSpace
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
@@ -112,12 +112,14 @@ public final class PointerOverlay {
     pose.translate((float) x, (float) y);
     pose.scale(size / TEXTURE_SIZE, size / TEXTURE_SIZE);
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         texture,
         0,
         0,
         0.0f,
         0.0f,
+        TEXTURE_SIZE,
+        TEXTURE_SIZE,
         TEXTURE_SIZE,
         TEXTURE_SIZE,
         TEXTURE_SIZE,

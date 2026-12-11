@@ -71,7 +71,7 @@ public final class StartupWindowGuard {
       return false;
     }
 
-    // 26.3 Window.setWindowed also leaves fullscreen, hence the option check above.
+    // Since 26.3 Window.setWindowed also leaves fullscreen, hence the option check above.
     minecraft.getWindow().setWindowed(startupWindow.width(), startupWindow.height());
     log.info("Resized the game window to {}x{}.", startupWindow.width(), startupWindow.height());
     return true;

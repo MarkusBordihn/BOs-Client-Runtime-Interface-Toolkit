@@ -1,4 +1,4 @@
-# 🎬 Client Runtime Interface Toolkit Add-on (26.3)
+# 🎬 Client Runtime Interface Toolkit Add-on (26.4)
 
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue_%2F_Bug_%2F_Crash_%2F_Feature_Request-!?labelColor=black&color=grey&style=flat&logo=github)][issues]
 [![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-!?labelColor=black&style=flat&logo=ko-fi)][ko-fi]
@@ -127,7 +127,7 @@ The add-on follows every rule of the core toolkit and adds none of its own excep
 ## Installation and Compatibility 📦
 
 - Requires the **Client Runtime Interface Toolkit** core mod.
-- Minecraft **26.3**, Java 25, **Fabric**, **Forge** and **NeoForge**.
+- Minecraft **26.4**, Java 25, **Fabric**, **Forge** and **NeoForge**.
 - Client only. OBS 28 or newer is optional; without it the add-on reports the recorder as
   unavailable, and the camera still works.
 
@@ -162,8 +162,8 @@ assets are explicitly excluded.
 
 [rate-limits]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki/Configuration#request-limits
 
-[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.3/CHANGELOG.md
+[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.4/CHANGELOG.md
 
-[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.3/LICENSE.md
+[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.4/LICENSE.md
 
 [replaymod]: https://www.replaymod.com/

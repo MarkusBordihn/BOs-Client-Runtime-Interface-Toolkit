@@ -32,8 +32,8 @@ class ObsToolkitSceneTest {
   @DisplayName("The window setting escapes colons and hashes the way OBS stores them")
   void windowSettingEscapesSeparators() {
     Assertions.assertEquals(
-        "Minecraft#3A 26.3:SDL_app:java#22w.exe",
-        ObsToolkitScene.windowSetting("Minecraft: 26.3", "SDL_app", "java#w.exe"));
+        "Minecraft#3A 26.4:SDL_app:java#22w.exe",
+        ObsToolkitScene.windowSetting("Minecraft: 26.4", "SDL_app", "java#w.exe"));
   }
 
   @Test

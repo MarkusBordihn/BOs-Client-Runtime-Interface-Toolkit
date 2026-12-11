@@ -59,7 +59,7 @@ class GameClientCommandEffectsTest {
           + "}";
   private static final String STATUS_RESPONSE =
       """
-      {"apiVersion": "1", "toolkitVersion": "2.1.0", "minecraftVersion": "26.3",
+      {"apiVersion": "1", "toolkitVersion": "2.1.0", "minecraftVersion": "26.4",
        "loader": "fabric", "runtimeProfile": "default", "controlAccess": "granted",
        "connectionMode": "singleplayer", "worldLoaded": true, "playerAvailable": true,
        "limits": {"maxTextFrameBytes": 1048576, "maxBinaryFrameBytes": 1048576,
@@ -191,7 +191,7 @@ class GameClientCommandEffectsTest {
         SessionFile.SUPPORTED_SCHEMA_VERSION,
         "1",
         "2.1.0",
-        "26.3",
+        "26.4",
         "fabric",
         this.contractServer.getAddress().getPort(),
         "secret",

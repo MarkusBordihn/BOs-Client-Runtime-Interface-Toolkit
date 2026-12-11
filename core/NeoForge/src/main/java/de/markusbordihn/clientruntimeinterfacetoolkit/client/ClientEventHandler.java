@@ -33,13 +33,13 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
+import net.neoforged.neoforge.client.event.RenderHudLayerEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 
@@ -47,18 +47,18 @@ public final class ClientEventHandler {
 
   private static final Set<Identifier> HUD_LAYERS =
       Set.of(
-          VanillaGuiLayers.HOTBAR,
-          VanillaGuiLayers.PLAYER_HEALTH,
-          VanillaGuiLayers.ARMOR_LEVEL,
-          VanillaGuiLayers.FOOD_LEVEL,
-          VanillaGuiLayers.AIR_LEVEL,
-          VanillaGuiLayers.VEHICLE_HEALTH,
-          VanillaGuiLayers.CONTEXTUAL_INFO_BAR_BACKGROUND,
-          VanillaGuiLayers.CONTEXTUAL_INFO_BAR,
-          VanillaGuiLayers.EXPERIENCE_LEVEL,
-          VanillaGuiLayers.SELECTED_ITEM_NAME,
-          VanillaGuiLayers.SPECTATOR_TOOLTIP,
-          VanillaGuiLayers.EFFECTS);
+          VanillaHudLayers.HOTBAR,
+          VanillaHudLayers.PLAYER_HEALTH,
+          VanillaHudLayers.ARMOR_LEVEL,
+          VanillaHudLayers.FOOD_LEVEL,
+          VanillaHudLayers.AIR_LEVEL,
+          VanillaHudLayers.VEHICLE_HEALTH,
+          VanillaHudLayers.CONTEXTUAL_INFO_BAR_BACKGROUND,
+          VanillaHudLayers.CONTEXTUAL_INFO_BAR,
+          VanillaHudLayers.EXPERIENCE_LEVEL,
+          VanillaHudLayers.SELECTED_ITEM_NAME,
+          VanillaHudLayers.SPECTATOR_TOOLTIP,
+          VanillaHudLayers.EFFECTS);
 
   private ClientEventHandler() {}
 
@@ -126,14 +126,14 @@ public final class ClientEventHandler {
   }
 
   @SubscribeEvent
-  public static void onRenderGuiStart(RenderGuiEvent.Pre event) {
+  public static void onRenderGuiStart(RenderHudEvent.Pre event) {
     if (ClientEvents.shouldSkipGuiRender()) {
       event.setCanceled(true);
     }
   }
 
   @SubscribeEvent
-  public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
+  public static void onRenderGuiLayer(RenderHudLayerEvent.Pre event) {
     if (isSkippedLayer(event.getName())) {
       event.setCanceled(true);
     }
@@ -154,13 +154,14 @@ public final class ClientEventHandler {
   }
 
   @SubscribeEvent
-  public static void onRenderGui(RenderGuiEvent.Post event) {
+  public static void onRenderGui(RenderHudEvent.Post event) {
     ClientEvents.handleRenderHudEvent();
   }
 
   @SubscribeEvent
   public static void onScreenRender(ScreenEvent.Render.Post event) {
-    ClientEvents.handleRenderScreenEvent(event.getGuiGraphics(), event.getPartialTick());
+    ClientEvents.handleRenderScreenEvent(
+        event.getGuiGraphics(), Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaTicks());
   }
 
   @SubscribeEvent
@@ -174,19 +175,19 @@ public final class ClientEventHandler {
   }
 
   private static boolean isSkippedLayer(Identifier layerName) {
-    if (layerName.equals(VanillaGuiLayers.CROSSHAIR)) {
+    if (layerName.equals(VanillaHudLayers.CROSSHAIR)) {
       return ClientEvents.shouldSkipCrosshairRender();
     }
 
-    if (layerName.equals(VanillaGuiLayers.CHAT)) {
+    if (layerName.equals(VanillaHudLayers.CHAT)) {
       return ClientEvents.shouldSkipChatRender();
     }
 
-    if (layerName.equals(VanillaGuiLayers.OVERLAY_MESSAGE)) {
+    if (layerName.equals(VanillaHudLayers.OVERLAY_MESSAGE)) {
       return ClientEvents.shouldSkipActionBarRender();
     }
 
-    if (layerName.equals(VanillaGuiLayers.SCOREBOARD_SIDEBAR)) {
+    if (layerName.equals(VanillaHudLayers.SCOREBOARD_SIDEBAR)) {
       return ClientEvents.shouldSkipScoreboardRender();
     }
 

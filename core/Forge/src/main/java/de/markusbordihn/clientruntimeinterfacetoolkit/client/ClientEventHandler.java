@@ -98,8 +98,7 @@ public final class ClientEventHandler {
         });
   }
 
-  // Forge 61 has no key category registration of its own, and an unregistered category sorts
-  // before every vanilla category in the controls screen.
+  // RegisterKeyMappingsEvent of Forge 61 to 67 skips the category, which then sorts first.
   private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
     KeyMapping keyMapping = ClientEvents.disconnectKeyMapping();
     KeyMapping.Category.register(keyMapping.getCategory().id());

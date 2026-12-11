@@ -1,4 +1,4 @@
-# 🧪 Client Runtime Interface Toolkit (26.3)
+# 🧪 Client Runtime Interface Toolkit (26.4)
 
 [![Client Runtime Interface Toolkit Versions](http://cf.way2muchnoise.eu/versions/Minecraft_1715018_all.svg)](https://www.curseforge.com/minecraft/mc-mods/client-runtime-interface-toolkit)
 
@@ -209,7 +209,7 @@ the test runner in full.
 
 [wiki-why]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki/Why-This-Toolkit
 
-[addon]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/tree/26.3/addon
+[addon]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/tree/26.4/addon
 
 [wiki-examples]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki/Examples
 

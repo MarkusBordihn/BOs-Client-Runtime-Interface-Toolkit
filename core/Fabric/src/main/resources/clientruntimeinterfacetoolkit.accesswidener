@@ -11,3 +11,6 @@ accessible field net/minecraft/client/MouseHandler xpos D
 accessible field net/minecraft/client/MouseHandler ypos D
 accessible	field	net/minecraft/client/MouseHandler	mouseGrabbed	Z
 accessible field net/minecraft/network/Connection channel Lio/netty/channel/Channel;
+accessible field net/minecraft/client/gui/components/SpriteIconButton displayState Lnet/minecraft/client/gui/components/SpriteIconButton$DisplayState;
+accessible field net/minecraft/client/gui/components/CycleButton displayState Lnet/minecraft/client/gui/components/CycleButton$DisplayState;
+accessible field net/minecraft/client/KeyMapping key Lcom/mojang/blaze3d/platform/InputConstants$Key;

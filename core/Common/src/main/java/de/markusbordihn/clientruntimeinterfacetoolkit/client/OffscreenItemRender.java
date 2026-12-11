@@ -37,6 +37,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -74,6 +75,7 @@ public final class OffscreenItemRender implements ItemFrameSource {
                 .createCommandEncoder()
                 .createRenderPass(
                     () -> "Item capture",
+                    RenderPassLayouts.COLOR_DEPTH,
                     colorView,
                     Optional.empty(),
                     depthView,

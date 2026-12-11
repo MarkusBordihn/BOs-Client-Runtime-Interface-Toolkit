@@ -127,7 +127,7 @@ public final class RenderFrameCapture {
             () -> "Frame capture buffer",
             GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
             (long) width * height * pixelSize)) {
-      commandEncoder.copyTextureToBuffer(colorTexture, buffer, 0L, () -> {}, 0);
+      commandEncoder.copyTextureToBuffer(colorTexture, buffer, 0L, 0);
       try (GpuFence fence = commandEncoder.createFence()) {
         // 26.2 GlCommandEncoder.awaitSubmit refuses a fence on work that was not submitted yet.
         commandEncoder.submit();
