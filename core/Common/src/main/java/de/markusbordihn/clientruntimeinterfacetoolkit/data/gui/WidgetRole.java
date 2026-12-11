@@ -33,6 +33,7 @@ public enum WidgetRole implements WireNamed {
   CYCLE,
   IMAGE,
   CONTAINER,
+  REGION,
   UNKNOWN;
 
   private final String wireName = this.name().toLowerCase(Locale.ROOT).replace("_", "");

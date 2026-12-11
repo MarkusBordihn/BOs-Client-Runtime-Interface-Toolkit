@@ -43,7 +43,7 @@ public final class ClientEventHandler {
     ClientLifecycleEvents.CLIENT_STARTED.register(client ->
         ClientEvents.handleClientStartedEvent(
             client,
-            new LoaderContainerScreenOrigin(),
+            new LoaderContainerScreenBounds(),
             new LoaderUnclampedOptionWriter(),
             new LoaderMouseHandlerPositionWriter(),
             new LoaderMouseGrabFlagWriter()));

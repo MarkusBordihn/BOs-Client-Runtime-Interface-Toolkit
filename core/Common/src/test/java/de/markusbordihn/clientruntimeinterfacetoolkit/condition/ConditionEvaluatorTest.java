@@ -49,6 +49,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetKind;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.TargetSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.BlockInspector;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -464,6 +465,21 @@ class ConditionEvaluatorTest {
     Assertions.assertFalse(
         this.satisfiedWithContext(
             new StateCondition.ChatMessageReceived("HELLO", null, null), received));
+  }
+
+  @Test
+  @DisplayName("A backtracking chat pattern stops at its time budget instead of hanging")
+  void backtrackingChatPatternStopsAtBudget() {
+    ConditionContext received =
+        ConditionContext.EMPTY.withChatMessages(List.of(new ChatMessage("a".repeat(200), false)));
+    StateCondition backtracking = new StateCondition.ChatMessageReceived(null, "(.*a){20}b", null);
+
+    Assertions.assertTimeoutPreemptively(
+        Duration.ofSeconds(10),
+        () ->
+            Assertions.assertThrows(
+                PatternTimeoutException.class,
+                () -> this.satisfiedWithContext(backtracking, received)));
   }
 
   @Test

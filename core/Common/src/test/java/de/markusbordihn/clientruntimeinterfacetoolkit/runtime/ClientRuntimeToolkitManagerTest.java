@@ -105,6 +105,7 @@ class ClientRuntimeToolkitManagerTest {
                 () -> {
                   throw new AssertionError("A disabled runtime interface left a world.");
                 },
+                null,
                 address -> {
                   throw new AssertionError("A disabled runtime interface joined a server.");
                 },
@@ -164,6 +165,7 @@ class ClientRuntimeToolkitManagerTest {
                   () -> {
                     throw new AssertionError("An unbound runtime interface left a world.");
                   },
+                  null,
                   address -> {
                     throw new AssertionError("An unbound runtime interface joined a server.");
                   },

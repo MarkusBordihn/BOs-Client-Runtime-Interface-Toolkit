@@ -57,6 +57,8 @@ public final class RenderSettingsGuard {
       "Vanilla allows at most 16 chunks on 32 bit Java or with less than 1 GB of memory.";
   private static final String REMOTE_SIMULATION_DISTANCE_REASON =
       "A server owns the simulation distance, the client option has no effect there.";
+  private static final String NO_RECIPE_VIEWER_REASON =
+      "None of the recipe viewers EMI, JEI and REI is loaded.";
 
   private static volatile RenderSettings active = RenderSettings.EMPTY;
   private static Boolean hideGuiPreference;
@@ -91,6 +93,12 @@ public final class RenderSettingsGuard {
       refusals.add(
           new RenderSettingRefusal(
               RenderSettingKey.SIMULATION_DISTANCE, REMOTE_SIMULATION_DISTANCE_REASON));
+    }
+    if (accepted.recipeViewer() != null
+        && !RecipeViewerOverlays.setAllVisible(accepted.recipeViewer())) {
+      accepted = accepted.without(List.of(RenderSettingKey.RECIPE_VIEWER));
+      refusals.add(
+          new RenderSettingRefusal(RenderSettingKey.RECIPE_VIEWER, NO_RECIPE_VIEWER_REASON));
     }
     applyPresentation(minecraft, accepted);
     applyOptions(minecraft, accepted);
@@ -241,6 +249,9 @@ public final class RenderSettingsGuard {
     }
     if (keys.contains(RenderSettingKey.SYSTEM_CURSOR) && active.systemCursor() != null) {
       setSystemCursorVisible(minecraft, true);
+    }
+    if (keys.contains(RenderSettingKey.RECIPE_VIEWER) && active.recipeViewer() != null) {
+      RecipeViewerOverlays.restore(active.recipeViewer());
     }
   }
 
@@ -472,6 +483,7 @@ public final class RenderSettingsGuard {
       levelDayTime = minecraft.level.getOverworldClockTime() % DAY_TICKS;
     }
 
-    return new RenderSettingsStatus(active, refusals, levelDayTime);
+    return new RenderSettingsStatus(
+        active, refusals, levelDayTime, RecipeViewerOverlays.states());
   }
 }

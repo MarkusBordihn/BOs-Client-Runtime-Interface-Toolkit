@@ -91,6 +91,7 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
     Integer guiScale =
         Parameters.boxedBoundedInt(
             params, RenderSettingKey.GUI_SCALE.wireName(), 0, RenderSettings.MAXIMUM_GUI_SCALE);
+    Boolean recipeViewer = flagOf(params, RenderSettingKey.RECIPE_VIEWER);
     RenderSettings settings =
         InvalidParameterException.rejecting(() ->
             new RenderSettings(
@@ -118,7 +119,8 @@ public final class RenderSettingsSetCommandHandler implements CommandHandler {
                 simulationDistance,
                 soundVolume,
                 systemCursor,
-                guiScale));
+                guiScale,
+                recipeViewer));
     if (settings.isEmpty()) {
       throw new InvalidParameterException(
           "Name at least one of " + WireNamed.wireNames(RenderSettingKey.class) + ".");

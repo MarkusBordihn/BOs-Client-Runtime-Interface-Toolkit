@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientShutdown;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ServerJoiner;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreator;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaver;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldOpener;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingDisplayController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsController;
 import de.markusbordihn.clientruntimeinterfacetoolkit.resources.ResourcePackController;
@@ -50,6 +51,7 @@ public record PlatformBindings(
     ClientShutdown clientShutdown,
     WorldCreator worldCreator,
     WorldLeaver worldLeaver,
+    WorldOpener worldOpener,
     ServerJoiner serverJoiner,
     RenderSettingsController renderSettingsController,
     ResourcePackController resourcePackController,
@@ -65,6 +67,7 @@ public record PlatformBindings(
         null,
         null,
         toolkitConfig -> null,
+        null,
         null,
         null,
         null,
@@ -89,6 +92,7 @@ public record PlatformBindings(
         clientShutdown,
         this.worldCreator,
         this.worldLeaver,
+        this.worldOpener,
         this.serverJoiner,
         this.renderSettingsController,
         this.resourcePackController,

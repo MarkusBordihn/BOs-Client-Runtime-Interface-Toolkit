@@ -23,8 +23,8 @@ import java.util.Objects;
 
 public record CoopDataRequest(String arguments) implements CoopRequest {
 
-  // Four times the 256 characters a chat command packet carries, enough for nested NBT paths.
-  public static final int MAX_ARGUMENTS_BYTES = 1024;
+  // A target and path in front of SNBT as large as a spawn may carry.
+  public static final int MAX_ARGUMENTS_BYTES = 17 * 1024;
 
   public CoopDataRequest {
     Objects.requireNonNull(arguments, "arguments");

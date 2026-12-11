@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraOffsetSpace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSightBlock;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
@@ -29,20 +30,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public final class FakeCameraView implements CameraView {
 
   static final CameraKeyframe PLAYER_EYES =
       new CameraKeyframe(new PositionSnapshot(4.5, 65.62, -8.5), 45.0f, 15.0f);
-  private final Map<UUID, PositionSnapshot> entities = new HashMap<>();
+
   private CameraShot shot;
   private List<PositionSnapshot> requiredPositions = List.of();
   private RuntimeException showFailure;
   private boolean worldTicking = true;
+  private final Map<UUID, PositionSnapshot> entities = new HashMap<>();
+  private final Map<UUID, Float> yaws = new HashMap<>();
+  private final Map<String, UUID> taggedEntities = new HashMap<>();
   private List<CameraSightBlock> sightBlocks = List.of();
+  private Double wallDistance;
 
   void failingWith(RuntimeException failure) {
     this.showFailure = failure;
+  }
+
+  void turnEntity(UUID entity, float yawDegrees) {
+    this.yaws.put(entity, yawDegrees);
+  }
+
+  void tagEntity(String tag, UUID entity) {
+    this.taggedEntities.put(tag, entity);
+  }
+
+  void placeWallAt(double distanceFromAnchor) {
+    this.wallDistance = distanceFromAnchor;
   }
 
   void paused(boolean paused) {
@@ -118,6 +136,41 @@ public final class FakeCameraView implements CameraView {
   @Override
   public Optional<PositionSnapshot> locate(CameraEntityTarget target, float partialTick) {
     return Optional.ofNullable(this.entities.get(target.entity()));
+  }
+
+  @Override
+  public Optional<Float> yawDegrees(CameraEntityTarget target, CameraOffsetSpace space) {
+    if (!this.entities.containsKey(target.entity())) {
+      return Optional.empty();
+    }
+
+    return Optional.of(this.yaws.getOrDefault(target.entity(), 0.0f));
+  }
+
+  @Override
+  public PositionSnapshot unblockedEye(PositionSnapshot anchor, PositionSnapshot eye) {
+    double dx = eye.x() - anchor.x();
+    double dy = eye.y() - anchor.y();
+    double dz = eye.z() - anchor.z();
+    double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (this.wallDistance == null || distance <= this.wallDistance) {
+      return eye;
+    }
+
+    double scale = this.wallDistance / distance;
+    return new PositionSnapshot(
+        anchor.x() + dx * scale, anchor.y() + dy * scale, anchor.z() + dz * scale);
+  }
+
+  @Override
+  public CompletableFuture<UUID> findEntityTagged(String tag) {
+    UUID entity = this.taggedEntities.get(tag);
+    if (entity == null) {
+      return CompletableFuture.failedFuture(
+          new IllegalArgumentException("No entity carries the tag " + tag + "."));
+    }
+
+    return CompletableFuture.completedFuture(entity);
   }
 
   @Override

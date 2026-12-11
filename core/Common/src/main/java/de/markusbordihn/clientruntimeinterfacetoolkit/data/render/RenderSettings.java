@@ -50,7 +50,8 @@ public record RenderSettings(
     Integer simulationDistance,
     Integer soundVolume,
     Boolean systemCursor,
-    Integer guiScale) {
+    Integer guiScale,
+    Boolean recipeViewer) {
 
   public static final int MAXIMUM_PERCENT = 100;
   public static final int MINIMUM_RENDER_DISTANCE = 2;
@@ -61,7 +62,7 @@ public record RenderSettings(
   public static final RenderSettings EMPTY =
       new RenderSettings(
           null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null);
+          null, null, null, null, null, null, null, null, null, null, null);
 
   public RenderSettings {
     RenderProfile.requireDayTimeInRange(dayTime);
@@ -93,7 +94,8 @@ public record RenderSettings(
         (Integer) values.get(RenderSettingKey.SIMULATION_DISTANCE),
         (Integer) values.get(RenderSettingKey.SOUND_VOLUME),
         (Boolean) values.get(RenderSettingKey.SYSTEM_CURSOR),
-        (Integer) values.get(RenderSettingKey.GUI_SCALE));
+        (Integer) values.get(RenderSettingKey.GUI_SCALE),
+        (Boolean) values.get(RenderSettingKey.RECIPE_VIEWER));
   }
 
   public Object value(RenderSettingKey key) {
@@ -123,6 +125,7 @@ public record RenderSettings(
       case SOUND_VOLUME -> this.soundVolume;
       case SYSTEM_CURSOR -> this.systemCursor;
       case GUI_SCALE -> this.guiScale;
+      case RECIPE_VIEWER -> this.recipeViewer;
     };
   }
 
@@ -256,6 +259,10 @@ public record RenderSettings(
 
   public RenderSettings withGuiScale(Integer guiScale) {
     return this.with(RenderSettingKey.GUI_SCALE, guiScale);
+  }
+
+  public RenderSettings withRecipeViewer(Boolean recipeViewer) {
+    return this.with(RenderSettingKey.RECIPE_VIEWER, recipeViewer);
   }
 
   private RenderSettings with(RenderSettingKey key, Object value) {

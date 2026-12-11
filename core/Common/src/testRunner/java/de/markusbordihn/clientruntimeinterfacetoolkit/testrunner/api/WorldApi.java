@@ -24,12 +24,16 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldCreateResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldJoinResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldLeaveResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldListResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.WorldOpenResult;
 
 public final class WorldApi {
 
   public static final String COMMAND_CREATE = "world.create";
   public static final String COMMAND_JOIN = "world.join";
   public static final String COMMAND_LEAVE = "world.leave";
+  public static final String COMMAND_LIST = "world.list";
+  public static final String COMMAND_OPEN = "world.open";
 
   private final GameClient client;
 
@@ -55,5 +59,21 @@ public final class WorldApi {
 
   public WorldLeaveResult leave() {
     return this.leave(Parameters.of());
+  }
+
+  public WorldListResult list(Parameters parameters) {
+    return WorldListResult.from(this.client.run(COMMAND_LIST, parameters));
+  }
+
+  public WorldListResult list() {
+    return this.list(Parameters.of());
+  }
+
+  public WorldOpenResult open(Parameters parameters) {
+    return WorldOpenResult.from(this.client.run(COMMAND_OPEN, parameters));
+  }
+
+  public WorldOpenResult open() {
+    return this.open(Parameters.of());
   }
 }

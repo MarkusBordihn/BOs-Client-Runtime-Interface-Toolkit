@@ -71,6 +71,7 @@ class ScreenCaptureClientTest {
   private static final String PARAMETER_TRANSFER = "transfer";
   private static final String PARAMETER_FORMAT = "format";
   private static final String PARAMETER_MAX_WIDTH = "maxWidth";
+  private static final String PARAMETER_CROP_TO = "cropTo";
   private static final String PARAMETER_KEY = "key";
 
   private static final int BURST_REQUEST_COUNT = 40;
@@ -581,5 +582,27 @@ class ScreenCaptureClientTest {
         heldStill.capturedFrames().orElseThrow() >= STABLE_FRAME_COUNT, heldStill.toString());
     Assertions.assertTrue(
         heldStill.changedRatio() <= HELD_STILL_RATIO_MAXIMUM, heldStill.toString());
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("TC-012 A crop to the screen cuts the inventory panel out of the frame")
+  void cropToScreenCutsTheInventoryPanel() {
+    awaitScenarioWorld();
+    closeOpenScreen();
+    openInventory();
+
+    CaptureImage image =
+        CLIENT
+            .capture()
+            .screenshot(
+                params(CoordinateSpace.GUI, ImageTransfer.RETAIN).with(PARAMETER_CROP_TO, "screen"))
+            .image();
+    CaptureCrop crop = image.crop().orElseThrow();
+
+    Assertions.assertEquals(INVENTORY_PANEL_WIDTH, image.width(), image.toString());
+    Assertions.assertEquals(INVENTORY_PANEL_HEIGHT, image.height(), image.toString());
+    Assertions.assertEquals(INVENTORY_PANEL_WIDTH, crop.width(), crop.toString());
+    Assertions.assertTrue(crop.x() > 0 && crop.y() > 0, crop.toString());
   }
 }

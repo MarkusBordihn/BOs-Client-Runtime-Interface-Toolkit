@@ -23,11 +23,14 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 import java.util.List;
 
 public record RenderSettingsGetResult(
-    RenderSettings settings, List<RenderSettingRefusal> unsupported) {
+    RenderSettings settings,
+    List<RenderSettingRefusal> unsupported,
+    List<RecipeViewerState> recipeViewers) {
 
   public static RenderSettingsGetResult from(JsonValue value) {
     return new RenderSettingsGetResult(
         RenderSettings.from(value.get("settings")),
-        value.list("unsupported").stream().map(RenderSettingRefusal::from).toList());
+        value.list("unsupported").stream().map(RenderSettingRefusal::from).toList(),
+        value.list("recipeViewers").stream().map(RecipeViewerState::from).toList());
   }
 }

@@ -3,6 +3,27 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 2.4.0
+
+- Fixed the add-on camera view sinking to the feet after detaching and rising after release.
+- Fixed timelines accepting `world.join`, which always fails inside a world.
+- Fixed a slow `chatMessage` pattern freezing the client; matching now stops after 50 ms.
+- Fixed a crop far outside the frame wrapping around into it instead of being refused.
+- Fixed an unreadable cooperation message on Forge raising an error instead of being skipped.
+- Fixed opening a world with experimental settings sometimes crashing Forge with a lock error.
+- Fixed `revocationReason` on Forge and NeoForge naming a left server when none was joined.
+- Changed `control.command.run` to allow 8192 characters and entity NBT to allow 16 KiB.
+- Changed the cooperation protocol to version 6, so client and server must run the same version.
+- Changed client test sessions to hide the EMI, JEI and REI item list; `recipeViewer` shows it.
+- Added `world.list`, `world.open`/`openWorld` and `reopenWorld` to list, open and reopen saves.
+- Added GUI regions, so mods can make self-drawn cells, doors and tabs clickable by id or label.
+- Added `cropTo` and `regionTo` set to `screen`, limiting captures to the open screen's panel.
+- Added `minimumClusterSize` to compares, ignoring small changed areas such as drifting clouds.
+- Added `tag` targets, `offsetSpace`, `lookSmoothingTicks` and `avoidBlocks` to the add-on camera.
+- Added `mergeEntityNbt` and `SnbtFile.read` for large entity NBT kept in SNBT or JSON files.
+- Added `recipeViewer` to show or hide the EMI, JEI and REI item list; `recipeViewers` reports it.
+- Improved screenshots at high resolutions, stalling the frame about 15 % shorter at 4K.
+
 ### 2.3.0
 
 - Fixed the NeoForge client disconnecting from servers that run neither the toolkit nor its plugin.

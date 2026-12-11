@@ -40,7 +40,7 @@ buildscript {
   }
   dependencies {
     classpath 'de.markusbordihn.clientruntimeinterfacetoolkit:'
-        + "client_runtime_interface_toolkit-gradle-plugin-${minecraft_version}:2.3.0"
+        + "client_runtime_interface_toolkit-gradle-plugin-${minecraft_version}:2.4.0"
   }
 }
 

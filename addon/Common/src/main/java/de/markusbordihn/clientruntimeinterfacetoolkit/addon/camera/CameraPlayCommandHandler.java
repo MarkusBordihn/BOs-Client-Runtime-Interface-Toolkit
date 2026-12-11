@@ -187,11 +187,16 @@ public final class CameraPlayCommandHandler implements CommandHandler {
     String sessionId = context.session().id();
 
     return CommandResult.deferred(
-        this.clientTaskExecutor
-            .submit(
-                ThreadAffinity.CLIENT_TICK,
-                COMMAND,
-                () -> this.playOnClientThread(sessionId, path, showsPlayer))
+        this.cameraService
+            .resolved(path.lookAt())
+            .thenCompose(
+                lookAt ->
+                    this.clientTaskExecutor.submit(
+                        ThreadAffinity.CLIENT_TICK,
+                        COMMAND,
+                        () ->
+                            this.playOnClientThread(
+                                sessionId, path.withLookAt(lookAt), showsPlayer)))
             .exceptionally(
                 throwable -> CommandResult.failed(CameraResponses.failureOf(throwable))));
   }

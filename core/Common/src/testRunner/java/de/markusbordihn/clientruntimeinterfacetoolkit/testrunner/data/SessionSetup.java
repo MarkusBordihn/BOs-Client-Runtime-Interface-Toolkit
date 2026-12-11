@@ -54,7 +54,8 @@ public record SessionSetup(
           .with(RENDER_SETTING_DAY_TIME, NOON_DAY_TIME)
           .with(RENDER_SETTING_DAYLIGHT_CYCLE, false)
           .with(RENDER_SETTING_WEATHER, CLEAR_WEATHER)
-          .with(RENDER_SETTING_WEATHER_CYCLE, false);
+          .with(RENDER_SETTING_WEATHER_CYCLE, false)
+          .with("recipeViewer", false);
   public static final SessionSetup DEFAULT =
       new SessionSetup(
           Optional.empty(),

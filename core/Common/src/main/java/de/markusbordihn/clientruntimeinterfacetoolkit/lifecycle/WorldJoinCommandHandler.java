@@ -56,22 +56,6 @@ public final class WorldJoinCommandHandler implements CommandHandler {
     this.serverJoiner = serverJoiner;
   }
 
-  private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = ClientTaskFailures.causeOf(throwable);
-    if (cause instanceof IllegalArgumentException) {
-      return ApiError.invalidParams(cause.getMessage());
-    }
-
-    if (cause instanceof IllegalStateException) {
-      return new ApiError(ApiErrorCode.CAPABILITY_UNAVAILABLE, cause.getMessage());
-    }
-
-    return ClientTaskFailures.apiErrorOf(
-        cause,
-        "Joining the server did not start before the deadline.",
-        "Joining the server failed.");
-  }
-
   private static JsonObject joiningResult(String address) {
     JsonObject result = new JsonObject();
     result.addProperty(FIELD_JOINING, true);
@@ -103,7 +87,10 @@ public final class WorldJoinCommandHandler implements CommandHandler {
         this.clientTaskExecutor
             .submit(
                 ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.startJoining(context, address))
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+            .exceptionally(
+                ClientTaskFailures.refusedOrFailedResult(
+                    "Joining the server did not start before the deadline.",
+                    "Joining the server failed."));
 
     return CommandResult.deferred(result);
   }

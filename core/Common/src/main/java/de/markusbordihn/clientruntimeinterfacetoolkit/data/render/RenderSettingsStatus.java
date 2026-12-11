@@ -23,10 +23,14 @@ import java.util.List;
 import java.util.Objects;
 
 public record RenderSettingsStatus(
-    RenderSettings settings, List<RenderSettingRefusal> unsupported, Long levelDayTime) {
+    RenderSettings settings,
+    List<RenderSettingRefusal> unsupported,
+    Long levelDayTime,
+    List<RecipeViewerState> recipeViewers) {
 
   public RenderSettingsStatus {
     Objects.requireNonNull(settings, "settings");
     unsupported = List.copyOf(unsupported);
+    recipeViewers = List.copyOf(recipeViewers);
   }
 }
