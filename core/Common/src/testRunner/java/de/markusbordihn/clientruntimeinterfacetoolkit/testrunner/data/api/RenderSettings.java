@@ -47,7 +47,8 @@ public record RenderSettings(
     Optional<Long> simulationDistance,
     Optional<Long> soundVolume,
     Optional<Boolean> systemCursor,
-    Optional<Long> guiScale) {
+    Optional<Long> guiScale,
+    Optional<Boolean> recipeViewer) {
 
   public static RenderSettings from(JsonValue value) {
     return new RenderSettings(
@@ -75,6 +76,7 @@ public record RenderSettings(
         value.find("simulationDistance").map(JsonValue::asLong),
         value.find("soundVolume").map(JsonValue::asLong),
         value.find("systemCursor").map(JsonValue::asBoolean),
-        value.find("guiScale").map(JsonValue::asLong));
+        value.find("guiScale").map(JsonValue::asLong),
+        value.find("recipeViewer").map(JsonValue::asBoolean));
   }
 }

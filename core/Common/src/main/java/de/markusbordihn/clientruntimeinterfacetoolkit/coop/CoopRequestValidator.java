@@ -170,7 +170,8 @@ public final class CoopRequestValidator {
 
   private static String commandRefusal(CoopCommandRequest request) {
     try {
-      GameCommandRequest normalized = GameCommandRequest.of(request.command());
+      GameCommandRequest normalized =
+          GameCommandRequest.of(request.command(), CoopCommandRequest.MAX_COMMAND_LENGTH);
       if (!normalized.command().equals(request.command())) {
         return "command must not carry a leading slash or surrounding whitespace.";
       }

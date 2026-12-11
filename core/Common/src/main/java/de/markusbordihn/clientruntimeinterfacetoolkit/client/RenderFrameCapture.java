@@ -28,47 +28,97 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
+import de.markusbordihn.clientruntimeinterfacetoolkit.capture.FramePixels;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.WidgetBounds;
+import java.nio.ByteBuffer;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 public final class RenderFrameCapture {
 
   private static final long GPU_COPY_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(5);
 
-  private RenderFrameCapture() {}
+  private final ContainerScreenBounds containerScreenBounds;
 
-  public static CapturedFrame capture() {
-    Minecraft minecraft = Minecraft.getInstance();
-    RenderTarget renderTarget = minecraft.gameRenderer.mainRenderTarget();
-    NativeImage image = readColorTexture(renderTarget);
-    try {
-      return new CapturedFrame(
-          renderTarget.width,
-          renderTarget.height,
-          image.makePixelArray(),
-          ScreenStateCapture.captureWindow(minecraft),
-          ScreenStateCapture.captureScreen(minecraft));
-    } finally {
-      image.close();
-    }
+  public RenderFrameCapture(ContainerScreenBounds containerScreenBounds) {
+    this.containerScreenBounds = containerScreenBounds;
   }
 
-  private static NativeImage readColorTexture(RenderTarget renderTarget) {
+  public CapturedFrame capture() {
+    Minecraft minecraft = Minecraft.getInstance();
+    RenderTarget renderTarget = minecraft.gameRenderer.mainRenderTarget();
     GpuTexture colorTexture = renderTarget.getColorTexture();
     if (colorTexture == null) {
       throw new IllegalStateException("The main render target has no color texture yet.");
     }
 
-    return readTexture(colorTexture, false);
+    int width = colorTexture.getWidth(0);
+    int height = colorTexture.getHeight(0);
+    return new CapturedFrame(
+        width,
+        height,
+        FramePixels.toOpaqueArgbTopDown(readAbgrBottomUp(colorTexture), width, height),
+        ScreenStateCapture.captureWindow(minecraft),
+        ScreenStateCapture.captureScreen(minecraft),
+        this.guiScreenPanel(minecraft));
   }
 
-  // Screenshot.takeScreenshot only answers through a callback on a later frame since 1.21.5, but
-  // the capture has to return the frame it was asked for, so it waits for the copy on a fence.
+  private CropRegion guiScreenPanel(Minecraft minecraft) {
+    WidgetBounds panel = this.panelOf(minecraft.gui.screen());
+    if (panel == null) {
+      return null;
+    }
+
+    int left = Math.max(0, panel.x());
+    int top = Math.max(0, panel.y());
+    int right = Math.min(minecraft.getWindow().getGuiScaledWidth(), panel.x() + panel.width());
+    int bottom = Math.min(minecraft.getWindow().getGuiScaledHeight(), panel.y() + panel.height());
+    if (right <= left || bottom <= top) {
+      return null;
+    }
+
+    return new CropRegion(left, top, right - left, bottom - top);
+  }
+
+  private WidgetBounds panelOf(Screen screen) {
+    if (screen == null) {
+      return null;
+    }
+
+    if (screen instanceof AbstractContainerScreen<?> containerScreen) {
+      return new WidgetBounds(
+          this.containerScreenBounds.left(containerScreen),
+          this.containerScreenBounds.top(containerScreen),
+          this.containerScreenBounds.width(containerScreen),
+          this.containerScreenBounds.height(containerScreen));
+    }
+
+    return ScreenPanelFields.panelOf(screen);
+  }
+
   static NativeImage readTexture(GpuTexture colorTexture, boolean keepAlpha) {
     int width = colorTexture.getWidth(0);
     int height = colorTexture.getHeight(0);
     int alphaBits = keepAlpha ? 0 : 0xFF000000;
+    int[] abgrBottomUp = readAbgrBottomUp(colorTexture);
+    NativeImage image = new NativeImage(width, height, false);
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        image.setPixelABGR(x, height - y - 1, abgrBottomUp[x + y * width] | alphaBits);
+      }
+    }
+    return image;
+  }
+
+  // Screenshot.takeScreenshot only answers through a callback on a later frame since 1.21.5, but
+  // the capture has to return the frame it was asked for, so it waits for the copy on a fence.
+  private static int[] readAbgrBottomUp(GpuTexture colorTexture) {
+    int width = colorTexture.getWidth(0);
+    int height = colorTexture.getHeight(0);
     int pixelSize = colorTexture.getFormat().blockSize();
     GpuDevice device = RenderSystem.getDevice();
     CommandEncoder commandEncoder = device.createCommandEncoder();
@@ -86,16 +136,14 @@ public final class RenderFrameCapture {
         }
       }
 
-      NativeImage image = new NativeImage(width, height, false);
+      int[] abgrBottomUp = new int[width * height];
       try (GpuBufferSlice.MappedView mappedView = buffer.map(true, false)) {
-        for (int y = 0; y < height; y++) {
-          for (int x = 0; x < width; x++) {
-            int color = mappedView.data().getInt((x + y * width) * pixelSize);
-            image.setPixelABGR(x, height - y - 1, color | alphaBits);
-          }
+        ByteBuffer data = mappedView.data();
+        for (int pixel = 0; pixel < abgrBottomUp.length; pixel++) {
+          abgrBottomUp[pixel] = data.getInt(pixel * pixelSize);
         }
       }
-      return image;
+      return abgrBottomUp;
     }
   }
 }

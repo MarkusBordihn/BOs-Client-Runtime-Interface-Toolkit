@@ -54,7 +54,7 @@ final class RecordingRenderSettingsController implements RenderSettingsControlle
       accepted = settings.without(worldKeys);
     }
     this.active = this.active.merge(accepted);
-    return new RenderSettingsStatus(this.active, List.copyOf(refusals), null);
+    return new RenderSettingsStatus(this.active, List.copyOf(refusals), null, List.of());
   }
 
   @Override
@@ -66,7 +66,7 @@ final class RecordingRenderSettingsController implements RenderSettingsControlle
 
   @Override
   public RenderSettingsStatus status() {
-    return new RenderSettingsStatus(this.active, List.of(), null);
+    return new RenderSettingsStatus(this.active, List.of(), null, List.of());
   }
 
   @Override

@@ -113,7 +113,9 @@ public final class Api {
           "window.set",
           "world.create",
           "world.join",
-          "world.leave");
+          "world.leave",
+          "world.list",
+          "world.open");
 
   private final AssertApi assertions;
   private final BrowserApi browser;

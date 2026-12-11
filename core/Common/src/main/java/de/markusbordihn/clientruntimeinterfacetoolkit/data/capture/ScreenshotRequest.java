@@ -28,11 +28,12 @@ public record ScreenshotRequest(
     ImageFormat format,
     ImageTransfer transfer,
     CropRegion crop,
+    CropTarget cropTarget,
     String frameId) {
 
   public static final ScreenshotRequest DEFAULT =
       new ScreenshotRequest(
-          CoordinateSpace.GUI, null, ImageFormat.PNG, ImageTransfer.BINARY, null, null);
+          CoordinateSpace.GUI, null, ImageFormat.PNG, ImageTransfer.BINARY, null, null, null);
 
   public ScreenshotRequest {
     Objects.requireNonNull(space, "space");
@@ -41,35 +42,74 @@ public record ScreenshotRequest(
     if (maxWidth != null && maxWidth < 1) {
       throw new IllegalArgumentException("maxWidth must be positive: " + maxWidth);
     }
+
+    if (crop != null && cropTarget != null) {
+      throw new IllegalArgumentException("crop and cropTo exclude each other.");
+    }
   }
 
   public ScreenshotRequest withSpace(CoordinateSpace space) {
     return new ScreenshotRequest(
-        space, this.maxWidth, this.format, this.transfer, this.crop, this.frameId);
+        space,
+        this.maxWidth,
+        this.format,
+        this.transfer,
+        this.crop,
+        this.cropTarget,
+        this.frameId);
   }
 
   public ScreenshotRequest withMaxWidth(Integer maxWidth) {
     return new ScreenshotRequest(
-        this.space, maxWidth, this.format, this.transfer, this.crop, this.frameId);
+        this.space,
+        maxWidth,
+        this.format,
+        this.transfer,
+        this.crop,
+        this.cropTarget,
+        this.frameId);
   }
 
   public ScreenshotRequest withFormat(ImageFormat format) {
     return new ScreenshotRequest(
-        this.space, this.maxWidth, format, this.transfer, this.crop, this.frameId);
+        this.space,
+        this.maxWidth,
+        format,
+        this.transfer,
+        this.crop,
+        this.cropTarget,
+        this.frameId);
   }
 
   public ScreenshotRequest withTransfer(ImageTransfer transfer) {
     return new ScreenshotRequest(
-        this.space, this.maxWidth, this.format, transfer, this.crop, this.frameId);
+        this.space,
+        this.maxWidth,
+        this.format,
+        transfer,
+        this.crop,
+        this.cropTarget,
+        this.frameId);
   }
 
   public ScreenshotRequest withCrop(CropRegion crop) {
     return new ScreenshotRequest(
-        this.space, this.maxWidth, this.format, this.transfer, crop, this.frameId);
+        this.space, this.maxWidth, this.format, this.transfer, crop, this.cropTarget, this.frameId);
+  }
+
+  public ScreenshotRequest withCropTarget(CropTarget cropTarget) {
+    return new ScreenshotRequest(
+        this.space, this.maxWidth, this.format, this.transfer, this.crop, cropTarget, this.frameId);
   }
 
   public ScreenshotRequest withFrameId(String frameId) {
     return new ScreenshotRequest(
-        this.space, this.maxWidth, this.format, this.transfer, this.crop, frameId);
+        this.space,
+        this.maxWidth,
+        this.format,
+        this.transfer,
+        this.crop,
+        this.cropTarget,
+        frameId);
   }
 }

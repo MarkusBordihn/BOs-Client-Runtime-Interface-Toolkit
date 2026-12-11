@@ -155,9 +155,14 @@ public final class CameraCheckCommandHandler implements CommandHandler {
         Parameters.optionalBoundedInt(params, PARAM_SAMPLES, DEFAULT_SAMPLES, 2, MAXIMUM_SAMPLES);
 
     return CommandResult.deferred(
-        this.clientTaskExecutor
-            .submit(
-                ThreadAffinity.CLIENT_TICK, COMMAND, () -> this.checkOnClientThread(path, samples))
+        this.cameraService
+            .resolved(path.lookAt())
+            .thenCompose(
+                lookAt ->
+                    this.clientTaskExecutor.submit(
+                        ThreadAffinity.CLIENT_TICK,
+                        COMMAND,
+                        () -> this.checkOnClientThread(path.withLookAt(lookAt), samples)))
             .exceptionally(
                 throwable -> CommandResult.failed(CameraResponses.failureOf(throwable))));
   }

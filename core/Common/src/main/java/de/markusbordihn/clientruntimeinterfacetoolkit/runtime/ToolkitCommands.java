@@ -82,6 +82,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldListCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldOpenCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingRegistry;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingResponses;
@@ -457,6 +459,12 @@ record ToolkitCommands(
         CommandContracts.WORLD_LEAVE,
         new WorldLeaveCommandHandler(
             clientTaskExecutor, this.platform.worldLeaver(), multiplayerControlConsented));
+    this.register(
+        CommandContracts.WORLD_LIST,
+        new WorldListCommandHandler(clientTaskExecutor, this.platform.worldOpener()));
+    this.register(
+        CommandContracts.WORLD_OPEN,
+        new WorldOpenCommandHandler(clientTaskExecutor, this.platform.worldOpener()));
     this.register(
         CommandContracts.COMMAND_RUN,
         new GameCommandRunCommandHandler(

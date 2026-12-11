@@ -125,6 +125,17 @@ class RenderSettingsCommandHandlerTest {
   }
 
   @Test
+  @DisplayName("Set passes the recipe viewer, which the vanilla profile keeps")
+  void setPassesRecipeViewer() throws Exception {
+    JsonObject result = this.set("{\"recipeViewer\": false}");
+
+    Assertions.assertEquals(
+        RenderSettings.EMPTY.withRecipeViewer(false), this.controller.applied.get(0));
+    Assertions.assertFalse(settingsOf(result).get("recipeViewer").getAsBoolean());
+    Assertions.assertTrue(result.getAsJsonArray("recipeViewers").isEmpty());
+  }
+
+  @Test
   @DisplayName("Set passes brightness, distances, sound volume, system cursor and GUI scale")
   void setPassesClientOptions() throws Exception {
     JsonObject settings =

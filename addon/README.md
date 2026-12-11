@@ -49,8 +49,9 @@ still change. Check the [Changelog][changelog] for what a release actually conta
 ### Camera 📷
 
 - **Fixed view**: `addon.camera.detach` shows the world from a position, yaw and pitch of its own
-  instead of the player's eyes. With `mode: "follow"` it keeps an `offset` from an entity instead
-  and trails it by `smoothingTicks`.
+  instead of the player's eyes. With `mode: "follow"` it keeps an `offset` from an entity instead,
+  picked by UUID or scoreboard `tag`, trails it by `smoothingTicks` and `lookSmoothingTicks`, can
+  turn the offset with the entity (`offsetSpace`) and stays in front of walls (`avoidBlocks`).
 - **Camera paths** 🛤️: `addon.camera.play` moves the view smoothly along 2 to 64 keyframes, with
   `linear` or `ease_in_out` easing, optional holds at the start and end, and an optional point or
   entity the view keeps facing. A path runs on game ticks and stops while the game is paused.

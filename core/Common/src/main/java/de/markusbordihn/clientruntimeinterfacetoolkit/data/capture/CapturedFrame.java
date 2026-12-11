@@ -24,7 +24,17 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.WindowSnapshot;
 import java.util.Objects;
 
 public record CapturedFrame(
-    int width, int height, int[] argb, WindowSnapshot window, ScreenSnapshot screen) {
+    int width,
+    int height,
+    int[] argb,
+    WindowSnapshot window,
+    ScreenSnapshot screen,
+    CropRegion guiScreenPanel) {
+
+  public CapturedFrame(
+      int width, int height, int[] argb, WindowSnapshot window, ScreenSnapshot screen) {
+    this(width, height, argb, window, screen, null);
+  }
 
   public CapturedFrame {
     Objects.requireNonNull(argb, "argb");
@@ -41,6 +51,11 @@ public record CapturedFrame(
   }
 
   public CapturedFrame withPixels(int width, int height, int[] argb) {
-    return new CapturedFrame(width, height, argb, this.window, this.screen);
+    return new CapturedFrame(width, height, argb, this.window, this.screen, this.guiScreenPanel);
+  }
+
+  public CapturedFrame withGuiScreenPanel(CropRegion guiScreenPanel) {
+    return new CapturedFrame(
+        this.width, this.height, this.argb, this.window, this.screen, guiScreenPanel);
   }
 }

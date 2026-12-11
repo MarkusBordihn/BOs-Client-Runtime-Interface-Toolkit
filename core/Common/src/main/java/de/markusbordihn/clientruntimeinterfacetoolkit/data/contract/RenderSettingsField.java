@@ -55,7 +55,8 @@ public enum RenderSettingsField implements ShapeField {
   SIMULATION_DISTANCE(of(INTEGER).orNull()),
   SOUND_VOLUME(of(INTEGER).orNull()),
   SYSTEM_CURSOR(of(BOOLEAN).orNull()),
-  GUI_SCALE(of(INTEGER).orNull());
+  GUI_SCALE(of(INTEGER).orNull()),
+  RECIPE_VIEWER(of(BOOLEAN).orNull());
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.RENDER_SETTINGS, values());
 

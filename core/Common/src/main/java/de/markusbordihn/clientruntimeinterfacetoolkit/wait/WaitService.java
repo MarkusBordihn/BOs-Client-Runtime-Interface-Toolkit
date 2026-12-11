@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionEvaluator;
+import de.markusbordihn.clientruntimeinterfacetoolkit.condition.PatternTimeoutException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -115,9 +116,10 @@ public final class WaitService {
 
   private static ConditionSet resolvedAgainst(ConditionSet conditions, RuntimeSnapshot snapshot) {
     if (conditions.conditions().stream()
-        .noneMatch(condition ->
-            condition instanceof StateCondition.TicksElapsed
-                || condition instanceof StateCondition.MovedBeyond)) {
+        .noneMatch(
+            condition ->
+                condition instanceof StateCondition.TicksElapsed
+                    || condition instanceof StateCondition.MovedBeyond)) {
       return conditions;
     }
 
@@ -219,9 +221,10 @@ public final class WaitService {
     return conditions.conditions().stream()
         .filter(StateCondition.EventReceived.class::isInstance)
         .flatMap(condition -> ((StateCondition.EventReceived) condition).events().stream())
-        .filter(name ->
-            WireNamed.fromWireName(EventName.class, name) == null
-                && !this.declaredExtensionEvent.test(name))
+        .filter(
+            name ->
+                WireNamed.fromWireName(EventName.class, name) == null
+                    && !this.declaredExtensionEvent.test(name))
         .findFirst();
   }
 
@@ -242,12 +245,21 @@ public final class WaitService {
           || wait.conditions().requiresInventory()) {
         this.captureSchedule.markInventoryRead();
       }
-      if (ConditionEvaluator.satisfied(
-          wait.conditions(),
-          published,
-          screen,
-          wait.receivedEvents(),
-          context.withChatMessages(wait.chatMessages()))) {
+      boolean satisfied;
+      try {
+        satisfied =
+            ConditionEvaluator.satisfied(
+                wait.conditions(),
+                published,
+                screen,
+                wait.receivedEvents(),
+                context.withChatMessages(wait.chatMessages()));
+      } catch (PatternTimeoutException e) {
+        wait.fail(ApiError.invalidParams(e.getMessage()));
+        waits.remove();
+        continue;
+      }
+      if (satisfied) {
         wait.complete(published, this.localProfileService.latest(), now);
         waits.remove();
       }

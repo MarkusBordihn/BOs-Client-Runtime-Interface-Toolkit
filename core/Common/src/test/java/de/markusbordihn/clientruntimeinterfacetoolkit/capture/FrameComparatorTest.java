@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtures;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.FrameDifference;
 import org.junit.jupiter.api.Assertions;
@@ -39,6 +40,12 @@ class FrameComparatorTest {
     return BASELINE.withPixels(WIDTH, HEIGHT, pixels);
   }
 
+  private static FrameDifference differenceOf(
+      CapturedFrame current, CropRegion region, int tolerance) {
+    return FrameComparator.compare(
+        BASELINE, current, region, tolerance, CompareRequest.EVERY_CHANGED_PIXEL);
+  }
+
   private static int pixelOf(int x, int y) {
     return BASELINE.argb()[y * WIDTH + x];
   }
@@ -46,8 +53,7 @@ class FrameComparatorTest {
   @Test
   @DisplayName("Identical frames report no change and no bounds")
   void identicalFramesReportNoChange() {
-    FrameDifference difference =
-        FrameComparator.compare(BASELINE, CaptureFixtures.frame(WIDTH, HEIGHT), null, 0);
+    FrameDifference difference = differenceOf(CaptureFixtures.frame(WIDTH, HEIGHT), null, 0);
 
     Assertions.assertTrue(difference.unchanged());
     Assertions.assertEquals(WIDTH * HEIGHT, difference.totalPixels());
@@ -60,7 +66,7 @@ class FrameComparatorTest {
     CapturedFrame current = withPixel(3, 2, 0xFFFFFFFF);
     current.argb()[6 * WIDTH + 11] = 0xFF000000;
 
-    FrameDifference difference = FrameComparator.compare(BASELINE, current, null, 0);
+    FrameDifference difference = differenceOf(current, null, 0);
 
     Assertions.assertEquals(2, difference.changedPixels());
     Assertions.assertEquals(new CropRegion(3, 2, 9, 5), difference.changedBounds());
@@ -68,12 +74,30 @@ class FrameComparatorTest {
   }
 
   @Test
+  @DisplayName("A minimum cluster size drops smaller touching changes from count and bounds")
+  void minimumClusterSizeDropsSmallerClusters() {
+    CapturedFrame current = withPixel(0, 0, 0xFFFFFFFF);
+    for (int y = 4; y <= 5; y++) {
+      for (int x = 10; x <= 11; x++) {
+        current.argb()[y * WIDTH + x] = 0xFFFFFFFF;
+      }
+    }
+    current.argb()[6 * WIDTH + 12] = 0xFFFFFFFF;
+
+    FrameDifference difference = FrameComparator.compare(BASELINE, current, null, 0, 5);
+
+    Assertions.assertEquals(5, difference.changedPixels());
+    Assertions.assertEquals(new CropRegion(10, 4, 3, 3), difference.changedBounds());
+    Assertions.assertTrue(FrameComparator.compare(BASELINE, current, null, 0, 6).unchanged());
+  }
+
+  @Test
   @DisplayName("A channel difference up to the tolerance counts as unchanged")
   void differenceUpToTheToleranceIsUnchanged() {
     CapturedFrame current = withPixel(5, 5, pixelOf(5, 5) + 4);
 
-    Assertions.assertTrue(FrameComparator.compare(BASELINE, current, null, 4).unchanged());
-    Assertions.assertEquals(1, FrameComparator.compare(BASELINE, current, null, 3).changedPixels());
+    Assertions.assertTrue(differenceOf(current, null, 4).unchanged());
+    Assertions.assertEquals(1, differenceOf(current, null, 3).changedPixels());
   }
 
   @Test
@@ -81,7 +105,7 @@ class FrameComparatorTest {
   void alphaAloneIsIgnored() {
     CapturedFrame current = withPixel(1, 1, pixelOf(1, 1) & 0x00FFFFFF);
 
-    Assertions.assertTrue(FrameComparator.compare(BASELINE, current, null, 0).unchanged());
+    Assertions.assertTrue(differenceOf(current, null, 0).unchanged());
   }
 
   @Test
@@ -89,8 +113,7 @@ class FrameComparatorTest {
   void regionLimitsTheComparison() {
     CapturedFrame current = withPixel(12, 6, 0xFFFFFFFF);
 
-    FrameDifference difference =
-        FrameComparator.compare(BASELINE, current, new CropRegion(0, 0, 8, 4), 0);
+    FrameDifference difference = differenceOf(current, new CropRegion(0, 0, 8, 4), 0);
 
     Assertions.assertTrue(difference.unchanged());
     Assertions.assertEquals(32, difference.totalPixels());
@@ -101,9 +124,9 @@ class FrameComparatorTest {
   void differentSizeOrOutsideRegionIsRefused() {
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> FrameComparator.compare(BASELINE, CaptureFixtures.frame(WIDTH, HEIGHT + 1), null, 0));
+        () -> differenceOf(CaptureFixtures.frame(WIDTH, HEIGHT + 1), null, 0));
     Assertions.assertThrows(
         IllegalArgumentException.class,
-        () -> FrameComparator.compare(BASELINE, BASELINE, new CropRegion(10, 0, 8, 4), 0));
+        () -> differenceOf(BASELINE, new CropRegion(10, 0, 8, 4), 0));
   }
 }

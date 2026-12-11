@@ -88,7 +88,7 @@ public final class ClientEventHandler {
           ModLoader.getWarnings().stream().map(ModLoadingWarning::formatToString).toList());
       ClientEvents.handleClientStartedEvent(
           Minecraft.getInstance(),
-          new LoaderContainerScreenOrigin(),
+          new LoaderContainerScreenBounds(),
           new LoaderUnclampedOptionWriter(),
           new LoaderMouseHandlerPositionWriter(),
           new LoaderMouseGrabFlagWriter());

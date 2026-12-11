@@ -79,7 +79,7 @@ public final class ClientEventHandler {
               .toList());
       ClientEvents.handleClientStartedEvent(
           minecraft,
-          new LoaderContainerScreenOrigin(),
+          new LoaderContainerScreenBounds(),
           new LoaderUnclampedOptionWriter(),
           new LoaderMouseHandlerPositionWriter(),
           new LoaderMouseGrabFlagWriter());
