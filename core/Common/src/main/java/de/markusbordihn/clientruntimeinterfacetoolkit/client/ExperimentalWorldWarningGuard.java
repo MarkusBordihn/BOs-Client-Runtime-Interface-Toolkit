@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import java.lang.ref.WeakReference;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
@@ -41,6 +42,9 @@ public final class ExperimentalWorldWarningGuard {
   private static final Set<String> LOAD_BUTTON_KEYS =
       Set.of(FORGE_CONFIRM_SCREEN_PROCEED_KEY, VANILLA_BACKUP_SCREEN_LOAD_WITHOUT_BACKUP_KEY);
 
+  // Minecraft.runTick catches up several ticks before the pressed button closes the screen.
+  private static WeakReference<Screen> confirmedScreen = new WeakReference<>(null);
+
   private ExperimentalWorldWarningGuard() {}
 
   public static void apply(boolean confirmWarning, boolean toolkitAttached) {
@@ -50,6 +54,7 @@ public final class ExperimentalWorldWarningGuard {
 
     Screen screen = Minecraft.getInstance().screen;
     if (screen == null
+        || screen == confirmedScreen.get()
         || !WARNING_TITLE_KEY.equals(ScreenStateCapture.translationKeyOf(screen.getTitle()))) {
       return;
     }
@@ -58,6 +63,7 @@ public final class ExperimentalWorldWarningGuard {
       if (child instanceof Button button
           && button.active
           && LOAD_BUTTON_KEYS.contains(ScreenStateCapture.translationKeyOf(button.getMessage()))) {
+        confirmedScreen = new WeakReference<>(screen);
         log.info("Confirmed the experimental settings warning of the world being loaded.");
         button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
         return;

@@ -31,6 +31,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CaptureFixtur
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageFormat;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ImageTransfer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.ScreenshotRequest;
@@ -76,6 +77,7 @@ class ScreenshotServiceTest {
   private static final CapturedFrame WINDOW_FRAME =
       CaptureFixtures.frame(WINDOW, ScreenSnapshot.CLOSED);
   private static final CropRegion CHANGED_BLOCK = new CropRegion(40, 20, 20, 10);
+  private static final CropRegion GUI_SCREEN_PANEL = new CropRegion(8, 4, 32, 18);
 
   private final ClientTaskExecutor clientTaskExecutor = new ClientTaskExecutor();
   private final RuntimeStateService runtimeStateService = new RuntimeStateService();
@@ -328,6 +330,41 @@ class ScreenshotServiceTest {
   }
 
   @Test
+  @DisplayName("A crop to the screen cuts the container panel, in window pixels scaled up")
+  void cropToScreenCutsTheContainerPanel() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME.withGuiScreenPanel(GUI_SCREEN_PANEL));
+
+    JsonObject guiImage =
+        binaryImageOf(
+            this.awaitResult(ScreenshotRequest.DEFAULT.withCropTarget(CropTarget.SCREEN)));
+    JsonObject windowImage =
+        binaryImageOf(
+            this.awaitResult(
+                ScreenshotRequest.DEFAULT
+                    .withSpace(CoordinateSpace.WINDOW)
+                    .withCropTarget(CropTarget.SCREEN)));
+
+    Assertions.assertEquals(GUI_SCREEN_PANEL.width(), guiImage.get("width").getAsInt());
+    Assertions.assertEquals(GUI_SCREEN_PANEL.height(), guiImage.get("height").getAsInt());
+    Assertions.assertEquals(
+        GUI_SCREEN_PANEL.x(), guiImage.getAsJsonObject("crop").get("x").getAsInt());
+    Assertions.assertEquals(GUI_SCREEN_PANEL.width() * 2, windowImage.get("width").getAsInt());
+    Assertions.assertEquals(
+        GUI_SCREEN_PANEL.y() * 2, windowImage.getAsJsonObject("crop").get("y").getAsInt());
+  }
+
+  @Test
+  @DisplayName("A crop to the screen keeps the whole frame when no container screen is open")
+  void cropToScreenKeepsTheWholeFrameWithoutContainerScreen() throws Exception {
+    JsonObject image =
+        binaryImageOf(
+            this.awaitResult(ScreenshotRequest.DEFAULT.withCropTarget(CropTarget.SCREEN)));
+
+    Assertions.assertEquals(WINDOW.guiWidth(), image.get("width").getAsInt());
+    Assertions.assertFalse(image.has("crop"));
+  }
+
+  @Test
   @DisplayName("A window capture returns the unscaled framebuffer size")
   void windowCaptureReturnsTheFramebufferSize() throws Exception {
     this.publishWindow();
@@ -527,9 +564,7 @@ class ScreenshotServiceTest {
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(
             this.request(
-                ScreenshotRequest.DEFAULT
-                    .withFrameId(evicted)
-                    .withTransfer(ImageTransfer.BASE64))));
+                ScreenshotRequest.DEFAULT.withFrameId(evicted).withTransfer(ImageTransfer.BASE64))));
     Assertions.assertEquals(
         ApiErrorCode.INVALID_PARAMS,
         errorCodeOf(this.screenshotService.compare(CompareRequest.of(evicted))));
@@ -588,6 +623,38 @@ class ScreenshotServiceTest {
             this.screenshotService.compare(
                 CompareRequest.of(baseline)
                     .withRegion(new CropRegion(WINDOW.width() - 8, 0, 16, 16)))));
+  }
+
+  @Test
+  @DisplayName("A region to the screen compares the baseline's container panel only")
+  void regionToScreenComparesTheContainerPanel() throws Exception {
+    CapturedFrame panelFrame = WINDOW_FRAME.withGuiScreenPanel(GUI_SCREEN_PANEL);
+    this.useQueuedFrames(panelFrame, withChangedBlock(panelFrame));
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    JsonObject comparison =
+        comparisonOf(
+            this.awaitComparison(
+                CompareRequest.of(baseline).withRegionTarget(CropTarget.SCREEN)));
+
+    Assertions.assertEquals(
+        CHANGED_BLOCK.width() * CHANGED_BLOCK.height(), comparison.get("changedPixels").getAsInt());
+    Assertions.assertEquals(
+        GUI_SCREEN_PANEL.width() * 2 * GUI_SCREEN_PANEL.height() * 2,
+        comparison.get("totalPixels").getAsInt());
+  }
+
+  @Test
+  @DisplayName("A region to the screen is refused when the baseline shows no container screen")
+  void regionToScreenWithoutContainerScreenIsRefused() throws Exception {
+    this.useQueuedFrames(WINDOW_FRAME);
+    String baseline = this.retainedFrameId(WINDOW_RETAIN);
+
+    Assertions.assertEquals(
+        ApiErrorCode.INVALID_PARAMS,
+        errorCodeOf(
+            this.screenshotService.compare(
+                CompareRequest.of(baseline).withRegionTarget(CropTarget.SCREEN))));
   }
 
   @Test

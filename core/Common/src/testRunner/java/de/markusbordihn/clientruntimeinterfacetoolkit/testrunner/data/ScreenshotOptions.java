@@ -24,11 +24,15 @@ import java.util.Objects;
 import java.util.Optional;
 
 public record ScreenshotOptions(
-    Space space, int maximumWidth, Optional<CropRegion> cropRegion, boolean parksCursor) {
+    Space space,
+    int maximumWidth,
+    Optional<CropRegion> cropRegion,
+    boolean cropsToScreen,
+    boolean parksCursor) {
 
   public static final int UNSCALED = 0;
   public static final ScreenshotOptions DEFAULT =
-      new ScreenshotOptions(Space.GUI, UNSCALED, Optional.empty(), false);
+      new ScreenshotOptions(Space.GUI, UNSCALED, Optional.empty(), false, false);
 
   public ScreenshotOptions {
     Objects.requireNonNull(space, "space");
@@ -37,14 +41,21 @@ public record ScreenshotOptions(
       throw new IllegalArgumentException(
           "A maximum width of zero keeps the size, less is unknown.");
     }
+
+    if (cropRegion.isPresent() && cropsToScreen) {
+      throw new IllegalArgumentException(
+          "A crop region and a crop to the screen exclude each other.");
+    }
   }
 
   public ScreenshotOptions withSpace(Space space) {
-    return new ScreenshotOptions(space, this.maximumWidth, this.cropRegion, this.parksCursor);
+    return new ScreenshotOptions(
+        space, this.maximumWidth, this.cropRegion, this.cropsToScreen, this.parksCursor);
   }
 
   public ScreenshotOptions withMaximumWidth(int maximumWidth) {
-    return new ScreenshotOptions(this.space, maximumWidth, this.cropRegion, this.parksCursor);
+    return new ScreenshotOptions(
+        this.space, maximumWidth, this.cropRegion, this.cropsToScreen, this.parksCursor);
   }
 
   public ScreenshotOptions withCropRegion(int x, int y, int width, int height) {
@@ -52,11 +63,18 @@ public record ScreenshotOptions(
         this.space,
         this.maximumWidth,
         Optional.of(new CropRegion(x, y, width, height)),
+        false,
         this.parksCursor);
   }
 
+  public ScreenshotOptions withCropToScreen() {
+    return new ScreenshotOptions(
+        this.space, this.maximumWidth, Optional.empty(), true, this.parksCursor);
+  }
+
   public ScreenshotOptions withParkedCursor(boolean parksCursor) {
-    return new ScreenshotOptions(this.space, this.maximumWidth, this.cropRegion, parksCursor);
+    return new ScreenshotOptions(
+        this.space, this.maximumWidth, this.cropRegion, this.cropsToScreen, parksCursor);
   }
 
   public enum Space {

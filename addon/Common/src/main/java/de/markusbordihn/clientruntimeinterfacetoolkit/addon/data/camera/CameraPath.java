@@ -73,4 +73,14 @@ public record CameraPath(
   public int totalTicks() {
     return this.holdBeforeTicks + this.durationTicks + this.holdAfterTicks;
   }
+
+  public CameraPath withLookAt(CameraTarget lookAt) {
+    return new CameraPath(
+        this.keyframes,
+        lookAt,
+        this.durationTicks,
+        this.holdBeforeTicks,
+        this.holdAfterTicks,
+        this.easing);
+  }
 }

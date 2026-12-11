@@ -17,19 +17,13 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.clientruntimeinterfacetoolkit.client;
+package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
-public final class LoaderContainerScreenOrigin implements ContainerScreenOrigin {
+public record RecipeViewerState(String viewer, boolean visible) {
 
-  @Override
-  public int left(AbstractContainerScreen<?> screen) {
-    return screen.getGuiLeft();
-  }
-
-  @Override
-  public int top(AbstractContainerScreen<?> screen) {
-    return screen.getGuiTop();
+  public static RecipeViewerState from(JsonValue value) {
+    return new RecipeViewerState(value.string("viewer"), value.flag("visible"));
   }
 }

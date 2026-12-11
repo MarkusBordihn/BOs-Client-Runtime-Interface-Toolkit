@@ -18,4 +18,5 @@
  */
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera;
 
-public sealed interface CameraTarget permits CameraPointTarget, CameraEntityTarget {}
+public sealed interface CameraTarget
+    permits CameraPointTarget, CameraEntityTarget, CameraTaggedTarget {}

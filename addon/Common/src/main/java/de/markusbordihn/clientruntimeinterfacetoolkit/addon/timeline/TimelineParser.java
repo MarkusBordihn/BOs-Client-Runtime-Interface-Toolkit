@@ -40,7 +40,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventSubscribeComman
 import de.markusbordihn.clientruntimeinterfacetoolkit.event.EventUnsubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.ClientQuitCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldCreateCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldJoinCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldLeaveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.lifecycle.WorldOpenCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.recording.RecordingMarkerCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.render.RenderSettingsSetCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.SessionLabelCommandHandler;
@@ -97,6 +99,8 @@ public final class TimelineParser {
           BrowserPairCommandHandler.COMMAND,
           BrowserRevokeCommandHandler.COMMAND,
           WorldCreateCommandHandler.COMMAND,
+          WorldOpenCommandHandler.COMMAND,
+          WorldJoinCommandHandler.COMMAND,
           WorldLeaveCommandHandler.COMMAND,
           ClientQuitCommandHandler.COMMAND);
   private static final List<String> ENTRY_KINDS =

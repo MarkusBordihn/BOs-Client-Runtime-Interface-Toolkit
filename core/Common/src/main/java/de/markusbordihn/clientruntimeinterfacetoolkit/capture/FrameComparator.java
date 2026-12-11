@@ -20,19 +20,26 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.capture;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CapturedFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CompareRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.CropRegion;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capture.FrameDifference;
+import java.util.Arrays;
 
 public final class FrameComparator {
 
   private static final int RED_SHIFT = 16;
   private static final int GREEN_SHIFT = 8;
   private static final int BLUE_SHIFT = 0;
+  private static final int INITIAL_PENDING_PIXELS = 64;
 
   private FrameComparator() {}
 
   public static FrameDifference compare(
-      CapturedFrame baseline, CapturedFrame current, CropRegion pixelRegion, int tolerance) {
+      CapturedFrame baseline,
+      CapturedFrame current,
+      CropRegion pixelRegion,
+      int tolerance,
+      int minimumClusterSize) {
     if (baseline.width() != current.width() || baseline.height() != current.height()) {
       throw new IllegalArgumentException(
           "Frames differ in size: "
@@ -53,29 +60,92 @@ public final class FrameComparator {
       throw new IllegalArgumentException("Region " + compared.describe() + " leaves the frame.");
     }
 
+    int totalPixels = compared.width() * compared.height();
+    if (minimumClusterSize <= CompareRequest.EVERY_CHANGED_PIXEL) {
+      return everyChangedPixel(baseline, current, compared, tolerance).toDifference(totalPixels);
+    }
+
+    return clustersOfAtLeast(
+            changedPixelsOf(baseline, current, compared, tolerance), compared, minimumClusterSize)
+        .toDifference(totalPixels);
+  }
+
+  private static ChangedArea everyChangedPixel(
+      CapturedFrame baseline, CapturedFrame current, CropRegion compared, int tolerance) {
     int[] baselinePixels = baseline.argb();
     int[] currentPixels = current.argb();
-    int changedPixels = 0;
-    int left = Integer.MAX_VALUE;
-    int top = Integer.MAX_VALUE;
-    int right = -1;
-    int bottom = -1;
+    ChangedArea changedArea = new ChangedArea();
     for (int y = compared.y(); y < compared.y() + compared.height(); y++) {
       for (int x = compared.x(); x < compared.x() + compared.width(); x++) {
         int index = y * baseline.width() + x;
         if (differs(baselinePixels[index], currentPixels[index], tolerance)) {
-          changedPixels++;
-          left = Math.min(left, x);
-          top = Math.min(top, y);
-          right = Math.max(right, x);
-          bottom = Math.max(bottom, y);
+          changedArea.add(x, y);
         }
       }
     }
+    return changedArea;
+  }
 
-    CropRegion changedBounds =
-        changedPixels == 0 ? null : new CropRegion(left, top, right - left + 1, bottom - top + 1);
-    return new FrameDifference(changedPixels, compared.width() * compared.height(), changedBounds);
+  private static boolean[] changedPixelsOf(
+      CapturedFrame baseline, CapturedFrame current, CropRegion compared, int tolerance) {
+    int[] baselinePixels = baseline.argb();
+    int[] currentPixels = current.argb();
+    boolean[] changed = new boolean[compared.width() * compared.height()];
+    for (int regionY = 0; regionY < compared.height(); regionY++) {
+      int frameRowStart = (compared.y() + regionY) * baseline.width() + compared.x();
+      for (int regionX = 0; regionX < compared.width(); regionX++) {
+        int frameIndex = frameRowStart + regionX;
+        changed[regionY * compared.width() + regionX] =
+            differs(baselinePixels[frameIndex], currentPixels[frameIndex], tolerance);
+      }
+    }
+    return changed;
+  }
+
+  private static ChangedArea clustersOfAtLeast(
+      boolean[] changed, CropRegion compared, int minimumClusterSize) {
+    int width = compared.width();
+    int height = compared.height();
+    ChangedArea keptArea = new ChangedArea();
+    int[] pending = new int[INITIAL_PENDING_PIXELS];
+    for (int start = 0; start < changed.length; start++) {
+      if (!changed[start]) {
+        continue;
+      }
+
+      changed[start] = false;
+      pending[0] = start;
+      int pendingCount = 1;
+      ChangedArea cluster = new ChangedArea();
+      while (pendingCount > 0) {
+        int index = pending[--pendingCount];
+        int regionX = index % width;
+        int regionY = index / width;
+        cluster.add(compared.x() + regionX, compared.y() + regionY);
+        for (int neighborY = Math.max(0, regionY - 1);
+            neighborY <= Math.min(height - 1, regionY + 1);
+            neighborY++) {
+          for (int neighborX = Math.max(0, regionX - 1);
+              neighborX <= Math.min(width - 1, regionX + 1);
+              neighborX++) {
+            int neighbor = neighborY * width + neighborX;
+            if (!changed[neighbor]) {
+              continue;
+            }
+
+            changed[neighbor] = false;
+            if (pendingCount == pending.length) {
+              pending = Arrays.copyOf(pending, pending.length * 2);
+            }
+            pending[pendingCount++] = neighbor;
+          }
+        }
+      }
+      if (cluster.pixels >= minimumClusterSize) {
+        keptArea.merge(cluster);
+      }
+    }
+    return keptArea;
   }
 
   private static boolean differs(int baselinePixel, int currentPixel, int tolerance) {
@@ -86,5 +156,42 @@ public final class FrameComparator {
 
   private static int channelDifference(int baselinePixel, int currentPixel, int shift) {
     return Math.abs((baselinePixel >>> shift & 0xFF) - (currentPixel >>> shift & 0xFF));
+  }
+
+  private static final class ChangedArea {
+
+    private int pixels;
+    private int left = Integer.MAX_VALUE;
+    private int top = Integer.MAX_VALUE;
+    private int right = -1;
+    private int bottom = -1;
+
+    private void add(int x, int y) {
+      this.pixels++;
+      this.left = Math.min(this.left, x);
+      this.top = Math.min(this.top, y);
+      this.right = Math.max(this.right, x);
+      this.bottom = Math.max(this.bottom, y);
+    }
+
+    private void merge(ChangedArea other) {
+      this.pixels += other.pixels;
+      this.left = Math.min(this.left, other.left);
+      this.top = Math.min(this.top, other.top);
+      this.right = Math.max(this.right, other.right);
+      this.bottom = Math.max(this.bottom, other.bottom);
+    }
+
+    private FrameDifference toDifference(int totalPixels) {
+      if (this.pixels == 0) {
+        return new FrameDifference(0, totalPixels, null);
+      }
+
+      return new FrameDifference(
+          this.pixels,
+          totalPixels,
+          new CropRegion(
+              this.left, this.top, this.right - this.left + 1, this.bottom - this.top + 1));
+    }
   }
 }

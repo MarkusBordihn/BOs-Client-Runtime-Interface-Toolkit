@@ -54,6 +54,11 @@ public final class CoopClientEventHandler {
   }
 
   private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    // NeoForge posts LoggingOut on every disconnect, also when no world and player exist.
+    if (event.getPlayer() == null) {
+      return;
+    }
+
     ClientRuntimeToolkitManager.coopLeft();
   }
 }

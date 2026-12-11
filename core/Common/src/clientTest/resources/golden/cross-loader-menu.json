@@ -39,7 +39,7 @@
       },
       {
         "id": "capture.screenshot",
-        "version": "1.1",
+        "version": "1.2",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -47,7 +47,7 @@
       },
       {
         "id": "client.lifecycle",
-        "version": "1.0",
+        "version": "1.1",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -151,7 +151,7 @@
       },
       {
         "id": "render.profile",
-        "version": "1.2",
+        "version": "1.3",
         "stability": "experimental",
         "environment": "ANY",
         "scope": "SELF",
@@ -199,7 +199,7 @@
       },
       {
         "id": "state.gui",
-        "version": "1.1",
+        "version": "1.2",
         "stability": "stable",
         "environment": "ANY",
         "scope": "SELF",
@@ -326,4 +326,4 @@
       "message": "Unknown command: nothing.here"
     }
   }
-}
+}

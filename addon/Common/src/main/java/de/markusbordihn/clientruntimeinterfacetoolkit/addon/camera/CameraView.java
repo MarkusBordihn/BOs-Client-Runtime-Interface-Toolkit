@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraSi
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.extension.RenderFrameHook;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public interface CameraView extends RenderFrameHook, EntityLocator {
 
@@ -38,4 +40,6 @@ public interface CameraView extends RenderFrameHook, EntityLocator {
   CameraKeyframe captureOnClientThread();
 
   List<CameraSightBlock> blocksBetweenOnClientThread(PositionSnapshot eye, PositionSnapshot target);
+
+  CompletableFuture<UUID> findEntityTagged(String tag);
 }

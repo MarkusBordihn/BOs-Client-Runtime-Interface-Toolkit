@@ -109,20 +109,6 @@ public final class WorldCreateCommandHandler implements CommandHandler {
     return seed;
   }
 
-  private static ApiError failureOf(Throwable throwable) {
-    Throwable cause = ClientTaskFailures.causeOf(throwable);
-    if (cause instanceof IllegalArgumentException) {
-      return ApiError.invalidParams(cause.getMessage());
-    }
-
-    if (cause instanceof IllegalStateException) {
-      return new ApiError(ApiErrorCode.CAPABILITY_UNAVAILABLE, cause.getMessage());
-    }
-
-    return ClientTaskFailures.apiErrorOf(
-        cause, "The world creation did not start before the deadline.", "Creating a world failed.");
-  }
-
   private static JsonObject creatingResult(WorldCreation creation, String levelId) {
     JsonObject result = new JsonObject();
     result.addProperty(FIELD_CREATING, true);
@@ -156,7 +142,10 @@ public final class WorldCreateCommandHandler implements CommandHandler {
         this.clientTaskExecutor
             .submit(
                 ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.startCreating(context, creation))
-            .exceptionally(throwable -> CommandResult.failed(failureOf(throwable)));
+            .exceptionally(
+                ClientTaskFailures.refusedOrFailedResult(
+                    "The world creation did not start before the deadline.",
+                    "Creating a world failed."));
 
     return CommandResult.deferred(result);
   }

@@ -48,7 +48,8 @@ public enum RenderSettingKey implements WireNamed {
   SIMULATION_DISTANCE(false),
   SOUND_VOLUME(false),
   SYSTEM_CURSOR(false),
-  GUI_SCALE(false);
+  GUI_SCALE(false),
+  RECIPE_VIEWER(false);
 
   private final String wireName = WireNamed.camelCaseOf(this.name());
   private final boolean world;
@@ -58,7 +59,7 @@ public enum RenderSettingKey implements WireNamed {
   }
 
   public static Set<RenderSettingKey> profileBound() {
-    return EnumSet.complementOf(EnumSet.of(GUI_SCALE));
+    return EnumSet.complementOf(EnumSet.of(GUI_SCALE, RECIPE_VIEWER));
   }
 
   @Override

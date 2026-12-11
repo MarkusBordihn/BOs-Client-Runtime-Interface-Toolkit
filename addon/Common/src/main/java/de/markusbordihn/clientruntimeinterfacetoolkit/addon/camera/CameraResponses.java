@@ -34,7 +34,9 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMo
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPointTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraTaggedTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraTarget;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.InvalidParameterException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
@@ -60,6 +62,7 @@ final class CameraResponses {
   static final String FIELD_TARGET_LOST = "targetLost";
   static final String FIELD_LOOK_AT = "lookAt";
   static final String FIELD_ENTITY = "entity";
+  static final String FIELD_TAG = "tag";
   static final String FIELD_ANCHOR = "anchor";
   static final String FIELD_PATH = "path";
   static final String FIELD_PATH_ID = "pathId";
@@ -100,9 +103,11 @@ final class CameraResponses {
           .optional()
           .noting(
               "What the view keeps facing, overriding yaw and pitch: a point as x, y and z, or an"
-                  + " entity as its UUID in entity with anchor eyes or center, defaulting to eyes."
-                  + " The entity must be loaded at the start.");
+                  + " entity as its UUID in entity or its scoreboard tag in tag, with anchor eyes"
+                  + " or center, defaulting to eyes. The entity must be loaded at the start, and a"
+                  + " tag must be carried by exactly one entity in the player's dimension.");
 
+  private static final int MAXIMUM_TAG_LENGTH = 64;
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private CameraResponses() {}
@@ -141,12 +146,42 @@ final class CameraResponses {
     String subject = "Parameter " + FIELD_LOOK_AT;
     JsonObject lookAt = Parameters.objectOf(subject, params.get(FIELD_LOOK_AT));
     UUID entity = Parameters.optionalUuidField(subject, lookAt, FIELD_ENTITY);
-    if (entity == null) {
+    String tag =
+        tagOf(
+            subject + "." + FIELD_TAG, Parameters.optionalStringField(subject, lookAt, FIELD_TAG));
+    if (entity == null && tag == null) {
       return new CameraPointTarget(Parameters.positionOf(subject, lookAt));
     }
 
-    return new CameraEntityTarget(
-        entity, Parameters.optionalEnum(lookAt, FIELD_ANCHOR, CameraAnchor.EYES));
+    return entityTargetOf(
+        subject, entity, tag, Parameters.optionalEnum(lookAt, FIELD_ANCHOR, CameraAnchor.EYES));
+  }
+
+  static CameraTarget entityTargetOf(
+      String subject, UUID entity, String tag, CameraAnchor anchor) {
+    if (entity != null && tag != null) {
+      throw new InvalidParameterException(
+          subject + " takes " + FIELD_ENTITY + " or " + FIELD_TAG + ", not both.");
+    }
+
+    if (tag != null) {
+      return new CameraTaggedTarget(tag, anchor);
+    }
+
+    return new CameraEntityTarget(entity, anchor);
+  }
+
+  static String tagOf(String subject, String tag) {
+    if (tag == null) {
+      return null;
+    }
+
+    if (tag.isBlank() || tag.length() > MAXIMUM_TAG_LENGTH) {
+      throw new InvalidParameterException(
+          subject + " must not be blank and at most " + MAXIMUM_TAG_LENGTH + " characters.");
+    }
+
+    return tag;
   }
 
   static JsonObject keyframe(CameraKeyframe keyframe) {

@@ -21,9 +21,25 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
-public interface ContainerScreenOrigin {
+public final class LoaderContainerScreenBounds implements ContainerScreenBounds {
 
-  int left(AbstractContainerScreen<?> screen);
+  @Override
+  public int left(AbstractContainerScreen<?> screen) {
+    return screen.getGuiLeft();
+  }
 
-  int top(AbstractContainerScreen<?> screen);
+  @Override
+  public int top(AbstractContainerScreen<?> screen) {
+    return screen.getGuiTop();
+  }
+
+  @Override
+  public int width(AbstractContainerScreen<?> screen) {
+    return screen.getXSize();
+  }
+
+  @Override
+  public int height(AbstractContainerScreen<?> screen) {
+    return screen.getYSize();
+  }
 }

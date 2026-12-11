@@ -32,14 +32,21 @@ public enum GuiWidgetField implements ShapeField {
   ID(
       of(STRING)
           .orNull()
-          .noting("The path of the widget in the screen, which addresses it unambiguously.")),
-  ROLE(of(STRING).allowing(WidgetRole.class)),
+          .noting(
+              "The path of the widget in the screen, which addresses it unambiguously. A region a"
+                  + " mod registered for a part it draws itself keeps the mod's namespaced id,"
+                  + " such as daily_rewards:day_3.")),
+  ROLE(
+      of(STRING)
+          .allowing(WidgetRole.class)
+          .noting("A registered region reports region unless the mod chose another role.")),
   CLASS_NAME(
       of(STRING)
           .noting(
               "Fully qualified, so it names the mod a widget comes from; a vanilla GUI class is"
                   + " reported under its official name on every loader, never under the obfuscated"
-                  + " name a release runs against.")),
+                  + " name a release runs against. A registered region reports its screen's"
+                  + " class.")),
   TEXT(of(STRING).orNull()),
   TEXT_WIDTH(
       of(INTEGER)

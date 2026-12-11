@@ -21,20 +21,46 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Objects;
 
-public record CameraFollow(CameraEntityTarget target, PositionSnapshot offset, int smoothingTicks) {
+public record CameraFollow(
+    CameraTarget target,
+    PositionSnapshot offset,
+    CameraOffsetSpace offsetSpace,
+    int smoothingTicks,
+    int lookSmoothingTicks,
+    boolean avoidBlocks) {
 
   public static final int MAXIMUM_SMOOTHING_TICKS = 200;
 
   public CameraFollow {
     Objects.requireNonNull(target, "target");
     Objects.requireNonNull(offset, "offset");
-    if (smoothingTicks < 0 || smoothingTicks > MAXIMUM_SMOOTHING_TICKS) {
+    Objects.requireNonNull(offsetSpace, "offsetSpace");
+    if (target instanceof CameraPointTarget) {
+      throw new IllegalArgumentException("A following view needs an entity, not a point.");
+    }
+    requireSmoothing("smoothingTicks", smoothingTicks);
+    requireSmoothing("lookSmoothingTicks", lookSmoothingTicks);
+  }
+
+  private static void requireSmoothing(String name, int ticks) {
+    if (ticks < 0 || ticks > MAXIMUM_SMOOTHING_TICKS) {
       throw new IllegalArgumentException(
-          "smoothingTicks must be between 0 and "
+          name
+              + " must be between 0 and "
               + MAXIMUM_SMOOTHING_TICKS
               + " but was "
-              + smoothingTicks
+              + ticks
               + ".");
     }
+  }
+
+  public CameraFollow withTarget(CameraTarget target) {
+    return new CameraFollow(
+        target,
+        this.offset,
+        this.offsetSpace,
+        this.smoothingTicks,
+        this.lookSmoothingTicks,
+        this.avoidBlocks);
   }
 }

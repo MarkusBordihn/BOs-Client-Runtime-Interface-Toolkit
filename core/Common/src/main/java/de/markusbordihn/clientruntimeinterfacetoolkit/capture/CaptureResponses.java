@@ -57,10 +57,12 @@ public final class CaptureResponses {
       CapturedFrame scaledFrame,
       int sourceWidth,
       CoordinateSpace space,
+      CropRegion crop,
       ImageFormat format,
       ImageTransfer transfer,
       int byteCount) {
-    JsonObject result = describe(snapshot, scaledFrame, sourceWidth, space, format, transfer);
+    JsonObject result =
+        describe(snapshot, scaledFrame, sourceWidth, space, crop, format, transfer);
     result.getAsJsonObject(IMAGE).addProperty(CaptureImageField.BYTE_COUNT.wireName(), byteCount);
     return result;
   }
@@ -72,6 +74,7 @@ public final class CaptureResponses {
             retained.frame(),
             retained.sourceWidth(),
             retained.request().space(),
+            retained.request().crop(),
             retained.request().format(),
             ImageTransfer.RETAIN);
     result
@@ -128,6 +131,7 @@ public final class CaptureResponses {
       CapturedFrame scaledFrame,
       int sourceWidth,
       CoordinateSpace space,
+      CropRegion crop,
       ImageFormat format,
       ImageTransfer transfer) {
     JsonObject image = new JsonObject();
@@ -137,6 +141,9 @@ public final class CaptureResponses {
     image.addProperty(CaptureImageField.SPACE.wireName(), space.wireName());
     image.addProperty(
         CaptureImageField.SCALE.wireName(), (double) scaledFrame.width() / sourceWidth);
+    if (crop != null) {
+      image.add(CaptureImageField.CROP.wireName(), describeRegion(crop));
+    }
     image.addProperty(CaptureImageField.TRANSFER.wireName(), transfer.wireName());
 
     JsonObject result = stamped(snapshot);
