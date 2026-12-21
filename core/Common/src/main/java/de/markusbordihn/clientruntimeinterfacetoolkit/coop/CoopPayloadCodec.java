@@ -19,7 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.BlockBreakRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakAnswer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakCheckRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
@@ -206,6 +209,8 @@ public final class CoopPayloadCodec {
               out,
               ((CoopCommandRequest) request).command(),
               CoopCommandRequest.MAX_COMMAND_BYTES);
+      case BLOCK_BREAK_CHECK ->
+          writeBlockPosition(out, ((CoopBlockBreakCheckRequest) request).position());
     }
   }
 
@@ -375,6 +380,13 @@ public final class CoopPayloadCodec {
         out.writeInt(acknowledgement.removedEntities());
         out.writeInt(acknowledgement.removedItems());
       }
+      case BLOCK_BREAK_ANSWER -> {
+        CoopBlockBreakAnswer answer = (CoopBlockBreakAnswer) response;
+        out.writeLong(answer.gameTick());
+        writeString(out, answer.block());
+        // Enum#ordinal is on the wire: add BlockBreakRefusal values at the end.
+        writeOptionalOrdinal(out, answer.refusal());
+      }
     }
   }
 
@@ -527,6 +539,7 @@ public final class CoopPayloadCodec {
               in.readBoolean());
       case COMMAND ->
           new CoopCommandRequest(readString(in, CoopCommandRequest.MAX_COMMAND_BYTES));
+      case BLOCK_BREAK_CHECK -> new CoopBlockBreakCheckRequest(readBlockPosition(in));
     };
   }
 
@@ -576,6 +589,11 @@ public final class CoopPayloadCodec {
           new CoopEntityClearAcknowledgement(in.readLong(), in.readInt());
       case SCENE_RESET_ACKNOWLEDGEMENT ->
           new CoopSceneResetAcknowledgement(in.readLong(), in.readInt(), in.readInt());
+      case BLOCK_BREAK_ANSWER ->
+          new CoopBlockBreakAnswer(
+              in.readLong(),
+              readString(in),
+              readOptionalOrdinal(in, BlockBreakRefusal.values(), "block break refusal"));
     };
   }
 

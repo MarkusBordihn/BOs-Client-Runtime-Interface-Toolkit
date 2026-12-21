@@ -590,13 +590,13 @@ class ConditionEvaluatorTest {
 
     Assertions.assertTrue(
         this.satisfiedWithContext(
-            settled, new ConditionContext(SnapshotFixtures.SEQUENCE - 5L, 0)));
+            settled, new ConditionContext(SnapshotFixtures.SEQUENCE - 5L, 0L, 0)));
     Assertions.assertFalse(
         this.satisfiedWithContext(
-            settled, new ConditionContext(SnapshotFixtures.SEQUENCE - 4L, 0)));
+            settled, new ConditionContext(SnapshotFixtures.SEQUENCE - 4L, 0L, 0)));
     Assertions.assertFalse(
         this.satisfiedWithContext(
-            settled, new ConditionContext(SnapshotFixtures.SEQUENCE - 5L, 1)));
+            settled, new ConditionContext(SnapshotFixtures.SEQUENCE - 5L, 0L, 1)));
   }
 
   @Test
@@ -817,5 +817,33 @@ class ConditionEvaluatorTest {
         SnapshotFixtures.player(),
         SnapshotFixtures.hotbar(),
         screen);
+  }
+
+  @Test
+  @DisplayName("A still player is counted from the request and from the last move")
+  void playerStillCountsFromTheRequestAndTheLastMove() {
+    long sequence = SnapshotFixtures.SEQUENCE;
+
+    Assertions.assertTrue(
+        this.satisfiedWithContext(
+            new StateCondition.PlayerStill(5L, sequence - 5L),
+            new ConditionContext(0L, sequence - 5L, 0)));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(
+            new StateCondition.PlayerStill(5L, sequence - 4L),
+            new ConditionContext(0L, sequence - 50L, 0)));
+    Assertions.assertFalse(
+        this.satisfiedWithContext(
+            new StateCondition.PlayerStill(5L, sequence - 50L),
+            new ConditionContext(0L, sequence - 4L, 0)));
+  }
+
+  @Test
+  @DisplayName("Air and ground conditions read the own player")
+  void airAndGroundConditionsReadTheOwnPlayer() {
+    Assertions.assertTrue(this.satisfied(new StateCondition.AirAtLeast(300)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.AirAtLeast(301)));
+    Assertions.assertTrue(this.satisfied(new StateCondition.OnGround(true)));
+    Assertions.assertFalse(this.satisfied(new StateCondition.OnGround(false)));
   }
 }

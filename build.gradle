@@ -3,7 +3,7 @@ import org.gradle.tooling.GradleConnector
 
 apply plugin: 'base'
 
-def ghostRefScript = file(findProperty('ghostRefIndex') ?: '')
+def ghostRefScript = file("${findProperty('ghostRefIndex')}/gradle/ghost-ref-minecraft-26.3.gradle")
 if (ghostRefScript.exists()) {
   apply from: ghostRefScript
 }

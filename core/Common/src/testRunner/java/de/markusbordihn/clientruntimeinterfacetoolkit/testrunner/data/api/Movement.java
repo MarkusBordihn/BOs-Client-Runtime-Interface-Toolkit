@@ -28,6 +28,8 @@ public record Movement(
     boolean swimming,
     boolean onGround,
     boolean flying,
+    boolean inWater,
+    boolean onClimbable,
     String pose) {
 
   public static Movement from(JsonValue value) {
@@ -38,6 +40,8 @@ public record Movement(
         value.flag("swimming"),
         value.flag("onGround"),
         value.flag("flying"),
+        value.flag("inWater"),
+        value.flag("onClimbable"),
         value.string("pose"));
   }
 }

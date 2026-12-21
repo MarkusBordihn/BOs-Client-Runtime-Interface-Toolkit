@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.gametest;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.BlockBreakPermission;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopPayloadCodec;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocol;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopProtocolException;
@@ -28,7 +29,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.MinecraftCoopServerBr
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.capability.ToolkitCapability;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.CooperationConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.BlockBreakRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakAnswer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakCheckRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
@@ -117,6 +121,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.WeatherData;
 import net.minecraft.world.phys.AABB;
@@ -265,7 +270,8 @@ public final class CooperationTestHelper {
 
   public static void requestOfAPlayerOffThisServerIsRefused(GameTestHelper helper) {
     CoopResponse response =
-        new MinecraftCoopServerBridge(helper.getLevel().getServer())
+        new MinecraftCoopServerBridge(
+                helper.getLevel().getServer(), BlockBreakPermission.WITHOUT_LOADER_EVENT)
             .apply(PLAYER, CoopPlayerStateRequest.INSTANCE);
 
     assertRefusal(helper, response, ApiErrorCode.CAPABILITY_UNAVAILABLE);
@@ -335,6 +341,67 @@ public final class CooperationTestHelper {
         });
 
     helper.succeed();
+  }
+
+  public static void blockBreakCheckNamesWhatKeepsABlock(GameTestHelper helper) {
+    BlockPos stone = helper.absolutePos(new BlockPos(0, 1, 1));
+    BlockPos bedrock = helper.absolutePos(new BlockPos(1, 1, 1));
+    BlockPos air = helper.absolutePos(new BlockPos(2, 1, 1));
+    helper.getLevel().setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
+    helper.getLevel().setBlockAndUpdate(bedrock, Blocks.BEDROCK.defaultBlockState());
+    helper.getLevel().setBlockAndUpdate(air, Blocks.AIR.defaultBlockState());
+
+    withGuest(
+        helper,
+        (bridge, guest) -> {
+          guest.setGameMode(GameType.SURVIVAL);
+          assertBlockBreak(helper, bridge, guest, stone, null);
+          assertBlockBreak(helper, bridge, guest, bedrock, BlockBreakRefusal.UNBREAKABLE_BLOCK);
+          assertBlockBreak(helper, bridge, guest, air, BlockBreakRefusal.NO_BLOCK);
+
+          guest.setGameMode(GameType.CREATIVE);
+          assertBlockBreak(helper, bridge, guest, bedrock, null);
+
+          guest.setGameMode(GameType.ADVENTURE);
+          assertBlockBreak(helper, bridge, guest, stone, BlockBreakRefusal.GAME_MODE);
+        });
+
+    BlockState protectedState = Blocks.STONE.defaultBlockState();
+    withGuest(
+        helper,
+        (level, player, position, state) -> !position.equals(stone) || state != protectedState,
+        (bridge, guest) -> {
+          guest.setGameMode(GameType.SURVIVAL);
+          assertBlockBreak(helper, bridge, guest, stone, BlockBreakRefusal.REFUSED_BY_SERVER);
+        });
+
+    GameTestHelpers.assertEquals(
+        helper,
+        "The block break check broke the block!",
+        protectedState,
+        helper.getLevel().getBlockState(stone));
+    helper.succeed();
+  }
+
+  private static void assertBlockBreak(
+      GameTestHelper helper,
+      MinecraftCoopServerBridge bridge,
+      ServerPlayer guest,
+      BlockPos position,
+      BlockBreakRefusal expectedRefusal) {
+    CoopBlockBreakAnswer answer =
+        assertResponse(
+            helper,
+            bridge.apply(
+                guest.getUUID(),
+                new CoopBlockBreakCheckRequest(
+                    new BlockPositionSnapshot(position.getX(), position.getY(), position.getZ()))),
+            CoopBlockBreakAnswer.class);
+    GameTestHelpers.assertEquals(
+        helper,
+        "The block break check at " + position + " gave the wrong reason!",
+        expectedRefusal,
+        answer.refusal());
   }
 
   public static void unknownItemIsRefused(GameTestHelper helper) {
@@ -1469,10 +1536,17 @@ public final class CooperationTestHelper {
 
   private static void withGuest(
       GameTestHelper helper, BiConsumer<MinecraftCoopServerBridge, ServerPlayer> test) {
+    withGuest(helper, BlockBreakPermission.WITHOUT_LOADER_EVENT, test);
+  }
+
+  private static void withGuest(
+      GameTestHelper helper,
+      BlockBreakPermission blockBreakPermission,
+      BiConsumer<MinecraftCoopServerBridge, ServerPlayer> test) {
     MinecraftServer server = helper.getLevel().getServer();
     ServerPlayer guest = helper.makeMockServerPlayerInLevel();
     try {
-      test.accept(new MinecraftCoopServerBridge(server), guest);
+      test.accept(new MinecraftCoopServerBridge(server, blockBreakPermission), guest);
     } finally {
       server.getPlayerList().remove(guest);
     }
@@ -1553,7 +1627,8 @@ public final class CooperationTestHelper {
       GameTestHelper helper, List<CoopMessage> sent, CooperationConfig config) {
     return new CoopServerCoordinator(
         config,
-        new MinecraftCoopServerBridge(helper.getLevel().getServer()),
+        new MinecraftCoopServerBridge(
+            helper.getLevel().getServer(), BlockBreakPermission.WITHOUT_LOADER_EVENT),
         (player, payload) -> {
           try {
             sent.add(CoopPayloadCodec.decode(payload));

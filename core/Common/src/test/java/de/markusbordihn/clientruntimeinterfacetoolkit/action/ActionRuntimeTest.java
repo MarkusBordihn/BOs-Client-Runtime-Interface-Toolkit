@@ -624,20 +624,20 @@ class ActionRuntimeTest {
   }
 
   @Test
-  @DisplayName("Spreads a turn over five ticks and answers in the fifth")
+  @DisplayName("Spreads a turn over the five ticks after it started and answers then")
   void spreadsATurnOverFiveTicks() {
     ActionRuntime runtime = this.runtime();
     CompletableFuture<CommandResult> answer =
         this.deferred(
             this.submit(runtime, new CameraLookAction(MoveMode.RELATIVE, 90.0d, 0.0d, null, 5)));
 
-    for (long tick = 1L; tick <= 4L; tick++) {
+    for (long tick = 1L; tick <= 5L; tick++) {
       runtime.drain();
       runtime.completePublished(published(tick));
       Assertions.assertFalse(answer.isDone());
     }
     runtime.drain();
-    runtime.completePublished(published(5L));
+    runtime.completePublished(published(6L));
 
     Assertions.assertInstanceOf(CommandResult.Ok.class, answer.join());
     Assertions.assertEquals(5, this.gateway.deliveries().size());
@@ -648,6 +648,27 @@ class ActionRuntimeTest {
             .mapToDouble(InputDelivery.TurnPlayer::yawTurnUnits)
             .sum(),
         1.0e-9d);
+  }
+
+  @Test
+  @DisplayName("Moves a turn in every rendered frame between two ticks")
+  void movesATurnInEveryRenderedFrame() {
+    ActionRuntime runtime = this.runtime();
+    this.submit(runtime, new CameraLookAction(MoveMode.RELATIVE, 90.0d, 0.0d, null, 4));
+    runtime.drain();
+
+    runtime.renderFrame(0.25f);
+    runtime.renderFrame(0.5f);
+    runtime.renderFrame(0.5f);
+
+    Assertions.assertEquals(2, this.gateway.deliveries().size());
+    double turnedYawTurnUnits =
+        this.gateway.deliveries().stream()
+            .map(InputDelivery.TurnPlayer.class::cast)
+            .mapToDouble(InputDelivery.TurnPlayer::yawTurnUnits)
+            .sum();
+    Assertions.assertTrue(turnedYawTurnUnits > 0.0d);
+    Assertions.assertTrue(turnedYawTurnUnits < CameraTurn.turnUnitsForDegrees(90.0d) / 8.0d);
   }
 
   @Test

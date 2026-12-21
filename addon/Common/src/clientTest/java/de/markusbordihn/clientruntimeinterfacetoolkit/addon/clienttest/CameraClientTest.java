@@ -22,6 +22,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon.clienttest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraDetachCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraKeyframeCaptureCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraMoveCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraMoveDefaults;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraPlayCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraReleaseCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraStateCommandHandler;
@@ -93,6 +95,7 @@ class CameraClientTest {
   private static final double BEHIND_WALL_BLOCKS = 4.0d;
   private static final long EYE_HEIGHT_SETTLE_TICKS = 20;
   private static final double SAME_VIEW_CHANGED_RATIO_MAXIMUM = 0.05d;
+  private static final double MOVE_TARGET_DISTANCE = 4.0d;
 
   private static void assumeInputScenario() {
     Assumptions.assumeTrue(
@@ -338,6 +341,44 @@ class CameraClientTest {
     Assertions.assertFalse(
         Arrays.equals(startView, endView), "The path ended on the picture it started with.");
     Assertions.assertEquals(before.position(), during.position());
+  }
+
+  @Test
+  @DisplayName("A move orbits and rises around its target and lands on the pose it answered")
+  void aMoveLandsOnItsAnsweredPose() throws InterruptedException {
+    assumeInputScenario();
+    Position standing = player().position();
+
+    JsonValue started =
+        CLIENT.run(
+            CameraMoveCommandHandler.COMMAND,
+            Parameters.of()
+                .with(
+                    "lookAt",
+                    positionOf(standing.x(), standing.y(), standing.z() + MOVE_TARGET_DISTANCE))
+                .withStrings("presets", List.of("orbit", "crane"))
+                .with("durationTicks", PATH_DURATION_TICKS));
+    JsonValue completed = awaitPathState("completed");
+    JsonValue answeredEnd = started.get("to");
+
+    Assertions.assertEquals("running", started.get("path").string("state"), started.toString());
+    for (String axis : List.of("x", "y", "z")) {
+      Assertions.assertEquals(
+          answeredEnd.get("position").number(axis),
+          completed.get("position").number(axis),
+          1.0e-6,
+          completed.toString());
+    }
+    Assertions.assertEquals(
+        0.0d,
+        yawDifference(answeredEnd.number("yaw"), completed.number("yaw")),
+        ROTATION_TOLERANCE_DEGREES,
+        completed.toString());
+    Assertions.assertEquals(
+        started.get("from").get("position").number("y") + CameraMoveDefaults.CRANE_RISE,
+        answeredEnd.get("position").number("y"),
+        1.0e-6,
+        started.toString());
   }
 
   @Test

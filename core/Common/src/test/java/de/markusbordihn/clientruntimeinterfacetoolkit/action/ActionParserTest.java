@@ -23,6 +23,7 @@ import static de.markusbordihn.clientruntimeinterfacetoolkit.data.command.Comman
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraTrackAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -49,9 +50,11 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.TurnPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.KeyNames;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -462,6 +465,75 @@ class ActionParserTest {
             ActionParser.cameraLook(params("{\"lookAtPoint\":{\"x\":-3.7,\"y\":64.25,\"z\":0.5}}"));
 
     Assertions.assertEquals(new PositionSnapshot(-3.7d, 64.25d, 0.5d), action.lookAt());
+  }
+
+  @Test
+  @DisplayName("Defaults a camera look to an eased straight turn")
+  void defaultsACameraLookToAnEasedStraightTurn() {
+    CameraLookAction action = (CameraLookAction) ActionParser.cameraLook(params("{\"yaw\":30}"));
+
+    Assertions.assertEquals(Easing.EASE_IN_OUT, action.easing());
+    Assertions.assertEquals(TurnPath.STRAIGHT, action.path());
+  }
+
+  @Test
+  @DisplayName("Reads the easing and path of a camera look")
+  void readsTheEasingAndPathOfACameraLook() {
+    CameraLookAction action =
+        (CameraLookAction)
+            ActionParser.cameraLook(
+                params("{\"yaw\":30,\"ticks\":20,\"easing\":\"linear\",\"path\":\"natural\"}"));
+
+    Assertions.assertEquals(Easing.LINEAR, action.easing());
+    Assertions.assertEquals(TurnPath.NATURAL, action.path());
+  }
+
+  @Test
+  @DisplayName("Reads a camera track of an entity with its smoothing and duration")
+  void readsACameraTrackOfAnEntity() {
+    CameraTrackAction action =
+        (CameraTrackAction)
+            ActionParser.cameraTrack(
+                params(
+                    "{\"entity\":\"00000000-0000-0000-0000-000000000007\","
+                        + "\"smoothingTicks\":12,\"durationTicks\":100}"));
+
+    Assertions.assertEquals(
+        UUID.fromString("00000000-0000-0000-0000-000000000007"), action.entity());
+    Assertions.assertNull(action.point());
+    Assertions.assertEquals(12, action.smoothingTicks());
+    Assertions.assertEquals(100, action.durationTicks());
+  }
+
+  @Test
+  @DisplayName("Reads a stopping camera track without a target")
+  void readsAStoppingCameraTrack() {
+    CameraTrackAction action =
+        (CameraTrackAction) ActionParser.cameraTrack(params("{\"stop\":true}"));
+
+    Assertions.assertTrue(action.stop());
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidCameraTracks")
+  @DisplayName("Refuses an invalid camera track")
+  void refusesAnInvalidCameraTrack(String request) {
+    Assertions.assertThrows(
+        IllegalArgumentException.class, () -> ActionParser.cameraTrack(params(request)));
+  }
+
+  private static Stream<Named<String>> invalidCameraTracks() {
+    return Stream.of(
+        Named.of("no target", "{\"smoothingTicks\":4}"),
+        Named.of(
+            "a point combined with an entity",
+            "{\"lookAtPoint\":{\"x\":1,\"y\":2,\"z\":3},"
+                + "\"entity\":\"00000000-0000-0000-0000-000000000007\"}"),
+        Named.of(
+            "more smoothing than allowed",
+            "{\"lookAtPoint\":{\"x\":1,\"y\":2,\"z\":3},\"smoothingTicks\":"
+                + (CameraTrackAction.MAX_SMOOTHING_TICKS + 1)
+                + "}"));
   }
 
   @Test

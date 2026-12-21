@@ -19,9 +19,19 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.input;
 
-public record CameraTurnSchedule(int ticks, double totalYawTurnUnits, double totalPitchTurnUnits) {
+import java.util.Objects;
+
+public record CameraTurnSchedule(
+    int ticks,
+    double totalYawTurnUnits,
+    double totalPitchTurnUnits,
+    double startPitchDegrees,
+    Easing easing,
+    TurnPath path) {
 
   public CameraTurnSchedule {
+    Objects.requireNonNull(easing, "easing");
+    Objects.requireNonNull(path, "path");
     if (ticks < 1) {
       throw new IllegalArgumentException("A camera turn runs for at least one tick.");
     }

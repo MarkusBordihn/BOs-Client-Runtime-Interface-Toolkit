@@ -22,6 +22,9 @@
         {
           "name": "any", "type": "array", "itemType": "object", "shape": "waitCondition",
           "optional": true
+        },
+        {
+          "name": "recordFailure", "type": "boolean", "optional": true, "notes": "Defaults to true, which names a failed check as the failure of the open run. Set it to false to only look."
         }
       ],
       "result": [
@@ -94,7 +97,15 @@
           "name": "lookAtPoint", "type": "object", "optional": true, "notes": "Turns towards the exact point x, y and z, fractions included, and rules out mode, yaw and pitch."
         },
         {
-          "name": "ticks", "type": "integer", "optional": true, "notes": "Spreads the turn over that many client ticks, one step per tick, and answers once the last step ran. Such a turn takes the whole tick it starts in, a second camera.look of the same session replaces it, and it is dropped when the session closes or the world changes."
+          "name": "ticks", "type": "integer", "optional": true, "notes": "1 to 600, defaults to 1, which turns at once. More ticks spread the turn over that many client ticks, moving it in every rendered frame, and answer once it arrived. A second camera.look or camera.track of the same session replaces it, and it is dropped when the session closes or the world changes."
+        },
+        {
+          "name": "easing", "type": "string", "optional": true,
+          "allowedValues": ["linear", "ease_in_out"], "notes": "How a turn over several ticks speeds up and slows down; defaults to ease_in_out."
+        },
+        {
+          "name": "path", "type": "string", "optional": true,
+          "allowedValues": ["straight", "natural"], "notes": "straight by default. natural turns like a hand: yaw and pitch arrive at different times on a slightly bent way, the larger one runs a little past the target and settles back, with a barely visible tremor. A take replays the same curve for the same turn."
         }
       ],
       "result": [
@@ -113,6 +124,46 @@
           "name": "pitch", "type": "number", "optional": true,
           "notes": "The pitch the turn ends at, in degrees, clamped to -90 and 90."
         }
+      ],
+      "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
+    },
+    {
+      "command": "camera.track",
+      "summary": "Keeps the camera on a point or an entity in every rendered frame while the player moves, and answers at once.",
+      "capability": "camera.look",
+      "params": [
+        {
+          "name": "lookAt", "type": "object", "optional": true,
+          "notes": "Follows the center of the block at the whole numbers x, y and z."
+        },
+        {
+          "name": "face", "type": "string", "optional": true,
+          "allowedValues": ["down", "up", "north", "south", "west", "east"],
+          "notes": "Follows the center of that face of the lookAt block instead."
+        },
+        {
+          "name": "lookAtPoint", "type": "object", "optional": true,
+          "notes": "Follows the exact point x, y and z."
+        },
+        {
+          "name": "entity", "type": "string", "optional": true, "notes": "Follows the eyes of the entity with this UUID, which must be loaded near the player. The track ends when the entity unloads."
+        },
+        {
+          "name": "smoothingTicks", "type": "integer", "optional": true, "notes": "0 to 200, defaults to 6. How far the view lags behind the target; 0 locks onto it."
+        },
+        {
+          "name": "durationTicks", "type": "integer", "optional": true, "notes": "0 to 72000, defaults to 0, which tracks until stop, the next camera.look or camera.track of the session, control.releaseAll, the session closing or the world changing."
+        },
+        {
+          "name": "stop", "type": "boolean", "optional": true,
+          "notes": "Ends the session's track and rules out every other parameter."
+        }
+      ],
+      "result": [
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"}
       ],
       "errors": ["INVALID_PARAMS", "QUEUE_FULL", "TIMEOUT"]
     },
@@ -531,6 +582,44 @@
         {"name": "gameTick", "type": "integer"}
       ],
       "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
+    },
+    {
+      "command": "control.player.walk",
+      "summary": "Walks in a straight line to each of the given points and answers once the last one is reached. It plans no way around an obstacle.",
+      "capability": "control.player",
+      "params": [
+        {
+          "name": "points", "type": "array", "itemType": "object", "shape": "position",
+          "notes": "1 to 64 positions of the feet, walked to in this order."
+        },
+        {
+          "name": "radius", "type": "number", "optional": true, "notes": "0.3 to 5.0, defaults to 0.5. The horizontal distance in blocks that counts as reached."
+        },
+        {
+          "name": "sprint", "type": "boolean", "optional": true,
+          "notes": "Ends shortly before the last point, so the player does not run past it."
+        },
+        {"name": "sneak", "type": "boolean", "optional": true},
+        {
+          "name": "jump", "type": "boolean", "optional": true,
+          "notes": "Defaults to true, which jumps when a block stops the player."
+        },
+        {
+          "name": "timeoutTicks", "type": "integer", "optional": true, "notes": "1 to 6000, defaults to 600, for the whole walk. A player that comes no closer for a second ends it earlier. Both answer ASSERTION_FAILED with the position, the point and the block in front."
+        }
+      ],
+      "result": [
+        {"name": "actionId", "type": "string"},
+        {"name": "accepted", "type": "boolean"},
+        {"name": "executedAtTick", "type": "integer", "nullable": true},
+        {"name": "sequenceAfter", "type": "integer"},
+        {
+          "name": "position", "type": "object", "shape": "position",
+          "notes": "Where the player arrived."
+        },
+        {"name": "ticks", "type": "integer", "notes": "How many client ticks the walk took."}
+      ],
+      "errors": ["ASSERTION_FAILED", "INVALID_PARAMS", "POLICY_DENIED", "QUEUE_FULL", "TIMEOUT"]
     },
     {
       "command": "control.releaseAll",
@@ -1047,6 +1136,11 @@
         {
           "name": "button", "type": "string", "optional": true,
           "allowedValues": ["left", "right", "middle"]
+        },
+        {
+          "name": "modifiers", "type": "array", "itemType": "string", "optional": true,
+          "allowedValues": ["shift", "ctrl", "alt", "super"],
+          "notes": "A slot takes shift only, which moves its stack at once."
         },
         {"name": "waitTicks", "type": "integer", "optional": true},
         {
@@ -1973,6 +2067,31 @@
       ]
     },
     {
+      "command": "state.server.player.canBreak",
+      "summary": "Asks the server whether the local player may break the block at a position now, without breaking it.",
+      "capability": "state.server.player",
+      "availability": ["singleplayer", "server-granted"],
+      "params": [
+        {
+          "name": "x", "type": "integer", "notes": "Checks the game mode, spawn protection, the world border, operator blocks, unbreakable blocks and then the loader's block break event, so a mod that protects blocks answers as for a real break. Listeners of that event run as for a real break. Reach and the held tool are not checked; a Paper server answers CAPABILITY_UNAVAILABLE."
+        },
+        {"name": "y", "type": "integer"},
+        {"name": "z", "type": "integer"}
+      ],
+      "result": [
+        {"name": "block", "type": "string"},
+        {"name": "breakable", "type": "boolean"},
+        {
+          "name": "reason", "type": "string", "optional": true, "allowedValues": [
+          "no_block", "unbreakable_block", "game_mode", "operator_block", "spawn_protection",
+          "outside_world_border", "refused_by_server"
+        ],"notes": "Only when breakable is false."
+        },
+        {"name": "gameTick", "type": "integer"}
+      ],
+      "errors": ["INVALID_PARAMS", "POLICY_DENIED", "RATE_LIMITED", "TIMEOUT"]
+    },
+    {
       "command": "state.server.player.get",
       "summary": "Reads the player state the server itself holds, not the one the client renders.",
       "capability": "state.server.player",
@@ -2092,6 +2211,10 @@
         {"name": "satisfied", "type": "boolean"},
         {"name": "sequence", "type": "integer"},
         {"name": "elapsedMillis", "type": "integer"},
+        {
+          "name": "matched", "type": "array", "itemType": "integer",
+          "notes": "The conditions that held, as indexes from 0 in the order of the request."
+        },
         {"name": "capturedAt", "type": "string", "optional": true},
         {"name": "state", "type": "object", "shape": "stateBundle", "optional": true},
         {
@@ -2367,7 +2490,7 @@
   ],
   "capabilities": [
     {
-      "id": "assert", "version": "1.2", "stability": "stable", "environment": "ANY",
+      "id": "assert", "version": "1.3", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2403,7 +2526,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "control.player", "version": "1.0", "stability": "stable", "environment": "ANY",
+      "id": "control.player", "version": "1.1", "stability": "stable", "environment": "ANY",
       "scope": "SELF", "source": "client"
     },
     {
@@ -2491,7 +2614,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "state.player.self.basic", "version": "1.0", "stability": "stable",
+      "id": "state.player.self.basic", "version": "1.1", "stability": "stable",
       "environment": "ANY", "scope": "SELF", "source": "client"
     },
     {
@@ -2507,7 +2630,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "state.server.player", "version": "1.0", "stability": "stable", "environment": "WORLD",
+      "id": "state.server.player", "version": "1.1", "stability": "stable", "environment": "WORLD",
       "scope": "SELF", "source": "server"
     },
     {
@@ -2519,7 +2642,7 @@
       "scope": "SELF", "source": "client"
     },
     {
-      "id": "wait", "version": "1.2", "stability": "stable", "environment": "ANY", "scope": "SELF",
+      "id": "wait", "version": "1.3", "stability": "stable", "environment": "ANY", "scope": "SELF",
       "source": "client"
     },
     {
@@ -2555,7 +2678,11 @@
       {"name": "maxHealth", "type": "number"},
       {"name": "absorption", "type": "number"},
       {"name": "food", "type": "integer"},
-      {"name": "armor", "type": "integer"}
+      {"name": "armor", "type": "integer"},
+      {
+        "name": "air", "type": "integer", "notes": "Ticks of air left, below zero while drowning. A change of it alone sends no player.healthChanged."
+      },
+      {"name": "maxAir", "type": "integer"}
     ],
     "movement": [
       {"name": "moving", "type": "boolean"},
@@ -2568,6 +2695,11 @@
       {"name": "onGround", "type": "boolean"},
       {
         "name": "flying", "type": "boolean", "notes": "Creative or spectator flight, not an elytra."
+      },
+      {"name": "inWater", "type": "boolean"},
+      {
+        "name": "onClimbable", "type": "boolean",
+        "notes": "On a ladder, vine or another climbable block."
       },
       {
         "name": "pose", "type": "string", "allowedValues": [
@@ -3146,6 +3278,14 @@
         "notes": "Compares yaw across the -180/180 seam, as the shorter way round."
       },
       {"name": "healthAtLeast", "type": "number", "optional": true},
+      {
+        "name": "airAtLeast", "type": "integer", "optional": true,
+        "notes": "Ticks of air left, see air and maxAir of the vitals."
+      },
+      {"name": "onGround", "type": "boolean", "optional": true},
+      {
+        "name": "playerStill", "type": "integer", "optional": true, "notes": "Holds once the player kept its position for that many ticks, counted from the request. Rejected by assert.state."
+      },
       {"name": "playerOnFire", "type": "boolean", "optional": true},
       {
         "name": "playerEffect", "type": "object", "shape": "waitPlayerEffect", "optional": true,

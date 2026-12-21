@@ -36,6 +36,13 @@ public final class RuntimeStateService {
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong lastReadAt = new AtomicLong(System.nanoTime());
   private final AtomicLong screenStableSince = new AtomicLong();
+  private final AtomicLong playerStillSince = new AtomicLong();
+
+  private static boolean playerKeptPosition(RuntimeSnapshot previous, RuntimeSnapshot published) {
+    return previous.playerAvailable()
+        && published.playerAvailable()
+        && previous.player().position().equals(published.player().position());
+  }
 
   public RuntimeSnapshot publish(RuntimeSnapshot snapshot) {
     RuntimeSnapshot previous = this.latest.get();
@@ -43,6 +50,9 @@ public final class RuntimeStateService {
         snapshot.withPublication(this.sequence.incrementAndGet(), Instant.now());
     if (!previous.screen().equals(published.screen())) {
       this.screenStableSince.set(published.sequence());
+    }
+    if (!playerKeptPosition(previous, published)) {
+      this.playerStillSince.set(published.sequence());
     }
     this.latest.set(published);
     if (published.inventory() != null || !published.playerAvailable()) {
@@ -53,6 +63,10 @@ public final class RuntimeStateService {
 
   public long screenStableSince() {
     return this.screenStableSince.get();
+  }
+
+  public long playerStillSince() {
+    return this.playerStillSince.get();
   }
 
   public RuntimeSnapshot latest() {

@@ -74,6 +74,11 @@ public class CooperationTest {
   }
 
   @GameTest(structure = TEMPLATE, maxTicks = 100)
+  public void testBlockBreakCheckNamesWhatKeepsABlock(GameTestHelper helper) {
+    CooperationTestHelper.blockBreakCheckNamesWhatKeepsABlock(helper);
+  }
+
+  @GameTest(structure = TEMPLATE, maxTicks = 100)
   public void testUnknownItemIsRefused(GameTestHelper helper) {
     CooperationTestHelper.unknownItemIsRefused(helper);
   }

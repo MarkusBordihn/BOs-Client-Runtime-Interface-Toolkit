@@ -21,6 +21,8 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraTurnSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.TurnOffset;
+import de.markusbordihn.clientruntimeinterfacetoolkit.input.CameraTurnCurve;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -30,23 +32,25 @@ public final class CameraTurnTracker {
 
   private final Map<String, TurnInProgress> turnsBySession = new LinkedHashMap<>();
 
-  public void schedule(String sessionId, CameraTurnSchedule turn, Consumer<InputDelivery> deliver) {
-    TurnInProgress started = new TurnInProgress(turn);
-    this.turnsBySession.put(sessionId, started);
-    deliver.accept(started.nextStep());
-    if (started.finished()) {
-      this.turnsBySession.remove(sessionId);
-    }
+  public void schedule(String sessionId, CameraTurnSchedule turn) {
+    this.turnsBySession.put(sessionId, new TurnInProgress(turn));
   }
 
   public void advance(Consumer<InputDelivery> deliver) {
     Iterator<TurnInProgress> turns = this.turnsBySession.values().iterator();
     while (turns.hasNext()) {
       TurnInProgress turn = turns.next();
-      deliver.accept(turn.nextStep());
+      turn.elapsedTicks++;
+      turn.stepTo(turn.elapsedTicks, deliver);
       if (turn.finished()) {
         turns.remove();
       }
+    }
+  }
+
+  public void frame(float partialTick, Consumer<InputDelivery> deliver) {
+    for (TurnInProgress turn : this.turnsBySession.values()) {
+      turn.stepTo(turn.elapsedTicks + (double) partialTick, deliver);
     }
   }
 
@@ -61,7 +65,8 @@ public final class CameraTurnTracker {
   private static final class TurnInProgress {
 
     private final CameraTurnSchedule schedule;
-    private int deliveredSteps;
+    private int elapsedTicks;
+    private double reachedTicks;
     private double deliveredYawTurnUnits;
     private double deliveredPitchTurnUnits;
 
@@ -69,22 +74,25 @@ public final class CameraTurnTracker {
       this.schedule = schedule;
     }
 
-    private InputDelivery nextStep() {
-      this.deliveredSteps++;
-      double yawTarget =
-          this.schedule.totalYawTurnUnits() * this.deliveredSteps / this.schedule.ticks();
-      double pitchTarget =
-          this.schedule.totalPitchTurnUnits() * this.deliveredSteps / this.schedule.ticks();
-      InputDelivery step =
-          new InputDelivery.TurnPlayer(
-              yawTarget - this.deliveredYawTurnUnits, pitchTarget - this.deliveredPitchTurnUnits);
-      this.deliveredYawTurnUnits = yawTarget;
-      this.deliveredPitchTurnUnits = pitchTarget;
-      return step;
+    private void stepTo(double ticks, Consumer<InputDelivery> deliver) {
+      if (ticks <= this.reachedTicks) {
+        return;
+      }
+
+      this.reachedTicks = ticks;
+      TurnOffset offset =
+          CameraTurnCurve.offsetAt(this.schedule, Math.min(1.0d, ticks / this.schedule.ticks()));
+      double yawStep = offset.yawTurnUnits() - this.deliveredYawTurnUnits;
+      double pitchStep = offset.pitchTurnUnits() - this.deliveredPitchTurnUnits;
+      this.deliveredYawTurnUnits = offset.yawTurnUnits();
+      this.deliveredPitchTurnUnits = offset.pitchTurnUnits();
+      if (yawStep != 0.0d || pitchStep != 0.0d) {
+        deliver.accept(new InputDelivery.TurnPlayer(yawStep, pitchStep));
+      }
     }
 
     private boolean finished() {
-      return this.deliveredSteps >= this.schedule.ticks();
+      return this.elapsedTicks >= this.schedule.ticks();
     }
   }
 }

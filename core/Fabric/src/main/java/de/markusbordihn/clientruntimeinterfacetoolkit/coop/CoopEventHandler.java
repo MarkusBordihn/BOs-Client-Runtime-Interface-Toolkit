@@ -20,10 +20,14 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class CoopEventHandler {
 
@@ -32,7 +36,9 @@ public final class CoopEventHandler {
   public static void registerServerEvents() {
     CoopPayload.register();
     ServerLifecycleEvents.SERVER_STARTED.register(
-        server -> CoopServerEvents.serverStarted(server, channelOf(server)));
+        server ->
+            CoopServerEvents.serverStarted(
+                server, channelOf(server), CoopEventHandler::allowsBlockBreak));
     ServerLifecycleEvents.SERVER_STOPPING.register(server -> CoopServerEvents.serverStopping());
     ServerPlayConnectionEvents.DISCONNECT.register(
         (listener, server) -> CoopServerEvents.playerLeft(listener.getPlayer().getUUID()));
@@ -43,6 +49,13 @@ public final class CoopEventHandler {
     ServerPlayer player = context.player();
     CoopServerEvents.receive(
         player.getUUID(), player.getGameProfile().name(), message.payload());
+  }
+
+  private static boolean allowsBlockBreak(
+      ServerLevel level, ServerPlayer player, BlockPos position, BlockState state) {
+    return PlayerBlockBreakEvents.BEFORE
+        .invoker()
+        .beforeBlockBreak(level, player, position, state, level.getBlockEntity(position));
   }
 
   private static CoopServerChannel channelOf(MinecraftServer server) {

@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraDetachCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraKeyframeCaptureCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraMoveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraPlayCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraReleaseCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraService;
@@ -61,6 +62,7 @@ class ToolkitAddonExtensionTest {
           CaptureStatsCommandHandler.CONTRACT.command(),
           CameraDetachCommandHandler.CONTRACT.command(),
           CameraPlayCommandHandler.CONTRACT.command(),
+          CameraMoveCommandHandler.CONTRACT.command(),
           CameraCheckCommandHandler.CONTRACT.command(),
           CameraKeyframeCaptureCommandHandler.CONTRACT.command(),
           CameraReleaseCommandHandler.CONTRACT.command(),
