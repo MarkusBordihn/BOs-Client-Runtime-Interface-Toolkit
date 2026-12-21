@@ -152,8 +152,9 @@ public final class SnapshotFixtures {
     return new PlayerSnapshot(
         new PositionSnapshot(12.5, 64.0, -7.25),
         new RotationSnapshot(90.0f, -12.5f),
-        new VitalsSnapshot(18.0f, 20.0f, 0.0f, 17, 4),
-        new MovementSnapshot(true, false, false, false, true, false, PlayerPose.STANDING),
+        new VitalsSnapshot(18.0f, 20.0f, 0.0f, 17, 4, 300, 300),
+        new MovementSnapshot(
+            true, false, false, false, true, false, false, false, PlayerPose.STANDING),
         "minecraft:overworld",
         GameMode.SURVIVAL,
         false,

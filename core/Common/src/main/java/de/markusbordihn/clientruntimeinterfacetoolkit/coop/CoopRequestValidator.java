@@ -72,7 +72,7 @@ public final class CoopRequestValidator {
       }
       case GIVE -> giveRefusal((CoopGiveRequest) request);
       case TIME -> timeRefusal((CoopTimeRequest) request);
-      case PLAYER_STATE, REMOVE, INVENTORY_CLEAR, GAME_MODE, DIFFICULTY -> null;
+      case PLAYER_STATE, REMOVE, INVENTORY_CLEAR, GAME_MODE, DIFFICULTY, BLOCK_BREAK_CHECK -> null;
       case DATA -> dataRefusal((CoopDataRequest) request);
       case GAME_RULES -> gameRulesRefusal((CoopGameRulesRequest) request);
       case FILL -> fillRefusal((CoopFillRequest) request);

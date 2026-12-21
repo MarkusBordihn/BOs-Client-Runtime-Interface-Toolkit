@@ -20,7 +20,9 @@
     "maxHealth": 20.0,
     "absorption": 0.0,
     "food": 17,
-    "armor": 4
+    "armor": 4,
+    "air": 300,
+    "maxAir": 300
   },
   "heldItem": {
     "slot": 2,

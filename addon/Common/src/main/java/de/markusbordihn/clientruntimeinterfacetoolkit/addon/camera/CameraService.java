@@ -23,6 +23,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.addon.ToolkitAddonExtensio
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraEntityTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraFollow;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraKeyframe;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMove;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMoveRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathStatus;
@@ -150,11 +152,50 @@ public final class CameraService
   }
 
   public synchronized CameraPathStatus playOnClientThread(
-      String sessionId, CameraPath path, boolean showsPlayer) {
+      String sessionId, CameraPath path, boolean showsPlayer, double shakeStrength) {
+    return this.startOnClientThread(
+        sessionId, CameraMotion.of(path), positionsOf(path), showsPlayer, shakeStrength);
+  }
+
+  public CameraMove moveOnClientThread(CameraMoveRequest request) {
+    return CameraMoveDefaults.resolve(
+        request,
+        this.view.captureOnClientThread().position(),
+        CameraTargetTracker.positionOf(request.lookAt(), this.view));
+  }
+
+  public CameraKeyframe poseOnClientThread(CameraMove move, double elapsedTicks) {
+    CameraPlacement placement =
+        CameraMoveSampler.sample(
+            move, elapsedTicks, CameraTargetTracker.positionOf(move.lookAt(), this.view));
+    return new CameraKeyframe(eyeOf(placement), placement.yawDegrees(), placement.pitchDegrees());
+  }
+
+  public synchronized CameraPathStatus playOnClientThread(
+      String sessionId, CameraMove move, boolean showsPlayer, double shakeStrength) {
+    List<PositionSnapshot> positions = new ArrayList<>();
+    positions.add(this.poseOnClientThread(move, 0.0d).position());
+    positions.add(this.poseOnClientThread(move, move.totalTicks()).position());
+    addPointOf(move.lookAt(), positions);
+
+    return this.startOnClientThread(
+        sessionId, CameraMotion.of(move), positions, showsPlayer, shakeStrength);
+  }
+
+  private CameraPathStatus startOnClientThread(
+      String sessionId,
+      CameraMotion motion,
+      List<PositionSnapshot> requiredPositions,
+      boolean showsPlayer,
+      double shakeStrength) {
     CameraPathPlayback started =
         new CameraPathPlayback(
-            this.lastPathId + 1, path, this.trackerOf(path.lookAt()), showsPlayer);
-    this.view.showOnClientThread(started, positionsOf(path));
+            this.lastPathId + 1,
+            motion,
+            this.trackerOf(motion.lookAt()),
+            showsPlayer,
+            shakeStrength);
+    this.view.showOnClientThread(started, requiredPositions);
     this.cancelPath(REPLACED_BY_PATH);
     this.lastPathId = started.pathId();
     this.playback = started;

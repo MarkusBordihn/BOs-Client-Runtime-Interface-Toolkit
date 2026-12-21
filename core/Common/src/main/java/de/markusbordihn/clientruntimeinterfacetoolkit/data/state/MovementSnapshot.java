@@ -28,12 +28,15 @@ public record MovementSnapshot(
     boolean swimming,
     boolean onGround,
     boolean flying,
+    boolean inWater,
+    boolean onClimbable,
     PlayerPose pose) {
 
   public static final double MOVING_THRESHOLD_SQUARED = 1.0e-4;
 
   public static final MovementSnapshot EMPTY =
-      new MovementSnapshot(false, false, false, false, false, false, PlayerPose.STANDING);
+      new MovementSnapshot(
+          false, false, false, false, false, false, false, false, PlayerPose.STANDING);
 
   public MovementSnapshot {
     Objects.requireNonNull(pose, "pose");

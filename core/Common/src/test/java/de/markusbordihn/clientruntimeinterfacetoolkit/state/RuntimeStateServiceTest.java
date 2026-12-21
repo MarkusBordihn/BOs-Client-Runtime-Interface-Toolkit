@@ -151,4 +151,19 @@ class RuntimeStateServiceTest {
 
     Assertions.assertSame(published, answer.getNow(null));
   }
+
+  @Test
+  @DisplayName("The player stands still since the last snapshot with another position")
+  void playerStillSinceTheLastMove() {
+    RuntimeStateService service = new RuntimeStateService();
+
+    long arrivedAt = service.publish(SnapshotFixtures.inWorld()).sequence();
+    service.publish(SnapshotFixtures.inWorld());
+
+    Assertions.assertEquals(arrivedAt, service.playerStillSince());
+
+    long leftAt = service.publish(RuntimeSnapshot.EMPTY).sequence();
+
+    Assertions.assertEquals(leftAt, service.playerStillSince());
+  }
 }

@@ -21,7 +21,14 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
 
-public record Vitals(double health, double maxHealth, double absorption, long food, long armor) {
+public record Vitals(
+    double health,
+    double maxHealth,
+    double absorption,
+    long food,
+    long armor,
+    long air,
+    long maxAir) {
 
   public static Vitals from(JsonValue value) {
     return new Vitals(
@@ -29,6 +36,8 @@ public record Vitals(double health, double maxHealth, double absorption, long fo
         value.number("maxHealth"),
         value.number("absorption"),
         value.integer("food"),
-        value.integer("armor"));
+        value.integer("armor"),
+        value.integer("air"),
+        value.integer("maxAir"));
   }
 }

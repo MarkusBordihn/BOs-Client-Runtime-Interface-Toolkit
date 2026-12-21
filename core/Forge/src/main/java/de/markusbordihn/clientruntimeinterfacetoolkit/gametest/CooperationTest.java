@@ -60,6 +60,10 @@ public class CooperationTest {
     CooperationTestHelper.playerStateReportsWhatTheServerKnows(helper);
   }
 
+  public void testBlockBreakCheckNamesWhatKeepsABlock(GameTestHelper helper) {
+    CooperationTestHelper.blockBreakCheckNamesWhatKeepsABlock(helper);
+  }
+
   public void testUnknownItemIsRefused(GameTestHelper helper) {
     CooperationTestHelper.unknownItemIsRefused(helper);
   }

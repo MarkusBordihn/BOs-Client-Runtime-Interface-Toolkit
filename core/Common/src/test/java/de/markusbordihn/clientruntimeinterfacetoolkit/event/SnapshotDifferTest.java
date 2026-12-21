@@ -46,7 +46,8 @@ import org.junit.jupiter.api.Test;
 
 class SnapshotDifferTest {
 
-  private static final VitalsSnapshot VITALS = new VitalsSnapshot(18.0f, 20.0f, 0.0f, 17, 4);
+  private static final VitalsSnapshot VITALS =
+      new VitalsSnapshot(18.0f, 20.0f, 0.0f, 17, 4, 300, 300);
 
   @Test
   @DisplayName("Identical snapshots produce no event")
@@ -148,8 +149,8 @@ class SnapshotDifferTest {
     ToolkitEvent event =
         this.single(
             SnapshotDiffer.diff(
-                this.hurt(1L, new VitalsSnapshot(20.0f, 20.0f, 0.0f, 20, 4)),
-                this.hurt(2L, new VitalsSnapshot(12.5f, 20.0f, 0.0f, 17, 4))));
+                this.hurt(1L, new VitalsSnapshot(20.0f, 20.0f, 0.0f, 20, 4, 300, 300)),
+                this.hurt(2L, new VitalsSnapshot(12.5f, 20.0f, 0.0f, 17, 4, 300, 300))));
 
     JsonObject data = event.data();
     Assertions.assertEquals(EventFamily.PLAYER_HEALTH, event.family());
@@ -355,6 +356,16 @@ class SnapshotDifferTest {
   }
 
   private MovementSnapshot movement(boolean moving) {
-    return new MovementSnapshot(moving, false, false, false, true, false, PlayerPose.STANDING);
+    return new MovementSnapshot(
+        moving, false, false, false, true, false, false, false, PlayerPose.STANDING);
+  }
+
+  @Test
+  @DisplayName("Losing only air is no health change")
+  void losingOnlyAirIsNoHealthChange() {
+    Assertions.assertTrue(
+        VITALS.equalsIgnoringAir(new VitalsSnapshot(18.0f, 20.0f, 0.0f, 17, 4, 12, 300)));
+    Assertions.assertFalse(
+        VITALS.equalsIgnoringAir(new VitalsSnapshot(17.0f, 20.0f, 0.0f, 17, 4, 300, 300)));
   }
 }

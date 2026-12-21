@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.List;
 import java.util.concurrent.CompletionException;
@@ -31,40 +30,41 @@ class ObsOutputGuardTest {
 
   private final FakeObsRequestSender sender = new FakeObsRequestSender();
 
-  private static JsonObject outputList(boolean streaming, boolean virtualCamera) {
-    JsonArray outputs = new JsonArray();
-    outputs.add(output("simple_stream", streaming));
-    outputs.add(output("virtualcam_output", virtualCamera));
-    outputs.add(output("simple_file_output", false));
+  private static JsonObject outputStatus(boolean outputActive) {
     JsonObject responseData = new JsonObject();
-    responseData.add("outputs", outputs);
+    responseData.addProperty("outputActive", outputActive);
     JsonObject response = new JsonObject();
     response.add("responseData", responseData);
 
     return response;
   }
 
-  private static JsonObject output(String outputName, boolean outputActive) {
-    JsonObject output = new JsonObject();
-    output.addProperty("outputName", outputName);
-    output.addProperty("outputActive", outputActive);
-
-    return output;
+  @Test
+  @DisplayName("Only a status with outputActive true counts as active")
+  void onlyActiveStatusCountsAsActive() {
+    Assertions.assertTrue(ObsOutputGuard.isOutputActive(outputStatus(true)));
+    Assertions.assertFalse(ObsOutputGuard.isOutputActive(outputStatus(false)));
+    Assertions.assertFalse(ObsOutputGuard.isOutputActive(new JsonObject()));
   }
 
   @Test
-  @DisplayName("Only active outputs are listed")
-  void onlyActiveOutputsAreListed() {
-    Assertions.assertEquals(
-        List.of("simple_stream", "virtualcam_output"),
-        ObsOutputGuard.activeOutputNames(outputList(true, true)));
-    Assertions.assertEquals(List.of(), ObsOutputGuard.activeOutputNames(new JsonObject()));
-  }
-
-  @Test
-  @DisplayName("Idle outputs let the switch go ahead")
+  @DisplayName("Idle outputs let the switch go ahead without asking for the output list")
   void idleOutputsLetTheSwitchGoAhead() {
-    this.sender.respond("GetOutputList", outputList(false, false));
+    this.sender.respond("GetRecordStatus", outputStatus(false));
+    this.sender.respond("GetStreamStatus", outputStatus(false));
+
+    Assertions.assertDoesNotThrow(
+        () -> new ObsOutputGuard(this.sender).requireNoActiveOutput().join());
+    Assertions.assertEquals(
+        List.of(
+            "GetRecordStatus", "GetStreamStatus", "GetVirtualCamStatus", "GetReplayBufferStatus"),
+        this.sender.requestTypes());
+  }
+
+  @Test
+  @DisplayName("An output OBS does not have counts as idle")
+  void missingOutputCountsAsIdle() {
+    this.sender.fail("GetReplayBufferStatus", "OBS refused the request: not available");
 
     Assertions.assertDoesNotThrow(
         () -> new ObsOutputGuard(this.sender).requireNoActiveOutput().join());
@@ -73,7 +73,7 @@ class ObsOutputGuardTest {
   @Test
   @DisplayName("A running virtual camera refuses the switch and is named")
   void runningVirtualCameraRefusesTheSwitch() {
-    this.sender.respond("GetOutputList", outputList(false, true));
+    this.sender.respond("GetVirtualCamStatus", outputStatus(true));
 
     CompletionException exception =
         Assertions.assertThrows(
@@ -81,6 +81,6 @@ class ObsOutputGuardTest {
             () -> new ObsOutputGuard(this.sender).requireNoActiveOutput().join());
 
     Assertions.assertTrue(
-        exception.getCause().getMessage().startsWith("OBS output virtualcam_output is active."));
+        exception.getCause().getMessage().startsWith("OBS output virtual camera is active."));
   }
 }

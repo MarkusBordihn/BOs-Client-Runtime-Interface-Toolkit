@@ -30,7 +30,13 @@ public enum VitalsField implements ShapeField {
   MAX_HEALTH(of(NUMBER)),
   ABSORPTION(of(NUMBER)),
   FOOD(of(INTEGER)),
-  ARMOR(of(INTEGER));
+  ARMOR(of(INTEGER)),
+  AIR(
+      of(INTEGER)
+          .noting(
+              "Ticks of air left, below zero while drowning. A change of it alone sends no"
+                  + " player.healthChanged.")),
+  MAX_AIR(of(INTEGER));
 
   public static final ObjectShape SHAPE = ObjectShape.of(ShapeName.VITALS, values());
 

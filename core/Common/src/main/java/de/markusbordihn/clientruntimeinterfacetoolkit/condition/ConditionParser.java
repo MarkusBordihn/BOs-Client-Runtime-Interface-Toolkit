@@ -171,6 +171,11 @@ public final class ConditionParser {
       case ROTATION_WITHIN -> rotationWithin(subject, value);
       case HEALTH_AT_LEAST ->
           new StateCondition.HealthAtLeast((float) Parameters.numberOf(subject, value));
+      case AIR_AT_LEAST -> airAtLeast(subject, value);
+      case ON_GROUND -> new StateCondition.OnGround(Parameters.flagOf(subject, value));
+      case PLAYER_STILL ->
+          new StateCondition.PlayerStill(
+              positiveTicks(subject, Parameters.wholeNumberOf(subject, value)), 0L);
       case PLAYER_ON_FIRE -> new StateCondition.PlayerOnFire(Parameters.flagOf(subject, value));
       case PLAYER_EFFECT -> playerEffect(subject, value);
       case PLAYER_SHOULDER -> playerShoulder(subject, value);
@@ -194,6 +199,16 @@ public final class ConditionParser {
       case DESTROY_STAGE_AT_LEAST -> destroyStageAtLeast(subject, value);
       case NOT -> not(name, value);
     };
+  }
+
+  private static StateCondition airAtLeast(String subject, JsonElement value) {
+    long airTicks = Parameters.wholeNumberOf(subject, value);
+    if (airTicks < 0L || airTicks > Integer.MAX_VALUE) {
+      throw new InvalidParameterException(
+          subject + " must be between 0 and " + Integer.MAX_VALUE + ".");
+    }
+
+    return new StateCondition.AirAtLeast((int) airTicks);
   }
 
   private static StateCondition destroyStageAtLeast(String subject, JsonElement value) {

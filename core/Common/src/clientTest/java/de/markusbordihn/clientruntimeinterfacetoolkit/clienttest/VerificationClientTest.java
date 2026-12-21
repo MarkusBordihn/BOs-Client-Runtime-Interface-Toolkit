@@ -139,6 +139,21 @@ class VerificationClientTest {
   }
 
   @Test
+  @DisplayName("A check that does not hold never becomes the failure of the run")
+  void aCheckNeverBecomesTheFailureOfTheRun() throws IOException {
+    CLIENT.api().run().begin(Parameters.of("name", RUN_NAME));
+
+    Assertions.assertFalse(CLIENT.checkState(Until.screen(UNREACHABLE_SCREEN)).passed());
+    failedCondition(Until.screenInstanceOf(UNREACHABLE_BLOCK));
+
+    Path bundle = bundleOf(end(RunStatus.FAIL, FAILURE_REASON));
+    String failure = Files.readString(bundle.resolve(EvidenceWriter.FILE_FAILURE));
+
+    Assertions.assertTrue(failure.contains(UNREACHABLE_BLOCK), failure);
+    Assertions.assertFalse(failure.contains(UNREACHABLE_SCREEN), failure);
+  }
+
+  @Test
   @DisplayName("A failed run leaves a complete evidence bundle that never names the secret")
   void failedRunLeavesACompleteBundle() throws IOException {
     String runId = CLIENT.api().run().begin(Parameters.of("name", RUN_NAME)).runId();

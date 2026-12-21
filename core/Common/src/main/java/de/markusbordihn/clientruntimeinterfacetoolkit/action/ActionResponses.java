@@ -23,6 +23,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.gui.GuiTarget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraAim;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.WalkOutcome;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ScreenSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.gui.GuiResponses;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
@@ -61,6 +62,14 @@ public final class ActionResponses {
     result.add("eye", StateResponses.describePosition(aim.eye()));
     result.addProperty("yaw", aim.yawDegrees());
     result.addProperty("pitch", aim.pitchDegrees());
+    return result;
+  }
+
+  public static JsonObject walkAccepted(
+      String actionId, Long executedAtTick, long sequenceAfter, WalkOutcome.Arrived arrival) {
+    JsonObject result = accepted(actionId, executedAtTick, sequenceAfter);
+    result.add("position", StateResponses.describePosition(arrival.position()));
+    result.addProperty("ticks", arrival.ticks());
     return result;
   }
 
