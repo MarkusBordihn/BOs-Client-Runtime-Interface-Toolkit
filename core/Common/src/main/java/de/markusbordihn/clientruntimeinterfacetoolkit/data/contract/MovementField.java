@@ -33,6 +33,8 @@ public enum MovementField implements ShapeField {
   SWIMMING(of(BOOLEAN)),
   ON_GROUND(of(BOOLEAN)),
   FLYING(of(BOOLEAN).noting("Creative or spectator flight, not an elytra.")),
+  IN_WATER(of(BOOLEAN)),
+  ON_CLIMBABLE(of(BOOLEAN).noting("On a ladder, vine or another climbable block.")),
   POSE(
       of(STRING)
           .allowing(PlayerPose.class)

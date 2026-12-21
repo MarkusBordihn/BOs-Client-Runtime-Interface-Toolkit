@@ -3,6 +3,28 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 2.5.0
+
+- Fixed client tests crashing at start with Jade when its onboarding screen was closed.
+- Fixed client tests waiting 30 s for a world when a mod's config file was busy.
+- Fixed `checkState` results being named as the failure in a failed test's evidence.
+- Changed each client test run to unpack the game's native libraries into its own folder.
+- Changed `lookAt` and `useOnBlock` to fail at once when a block is hidden, naming the obstacle.
+- Changed client tests to respawn a dead player before the next test and in `ensureWorld`.
+- Changed key presses in a world to use the game's key handler, so Forge mod keys react too.
+- Changed `camera.look` to turn in every frame and ease in and out; `easing: linear` turns evenly.
+- Changed the cooperation protocol to version 7, so client and server must run the same version.
+- Added `path: natural` and turns of up to 600 ticks to `camera.look`.
+- Added `camera.track`, keeping the view on a point or an entity while the player walks.
+- Added `addon.camera.move` with combinable presets, and `shake` for `play` and `move`.
+- Added `control.player.walk`, `walkTo` and `walkAlong` to walk straight lines along given points.
+- Added a block face to `lookAt` and `useOnBlock` to aim at one side of a block.
+- Added `takeItem`, `quickMoveSlot` and `respawn` helpers.
+- Added `state.server.player.canBreak` and `assertUnbreakable` to ask if a block can be broken.
+- Added `awaitFirst`, which tells which of several conditions was met first.
+- Added the waits `playerStill`, `onGround` and `airAtLeast`.
+- Added `air`, `maxAir`, `inWater` and `onClimbable` to the player state.
+
 ### 2.4.0
 
 - Fixed the add-on camera view sinking to the feet after detaching and rising after release.

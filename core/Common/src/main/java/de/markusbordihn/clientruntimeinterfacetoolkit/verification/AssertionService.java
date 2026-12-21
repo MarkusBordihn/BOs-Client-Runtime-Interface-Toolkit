@@ -73,12 +73,13 @@ public final class AssertionService {
     this.screenQuery = new GuiQuery(false, config.guiMaxDepth(), config.guiMaxWidgets());
   }
 
-  public CommandResult evaluate(CommandContext context, ConditionSet conditions) {
+  public CommandResult evaluate(
+      CommandContext context, ConditionSet conditions, boolean recordsFailure) {
     if (conditions.requiresObservation()) {
       return CommandResult.failed(
           ApiError.invalidParams(
               "assert.state reads the current state only, eventReceived, chatMessage,"
-                  + " movedBeyond, ticksElapsed and settled need wait.until."));
+                  + " movedBeyond, ticksElapsed, settled and playerStill need wait.until."));
     }
     Optional<String> missingInspector = this.inspectors.missingInspector(conditions);
     if (missingInspector.isPresent()) {
@@ -91,12 +92,16 @@ public final class AssertionService {
     if (!conditions.requiresClientInspection()) {
       ClientReading nothingRead = new ClientReading(null, this.conditionContext());
       if (snapshot.isDone()) {
-        return this.describe(context, conditions, snapshot.join(), nothingRead);
+        return this.describe(
+            context, conditions, recordsFailure, snapshot.join(), nothingRead);
       }
 
       return CommandResult.deferred(
           snapshot
-              .thenApply(published -> this.describe(context, conditions, published, nothingRead))
+              .thenApply(
+                  published ->
+                      this.describe(
+                          context, conditions, recordsFailure, published, nothingRead))
               .exceptionally(INSPECTION_FAILED));
     }
 
@@ -105,7 +110,8 @@ public final class AssertionService {
             .submit(ThreadAffinity.CLIENT_TICK, TASK_NAME, () -> this.read(conditions))
             .thenCombine(
                 snapshot,
-                (reading, published) -> this.describe(context, conditions, published, reading))
+                (reading, published) ->
+                    this.describe(context, conditions, recordsFailure, published, reading))
             .exceptionally(INSPECTION_FAILED);
 
     return CommandResult.deferred(result);
@@ -123,6 +129,7 @@ public final class AssertionService {
   private ConditionContext conditionContext() {
     return new ConditionContext(
         this.runtimeStateService.screenStableSince(),
+        this.runtimeStateService.playerStillSince(),
         this.clientTaskExecutor.queueDepth(ThreadAffinity.CLIENT_TICK));
   }
 
@@ -143,6 +150,7 @@ public final class AssertionService {
   private CommandResult describe(
       CommandContext context,
       ConditionSet conditions,
+      boolean recordsFailure,
       RuntimeSnapshot snapshot,
       ClientReading reading) {
     ConditionContext conditionContext = reading.context();
@@ -155,8 +163,10 @@ public final class AssertionService {
 
     ApiError error =
         AssertionResponses.failed(snapshot.sequence(), conditions.requireAll(), outcomes);
-    this.runService.recordFailure(
-        context.session().id(), RunFailure.SOURCE_ASSERTION, error.message(), error);
+    if (recordsFailure) {
+      this.runService.recordFailure(
+          context.session().id(), RunFailure.SOURCE_ASSERTION, error.message(), error);
+    }
 
     return CommandResult.failed(error);
   }

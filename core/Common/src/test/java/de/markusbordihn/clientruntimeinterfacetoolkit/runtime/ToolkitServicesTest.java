@@ -29,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandH
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopBlockBreakCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDifficultyCommandHandler;
@@ -51,6 +52,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTeleportCommandHa
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopWeatherCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraTrackAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
@@ -62,6 +64,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerWalkAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
@@ -267,7 +270,9 @@ class ToolkitServicesTest {
             MouseButtonAction.COMMAND,
             MouseScrollAction.COMMAND,
             CameraLookAction.COMMAND,
+            CameraTrackAction.COMMAND,
             PlayerMoveAction.COMMAND,
+            PlayerWalkAction.COMMAND,
             HotbarSelectAction.COMMAND,
             GuiClickAction.COMMAND,
             GuiDragAction.COMMAND,
@@ -307,6 +312,7 @@ class ToolkitServicesTest {
             CommandContracts.RECORDING_PROVIDERS.command(),
             RecordingSelectCommandHandler.COMMAND,
             CommandContracts.STATE_SERVER_PLAYER_GET.command(),
+            CoopBlockBreakCheckCommandHandler.COMMAND,
             CoopTeleportCommandHandler.COMMAND,
             CoopGameModeCommandHandler.COMMAND,
             CoopGiveCommandHandler.COMMAND,
@@ -633,6 +639,7 @@ class ToolkitServicesTest {
               CommandContracts.RECORDING_PROVIDERS.command(),
               CommandContracts.DIAGNOSTICS.command(),
               CommandContracts.STATE_SERVER_PLAYER_GET.command(),
+              CoopBlockBreakCheckCommandHandler.COMMAND,
               CoopTeleportCommandHandler.COMMAND)) {
         Assertions.assertFalse(commands.contains(command), command);
       }

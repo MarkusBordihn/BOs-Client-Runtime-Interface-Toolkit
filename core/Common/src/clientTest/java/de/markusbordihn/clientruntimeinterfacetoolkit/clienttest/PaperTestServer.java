@@ -32,6 +32,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
@@ -55,6 +56,8 @@ final class PaperTestServer implements AutoCloseable {
   private static final String AGREE_TO_EULA = "-Dcom.mojang.eula.agree=true";
   private static final String SKIP_OUTDATED_BUILD_DELAY = "-DIReallyKnowWhatIAmDoingISwear=true";
   private static final int OUTPUT_TAIL_LINES = 40;
+  private static final List<String> WORLD_FOLDERS =
+      List.of("world", "world_nether", "world_the_end");
 
   // Paperclip patches the vanilla server on the first start, which takes about a minute alone.
   private static final Duration START_TIMEOUT = Duration.ofMinutes(4);
@@ -99,6 +102,7 @@ final class PaperTestServer implements AutoCloseable {
   }
 
   private static PaperTestServer start(Path directory, String motd) throws IOException {
+    removeWorldsOfEarlierStarts(directory);
     int port = freeLoopbackPort();
     Files.writeString(directory.resolve("eula.txt"), "eula=true\n", StandardCharsets.UTF_8);
     writeServerProperties(directory, port, motd);
@@ -127,6 +131,21 @@ final class PaperTestServer implements AutoCloseable {
 
   private static Path serverDirectory() throws IOException {
     return Files.createDirectories(Path.of(requiredProperty(DIRECTORY_PROPERTY)));
+  }
+
+  private static void removeWorldsOfEarlierStarts(Path directory) throws IOException {
+    for (String worldFolder : WORLD_FOLDERS) {
+      Path world = directory.resolve(worldFolder);
+      if (!Files.exists(world)) {
+        continue;
+      }
+
+      try (Stream<Path> paths = Files.walk(world)) {
+        for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+          Files.delete(path);
+        }
+      }
+    }
   }
 
   private static void removePlugin(Path directory) throws IOException {

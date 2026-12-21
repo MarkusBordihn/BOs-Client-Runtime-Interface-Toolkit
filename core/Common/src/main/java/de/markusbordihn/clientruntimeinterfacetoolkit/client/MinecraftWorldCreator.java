@@ -97,6 +97,17 @@ public final class MinecraftWorldCreator {
   // does.
   private static void createFresh(
       Minecraft minecraft, String levelId, WorldCreation creation, GameRules gameRules) {
+    openFreshLevel(minecraft, levelId, creation, gameRules);
+    if (minecraft.hasSingleplayerServer()) {
+      return;
+    }
+
+    log.warn("Creating the world {} failed, see the warning above, retrying once.", levelId);
+    openFreshLevel(minecraft, levelId, creation, gameRulesOf(creation.gameRules()));
+  }
+
+  private static void openFreshLevel(
+      Minecraft minecraft, String levelId, WorldCreation creation, GameRules gameRules) {
     Screen parentScreen = minecraft.screen;
     minecraft.setScreenAndShow(
         new GenericMessageScreen(Component.translatable("selectWorld.data_read")));

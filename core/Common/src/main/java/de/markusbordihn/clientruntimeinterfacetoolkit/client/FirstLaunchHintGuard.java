@@ -36,12 +36,12 @@ public final class FirstLaunchHintGuard {
   private FirstLaunchHintGuard() {}
 
   public static void apply(boolean skipFirstLaunchHints) {
-    if (applied || !skipFirstLaunchHints) {
+    Minecraft minecraft = Minecraft.getInstance();
+    if (applied || !skipFirstLaunchHints || isStartupResourceLoadRunning(minecraft)) {
       return;
     }
 
     applied = true;
-    Minecraft minecraft = Minecraft.getInstance();
     Options options = minecraft.options;
     boolean changed = false;
     if (minecraft.screen instanceof AccessibilityOnboardingScreen onboardingScreen) {
@@ -69,5 +69,9 @@ public final class FirstLaunchHintGuard {
 
     options.save();
     log.info("Skipped the first launch hints of this client.");
+  }
+
+  private static boolean isStartupResourceLoadRunning(Minecraft minecraft) {
+    return minecraft.getOverlay() != null;
   }
 }

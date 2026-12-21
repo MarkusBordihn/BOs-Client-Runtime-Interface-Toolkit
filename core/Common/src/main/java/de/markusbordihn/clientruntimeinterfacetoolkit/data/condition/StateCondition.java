@@ -179,6 +179,26 @@ public sealed interface StateCondition {
 
   record HealthAtLeast(float health) implements StateCondition {}
 
+  record AirAtLeast(int airTicks) implements StateCondition {}
+
+  record OnGround(boolean onGround) implements StateCondition {}
+
+  record PlayerStill(long ticks, long requestedAtSequence) implements StateCondition {
+
+    @Override
+    public boolean requiresObservation() {
+      return true;
+    }
+
+    public PlayerStill requestedAt(long sequence) {
+      return new PlayerStill(this.ticks, sequence);
+    }
+
+    public long stillTicks(long sequence, long playerStillSince) {
+      return sequence - Math.max(playerStillSince, this.requestedAtSequence);
+    }
+  }
+
   record PlayerOnFire(boolean onFire) implements StateCondition {}
 
   record PlayerEffect(String effect, boolean present) implements StateCondition {

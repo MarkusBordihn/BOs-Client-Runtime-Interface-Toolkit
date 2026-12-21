@@ -24,6 +24,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.Api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CameraApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.CommandApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.InputApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StatusApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WaitApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.JsonValue;
@@ -73,7 +74,9 @@ class GameClientCommandEffectsTest {
           StatusApi.COMMAND_GET,
           STATUS_RESPONSE,
           WaitApi.COMMAND_UNTIL,
-          "{\"satisfied\": true, \"elapsedMillis\": 0, \"sequence\": " + BROKEN_AT_SEQUENCE + "}",
+          "{\"satisfied\": true, \"elapsedMillis\": 0, \"matched\": [0], \"sequence\": "
+              + BROKEN_AT_SEQUENCE
+              + "}",
           CommandApi.COMMAND_RUN,
           "{\"sent\": true, \"command\": \"summon\", \"root\": \"summon\", \"sequence\": 1}",
           CameraApi.COMMAND_LOOK,
@@ -198,5 +201,58 @@ class GameClientCommandEffectsTest {
         0L,
         null,
         SessionDirectories.UNKNOWN);
+  }
+
+  @Test
+  @DisplayName("lookAt names the block in the way instead of waiting for the timeout")
+  void lookAtNamesTheBlockInTheWay() {
+    this.responses.put(
+        WaitApi.COMMAND_UNTIL,
+        "{\"satisfied\": true, \"elapsedMillis\": 500, \"matched\": [1], \"sequence\": 9}");
+    this.responses.put(
+        StateApi.COMMAND_TARGET_GET,
+        """
+        {"sequence": 9, "capturedAt": "now", "available": true, "scope": "self",
+         "target": {"type": "block", "id": "minecraft:oak_fence", "side": "west",
+                    "position": {"x": 1, "y": 65, "z": 2}, "distance": 1.25}}
+        """);
+    this.responses.put(
+        StateApi.COMMAND_PLAYER_GET,
+        """
+        {"sequence": 9, "capturedAt": "now", "available": true, "scope": "self",
+         "player": {"position": {"x": 0.5, "y": 64, "z": 2.5}, "rotation": {"yaw": 0, "pitch": 0},
+                    "vitals": {"health": 20, "maxHealth": 20, "absorption": 0, "food": 20,
+                               "armor": 0, "air": 300, "maxAir": 300},
+                    "movement": {"moving": true, "sprinting": false, "sneaking": false,
+                                 "swimming": false, "onGround": true, "flying": false,
+                                 "inWater": false, "onClimbable": false, "pose": "standing"},
+                    "dimension": "minecraft:overworld", "gameMode": "survival", "onFire": false,
+                    "effects": [], "shoulderEntities": {}}}
+        """);
+    GameClient client = new GameClient(GameClient.attach());
+    client.connect(this.session(), null, this.connection, null, null);
+
+    IllegalStateException blocked =
+        Assertions.assertThrows(IllegalStateException.class, () -> client.lookAt(3, 64, 2));
+
+    Assertions.assertTrue(
+        blocked.getMessage().contains("block at 3, 64, 2"), blocked.getMessage());
+    Assertions.assertTrue(
+        blocked.getMessage().contains("minecraft:oak_fence at 1.00, 65.00, 2.00, face west"),
+        blocked.getMessage());
+    Assertions.assertTrue(blocked.getMessage().contains("1.3 blocks away"), blocked.getMessage());
+  }
+
+  @Test
+  @DisplayName("awaitFirst returns the condition that held")
+  void awaitFirstReturnsTheConditionThatHeld() {
+    this.responses.put(
+        WaitApi.COMMAND_UNTIL,
+        "{\"satisfied\": true, \"elapsedMillis\": 0, \"matched\": [1], \"sequence\": 9}");
+    GameClient client = new GameClient(GameClient.attach());
+    client.connect(this.session(), null, this.connection, null, null);
+    Until landed = Until.onGround();
+
+    Assertions.assertSame(landed, client.awaitFirst(Until.healthAtLeast(20), landed));
   }
 }

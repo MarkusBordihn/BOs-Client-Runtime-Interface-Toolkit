@@ -97,6 +97,7 @@ public final class CameraPlayCommandHandler implements CommandHandler {
                   .optional()
                   .allowing(Easing.class)
                   .noting("Defaults to linear."),
+              CameraResponses.SHAKE_PARAM,
               CameraResponses.SHOW_PLAYER_PARAM)
           .withResult(CameraResponses.STATE_FIELDS)
           .withErrors(INVALID_PARAMS, CAPABILITY_UNAVAILABLE, QUEUE_FULL, TIMEOUT);
@@ -183,6 +184,7 @@ public final class CameraPlayCommandHandler implements CommandHandler {
   @Override
   public CommandResult handle(CommandContext context, JsonObject params) {
     CameraPath path = pathOf(params);
+    double shakeStrength = CameraResponses.shakeOf(params);
     boolean showsPlayer = Parameters.optionalFlag(params, CameraResponses.FIELD_SHOW_PLAYER, false);
     String sessionId = context.session().id();
 
@@ -196,15 +198,16 @@ public final class CameraPlayCommandHandler implements CommandHandler {
                         COMMAND,
                         () ->
                             this.playOnClientThread(
-                                sessionId, path.withLookAt(lookAt), showsPlayer)))
+                                sessionId, path.withLookAt(lookAt), showsPlayer, shakeStrength)))
             .exceptionally(
                 throwable -> CommandResult.failed(CameraResponses.failureOf(throwable))));
   }
 
-  private CommandResult playOnClientThread(String sessionId, CameraPath path, boolean showsPlayer) {
+  private CommandResult playOnClientThread(
+      String sessionId, CameraPath path, boolean showsPlayer, double shakeStrength) {
     CameraPathStatus status;
     try {
-      status = this.cameraService.playOnClientThread(sessionId, path, showsPlayer);
+      status = this.cameraService.playOnClientThread(sessionId, path, showsPlayer, shakeStrength);
     } catch (IllegalArgumentException | IllegalStateException e) {
       return CommandResult.failed(CameraResponses.failureOf(e));
     }

@@ -31,6 +31,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Contro
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerGameModeResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerMoveResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerTeleportResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerWalkResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlReleaseAllResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlScoreboardDisplayResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlScoreboardObjectiveResult;
@@ -58,6 +59,7 @@ public final class ControlApi {
   public static final String COMMAND_PLAYER_GAME_MODE = "control.player.gameMode";
   public static final String COMMAND_PLAYER_MOVE = "control.player.move";
   public static final String COMMAND_PLAYER_TELEPORT = "control.player.teleport";
+  public static final String COMMAND_PLAYER_WALK = "control.player.walk";
   public static final String COMMAND_RELEASE_ALL = "control.releaseAll";
   public static final String COMMAND_SCOREBOARD_DISPLAY = "control.scoreboard.display";
   public static final String COMMAND_SCOREBOARD_OBJECTIVE = "control.scoreboard.objective";
@@ -125,6 +127,10 @@ public final class ControlApi {
 
   public ControlPlayerTeleportResult playerTeleport(Parameters parameters) {
     return ControlPlayerTeleportResult.from(this.client.run(COMMAND_PLAYER_TELEPORT, parameters));
+  }
+
+  public ControlPlayerWalkResult playerWalk(Parameters parameters) {
+    return ControlPlayerWalkResult.from(this.client.run(COMMAND_PLAYER_WALK, parameters));
   }
 
   public ControlReleaseAllResult releaseAll(Parameters parameters) {
