@@ -1,4 +1,4 @@
-# 🎬 Client Runtime Interface Toolkit Add-on (26.4)
+# 🎬 Client Runtime Interface Toolkit Add-on (26.4.1)
 
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue_%2F_Bug_%2F_Crash_%2F_Feature_Request-!?labelColor=black&color=grey&style=flat&logo=github)][issues]
 [![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-!?labelColor=black&style=flat&logo=ko-fi)][ko-fi]
@@ -54,6 +54,9 @@ still change. Check the [Changelog][changelog] for what a release actually conta
 - **Camera paths** 🛤️: `addon.camera.play` moves the view smoothly along 2 to 64 keyframes, with
   `linear` or `ease_in_out` easing, optional holds at the start and end, and an optional point or
   entity the view keeps facing. A path runs on game ticks and stops while the game is paused.
+- **Camera moves** 🎬: `addon.camera.move` circles, pushes in, pulls out, slides, rises, flies over
+  or hovers around a target in one request. Presets combine, `shake` adds a handheld look, and
+  `dryRun` answers the start and end pose without moving the view.
 - **Facing an entity**: `lookAt: {entity, anchor}` keeps the view on the entity's `eyes` (default)
   or `center` in every frame. If the entity disappears, the view holds its last known position and
   `targetLost` turns true.
@@ -127,7 +130,7 @@ The add-on follows every rule of the core toolkit and adds none of its own excep
 ## Installation and Compatibility 📦
 
 - Requires the **Client Runtime Interface Toolkit** core mod.
-- Minecraft **26.4**, Java 25, **Fabric**, **Forge** and **NeoForge**.
+- Minecraft **26.4.1**, Java 25, **Fabric**, **Forge** and **NeoForge**.
 - Client only. OBS 28 or newer is optional; without it the add-on reports the recorder as
   unavailable, and the camera still works.
 
@@ -162,8 +165,8 @@ assets are explicitly excluded.
 
 [rate-limits]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/wiki/Configuration#request-limits
 
-[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.4/CHANGELOG.md
+[changelog]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.4.1/CHANGELOG.md
 
-[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.4/LICENSE.md
+[license]: https://github.com/MarkusBordihn/BOs-Client-Runtime-Interface-Toolkit/blob/26.4.1/LICENSE.md
 
 [replaymod]: https://www.replaymod.com/

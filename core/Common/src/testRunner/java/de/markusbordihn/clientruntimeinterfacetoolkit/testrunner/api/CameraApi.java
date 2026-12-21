@@ -22,10 +22,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClient;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraTrackResult;
 
 public final class CameraApi {
 
   public static final String COMMAND_LOOK = "camera.look";
+  public static final String COMMAND_TRACK = "camera.track";
 
   private final GameClient client;
 
@@ -39,5 +41,13 @@ public final class CameraApi {
 
   public CameraLookResult look() {
     return this.look(Parameters.of());
+  }
+
+  public CameraTrackResult track(Parameters parameters) {
+    return CameraTrackResult.from(this.client.run(COMMAND_TRACK, parameters));
+  }
+
+  public CameraTrackResult track() {
+    return this.track(Parameters.of());
   }
 }

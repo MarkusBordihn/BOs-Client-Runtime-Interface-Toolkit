@@ -23,7 +23,10 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiErrorCode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.BlockBreakRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakAnswer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakCheckRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
@@ -114,6 +117,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -140,9 +144,13 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
   private static final float INITIAL_SATURATION = 5.0F;
 
   private final MinecraftServer server;
+  private final BlockBreakPermission blockBreakPermission;
 
-  public MinecraftCoopServerBridge(MinecraftServer server) {
+  public MinecraftCoopServerBridge(
+      MinecraftServer server, BlockBreakPermission blockBreakPermission) {
     this.server = Objects.requireNonNull(server, "server");
+    this.blockBreakPermission =
+        Objects.requireNonNull(blockBreakPermission, "blockBreakPermission");
   }
 
   private static CoopResponse snapshot(ServerPlayer player, ServerLevel level) {
@@ -414,7 +422,57 @@ public final class MinecraftCoopServerBridge implements CoopServerBridge {
           this.clearEntities(serverPlayer, level, (CoopEntityClearRequest) request);
       case SCENE_RESET -> this.resetScene(serverPlayer, level, (CoopSceneResetRequest) request);
       case COMMAND -> this.runCommandSilently(serverPlayer, level, (CoopCommandRequest) request);
+      case BLOCK_BREAK_CHECK ->
+          this.checkBlockBreak(serverPlayer, level, (CoopBlockBreakCheckRequest) request);
     };
+  }
+
+  private CoopResponse checkBlockBreak(
+      ServerPlayer player, ServerLevel level, CoopBlockBreakCheckRequest request) {
+    BlockPos position = blockPosition(request.position());
+    if (!level.isLoaded(position)) {
+      return refusal(ApiErrorCode.INVALID_PARAMS, "The block is not loaded.");
+    }
+
+    BlockState state = level.getBlockState(position);
+    return new CoopBlockBreakAnswer(
+        level.getGameTime(),
+        BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),
+        this.blockBreakRefusal(player, level, position, state));
+  }
+
+  private BlockBreakRefusal blockBreakRefusal(
+      ServerPlayer player, ServerLevel level, BlockPos position, BlockState state) {
+    if (state.isAir()) {
+      return BlockBreakRefusal.NO_BLOCK;
+    }
+
+    if (!level.getWorldBorder().isWithinBounds(position)) {
+      return BlockBreakRefusal.OUTSIDE_WORLD_BORDER;
+    }
+
+    if (!level.mayInteract(player, position)) {
+      return BlockBreakRefusal.SPAWN_PROTECTION;
+    }
+
+    GameType gameType = player.gameMode.getGameModeForPlayer();
+    if (player.blockActionRestricted(level, position, gameType)) {
+      return BlockBreakRefusal.GAME_MODE;
+    }
+
+    if (state.getBlock() instanceof GameMasterBlock && !player.canUseGameMasterBlocks()) {
+      return BlockBreakRefusal.OPERATOR_BLOCK;
+    }
+
+    if (!gameType.isCreative() && state.getDestroyProgress(player, level, position) <= 0) {
+      return BlockBreakRefusal.UNBREAKABLE_BLOCK;
+    }
+
+    if (!this.blockBreakPermission.allowsBreak(level, player, position, state)) {
+      return BlockBreakRefusal.REFUSED_BY_SERVER;
+    }
+
+    return null;
   }
 
   private CoopResponse runCommandSilently(

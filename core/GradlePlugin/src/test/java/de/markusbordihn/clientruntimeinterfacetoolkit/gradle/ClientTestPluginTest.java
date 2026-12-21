@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
@@ -709,5 +710,36 @@ class ClientTestPluginTest {
     Assertions.assertFalse(
         ClientTestPlugin.lacksJavaHome(
             Map.of(ClientTestPlugin.JAVA_HOME_VARIABLE, "D:/jdks/configured")));
+  }
+
+  @Test
+  @DisplayName("Gives the client of every loader its own directory for the LWJGL natives")
+  void givesEveryLoaderItsOwnNativesDirectory() throws IOException {
+    this.writeBuild(
+        "",
+        """
+        ['Fabric', 'Forge'].each { loader ->
+          project(":${loader}").tasks.register('runClientTest', JavaExec)
+          project(":${loader}").tasks.register('runClient', JavaExec)
+        }
+        gradle.projectsEvaluated {
+          ['Fabric', 'Forge'].each { loader ->
+            ['runClientTest', 'runClient'].each { run ->
+              def path = project(":${loader}").tasks.getByName(run).systemProperties['org.lwjgl.system.SharedLibraryExtractPath']
+              println "${loader} ${run} natives ${path == null ? 'shared' : projectDir.toPath().relativize(new File(path).toPath()).toString().replace('\\\\', '/')}"
+            }
+          }
+        }
+        """);
+    this.installToolkitJars();
+
+    String output = this.runner("help").build().getOutput();
+
+    for (String loader : List.of("Fabric", "Forge")) {
+      Assertions.assertTrue(
+          output.contains(loader + " runClientTest natives " + loader + "/build/clientTest/natives"),
+          output);
+      Assertions.assertTrue(output.contains(loader + " runClient natives shared"), output);
+    }
   }
 }
