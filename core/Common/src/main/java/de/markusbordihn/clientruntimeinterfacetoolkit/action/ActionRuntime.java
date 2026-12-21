@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraTrackAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -28,6 +29,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.KeyInputAction
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerWalkAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandContext;
@@ -50,6 +53,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResol
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PointerFrame;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.WalkOutcome;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.security.ConnectionMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.CursorSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
@@ -81,6 +85,8 @@ public final class ActionRuntime {
   private final ActionPolicy policy;
   private final HeldInputTracker heldInputs = new HeldInputTracker();
   private final CameraTurnTracker cameraTurns = new CameraTurnTracker();
+  private final CameraTrackTracker cameraTracks = new CameraTrackTracker();
+  private final WalkTracker walks = new WalkTracker(this.cameraTracks);
   private final VirtualCursor virtualCursor = new VirtualCursor();
   private final CursorGlideTracker cursorGlides = new CursorGlideTracker(this.virtualCursor);
   private final Set<String> closedSessions = ConcurrentHashMap.newKeySet();
@@ -135,10 +141,18 @@ public final class ActionRuntime {
     }
 
     if (action instanceof CameraLookAction cameraLook) {
-      return cameraLook.ticks() - 1;
+      return cameraLook.ticks() <= 1 ? 0 : cameraLook.ticks();
     }
 
     return glideTicks;
+  }
+
+  private static boolean takesOverFromWalk(ClientAction action) {
+    return action instanceof PlayerWalkAction
+        || action instanceof PlayerMoveAction
+        || action instanceof CameraLookAction
+        || action instanceof CameraTrackAction
+        || action instanceof ReleaseAllAction;
   }
 
   private static boolean movesCursor(ClientAction action) {
@@ -224,6 +238,14 @@ public final class ActionRuntime {
           executed.actionId(), executed.executedAtTick(), published.sequence(), executed.aim());
     }
 
+    if (executed.arrival() != null) {
+      return ActionResponses.walkAccepted(
+          executed.actionId(),
+          executed.executedAtTick(),
+          published.sequence(),
+          executed.arrival());
+    }
+
     return ActionResponses.accepted(
         executed.actionId(), executed.executedAtTick(), published.sequence());
   }
@@ -297,6 +319,8 @@ public final class ActionRuntime {
     this.releaseOnConnectionModeChange(this.gateway.environment());
     this.heldInputs.releaseExpired(this.toolkitTick, this::deliver);
     this.cameraTurns.advance(this::deliver);
+    this.cameraTracks.advance();
+    this.walks.advance(this.gateway, this::deliver, this::completeWalk);
     this.cursorGlides.advance(this::deliver);
     for (PendingAction overdue : this.queue.removeOverdue(this.nanoTimeSource.getAsLong())) {
       overdue.fail(ApiError.timeout("The action was not executed before its deadline."));
@@ -304,6 +328,15 @@ public final class ActionRuntime {
     for (PendingAction pending : this.queue.select(MAX_ACTIONS_PER_TICK)) {
       this.execute(pending);
     }
+  }
+
+  public void renderFrame(float partialTick) {
+    if (this.gateway == null) {
+      return;
+    }
+
+    this.cameraTurns.frame(partialTick, this::deliver);
+    this.cameraTracks.frame(partialTick, this.gateway, this::deliver);
   }
 
   public boolean awaitsPublication() {
@@ -352,9 +385,11 @@ public final class ActionRuntime {
 
   public void stop() {
     if (this.gateway != null) {
+      this.walks.cancel("the toolkit is stopping", this::deliver);
       this.heldInputs.releaseAll(this::deliver);
     }
     this.cameraTurns.cancelAll();
+    this.cameraTracks.cancelAll();
     this.cursorGlides.cancelAll();
     this.virtualCursor.reset();
     this.failPending(ApiError.capabilityUnavailable("input, the toolkit is stopping"));
@@ -395,11 +430,41 @@ public final class ActionRuntime {
       return;
     }
 
+    if (action instanceof CameraTrackAction cameraTrack
+        && cameraTrack.entity() != null
+        && this.gateway.entityEyePosition(cameraTrack.entity(), 1.0f).isEmpty()) {
+      pending.fail(
+          ApiError.invalidParams(
+              "No entity " + cameraTrack.entity() + " is loaded near the player."));
+      return;
+    }
+
+    if (takesOverFromWalk(action)) {
+      this.walks.cancel(action.command() + " took over", this::deliver);
+    }
+    if (action instanceof PlayerWalkAction playerWalk) {
+      this.cameraTurns.cancelSession(pending.sessionId());
+      this.walks.start(pending, playerWalk);
+      return;
+    }
+
     if (action instanceof ReleaseAllAction) {
       this.heldInputs.releaseAll(this::deliver);
       this.cameraTurns.cancelAll();
+      this.cameraTracks.cancelAll();
       this.cursorGlides.cancelAll();
       this.virtualCursor.reset();
+    }
+    if (action instanceof CameraLookAction) {
+      this.cameraTracks.stop(pending.sessionId());
+    }
+    if (action instanceof CameraTrackAction cameraTrack) {
+      this.cameraTurns.cancelSession(pending.sessionId());
+      if (cameraTrack.stop()) {
+        this.cameraTracks.stop(pending.sessionId());
+      } else {
+        this.cameraTracks.start(pending.sessionId(), cameraTrack);
+      }
     }
     if (plan.cursor() != null) {
       this.virtualCursor.moveTo(plan.cursor());
@@ -411,7 +476,7 @@ public final class ActionRuntime {
     }
     plan.holds().forEach(hold -> this.heldInputs.hold(pending.sessionId(), this.toolkitTick, hold));
     if (plan.turn() != null) {
-      this.cameraTurns.schedule(pending.sessionId(), plan.turn(), this::deliver);
+      this.cameraTurns.schedule(pending.sessionId(), plan.turn());
     }
     if (plan.glide() != null) {
       this.cursorGlides.schedule(
@@ -432,7 +497,18 @@ public final class ActionRuntime {
             expectedScreen(action),
             null,
             plan.aim(),
+            null,
             pending.future()));
+  }
+
+  private void completeWalk(PendingAction pending, WalkOutcome outcome) {
+    if (outcome instanceof WalkOutcome.Arrived arrival) {
+      this.awaitingPublication.add(
+          ExecutedAction.arrived(
+              pending, this.gateway.environment().gameTick(), this.toolkitTick, arrival));
+    } else if (outcome instanceof WalkOutcome.Failed failed) {
+      pending.fail(ApiError.assertionFailed(failed.reason(), null));
+    }
   }
 
   private KeyBindingResolution resolveKeyBinding(ClientAction action) {
@@ -458,8 +534,10 @@ public final class ActionRuntime {
 
     for (String sessionId : List.copyOf(this.closedSessions)) {
       this.closedSessions.remove(sessionId);
+      this.walks.cancelSession(sessionId, this::deliver);
       this.heldInputs.releaseSession(sessionId, this::deliver);
       this.cameraTurns.cancelSession(sessionId);
+      this.cameraTracks.stop(sessionId);
       this.cursorGlides.cancelSession(sessionId);
     }
   }
@@ -470,8 +548,10 @@ public final class ActionRuntime {
     }
 
     this.lastConnectionMode = environment.connectionMode();
+    this.walks.cancel("the world changed", this::deliver);
     this.heldInputs.releaseAll(this::deliver);
     this.cameraTurns.cancelAll();
+    this.cameraTracks.cancelAll();
     this.cursorGlides.cancelAll();
     this.virtualCursor.reset();
   }
@@ -506,7 +586,28 @@ public final class ActionRuntime {
       String expectedScreen,
       ConditionOutcome missedScreen,
       CameraAim aim,
+      WalkOutcome.Arrived arrival,
       CompletableFuture<CommandResult> future) {
+
+    static ExecutedAction arrived(
+        PendingAction pending,
+        Long gameTick,
+        long toolkitTick,
+        WalkOutcome.Arrived arrival) {
+      return new ExecutedAction(
+          pending.actionId(),
+          gameTick,
+          toolkitTick,
+          false,
+          null,
+          null,
+          List.of(),
+          GuiClickAction.NO_EXPECTED_SCREEN,
+          null,
+          null,
+          arrival,
+          pending.future());
+    }
 
     // Answered with the next publication like expectScreen, so both failures carry its sequence.
     static ExecutedAction missed(
@@ -521,6 +622,7 @@ public final class ActionRuntime {
           List.of(),
           GuiClickAction.NO_EXPECTED_SCREEN,
           missedScreen,
+          null,
           null,
           pending.future());
     }

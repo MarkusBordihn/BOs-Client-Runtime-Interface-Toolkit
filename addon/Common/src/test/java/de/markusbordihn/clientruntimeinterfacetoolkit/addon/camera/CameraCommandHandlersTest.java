@@ -104,6 +104,15 @@ class CameraCommandHandlersTest {
     return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join();
   }
 
+  private CommandResult move(String json) {
+    CommandResult result =
+        new CameraMoveCommandHandler(this.service, this.executor)
+            .handle(contextOf("s1"), paramsOf(json));
+    this.executor.drain(ThreadAffinity.CLIENT_TICK);
+
+    return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future().join();
+  }
+
   private CommandResult check(String json) {
     CommandResult result =
         new CameraCheckCommandHandler(this.service, this.executor)
@@ -143,6 +152,27 @@ class CameraCommandHandlersTest {
     Assertions.assertEquals(-3.7, state.getAsJsonObject("position").get("x").getAsDouble());
     Assertions.assertEquals(-3.7, this.view.placement().eyeX());
     Assertions.assertEquals(-20.0f, this.view.placement().pitchDegrees());
+  }
+
+  @Test
+  @DisplayName("A move answers its start and end pose, and a dry run leaves the view alone")
+  void moveAnswersItsPoses() {
+    String orbit =
+        "{\"lookAt\":{\"x\":4.5,\"y\":63.62,\"z\":-3.5},\"presets\":[\"orbit\"],"
+            + "\"durationTicks\":40";
+
+    JsonObject dryRun = resultOf(this.move(orbit + ",\"dryRun\":true}"));
+    Assertions.assertFalse(dryRun.get("detached").getAsBoolean());
+    Assertions.assertEquals(
+        -8.5, dryRun.getAsJsonObject("from").getAsJsonObject("position").get("z").getAsDouble(), 1e-6);
+    Assertions.assertEquals(
+        9.5, dryRun.getAsJsonObject("to").getAsJsonObject("position").get("x").getAsDouble(), 1e-6);
+    Assertions.assertEquals(90.0, dryRun.getAsJsonObject("to").get("yaw").getAsDouble(), 1e-4);
+
+    JsonObject started = resultOf(this.move(orbit + ",\"shake\":0.5}"));
+    Assertions.assertTrue(started.get("detached").getAsBoolean());
+    Assertions.assertEquals(
+        "running", started.getAsJsonObject("path").get("state").getAsString());
   }
 
   @Test

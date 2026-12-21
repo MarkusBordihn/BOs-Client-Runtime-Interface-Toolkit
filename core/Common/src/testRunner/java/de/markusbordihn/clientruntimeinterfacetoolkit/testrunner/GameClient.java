@@ -40,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.StateApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WaitApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WindowApi;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.api.WorldApi;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.BlockFace;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.CompareOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.GameMode;
@@ -55,6 +56,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.StructureM
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.StructureRotation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestIdentity;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WalkOptions;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Weather;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldSetup;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.WorldType;
@@ -72,6 +74,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Comman
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlCommandRunResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntityClearResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlEntitySpawnResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlPlayerWalkResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldDataResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldResetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.ControlWorldStructurePlaceResult;
@@ -88,6 +91,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Positi
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.RenderSettingsSetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.SavedWorld;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Screen;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateServerPlayerCanBreakResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatusGetResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Target;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.World;
@@ -182,6 +186,11 @@ public class GameClient implements AutoCloseable {
   private static final String PARAM_BUTTON = "button";
   private static final String PARAM_MODE = "mode";
   private static final String PARAM_LOOK_AT = "lookAt";
+  private static final String PARAM_FACE = "face";
+  private static final String PARAM_POINTS = "points";
+  private static final String PARAM_MODIFIERS = "modifiers";
+  private static final String PARAM_RECORD_FAILURE = "recordFailure";
+  private static final String MODIFIER_SHIFT = "shift";
   private static final String PARAM_YAW = "yaw";
   private static final String PARAM_PITCH = "pitch";
   private static final String PARAM_X = "x";
@@ -231,6 +240,12 @@ public class GameClient implements AutoCloseable {
           + GAME_RULE_DO_MOB_SPAWNING
           + "\", true).";
   private static final String TERRAIN_LOADING_SCREEN_ID = "minecraft:receiving_level";
+  private static final String DEATH_SCREEN_ID = "minecraft:death";
+  private static final By RESPAWN_BUTTON = By.translationKey("deathScreen.respawn");
+  private static final double ALIVE_HEALTH = 0.01d;
+  private static final int PLAYER_INVENTORY_MENU_SLOTS = 36;
+  private static final long AIM_CHECK_TICKS = 10L;
+  private static final int AIM_CHECKS_OF_THE_SAME_OBSTACLE = 3;
   private static final String ACTION_TAP = "tap";
   private static final String ACTION_PRESS = "press";
   private static final String ACTION_RELEASE = "release";
@@ -256,6 +271,7 @@ public class GameClient implements AutoCloseable {
   private static final String RESULT_SCREEN_OPEN = "open";
   private static final String RESULT_SATISFIED = "satisfied";
   private static final String RESULT_SEQUENCE = "sequence";
+  private static final String RESULT_MATCHED = "matched";
   private static final String RESULT_ELAPSED_MILLIS = "elapsedMillis";
   private static final String FIELD_ENABLED = "enabled";
   private static final String FIELD_VISIBLE = "visible";
@@ -264,7 +280,7 @@ public class GameClient implements AutoCloseable {
   private static final String RATE_LIMIT_RETRY_AFTER_MILLIS = "retryAfterMillis";
   private static final List<String> INPUT_COMMAND_PREFIXES = List.of("input.", "gui.", "camera.");
   private static final Set<String> INPUT_COMMANDS =
-      Set.of("control.player.move", "control.hotbar.select");
+      Set.of("control.player.move", "control.player.walk", "control.hotbar.select");
   private static final int RATE_LIMIT_ATTEMPT_COUNT = 20;
   private static final int MAXIMUM_STACKED_SCREENS = 16;
   private static final Set<ApiErrorCode> RESET_TOLERATED_ERRORS =
@@ -906,7 +922,7 @@ public class GameClient implements AutoCloseable {
       return;
     }
 
-    runUnlessUnavailableOrBusy(this::closeAllScreens);
+    runUnlessUnavailableOrBusy(this::respawnAndCloseAllScreens);
     if (this.inputSentSinceRelease.getAndSet(false)) {
       runUnlessUnavailableOrBusy(() -> this.control().releaseAll());
     }
@@ -1099,6 +1115,7 @@ public class GameClient implements AutoCloseable {
     WorldSetup completeSetup = withTestGameRuleDefaults(worldSetup);
     if (this.checkState(Until.worldLoaded(true)).passed()
         && this.loadedWorldMatches(completeSetup)) {
+      this.respawn();
       this.alignWorld(completeSetup);
       this.returnUnsettledPlayerToFirstSettledPosition();
     } else {
@@ -1301,8 +1318,40 @@ public class GameClient implements AutoCloseable {
     retryWhileClientTickStalls(() -> this.window().set(window), this.waitTimeout);
   }
 
-  public void closeAllScreens() {
+  private void respawnAndCloseAllScreens() {
     String screenId = this.screenId();
+    if (!DEATH_SCREEN_ID.equals(screenId)) {
+      this.closeAllScreens(screenId);
+      return;
+    }
+
+    try {
+      this.respawn();
+    } catch (ConditionNotMetException e) {
+      log.log(System.Logger.Level.WARNING, "The dead player did not respawn after the test.", e);
+    }
+  }
+
+  public void respawn() {
+    if (!DEATH_SCREEN_ID.equals(this.screenId()) && this.playerHealth() > 0.0d) {
+      return;
+    }
+
+    // The game rule do_immediate_respawn revives the player without a death screen.
+    Until alive = Until.healthAtLeast(ALIVE_HEALTH);
+    if (this.awaitFirst(Until.widgetEnabled(RESPAWN_BUTTON), alive) != alive) {
+      this.click(RESPAWN_BUTTON);
+    }
+    this.await(alive, Until.screenNot(DEATH_SCREEN_ID), Until.screenNot(TERRAIN_LOADING_SCREEN_ID));
+    this.awaitPlayerSettled();
+  }
+
+  public void closeAllScreens() {
+    this.closeAllScreens(this.screenId());
+  }
+
+  private void closeAllScreens(String openScreenId) {
+    String screenId = openScreenId;
     for (int closedScreens = 0;
         closedScreens < MAXIMUM_STACKED_SCREENS && isClosable(screenId);
         closedScreens++) {
@@ -1365,8 +1414,92 @@ public class GameClient implements AutoCloseable {
   }
 
   public void lookAt(int x, int y, int z) {
-    this.camera().look(Parameters.of().with(PARAM_LOOK_AT, positionOf(x, y, z)));
-    this.await(Until.targetBlockAt(x, y, z));
+    this.aimAtBlock(new BlockPosition(x, y, z), Optional.empty());
+  }
+
+  public void lookAt(int x, int y, int z, BlockFace face) {
+    this.lookAt(new BlockPosition(x, y, z), face);
+  }
+
+  public void lookAt(BlockPosition block, BlockFace face) {
+    this.aimAtBlock(block, Optional.of(face));
+  }
+
+  private void aimAtBlock(BlockPosition block, Optional<BlockFace> face) {
+    Parameters blockParameter =
+        Parameters.of()
+            .with(
+                PARAM_LOOK_AT,
+                positionOf(
+                    Math.toIntExact(block.x()),
+                    Math.toIntExact(block.y()),
+                    Math.toIntExact(block.z())));
+    Parameters look =
+        face.map(side -> blockParameter.with(PARAM_FACE, side.wireName())).orElse(blockParameter);
+    Until blockTargeted = Until.targetBlockAt(block);
+    Duration aimTimeout =
+        Duration.ofMillis(Math.min(this.waitTimeout.toMillis(), this.maxWaitTimeoutMillis()));
+    long deadlineNanos = System.nanoTime() + this.waitTimeout.toNanos();
+    String lastObstacle = null;
+    Position lastPosition = null;
+    int checksOfTheSameObstacle = 0;
+    while (true) {
+      this.camera().look(look);
+      boolean targeted =
+          this.awaitFirst(aimTimeout, blockTargeted, Until.ticksElapsed(AIM_CHECK_TICKS))
+              == blockTargeted;
+      if (targeted && face.isEmpty()) {
+        return;
+      }
+
+      Optional<Target> target = this.state().targetGet().target();
+      if (targeted && target.flatMap(Target::side).equals(face.map(BlockFace::wireName))) {
+        return;
+      }
+
+      Position position = this.playerPosition();
+      String obstacle = describeObstacle(target);
+      boolean repeated = obstacle.equals(lastObstacle) && position.equals(lastPosition);
+      checksOfTheSameObstacle = repeated ? checksOfTheSameObstacle + 1 : 1;
+      lastObstacle = obstacle;
+      lastPosition = position;
+      if (checksOfTheSameObstacle >= AIM_CHECKS_OF_THE_SAME_OBSTACLE
+          || System.nanoTime() >= deadlineNanos) {
+        throw new IllegalStateException(
+            "Expected the block at "
+                + describe(block)
+                + face.map(side -> ", face " + side.wireName()).orElse("")
+                + ", but the crosshair hits "
+                + obstacle
+                + target.flatMap(Target::distance).map(GameClient::describeDistance).orElse("")
+                + ". The player stands at "
+                + describe(position)
+                + ".");
+      }
+    }
+  }
+
+  private static String describeObstacle(Optional<Target> target) {
+    return target
+        .filter(hit -> hit.id().isPresent())
+        .map(hit ->
+            hit.id().orElseThrow()
+                + hit.position().map(position -> " at " + describe(position)).orElse("")
+                + hit.side().map(side -> ", face " + side).orElse(""))
+        .orElse("nothing in reach");
+  }
+
+  private static String describeDistance(double distance) {
+    return String.format(Locale.ROOT, ", %.1f blocks away", distance);
+  }
+
+  private static String describe(BlockPosition block) {
+    return block.x() + ", " + block.y() + ", " + block.z();
+  }
+
+  private static String describe(Position position) {
+    return String.format(
+        Locale.ROOT, "%.2f, %.2f, %.2f", position.x(), position.y(), position.z());
   }
 
   public void lookAt(BlockPosition block) {
@@ -1401,6 +1534,39 @@ public class GameClient implements AutoCloseable {
         .orElseThrow(() -> new IllegalStateException("No player is in a world."));
   }
 
+  public ControlPlayerWalkResult walkTo(double x, double y, double z) {
+    return this.walkTo(new Position(x, y, z));
+  }
+
+  public ControlPlayerWalkResult walkTo(Position point) {
+    return this.walkTo(point, WalkOptions.DEFAULT);
+  }
+
+  public ControlPlayerWalkResult walkTo(Position point, WalkOptions options) {
+    return this.walkAlong(List.of(point), options);
+  }
+
+  public ControlPlayerWalkResult walkAlong(List<Position> points) {
+    return this.walkAlong(points, WalkOptions.DEFAULT);
+  }
+
+  public ControlPlayerWalkResult walkAlong(List<Position> points, WalkOptions options) {
+    List<Parameters> route =
+        points.stream()
+            .map(point ->
+                Parameters.of()
+                    .with(PARAM_X, point.x())
+                    .with(PARAM_Y, point.y())
+                    .with(PARAM_Z, point.z()))
+            .toList();
+
+    return ControlPlayerWalkResult.from(
+        this.send(
+            ControlApi.COMMAND_PLAYER_WALK,
+            options.toWalk().withObjects(PARAM_POINTS, route),
+            options.timeout().plus(this.requestTimeout)));
+  }
+
   public void useHeldItem() {
     this.input()
         .mouseButton(Parameters.of(PARAM_BUTTON, BUTTON_RIGHT).with(PARAM_ACTION, ACTION_CLICK));
@@ -1413,6 +1579,15 @@ public class GameClient implements AutoCloseable {
 
   public void useOnBlock(BlockPosition block) {
     this.lookAt(block);
+    this.useHeldItem();
+  }
+
+  public void useOnBlock(int x, int y, int z, BlockFace face) {
+    this.useOnBlock(new BlockPosition(x, y, z), face);
+  }
+
+  public void useOnBlock(BlockPosition block, BlockFace face) {
+    this.lookAt(block, face);
     this.useHeldItem();
   }
 
@@ -1471,6 +1646,51 @@ public class GameClient implements AutoCloseable {
         Math.toIntExact(block.y()),
         Math.toIntExact(block.z()),
         holdTicks);
+  }
+
+  public StateServerPlayerCanBreakResult canBreak(int x, int y, int z) {
+    return this.state().serverPlayerCanBreak(positionOf(x, y, z));
+  }
+
+  public StateServerPlayerCanBreakResult canBreak(BlockPosition block) {
+    return this.canBreak(
+        Math.toIntExact(block.x()), Math.toIntExact(block.y()), Math.toIntExact(block.z()));
+  }
+
+  public void assertUnbreakable(int x, int y, int z) {
+    StateServerPlayerCanBreakResult answer = this.canBreak(x, y, z);
+    if (answer.breakable()) {
+      throw new AssertionError(
+          "Expected " + answer.block() + " at " + x + " " + y + " " + z + " to be unbreakable.");
+    }
+  }
+
+  public void assertUnbreakable(BlockPosition block) {
+    this.assertUnbreakable(
+        Math.toIntExact(block.x()), Math.toIntExact(block.y()), Math.toIntExact(block.z()));
+  }
+
+  public void assertBreakable(int x, int y, int z) {
+    StateServerPlayerCanBreakResult answer = this.canBreak(x, y, z);
+    if (!answer.breakable()) {
+      throw new AssertionError(
+          "Expected "
+              + answer.block()
+              + " at "
+              + x
+              + " "
+              + y
+              + " "
+              + z
+              + " to be breakable, the server refuses it: "
+              + answer.reason().orElse("")
+              + ".");
+    }
+  }
+
+  public void assertBreakable(BlockPosition block) {
+    this.assertBreakable(
+        Math.toIntExact(block.x()), Math.toIntExact(block.y()), Math.toIntExact(block.z()));
   }
 
   public void attackEntity(UUID entity) {
@@ -1920,6 +2140,16 @@ public class GameClient implements AutoCloseable {
     return this.wait(PARAM_ANY, timeout, conditions);
   }
 
+  public Until awaitFirst(Until... conditions) {
+    return this.awaitFirst(this.waitTimeout, conditions);
+  }
+
+  public Until awaitFirst(Duration timeout, Until... conditions) {
+    JsonValue result = this.awaitAny(timeout, conditions);
+
+    return conditions[Math.toIntExact(result.list(RESULT_MATCHED).get(0).asLong())];
+  }
+
   public boolean tryAwait(Until... conditions) {
     return this.tryAwait(this.waitTimeout, conditions);
   }
@@ -1971,11 +2201,11 @@ public class GameClient implements AutoCloseable {
   }
 
   public AssertStateResult assertState(Until... conditions) {
-    return this.assertState(PARAM_ALL, conditions);
+    return this.assertState(PARAM_ALL, true, conditions);
   }
 
   public AssertStateResult assertAnyState(Until... conditions) {
-    return this.assertState(PARAM_ANY, conditions);
+    return this.assertState(PARAM_ANY, true, conditions);
   }
 
   public StateCheckResult checkState(Until... conditions) {
@@ -2065,6 +2295,37 @@ public class GameClient implements AutoCloseable {
         .orElseThrow(() ->
             new IllegalStateException(
                 "The screen " + this.screenId() + " shows no menu slot " + index + "."));
+  }
+
+  public void quickMoveSlot(int index) {
+    this.gui()
+        .click(
+            Parameters.of()
+                .with(PARAM_TARGET, By.slot(index).asTarget())
+                .withStrings(PARAM_MODIFIERS, List.of(MODIFIER_SHIFT)));
+  }
+
+  public int takeItem(String item) {
+    String itemId = itemIdOf(item);
+    List<GuiSlot> slots = this.menuSlots();
+    GuiSlot source =
+        slots.stream()
+            .limit(Math.max(0, slots.size() - PLAYER_INVENTORY_MENU_SLOTS))
+            .filter(slot -> slot.item().count() > 0 && slot.item().item().equals(itemId))
+            .findFirst()
+            .orElseThrow(() ->
+                new IllegalStateException(
+                    "The container on screen " + this.screenId() + " holds no " + itemId + "."));
+    long countBefore = this.itemCount(itemId);
+    this.quickMoveSlot(Math.toIntExact(source.index()));
+    try {
+      this.await(Until.itemCount(itemId, Math.toIntExact(countBefore + 1L)));
+    } catch (ConditionNotMetException e) {
+      throw new IllegalStateException(
+          itemId + " stayed in the container, is the player inventory full?", e);
+    }
+
+    return Math.toIntExact(this.itemCount(itemId) - countBefore);
   }
 
   public Optional<JsonValue> findWidget(By locator) {
@@ -2800,7 +3061,8 @@ public class GameClient implements AutoCloseable {
         .orElse(parameters);
   }
 
-  private AssertStateResult assertState(String mode, Until... conditions) {
+  private AssertStateResult assertState(
+      String mode, boolean recordsFailure, Until... conditions) {
     if (conditions.length == 0) {
       throw new IllegalArgumentException("An assertion needs at least one condition.");
     }
@@ -2810,7 +3072,8 @@ public class GameClient implements AutoCloseable {
           this.run(
               COMMAND_ASSERT_STATE,
               Parameters.of()
-                  .withObjects(mode, Stream.of(conditions).map(Until::condition).toList())));
+                  .withObjects(mode, Stream.of(conditions).map(Until::condition).toList())
+                  .with(PARAM_RECORD_FAILURE, recordsFailure)));
     } catch (CommandFailedException e) {
       if (!e.hasErrorCode(ApiErrorCode.ASSERTION_FAILED)) {
         throw e;
@@ -2822,7 +3085,7 @@ public class GameClient implements AutoCloseable {
 
   private StateCheckResult checkState(String mode, Until... conditions) {
     try {
-      return StateCheckResult.of(this.assertState(mode, conditions));
+      return StateCheckResult.of(this.assertState(mode, false, conditions));
     } catch (StateAssertionError e) {
       return StateCheckResult.of(e.failure());
     }

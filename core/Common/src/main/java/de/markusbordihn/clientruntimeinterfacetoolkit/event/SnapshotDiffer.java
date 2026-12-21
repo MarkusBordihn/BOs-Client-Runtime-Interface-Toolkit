@@ -134,7 +134,7 @@ public final class SnapshotDiffer {
 
     PlayerSnapshot before = previous.player();
     VitalsSnapshot vitalsBefore = before == null ? VitalsSnapshot.EMPTY : before.vitals();
-    if (vitalsBefore.equals(player.vitals())) {
+    if (vitalsBefore.equalsIgnoringAir(player.vitals())) {
       return null;
     }
 

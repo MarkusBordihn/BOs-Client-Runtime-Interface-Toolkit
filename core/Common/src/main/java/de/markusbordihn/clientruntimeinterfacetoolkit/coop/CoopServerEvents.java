@@ -36,9 +36,14 @@ public final class CoopServerEvents {
 
   private CoopServerEvents() {}
 
-  public static void serverStarted(MinecraftServer server, CoopServerChannel channel) {
+  public static void serverStarted(
+      MinecraftServer server,
+      CoopServerChannel channel,
+      BlockBreakPermission blockBreakPermission) {
     CooperationConfig config = CooperationConfigLoader.INSTANCE.load();
-    coordinator = new CoopServerCoordinator(config, new MinecraftCoopServerBridge(server), channel);
+    coordinator =
+        new CoopServerCoordinator(
+            config, new MinecraftCoopServerBridge(server, blockBreakPermission), channel);
     log.info(
         "Cooperation: {}={}, world setup {}, {} allowed player(s).",
         CooperationConfigKey.COOPERATION_ENABLED,

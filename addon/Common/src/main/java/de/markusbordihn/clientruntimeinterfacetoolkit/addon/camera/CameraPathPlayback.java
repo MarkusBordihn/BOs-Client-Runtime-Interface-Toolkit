@@ -20,7 +20,6 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraMode;
-import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathState;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPathStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.data.camera.CameraPlacement;
@@ -29,19 +28,25 @@ import java.util.Objects;
 public final class CameraPathPlayback implements CameraShot {
 
   private final long pathId;
-  private final CameraPath path;
+  private final CameraMotion motion;
   private final CameraTargetTracker lookAt;
   private final boolean showsPlayer;
+  private final double shakeStrength;
   private long elapsedTicks;
   private CameraPathState state = CameraPathState.RUNNING;
   private String detail;
 
   public CameraPathPlayback(
-      long pathId, CameraPath path, CameraTargetTracker lookAt, boolean showsPlayer) {
+      long pathId,
+      CameraMotion motion,
+      CameraTargetTracker lookAt,
+      boolean showsPlayer,
+      double shakeStrength) {
     this.pathId = pathId;
-    this.path = Objects.requireNonNull(path, "path");
+    this.motion = Objects.requireNonNull(motion, "motion");
     this.lookAt = lookAt;
     this.showsPlayer = showsPlayer;
+    this.shakeStrength = shakeStrength;
   }
 
   public long pathId() {
@@ -68,7 +73,7 @@ public final class CameraPathPlayback implements CameraShot {
     }
 
     this.elapsedTicks++;
-    if (this.elapsedTicks >= this.path.totalTicks()) {
+    if (this.elapsedTicks >= this.motion.totalTicks()) {
       this.state = CameraPathState.COMPLETED;
     }
   }
@@ -78,18 +83,18 @@ public final class CameraPathPlayback implements CameraShot {
     double elapsed =
         Math.min(
             this.elapsedTicks + (this.state == CameraPathState.RUNNING ? partialTick : 0.0d),
-            this.path.totalTicks());
+            this.motion.totalTicks());
+    CameraPlacement placement =
+        this.motion.placementAt(
+            elapsed, this.lookAt == null ? null : this.lookAt.positionAt(partialTick, locator));
 
-    return CameraPathSampler.sample(
-        this.path,
-        elapsed,
-        this.lookAt == null ? null : this.lookAt.positionAt(partialTick, locator));
+    return CameraShake.shaken(placement, this.shakeStrength, elapsed);
   }
 
   @Override
   public synchronized CameraPlacement lastKnownPlacement() {
-    return CameraPathSampler.sample(
-        this.path, this.elapsedTicks, this.lookAt == null ? null : this.lookAt.lastKnownPosition());
+    return this.motion.placementAt(
+        this.elapsedTicks, this.lookAt == null ? null : this.lookAt.lastKnownPosition());
   }
 
   @Override
@@ -111,6 +116,6 @@ public final class CameraPathPlayback implements CameraShot {
 
   public synchronized CameraPathStatus status() {
     return new CameraPathStatus(
-        this.pathId, this.state, this.elapsedTicks, this.path.totalTicks(), this.detail);
+        this.pathId, this.state, this.elapsedTicks, this.motion.totalTicks(), this.detail);
   }
 }

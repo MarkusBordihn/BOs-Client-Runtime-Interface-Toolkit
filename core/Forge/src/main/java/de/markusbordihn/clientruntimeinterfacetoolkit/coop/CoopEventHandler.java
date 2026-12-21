@@ -22,11 +22,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.util.Result;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.network.CustomPayloadEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -94,7 +99,16 @@ public final class CoopEventHandler {
 
   private static void onServerStarted(ServerStartedEvent event) {
     MinecraftServer server = event.getServer();
-    CoopServerEvents.serverStarted(server, channelOf(server));
+    CoopServerEvents.serverStarted(
+        server, channelOf(server), CoopEventHandler::allowsBlockBreak);
+  }
+
+  // Not ForgeHooks.onBlockBreakEvent, which resends the block; like it, only the result counts.
+  private static boolean allowsBlockBreak(
+      ServerLevel level, ServerPlayer player, BlockPos position, BlockState state) {
+    BlockEvent.BreakEvent event =
+        new BlockEvent.BreakEvent(level, position, state, player, Result.DEFAULT);
+    return !BlockEvent.BreakEvent.BUS.fire(event).getResult().isDenied();
   }
 
   private static void onServerStopping(ServerStoppingEvent event) {

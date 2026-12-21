@@ -114,14 +114,13 @@ class ObsWebSocketProviderTest {
     return arrayResponse(arrayKey, objects);
   }
 
-  private static JsonObject activeOutputList(String outputName) {
-    JsonObject output = new JsonObject();
-    output.addProperty("outputName", outputName);
-    output.addProperty("outputActive", true);
-    JsonArray outputs = new JsonArray();
-    outputs.add(output);
+  private static JsonObject activeOutputStatus() {
+    JsonObject responseData = new JsonObject();
+    responseData.addProperty("outputActive", true);
+    JsonObject response = new JsonObject();
+    response.add("responseData", responseData);
 
-    return arrayResponse("outputs", outputs);
+    return response;
   }
 
   private List<JsonObject> requestsOf(String requestType) {
@@ -266,8 +265,8 @@ class ObsWebSocketProviderTest {
     ObsWebSocketProvider provider = new ObsWebSocketProvider(this.sender, "", "Marker", 50);
 
     Assertions.assertEquals(
-        "OBS did not confirm the start of the recording within 50 ms. An open OBS dialog, such as"
-            + " its restart question, holds every request.",
+        "OBS did not confirm the start of the recording within 50 ms. The log names the OBS"
+            + " request that got no answer.",
         failureMessage(provider.start(DESCRIPTOR)));
     Assertions.assertEquals(RecordingState.IDLE, provider.status().state());
   }
@@ -492,7 +491,10 @@ class ObsWebSocketProviderTest {
 
     Assertions.assertEquals(
         List.of(
-            "GetOutputList",
+            "GetRecordStatus",
+            "GetStreamStatus",
+            "GetVirtualCamStatus",
+            "GetReplayBufferStatus",
             "GetSceneCollectionList",
             "CreateSceneCollection",
             "GetProfileList",
@@ -540,13 +542,16 @@ class ObsWebSocketProviderTest {
   @DisplayName("An active OBS output refuses the preset before anything in OBS is switched")
   void activeOutputRefusesThePreset() {
     this.sender.ready().confirmingStart();
-    this.sender.respond("GetOutputList", activeOutputList("simple_stream"));
+    this.sender.respond("GetStreamStatus", activeOutputStatus());
     ObsWebSocketProvider provider = this.provider("");
 
     String message = failureMessage(provider.start(DESCRIPTOR, RecordingPreset.FULL_HD));
 
-    Assertions.assertTrue(message.startsWith("OBS output simple_stream is active."), message);
-    Assertions.assertEquals(List.of("GetOutputList"), this.sender.requestTypes());
+    Assertions.assertTrue(message.startsWith("OBS output stream is active."), message);
+    Assertions.assertEquals(
+        List.of(
+            "GetRecordStatus", "GetStreamStatus", "GetVirtualCamStatus", "GetReplayBufferStatus"),
+        this.sender.requestTypes());
     Assertions.assertEquals(RecordingState.IDLE, provider.status().state());
   }
 

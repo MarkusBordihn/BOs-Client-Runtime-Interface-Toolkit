@@ -27,6 +27,7 @@ public record WaitUntilResult(
     boolean satisfied,
     long sequence,
     long elapsedMillis,
+    List<Long> matched,
     Optional<String> capturedAt,
     Optional<StateBundle> state,
     List<String> unavailable) {
@@ -36,6 +37,7 @@ public record WaitUntilResult(
         value.flag("satisfied"),
         value.integer("sequence"),
         value.integer("elapsedMillis"),
+        value.list("matched").stream().map(JsonValue::asLong).toList(),
         value.optionalString("capturedAt"),
         value.find("state").map(StateBundle::from),
         value.list("unavailable").stream().map(JsonValue::asString).toList());

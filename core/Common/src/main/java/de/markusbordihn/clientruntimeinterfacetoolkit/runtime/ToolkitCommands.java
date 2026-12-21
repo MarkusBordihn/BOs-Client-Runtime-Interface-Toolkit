@@ -37,6 +37,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscri
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ClientInspectors;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.CommandContracts;
 import de.markusbordihn.clientruntimeinterfacetoolkit.contract.ContractCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopBlockBreakCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandService;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
@@ -159,9 +160,17 @@ record ToolkitCommands(
             ToolkitCapability.CAMERA_LOOK.capability(),
             ActionParser::cameraLook),
         new ControlCommand(
+            CommandContracts.CAMERA_TRACK,
+            ToolkitCapability.CAMERA_LOOK.capability(),
+            ActionParser::cameraTrack),
+        new ControlCommand(
             CommandContracts.CONTROL_PLAYER_MOVE,
             ToolkitCapability.CONTROL_PLAYER.capability(),
             ActionParser::playerMove),
+        new ControlCommand(
+            CommandContracts.CONTROL_PLAYER_WALK,
+            ToolkitCapability.CONTROL_PLAYER.capability(),
+            ActionParser::playerWalk),
         new ControlCommand(
             CommandContracts.CONTROL_HOTBAR_SELECT,
             ToolkitCapability.CONTROL_HOTBAR.capability(),
@@ -485,6 +494,9 @@ record ToolkitCommands(
         CommandHandler.of(
             ToolkitCapability.STATE_SERVER_PLAYER.capability(),
             (context, params) -> coopCommandService.playerState()));
+    this.register(
+        CommandContracts.STATE_SERVER_PLAYER_CAN_BREAK,
+        new CoopBlockBreakCheckCommandHandler(coopCommandService));
     if (controlEnabled) {
       this.register(
           CommandContracts.CONTROL_PLAYER_TELEPORT,

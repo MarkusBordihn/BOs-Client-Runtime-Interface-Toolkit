@@ -41,7 +41,8 @@ public enum CoopRequestType {
   WEATHER(18),
   ENTITY_CLEAR(19),
   SCENE_RESET(20),
-  COMMAND(21);
+  COMMAND(21),
+  BLOCK_BREAK_CHECK(22);
 
   private final int id;
 
