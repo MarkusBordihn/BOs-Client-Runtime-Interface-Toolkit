@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.verification;
 
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.command.CommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionAccess;
 import de.markusbordihn.clientruntimeinterfacetoolkit.condition.ConditionParser;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
@@ -36,6 +37,7 @@ import java.util.Optional;
 public final class AssertStateCommandHandler implements CommandHandler {
 
   public static final String COMMAND = "assert.state";
+  public static final String PARAM_RECORD_FAILURE = "recordFailure";
 
   private final AssertionService assertionService;
   private final AccessPolicy accessPolicy;
@@ -43,6 +45,12 @@ public final class AssertStateCommandHandler implements CommandHandler {
   public AssertStateCommandHandler(AssertionService assertionService, AccessPolicy accessPolicy) {
     this.assertionService = Objects.requireNonNull(assertionService, "assertionService");
     this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy");
+  }
+
+  private static boolean recordsFailure(JsonObject params) {
+    return Parameters.isAbsent(params, PARAM_RECORD_FAILURE)
+        || Parameters.flagOf(
+            "Parameter " + PARAM_RECORD_FAILURE, params.get(PARAM_RECORD_FAILURE));
   }
 
   @Override
@@ -59,6 +67,6 @@ public final class AssertStateCommandHandler implements CommandHandler {
       return CommandResult.failed(refusal.get());
     }
 
-    return this.assertionService.evaluate(context, conditions);
+    return this.assertionService.evaluate(context, conditions, recordsFailure(params));
   }
 }

@@ -19,7 +19,10 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.BlockBreakRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakAnswer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakCheckRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
@@ -119,6 +122,13 @@ class CoopPayloadCodecTest {
         new CoopRequestEnvelope("secret", 9, new CoopTimeRequest(6000L)),
         new CoopRequestEnvelope("secret", 10, CoopPlayerStateRequest.INSTANCE),
         new CoopRequestEnvelope("secret", 10, CoopInventoryClearRequest.INSTANCE),
+        new CoopRequestEnvelope(
+            "secret", 10, new CoopBlockBreakCheckRequest(new BlockPositionSnapshot(-3, -64, 5))),
+        new CoopResponseEnvelope(10, new CoopBlockBreakAnswer(4242L, "minecraft:stone", null)),
+        new CoopResponseEnvelope(
+            10,
+            new CoopBlockBreakAnswer(
+                4242L, "minecraft:iron_bars", BlockBreakRefusal.REFUSED_BY_SERVER)),
         new CoopRequestEnvelope(
             "secret",
             11,

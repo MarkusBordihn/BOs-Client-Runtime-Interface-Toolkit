@@ -43,6 +43,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.capture.CompareCommandHand
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ItemCaptureCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.capture.ScreenshotCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.companion.CompanionSubscribeCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopBlockBreakCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopCommandRunCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDataCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopDifficultyCommandHandler;
@@ -69,6 +70,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopTimeCommandHandle
 import de.markusbordihn.clientruntimeinterfacetoolkit.coop.CoopWeatherCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraTrackAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiCloseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiDragAction;
@@ -80,6 +82,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerWalkAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
@@ -93,6 +96,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.CommandContr
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.FieldContract;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.RecordingStatusField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.contract.ShapeName;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.BlockBreakRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityClearRequest;
@@ -124,6 +128,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyModifier;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.TurnPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingDisplayMode;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.recording.RecordingPreset;
@@ -626,6 +631,10 @@ public final class CommandContracts {
               of("satisfied", BOOLEAN),
               of(ResponseField.SEQUENCE, INTEGER),
               of("elapsedMillis", INTEGER),
+              array("matched", INTEGER)
+                  .noting(
+                      "The conditions that held, as indexes from 0 in the order of the"
+                          + " request."),
               of(ResponseField.CAPTURED_AT, STRING).optional(),
               object(ResponseField.STATE, ShapeName.STATE_BUNDLE).optional(),
               array(ResponseField.UNAVAILABLE, STRING).optional().allowing(StateSection.class))
@@ -647,7 +656,12 @@ public final class CommandContracts {
                       "Exactly one of all and any is required. A failed check answers"
                           + " ASSERTION_FAILED and carries the expected and the actual value of"
                           + " every condition."),
-              arrayOf("any", ShapeName.WAIT_CONDITION).optional())
+              arrayOf("any", ShapeName.WAIT_CONDITION).optional(),
+              of(AssertStateCommandHandler.PARAM_RECORD_FAILURE, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "Defaults to true, which names a failed check as the failure of the open"
+                          + " run. Set it to false to only look."))
           .withResult(
               of(ResponseField.SEQUENCE, INTEGER), arrayOf("conditions", ShapeName.ASSERT_OUTCOME))
           .withErrors(INVALID_PARAMS, ASSERTION_FAILED, TIMEOUT);
@@ -1247,10 +1261,28 @@ public final class CommandContracts {
               of(ActionParam.TICKS, INTEGER)
                   .optional()
                   .noting(
-                      "Spreads the turn over that many client ticks, one step per tick, and answers"
-                          + " once the last step ran. Such a turn takes the whole tick it starts in,"
-                          + " a second camera.look of the same session replaces it, and it is"
-                          + " dropped when the session closes or the world changes."))
+                      "1 to "
+                          + CameraLookAction.MAX_TICKS
+                          + ", defaults to 1, which turns at once. More ticks spread the turn over"
+                          + " that many client ticks, moving it in every rendered frame, and answer"
+                          + " once it arrived. A second camera.look or camera.track of the same"
+                          + " session replaces it, and it is dropped when the session closes or"
+                          + " the world changes."),
+              of(ActionParam.EASING, STRING)
+                  .optional()
+                  .allowing(Easing.class)
+                  .noting(
+                      "How a turn over several ticks speeds up and slows down; defaults to "
+                          + CameraLookAction.DEFAULT_EASING.wireName()
+                          + "."),
+              of(ActionParam.PATH, STRING)
+                  .optional()
+                  .allowing(TurnPath.class)
+                  .noting(
+                      "straight by default. natural turns like a hand: yaw and pitch arrive at"
+                          + " different times on a slightly bent way, the larger one runs a little"
+                          + " past the target and settles back, with a barely visible tremor. A"
+                          + " take replays the same curve for the same turn."))
           .withResult(
               actionResult(
                   object("eye", ShapeName.POSITION)
@@ -1262,6 +1294,49 @@ public final class CommandContracts {
                   of("pitch", NUMBER)
                       .optional()
                       .noting("The pitch the turn ends at, in degrees, clamped to -90 and 90.")));
+
+  public static final CommandContract CAMERA_TRACK =
+      action(
+              CameraTrackAction.COMMAND,
+              "Keeps the camera on a point or an entity in every rendered frame while the player"
+                  + " moves, and answers at once.")
+          .withParams(
+              of(ActionParam.LOOK_AT, OBJECT)
+                  .optional()
+                  .noting("Follows the center of the block at the whole numbers x, y and z."),
+              of(ActionParam.FACE, STRING)
+                  .optional()
+                  .allowing(BlockSide.class)
+                  .noting("Follows the center of that face of the lookAt block instead."),
+              of(ActionParam.LOOK_AT_POINT, OBJECT)
+                  .optional()
+                  .noting("Follows the exact point x, y and z."),
+              of(ActionParam.ENTITY, STRING)
+                  .optional()
+                  .noting(
+                      "Follows the eyes of the entity with this UUID, which must be loaded near"
+                          + " the player. The track ends when the entity unloads."),
+              of(ActionParam.SMOOTHING_TICKS, INTEGER)
+                  .optional()
+                  .noting(
+                      "0 to "
+                          + CameraTrackAction.MAX_SMOOTHING_TICKS
+                          + ", defaults to "
+                          + CameraTrackAction.DEFAULT_SMOOTHING_TICKS
+                          + ". How far the view lags behind the target; 0 locks onto it."),
+              of(ActionParam.DURATION_TICKS, INTEGER)
+                  .optional()
+                  .noting(
+                      "0 to "
+                          + CameraTrackAction.MAX_DURATION_TICKS
+                          + ", defaults to 0, which tracks until stop, the next camera.look or"
+                          + " camera.track of the session, control.releaseAll, the session closing"
+                          + " or the world changing."),
+              of(ActionParam.STOP, BOOLEAN)
+                  .optional()
+                  .noting("Ends the session's track and rules out every other parameter."))
+          .withResult(actionResult());
+
   public static final CommandContract CONTROL_PLAYER_MOVE =
       action(PlayerMoveAction.COMMAND, "Holds movement input for a number of ticks.")
           .withParams(
@@ -1272,6 +1347,49 @@ public final class CommandContracts {
               of(ActionParam.SPRINT, BOOLEAN).optional(),
               of(ActionParam.TICKS, INTEGER).optional())
           .withResult(actionResult());
+  public static final CommandContract CONTROL_PLAYER_WALK =
+      CommandContract.of(
+              PlayerWalkAction.COMMAND,
+              "Walks in a straight line to each of the given points and answers once the last one"
+                  + " is reached. It plans no way around an obstacle.")
+          .withParams(
+              arrayOf(ActionParam.POINTS.wireName(), ShapeName.POSITION)
+                  .noting(
+                      "1 to "
+                          + PlayerWalkAction.MAX_POINTS
+                          + " positions of the feet, walked to in this order."),
+              of(ActionParam.RADIUS, NUMBER)
+                  .optional()
+                  .noting(
+                      PlayerWalkAction.MIN_RADIUS
+                          + " to "
+                          + PlayerWalkAction.MAX_RADIUS
+                          + ", defaults to "
+                          + PlayerWalkAction.DEFAULT_RADIUS
+                          + ". The horizontal distance in blocks that counts as reached."),
+              of(ActionParam.SPRINT, BOOLEAN)
+                  .optional()
+                  .noting(
+                      "Ends shortly before the last point, so the player does not run past it."),
+              of(ActionParam.SNEAK, BOOLEAN).optional(),
+              of(ActionParam.JUMP, BOOLEAN)
+                  .optional()
+                  .noting("Defaults to true, which jumps when a block stops the player."),
+              of(ActionParam.TIMEOUT_TICKS, INTEGER)
+                  .optional()
+                  .noting(
+                      "1 to "
+                          + PlayerWalkAction.MAX_TIMEOUT_TICKS
+                          + ", defaults to "
+                          + PlayerWalkAction.DEFAULT_TIMEOUT_TICKS
+                          + ", for the whole walk. A player that comes no closer for a second ends"
+                          + " it earlier. Both answer ASSERTION_FAILED with the position, the point"
+                          + " and the block in front."))
+          .withResult(
+              actionResult(
+                  object("position", ShapeName.POSITION).noting("Where the player arrived."),
+                  of("ticks", INTEGER).noting("How many client ticks the walk took.")))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, QUEUE_FULL, TIMEOUT, ASSERTION_FAILED);
   public static final CommandContract CONTROL_HOTBAR_SELECT =
       action(HotbarSelectAction.COMMAND, "Selects a hotbar slot.")
           .withParams(of(ActionParam.SLOT, INTEGER))
@@ -1306,6 +1424,10 @@ public final class CommandContracts {
               of(ActionParam.X, NUMBER).optional(),
               of(ActionParam.Y, NUMBER).optional(),
               of(ActionParam.BUTTON, STRING).optional().allowing(MouseButton.class),
+              array(ActionParam.MODIFIERS, STRING)
+                  .optional()
+                  .allowing(KeyModifier.class)
+                  .noting("A slot takes shift only, which moves its stack at once."),
               of(ActionParam.WAIT_TICKS, INTEGER).optional(),
               durationTicksParam(),
               easingParam(),
@@ -1399,6 +1521,31 @@ public final class CommandContracts {
               of("gameMode", STRING),
               of(ResponseField.GAME_TICK, INTEGER))
           .withErrors(POLICY_DENIED, RATE_LIMITED, TIMEOUT);
+  public static final CommandContract STATE_SERVER_PLAYER_CAN_BREAK =
+      CommandContract.of(
+              CoopBlockBreakCheckCommandHandler.COMMAND,
+              "Asks the server whether the local player may break the block at a position now,"
+                  + " without breaking it.")
+          .withAvailability(CommandAvailability.SINGLEPLAYER, CommandAvailability.SERVER_GRANTED)
+          .withParams(
+              of(BlockPositionField.X.wireName(), INTEGER)
+                  .noting(
+                      "Checks the game mode, spawn protection, the world border, operator blocks,"
+                          + " unbreakable blocks and then the loader's block break event, so a mod"
+                          + " that protects blocks answers as for a real break. Listeners of that"
+                          + " event run as for a real break. Reach and the held tool are not"
+                          + " checked; a Paper server answers CAPABILITY_UNAVAILABLE."),
+              of(BlockPositionField.Y.wireName(), INTEGER),
+              of(BlockPositionField.Z.wireName(), INTEGER))
+          .withResult(
+              of(CoopResponses.FIELD_BLOCK, STRING),
+              of(CoopResponses.FIELD_BREAKABLE, BOOLEAN),
+              of(CoopResponses.FIELD_REASON, STRING)
+                  .optional()
+                  .allowing(BlockBreakRefusal.class)
+                  .noting("Only when breakable is false."),
+              of(ResponseField.GAME_TICK, INTEGER))
+          .withErrors(INVALID_PARAMS, POLICY_DENIED, RATE_LIMITED, TIMEOUT);
   public static final CommandContract CONTROL_PLAYER_TELEPORT =
       worldSetup(
               CoopTeleportCommandHandler.COMMAND,

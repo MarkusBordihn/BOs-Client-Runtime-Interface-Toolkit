@@ -21,6 +21,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
 public sealed interface ClientAction
     permits CameraLookAction,
+        CameraTrackAction,
         GuiAction,
         HotbarSelectAction,
         KeyInputAction,
@@ -28,6 +29,7 @@ public sealed interface ClientAction
         MouseMoveAction,
         MouseScrollAction,
         PlayerMoveAction,
+        PlayerWalkAction,
         ReleaseAllAction,
         TextInputAction {
 

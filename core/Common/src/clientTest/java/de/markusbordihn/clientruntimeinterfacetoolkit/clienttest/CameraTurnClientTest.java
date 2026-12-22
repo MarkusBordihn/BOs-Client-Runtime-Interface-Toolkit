@@ -24,6 +24,8 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExten
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraLookResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.CameraTrackResult;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.Position;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StatePlayerGetResult;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -45,6 +47,19 @@ class CameraTurnClientTest {
   private static final String PARAMETER_YAW = "yaw";
   private static final String PARAMETER_PITCH = "pitch";
   private static final String PARAMETER_TICKS = "ticks";
+  private static final String PARAMETER_PATH = "path";
+  private static final String PARAMETER_LOOK_AT_POINT = "lookAtPoint";
+  private static final String PARAMETER_SMOOTHING_TICKS = "smoothingTicks";
+  private static final String PARAMETER_STOP = "stop";
+  private static final String PARAMETER_X = "x";
+  private static final String PARAMETER_Y = "y";
+  private static final String PARAMETER_Z = "z";
+  private static final String PATH_NATURAL = "natural";
+  private static final double NATURAL_TURN_DEGREES = 90.0d;
+  private static final double SOUTH_YAW_DEGREES = 0.0d;
+  private static final double TRACKED_POINT_DISTANCE = 8.0d;
+  private static final long TRACK_SMOOTHING_TICKS = 4L;
+  private static final double TRACK_TOLERANCE_DEGREES = 0.5d;
 
   // RotationSnapshot.normalizeYaw wraps at 180, a turn from -90 to +90 never reaches the wrap.
   private static final double BASE_YAW_DEGREES = -90.0d;
@@ -197,5 +212,53 @@ class CameraTurnClientTest {
         turnedDegrees.get(turnedDegrees.size() - 1),
         LANDING_TOLERANCE_DEGREES,
         "The turn did not land on its target, samples " + turnedDegrees);
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("A natural turn lands exactly on its target")
+  void naturalTurnLandsOnItsTarget() {
+    awaitScenarioWorld();
+    lookAtBaseAngle();
+
+    double startYawDegrees = yawDegrees();
+    CameraLookResult result =
+        CLIENT
+            .camera()
+            .look(relativeTurn(NATURAL_TURN_DEGREES, TURN_TICKS).with(PARAMETER_PATH, PATH_NATURAL));
+
+    Assertions.assertTrue(result.accepted(), result.toString());
+    Assertions.assertEquals(
+        NATURAL_TURN_DEGREES, yawDegrees() - startYawDegrees, LANDING_TOLERANCE_DEGREES);
+  }
+
+  @Test
+  @EnabledInScenario(ScenarioRequirement.INPUT)
+  @DisplayName("A camera track turns the view onto a point until it is stopped")
+  void cameraTrackTurnsTheViewOntoAPoint() {
+    awaitScenarioWorld();
+    Position eye =
+        CLIENT.camera().look(absoluteLook(BASE_YAW_DEGREES, BASE_PITCH_DEGREES)).eye().orElseThrow();
+    Parameters pointSouthOfTheEye =
+        Parameters.of()
+            .with(PARAMETER_X, eye.x())
+            .with(PARAMETER_Y, eye.y())
+            .with(PARAMETER_Z, eye.z() + TRACKED_POINT_DISTANCE);
+
+    CameraTrackResult result =
+        CLIENT
+            .camera()
+            .track(
+                Parameters.of()
+                    .with(PARAMETER_LOOK_AT_POINT, pointSouthOfTheEye)
+                    .with(PARAMETER_SMOOTHING_TICKS, TRACK_SMOOTHING_TICKS));
+    try {
+      Assertions.assertTrue(result.accepted(), result.toString());
+      CLIENT.await(
+          OBSERVATION_TIMEOUT,
+          Until.rotationWithin(SOUTH_YAW_DEGREES, BASE_PITCH_DEGREES, TRACK_TOLERANCE_DEGREES));
+    } finally {
+      CLIENT.camera().track(Parameters.of().with(PARAMETER_STOP, true));
+    }
   }
 }

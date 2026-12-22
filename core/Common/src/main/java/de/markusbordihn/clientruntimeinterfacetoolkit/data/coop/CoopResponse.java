@@ -32,7 +32,8 @@ public sealed interface CoopResponse
         CoopScoreAcknowledgement,
         CoopWeatherAcknowledgement,
         CoopEntityClearAcknowledgement,
-        CoopSceneResetAcknowledgement {
+        CoopSceneResetAcknowledgement,
+        CoopBlockBreakAnswer {
 
   CoopResponseType type();
 }

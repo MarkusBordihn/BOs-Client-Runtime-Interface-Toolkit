@@ -61,7 +61,13 @@ public enum ActionParam implements WireNamed {
   EASING,
   PATH,
   FROM,
-  TO;
+  TO,
+  ENTITY,
+  SMOOTHING_TICKS,
+  STOP,
+  POINTS,
+  RADIUS,
+  TIMEOUT_TICKS;
 
   private final String wireName;
 

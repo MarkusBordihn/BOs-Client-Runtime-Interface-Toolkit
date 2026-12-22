@@ -22,12 +22,16 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.network.CustomPayloadEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -95,7 +99,8 @@ public final class CoopEventHandler {
 
   private static void onServerStarted(ServerStartedEvent event) {
     MinecraftServer server = event.getServer();
-    CoopServerEvents.serverStarted(server, channelOf(server));
+    CoopServerEvents.serverStarted(
+        server, channelOf(server), CoopEventHandler::allowsBlockBreak);
   }
 
   private static void onServerStopping(ServerStoppingEvent event) {
@@ -104,6 +109,13 @@ public final class CoopEventHandler {
 
   private static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
     CoopServerEvents.playerLeft(event.getEntity().getUUID());
+  }
+
+  // Not ForgeHooks.onBlockBreakEvent, which first tells the client the block is gone.
+  private static boolean allowsBlockBreak(
+      ServerLevel level, ServerPlayer player, BlockPos position, BlockState state) {
+    return !MinecraftForge.EVENT_BUS.post(
+        new BlockEvent.BreakEvent(level, position, state, player));
   }
 
   private static CoopServerChannel channelOf(MinecraftServer server) {

@@ -119,7 +119,8 @@ public final class WaitService {
         .noneMatch(
             condition ->
                 condition instanceof StateCondition.TicksElapsed
-                    || condition instanceof StateCondition.MovedBeyond)) {
+                    || condition instanceof StateCondition.MovedBeyond
+                    || condition instanceof StateCondition.PlayerStill)) {
       return conditions;
     }
 
@@ -130,6 +131,8 @@ public final class WaitService {
             new StateCondition.SequenceAbove(snapshot.sequence() + ticksElapsed.ticks() - 1));
       } else if (condition instanceof StateCondition.MovedBeyond movedBeyond) {
         resolved.add(movedBeyond.withOrigin(snapshot.player().position()));
+      } else if (condition instanceof StateCondition.PlayerStill playerStill) {
+        resolved.add(playerStill.requestedAt(snapshot.sequence()));
       } else {
         resolved.add(condition);
       }
@@ -195,7 +198,13 @@ public final class WaitService {
     if (!resolved.requiresClientInspection()
         && ConditionEvaluator.satisfied(resolved, snapshot, null, Set.of(), this.context())) {
       return CommandResult.ok(
-          WaitResponses.satisfied(snapshot, 0L, include, this.localProfileService.latest()));
+          WaitResponses.satisfied(
+              snapshot,
+              0L,
+              ConditionEvaluator.matchedIndexes(
+                  resolved, snapshot, null, Set.of(), this.context()),
+              include,
+              this.localProfileService.latest()));
     }
     if (this.pendingFor(context.session().id()) >= MAX_PENDING_WAITS_PER_SESSION) {
       return CommandResult.failed(
@@ -245,22 +254,25 @@ public final class WaitService {
           || wait.conditions().requiresInventory()) {
         this.captureSchedule.markInventoryRead();
       }
+      ConditionContext waitContext = context.withChatMessages(wait.chatMessages());
+      List<Integer> matchedIndexes = List.of();
       boolean satisfied;
       try {
         satisfied =
             ConditionEvaluator.satisfied(
-                wait.conditions(),
-                published,
-                screen,
-                wait.receivedEvents(),
-                context.withChatMessages(wait.chatMessages()));
+                wait.conditions(), published, screen, wait.receivedEvents(), waitContext);
+        if (satisfied) {
+          matchedIndexes =
+              ConditionEvaluator.matchedIndexes(
+                  wait.conditions(), published, screen, wait.receivedEvents(), waitContext);
+        }
       } catch (PatternTimeoutException e) {
         wait.fail(ApiError.invalidParams(e.getMessage()));
         waits.remove();
         continue;
       }
       if (satisfied) {
-        wait.complete(published, this.localProfileService.latest(), now);
+        wait.complete(published, matchedIndexes, this.localProfileService.latest(), now);
         waits.remove();
       }
     }
@@ -317,6 +329,7 @@ public final class WaitService {
   private ConditionContext context() {
     return new ConditionContext(
         this.runtimeStateService.screenStableSince(),
+        this.runtimeStateService.playerStillSince(),
         this.clientTaskExecutor.queueDepth(ThreadAffinity.CLIENT_TICK));
   }
 

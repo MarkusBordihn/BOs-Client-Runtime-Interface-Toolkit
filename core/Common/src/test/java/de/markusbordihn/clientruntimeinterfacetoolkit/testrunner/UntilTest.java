@@ -57,6 +57,9 @@ class UntilTest {
           Until.rotationWithin(90, -30),
           Until.rotationWithin(90, -30, 5),
           Until.healthAtLeast(10),
+          Until.airAtLeast(200),
+          Until.onGround(),
+          Until.playerStill(5),
           Until.playerOnFire(true),
           Until.playerEffect("minecraft:speed"),
           Until.playerEffectAbsent("minecraft:poison"),
@@ -240,6 +243,7 @@ class UntilTest {
   void movedBeyondCountsFromTheRequest() {
     Assertions.assertTrue(Until.movedBeyond(2).countsFromTheRequest());
     Assertions.assertTrue(Until.movedBeyond(2).isWaitOnly());
+    Assertions.assertTrue(Until.playerStill(5).isWaitOnly());
     Assertions.assertFalse(Until.rotationWithin(90, -30).isWaitOnly());
     Assertions.assertFalse(Until.chunksRendered().isWaitOnly());
   }

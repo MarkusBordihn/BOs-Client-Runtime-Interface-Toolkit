@@ -506,7 +506,7 @@ public final class ObsWebSocketProvider implements RecordingProvider {
                   + action
                   + " of the recording within "
                   + this.requestTimeoutMillis
-                  + " ms. An open OBS dialog, such as its restart question, holds every request."));
+                  + " ms. The log names the OBS request that got no answer."));
     }
 
     return new CompletionException(cause);

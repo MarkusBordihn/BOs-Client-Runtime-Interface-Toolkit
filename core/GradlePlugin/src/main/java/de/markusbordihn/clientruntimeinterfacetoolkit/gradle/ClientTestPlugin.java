@@ -37,6 +37,7 @@ import org.gradle.api.Task;
 import org.gradle.api.artifacts.ExternalModuleDependency;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.tasks.ClasspathNormalizer;
+import org.gradle.api.tasks.JavaExec;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.TaskProvider;
@@ -53,6 +54,8 @@ public class ClientTestPlugin implements Plugin<Project> {
   static final String CLIENT_TEST_SOURCE_SET_NAME = "clientTest";
   static final String COMMON_PROJECT_PATH = ":Common";
   static final String RUN_TASK_NAME = "runClientTest";
+  static final String NATIVES_PATH_PROPERTY = "org.lwjgl.system.SharedLibraryExtractPath";
+  static final String NATIVES_DIRECTORY = "clientTest/natives";
   static final String VERIFICATION_GROUP = "verification";
   static final String JUNIT_VERSION = "5.10.2";
   static final String GSON_VERSION = "2.10";
@@ -133,6 +136,24 @@ public class ClientTestPlugin implements Plugin<Project> {
   static boolean lacksJavaHome(Map<String, ?> environment) {
     Object javaHome = environment.get(JAVA_HOME_VARIABLE);
     return javaHome == null || javaHome.toString().isBlank();
+  }
+
+  // Clients starting together would otherwise extract the LWJGL natives over each other in the
+  // shared temp directory, Windows then refuses the half written library with error 193.
+  private static void useOwnNativesDirectory(Project loaderProject) {
+    String nativesDirectory =
+        loaderProject
+            .getLayout()
+            .getBuildDirectory()
+            .dir(NATIVES_DIRECTORY)
+            .get()
+            .getAsFile()
+            .getAbsolutePath();
+    loaderProject
+        .getTasks()
+        .withType(JavaExec.class)
+        .matching(task -> task.getName().equals(RUN_TASK_NAME))
+        .configureEach(task -> task.systemProperty(NATIVES_PATH_PROPERTY, nativesDirectory));
   }
 
   private static SourceSet clientTestSourceSetOf(Project commonProject) {
@@ -232,6 +253,10 @@ public class ClientTestPlugin implements Plugin<Project> {
         .getPlugins()
         .withType(
             JavaPlugin.class, javaPlugin -> this.addClientTestSourceSet(commonProject, extension));
+
+    for (String loader : loaders) {
+      useOwnNativesDirectory(project.project(":" + loader));
+    }
 
     String loaderNames = String.join(" and ", loaders);
     List<TaskProvider<Test>> allClientTests = new ArrayList<>();

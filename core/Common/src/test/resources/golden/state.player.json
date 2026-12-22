@@ -7,7 +7,7 @@
   "player": {
     "position": {"x": 12.5, "y": 64.0, "z": -7.25},
     "rotation": {"yaw": 90.0, "pitch": -12.5},
-    "vitals": {"health": 18.0, "maxHealth": 20.0, "absorption": 0.0, "food": 17, "armor": 4},
+    "vitals": {"health": 18.0, "maxHealth": 20.0, "absorption": 0.0, "food": 17, "armor": 4, "air": 300, "maxAir": 300},
     "movement": {
       "moving": true,
       "sprinting": false,
@@ -15,6 +15,8 @@
       "swimming": false,
       "onGround": true,
       "flying": false,
+      "inWater": false,
+      "onClimbable": false,
       "pose": "standing"
     },
     "dimension": "minecraft:overworld",

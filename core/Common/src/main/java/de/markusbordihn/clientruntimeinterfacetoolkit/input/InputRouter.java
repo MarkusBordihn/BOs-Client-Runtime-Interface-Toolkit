@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraTrackAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -32,6 +33,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerWalkAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
@@ -115,8 +117,16 @@ public final class InputRouter {
       return routeCameraLook(cameraLook, context);
     }
 
+    if (action instanceof CameraTrackAction cameraTrack) {
+      return routeCameraTrack(cameraTrack, context);
+    }
+
     if (action instanceof PlayerMoveAction playerMove) {
       return routePlayerMove(playerMove, context);
+    }
+
+    if (action instanceof PlayerWalkAction) {
+      return routePlayerWalk(context);
     }
 
     if (action instanceof HotbarSelectAction hotbarSelect) {
@@ -440,26 +450,29 @@ public final class InputRouter {
           CameraTurn.yawDegreesTowards(eyePosition, action.lookAt()),
           CameraTurn.pitchDegreesTowards(eyePosition, action.lookAt()),
           environment,
-          action.ticks());
+          action);
     }
     if (action.mode() == MoveMode.ABSOLUTE) {
-      return turnTowards(action.yawDegrees(), action.pitchDegrees(), environment, action.ticks());
+      return turnTowards(action.yawDegrees(), action.pitchDegrees(), environment, action);
     }
 
-    return turnBy(action.yawDegrees(), action.pitchDegrees(), environment, action.ticks());
+    return turnBy(action.yawDegrees(), action.pitchDegrees(), environment, action);
   }
 
   private static InputPlan turnTowards(
-      double yawDegrees, double pitchDegrees, InputEnvironment environment, int ticks) {
+      double yawDegrees,
+      double pitchDegrees,
+      InputEnvironment environment,
+      CameraLookAction action) {
     return turnBy(
         CameraTurn.normalizedDegrees(yawDegrees - environment.playerYawDegrees()),
         CameraTurn.clampedPitchDegrees(pitchDegrees) - environment.playerPitchDegrees(),
         environment,
-        ticks);
+        action);
   }
 
   private static InputPlan turnBy(
-      double yawDelta, double pitchDelta, InputEnvironment environment, int ticks) {
+      double yawDelta, double pitchDelta, InputEnvironment environment, CameraLookAction action) {
     CameraAim aim =
         new CameraAim(
             environment.playerEyePosition(),
@@ -467,13 +480,40 @@ public final class InputRouter {
             CameraTurn.clampedPitchDegrees(environment.playerPitchDegrees() + pitchDelta));
     double yawTurnUnits = CameraTurn.turnUnitsForDegrees(yawDelta);
     double pitchTurnUnits = CameraTurn.turnUnitsForDegrees(pitchDelta);
-    if (ticks <= 1) {
+    if (action.ticks() <= 1) {
       return InputPlan.of(new InputDelivery.TurnPlayer(yawTurnUnits, pitchTurnUnits)).withAim(aim);
     }
 
     return InputPlan.EMPTY
-        .withTurn(new CameraTurnSchedule(ticks, yawTurnUnits, pitchTurnUnits))
+        .withTurn(
+            new CameraTurnSchedule(
+                action.ticks(),
+                yawTurnUnits,
+                pitchTurnUnits,
+                environment.playerPitchDegrees(),
+                action.easing(),
+                action.path()))
         .withAim(aim);
+  }
+
+  private static InputPlan routeCameraTrack(CameraTrackAction action, InputContext context) {
+    if (!action.stop() && !context.environment().playerAvailable()) {
+      return InputPlan.refusedWith(ApiError.playerUnavailable());
+    }
+
+    return InputPlan.EMPTY;
+  }
+
+  private static InputPlan routePlayerWalk(InputContext context) {
+    if (!context.environment().playerAvailable()) {
+      return InputPlan.refusedWith(ApiError.playerUnavailable());
+    }
+    if (context.environment().screenOpen()) {
+      return InputPlan.refusedWith(
+          ApiError.policyDenied("The player cannot walk while a screen is open."));
+    }
+
+    return InputPlan.EMPTY;
   }
 
   private static InputPlan routePlayerMove(PlayerMoveAction action, InputContext context) {

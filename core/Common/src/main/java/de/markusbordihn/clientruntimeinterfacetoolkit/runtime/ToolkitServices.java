@@ -365,6 +365,7 @@ public record ToolkitServices(
   }
 
   public void renderFrameStarting(float partialTick) {
+    this.actionRuntime.ifPresent(runtime -> runtime.renderFrame(partialTick));
     this.extensionHost.runRenderFrameHooks(partialTick);
   }
 

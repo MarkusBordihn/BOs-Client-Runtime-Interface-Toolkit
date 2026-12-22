@@ -477,6 +477,11 @@ gradle.taskGraph.whenReady { taskGraph ->
   }
 }
 
+def ghostRefProperties = new Properties()
+file('../gradle.properties').withInputStream { stream -> ghostRefProperties.load(stream) }
+def releaseChangelogScript = file("${ghostRefProperties.ghostRefIndex}/gradle/ghost-ref-release-changelog.gradle")
+if (releaseChangelogScript.isFile()) apply from: releaseChangelogScript
+
 subprojects {
 
   apply plugin: 'java'
