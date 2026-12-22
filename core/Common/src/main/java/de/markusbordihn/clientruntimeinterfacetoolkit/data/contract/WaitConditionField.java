@@ -72,6 +72,17 @@ public enum WaitConditionField implements ShapeField {
           .optional()
           .noting("Compares yaw across the -180/180 seam, as the shorter way round.")),
   HEALTH_AT_LEAST(of(NUMBER).optional()),
+  AIR_AT_LEAST(
+      of(INTEGER)
+          .optional()
+          .noting("Ticks of air left, see air and maxAir of the vitals.")),
+  ON_GROUND(of(BOOLEAN).optional()),
+  PLAYER_STILL(
+      of(INTEGER)
+          .optional()
+          .noting(
+              "Holds once the player kept its position for that many ticks, counted from the"
+                  + " request. Rejected by assert.state.")),
   PLAYER_ON_FIRE(of(BOOLEAN).optional()),
   PLAYER_EFFECT(
       object(ShapeName.WAIT_PLAYER_EFFECT)

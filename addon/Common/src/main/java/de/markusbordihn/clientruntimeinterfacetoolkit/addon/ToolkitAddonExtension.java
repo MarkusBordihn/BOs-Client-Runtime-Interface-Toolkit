@@ -22,6 +22,7 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.addon;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraCheckCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraDetachCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraKeyframeCaptureCommandHandler;
+import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraMoveCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraPlayCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraReleaseCommandHandler;
 import de.markusbordihn.clientruntimeinterfacetoolkit.addon.camera.CameraService;
@@ -108,6 +109,9 @@ public final class ToolkitAddonExtension implements ToolkitExtension {
         new ExtensionCommand(
             CameraPlayCommandHandler.CONTRACT,
             new CameraPlayCommandHandler(this.cameraService, context.clientTaskExecutor())),
+        new ExtensionCommand(
+            CameraMoveCommandHandler.CONTRACT,
+            new CameraMoveCommandHandler(this.cameraService, context.clientTaskExecutor())),
         new ExtensionCommand(
             CameraCheckCommandHandler.CONTRACT,
             new CameraCheckCommandHandler(this.cameraService, context.clientTaskExecutor())),

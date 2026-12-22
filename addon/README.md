@@ -54,6 +54,9 @@ still change. Check the [Changelog][changelog] for what a release actually conta
 - **Camera paths** 🛤️: `addon.camera.play` moves the view smoothly along 2 to 64 keyframes, with
   `linear` or `ease_in_out` easing, optional holds at the start and end, and an optional point or
   entity the view keeps facing. A path runs on game ticks and stops while the game is paused.
+- **Camera moves** 🎬: `addon.camera.move` circles, pushes in, pulls out, slides, rises, flies over
+  or hovers around a target in one request. Presets combine, `shake` adds a handheld look, and
+  `dryRun` answers the start and end pose without moving the view.
 - **Facing an entity**: `lookAt: {entity, anchor}` keeps the view on the entity's `eyes` (default)
   or `center` in every frame. If the entity disappears, the view holds its last known position and
   `targetLost` turns true.

@@ -19,7 +19,20 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.state;
 
-public record VitalsSnapshot(float health, float maxHealth, float absorption, int food, int armor) {
+public record VitalsSnapshot(
+    float health, float maxHealth, float absorption, int food, int armor, int air, int maxAir) {
 
-  public static final VitalsSnapshot EMPTY = new VitalsSnapshot(0.0f, 0.0f, 0.0f, 0, 0);
+  public static final VitalsSnapshot EMPTY = new VitalsSnapshot(0.0f, 0.0f, 0.0f, 0, 0, 0, 0);
+
+  public boolean equalsIgnoringAir(VitalsSnapshot other) {
+    return this.equals(
+        new VitalsSnapshot(
+            other.health,
+            other.maxHealth,
+            other.absorption,
+            other.food,
+            other.armor,
+            this.air,
+            this.maxAir));
+  }
 }

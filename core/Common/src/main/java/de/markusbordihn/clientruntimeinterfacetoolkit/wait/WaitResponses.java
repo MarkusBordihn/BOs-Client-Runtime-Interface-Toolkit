@@ -19,6 +19,7 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.wait;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ApiError;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
@@ -28,6 +29,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.ProfileSnapshot
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.RuntimeSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.StateSection;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.StateResponses;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -38,12 +40,16 @@ public final class WaitResponses {
   public static JsonObject satisfied(
       RuntimeSnapshot snapshot,
       long elapsedMillis,
+      List<Integer> matchedIndexes,
       Set<StateSection> include,
       ProfileSnapshot profile) {
     JsonObject result = new JsonObject();
     result.addProperty("satisfied", true);
     result.addProperty(ResponseField.SEQUENCE.wireName(), snapshot.sequence());
     result.addProperty("elapsedMillis", elapsedMillis);
+    JsonArray matched = new JsonArray();
+    matchedIndexes.forEach(matched::add);
+    result.add("matched", matched);
     if (!include.isEmpty()) {
       result.addProperty(ResponseField.CAPTURED_AT.wireName(), snapshot.capturedAt().toString());
       result.add(

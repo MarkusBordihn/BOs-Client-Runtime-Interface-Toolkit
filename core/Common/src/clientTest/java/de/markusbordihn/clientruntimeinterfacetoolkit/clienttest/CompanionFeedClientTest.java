@@ -19,7 +19,6 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.clienttest;
 
-import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventFamily;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.event.EventName;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
@@ -60,8 +59,8 @@ class CompanionFeedClientTest {
   private static final Duration SCENARIO_TIMEOUT = Duration.ofMinutes(3);
   private static final Duration OBSERVATION_TIMEOUT = Duration.ofSeconds(15);
   private static final Duration SILENCE_TIMEOUT = Duration.ofSeconds(3);
-  private static final Duration SWEEP_DURATION =
-      Duration.ofMillis(CameraLookAction.MAX_TICKS * 1000L / 20L);
+  private static final int SWEEP_TICKS = 60;
+  private static final Duration SWEEP_DURATION = Duration.ofMillis(SWEEP_TICKS * 1000L / 20L);
 
   private static CompanionSubscribeResult subscribe(long ratePerSecond) {
     return CLIENT
@@ -88,7 +87,7 @@ class CompanionFeedClientTest {
         .look(
             Parameters.of(PARAMETER_MODE, MoveMode.RELATIVE.wireName())
                 .with(PARAMETER_YAW, SWEEP_DEGREES)
-                .with(PARAMETER_TICKS, CameraLookAction.MAX_TICKS));
+                .with(PARAMETER_TICKS, SWEEP_TICKS));
   }
 
   private static List<RuntimeEvent> collectDuringSweep(EventRecorder events) {

@@ -20,6 +20,7 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.client;
 
 import com.mojang.serialization.Dynamic;
+import de.markusbordihn.clientruntimeinterfacetoolkit.Constants;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldCreation;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.lifecycle.WorldType;
 import java.io.IOException;
@@ -42,8 +43,12 @@ import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public final class MinecraftWorldCreator {
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private MinecraftWorldCreator() {}
 
@@ -70,6 +75,18 @@ public final class MinecraftWorldCreator {
   }
 
   private static void createFresh(
+      Minecraft minecraft, String levelId, WorldCreation creation, GameRules gameRules) {
+    openFreshLevel(minecraft, levelId, creation, gameRules);
+    if (minecraft.hasSingleplayerServer()) {
+      return;
+    }
+
+    // WorldOpenFlows.createFreshLevel swallows a failed datapack load and stays on the title screen.
+    log.warn("Creating the world {} failed, see the warning above, retrying once.", levelId);
+    openFreshLevel(minecraft, levelId, creation, gameRulesOf(creation.gameRules()));
+  }
+
+  private static void openFreshLevel(
       Minecraft minecraft, String levelId, WorldCreation creation, GameRules gameRules) {
     minecraft
         .createWorldOpenFlows()

@@ -135,8 +135,7 @@ class TestRunnerHelpersClientTest {
   private static final int FIRST_SELECTED_HOTBAR_SLOT = 3;
   private static final int SECOND_SELECTED_HOTBAR_SLOT = 5;
   private static final int PIXEL_CHANGE_THRESHOLD = 24;
-  private static final int STABLE_FRAME_COUNT = 3;
-  private static final int CHEST_DISTANCE_BLOCKS = 2;
+  private static final int STABLE_FRAME_COUNT = 3;  private static final int CHEST_DISTANCE_BLOCKS = 2;
   private static final int GLASS_DISTANCE_BLOCKS = 3;
   private static final int STRUCTURE_DISTANCE_BLOCKS = 3;
   private static final int FIXTURE_ENTITY_RADIUS_BLOCKS = 16;
