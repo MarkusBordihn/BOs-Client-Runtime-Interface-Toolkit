@@ -138,7 +138,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A path starts running with its holds counted in the duration")
   void aPathStartsRunning() {
-    CameraPathStatus status = this.service.playOnClientThread("s1", PATH, false);
+    CameraPathStatus status = this.service.playOnClientThread("s1", PATH, false, 0.0d);
 
     Assertions.assertEquals(new CameraPathStatus(1, CameraPathState.RUNNING, 0, 6, null), status);
     Assertions.assertEquals(0.0, this.view.placement().eyeX());
@@ -147,7 +147,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A path completes after its ticks and keeps showing its last keyframe")
   void aPathCompletesAndKeepsItsLastKeyframe() {
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
 
     this.tick(10);
 
@@ -161,7 +161,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A paused world holds the path")
   void aPausedWorldHoldsThePath() {
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
     this.view.paused(true);
 
     this.tick(3);
@@ -173,19 +173,19 @@ class CameraServiceTest {
   @Test
   @DisplayName("Release, a fixed view or another path cancel a running path with a reason")
   void aRunningPathIsCancelledWithAReason() {
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
     this.service.release();
     Assertions.assertEquals(
         new CameraPathStatus(1, CameraPathState.CANCELLED, 0, 6, CameraService.RELEASED),
         this.service.pathStatus());
 
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
     this.service.detachOnClientThread("s1", PLACEMENT, null, false);
     Assertions.assertEquals(
         CameraService.REPLACED_BY_FIXED_VIEW, this.service.pathStatus().detail());
 
-    this.service.playOnClientThread("s1", PATH, false);
-    CameraPathStatus replacement = this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
+    CameraPathStatus replacement = this.service.playOnClientThread("s1", PATH, false, 0.0d);
     Assertions.assertEquals(4, replacement.pathId());
     Assertions.assertEquals(CameraPathState.RUNNING, this.service.pathStatus().state());
   }
@@ -193,7 +193,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("Closing the owning session cancels its path")
   void closingTheOwningSessionCancelsItsPath() {
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
 
     this.service.sessionClosed("s1");
 
@@ -204,7 +204,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A completed path stays completed after release")
   void aCompletedPathStaysCompletedAfterRelease() {
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
     this.tick(6);
 
     this.service.release();
@@ -216,7 +216,7 @@ class CameraServiceTest {
   @Test
   @DisplayName("A path the view lost is reported failed and no longer advances")
   void aLostPathIsReportedFailed() {
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
     this.tick(2);
 
     this.view.loseShot("The chunk at the view was unloaded.");
@@ -234,7 +234,8 @@ class CameraServiceTest {
     this.service.playOnClientThread(
         "s1",
         new CameraPath(List.of(START, END), new CameraPointTarget(TARGET), 4, 0, 0, Easing.LINEAR),
-        false);
+        false,
+        0.0d);
 
     Assertions.assertEquals(
         List.of(START.position(), END.position(), TARGET), this.view.requiredPositions());
@@ -243,11 +244,11 @@ class CameraServiceTest {
   @Test
   @DisplayName("A refused path keeps the running one and its id")
   void aRefusedPathKeepsTheRunningOne() {
-    this.service.playOnClientThread("s1", PATH, false);
+    this.service.playOnClientThread("s1", PATH, false, 0.0d);
     this.view.failingWith(new IllegalStateException("No world is loaded."));
 
     Assertions.assertThrows(
-        IllegalStateException.class, () -> this.service.playOnClientThread("s1", PATH, false));
+        IllegalStateException.class, () -> this.service.playOnClientThread("s1", PATH, false, 0.0d));
 
     Assertions.assertEquals(1, this.service.pathStatus().pathId());
     Assertions.assertEquals(CameraPathState.RUNNING, this.service.pathStatus().state());

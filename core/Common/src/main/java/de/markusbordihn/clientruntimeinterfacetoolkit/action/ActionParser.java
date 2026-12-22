@@ -26,6 +26,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.command.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.WireNamed;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ActionParam;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraLookAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.CameraTrackAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ClientAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.GuiClickAction;
@@ -39,6 +40,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseButtonAct
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseMoveAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.MouseScrollAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerMoveAction;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.PlayerWalkAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.ReleaseAllAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.action.TextInputAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.condition.StateCondition;
@@ -54,6 +56,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeySource;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseAction;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MouseButton;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.TurnPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockSide;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.input.CameraTurn;
@@ -147,6 +150,8 @@ public final class ActionParser {
 
   public static ClientAction cameraLook(JsonObject params) {
     int ticks = optionalBoundedInt(params, ActionParam.TICKS, 1, 1, CameraLookAction.MAX_TICKS);
+    Easing easing = enumParam(params, ActionParam.EASING, CameraLookAction.DEFAULT_EASING);
+    TurnPath path = enumParam(params, ActionParam.PATH, TurnPath.STRAIGHT);
     boolean hasBlock = !isAbsent(params, ActionParam.LOOK_AT);
     boolean hasPoint = !isAbsent(params, ActionParam.LOOK_AT_POINT);
     if (!hasBlock && !isAbsent(params, ActionParam.FACE)) {
@@ -163,7 +168,9 @@ public final class ActionParser {
           optionalDouble(params, ActionParam.YAW),
           optionalDouble(params, ActionParam.PITCH),
           null,
-          ticks);
+          ticks,
+          easing,
+          path);
     }
     if (hasBlock && hasPoint) {
       throw new InvalidParameterException(
@@ -188,21 +195,73 @@ public final class ActionParser {
               + ActionParam.PITCH
               + ".");
     }
-    if (hasPoint) {
-      PositionSnapshot point =
-          Parameters.positionOf(
-              "Parameter " + ActionParam.LOOK_AT_POINT,
-              params.get(ActionParam.LOOK_AT_POINT.wireName()));
-      return new CameraLookAction(MoveMode.ABSOLUTE, 0.0d, 0.0d, point, ticks);
+    return new CameraLookAction(
+        MoveMode.ABSOLUTE, 0.0d, 0.0d, aimPointOf(params, hasPoint), ticks, easing, path);
+  }
+
+  public static ClientAction cameraTrack(JsonObject params) {
+    if (optionalBoolean(params, ActionParam.STOP)) {
+      return CameraTrackAction.stopping();
     }
 
-    PositionSnapshot faceCenter =
-        CameraTurn.aimPoint(
-            Parameters.blockPositionOf(
-                "Parameter " + ActionParam.LOOK_AT, params.get(ActionParam.LOOK_AT.wireName())),
-            Parameters.boxedEnum(params, ActionParam.FACE.wireName(), BlockSide.class));
+    boolean hasBlock = !isAbsent(params, ActionParam.LOOK_AT);
+    boolean hasPoint = !isAbsent(params, ActionParam.LOOK_AT_POINT);
+    boolean hasEntity = !isAbsent(params, ActionParam.ENTITY);
+    if ((hasBlock ? 1 : 0) + (hasPoint ? 1 : 0) + (hasEntity ? 1 : 0) != 1) {
+      throw new InvalidParameterException(
+          "Exactly one of "
+              + ActionParam.LOOK_AT
+              + ", "
+              + ActionParam.LOOK_AT_POINT
+              + " or "
+              + ActionParam.ENTITY
+              + " is required unless "
+              + ActionParam.STOP
+              + " is true.");
+    }
+    if (!hasBlock && !isAbsent(params, ActionParam.FACE)) {
+      throw new InvalidParameterException(
+          "Parameter "
+              + ActionParam.FACE
+              + " is only valid together with "
+              + ActionParam.LOOK_AT
+              + ".");
+    }
 
-    return new CameraLookAction(MoveMode.ABSOLUTE, 0.0d, 0.0d, faceCenter, ticks);
+    int smoothingTicks =
+        optionalBoundedInt(
+            params,
+            ActionParam.SMOOTHING_TICKS,
+            CameraTrackAction.DEFAULT_SMOOTHING_TICKS,
+            0,
+            CameraTrackAction.MAX_SMOOTHING_TICKS);
+    int durationTicks =
+        optionalBoundedInt(
+            params, ActionParam.DURATION_TICKS, 0, 0, CameraTrackAction.MAX_DURATION_TICKS);
+    if (hasEntity) {
+      return new CameraTrackAction(
+          null,
+          Parameters.requiredUuid(params, ActionParam.ENTITY.wireName()),
+          smoothingTicks,
+          durationTicks,
+          false);
+    }
+
+    return new CameraTrackAction(
+        aimPointOf(params, hasPoint), null, smoothingTicks, durationTicks, false);
+  }
+
+  private static PositionSnapshot aimPointOf(JsonObject params, boolean hasPoint) {
+    if (hasPoint) {
+      return Parameters.positionOf(
+          "Parameter " + ActionParam.LOOK_AT_POINT,
+          params.get(ActionParam.LOOK_AT_POINT.wireName()));
+    }
+
+    return CameraTurn.aimPoint(
+        Parameters.blockPositionOf(
+            "Parameter " + ActionParam.LOOK_AT, params.get(ActionParam.LOOK_AT.wireName())),
+        Parameters.boxedEnum(params, ActionParam.FACE.wireName(), BlockSide.class));
   }
 
   public static ClientAction playerMove(JsonObject params) {
@@ -213,6 +272,34 @@ public final class ActionParser {
         optionalBoolean(params, ActionParam.SNEAK),
         optionalBoolean(params, ActionParam.SPRINT),
         optionalBoundedInt(params, ActionParam.TICKS, 1, 1, PlayerMoveAction.MAX_TICKS));
+  }
+
+  public static ClientAction playerWalk(JsonObject params) {
+    JsonElement points = params.get(ActionParam.POINTS.wireName());
+    if (points == null || !points.isJsonArray()) {
+      throw new InvalidParameterException(
+          "Parameter " + ActionParam.POINTS + " must be an array of positions.");
+    }
+    List<PositionSnapshot> route = new ArrayList<>();
+    for (JsonElement point : points.getAsJsonArray()) {
+      route.add(
+          Parameters.positionOf(
+              "Parameter " + ActionParam.POINTS + "[" + route.size() + "]", point));
+    }
+
+    return new PlayerWalkAction(
+        route,
+        Parameters.optionalNumber(
+            params, ActionParam.RADIUS.wireName(), PlayerWalkAction.DEFAULT_RADIUS),
+        optionalBoolean(params, ActionParam.SPRINT),
+        optionalBoolean(params, ActionParam.SNEAK),
+        Parameters.optionalFlag(params, ActionParam.JUMP.wireName(), true),
+        optionalBoundedInt(
+            params,
+            ActionParam.TIMEOUT_TICKS,
+            PlayerWalkAction.DEFAULT_TIMEOUT_TICKS,
+            1,
+            PlayerWalkAction.MAX_TIMEOUT_TICKS));
   }
 
   public static ClientAction hotbarSelect(JsonObject params) {

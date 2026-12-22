@@ -59,6 +59,7 @@ final class CameraResponses {
   static final String FIELD_YAW = "yaw";
   static final String FIELD_PITCH = "pitch";
   static final String FIELD_SHOW_PLAYER = "showPlayer";
+  static final String FIELD_SHAKE = "shake";
   static final String FIELD_TARGET_LOST = "targetLost";
   static final String FIELD_LOOK_AT = "lookAt";
   static final String FIELD_ENTITY = "entity";
@@ -98,6 +99,16 @@ final class CameraResponses {
               "Draws the player like the third person view, without its name tag; defaults to"
                   + " false.");
 
+  static final FieldContract SHAKE_PARAM =
+      of(FIELD_SHAKE, NUMBER)
+          .optional()
+          .noting(
+              "0 to "
+                  + CameraShake.MAXIMUM_STRENGTH
+                  + ", defaults to 0. Adds a handheld unrest on top of the move; 1 sways up to "
+                  + CameraShake.YAW_DEGREES
+                  + " degrees, the same on every take.");
+
   static final FieldContract LOOK_AT_PARAM =
       of(FIELD_LOOK_AT, OBJECT)
           .optional()
@@ -136,6 +147,22 @@ final class CameraResponses {
     result.add(FIELD_PATH, pathStatus == null ? null : pathOf(pathStatus));
 
     return result;
+  }
+
+  static double shakeOf(JsonObject params) {
+    double strength = Parameters.optionalNumber(params, FIELD_SHAKE, 0.0d);
+    if (!(strength >= 0.0d && strength <= CameraShake.MAXIMUM_STRENGTH)) {
+      throw new InvalidParameterException(
+          "Parameter "
+              + FIELD_SHAKE
+              + " must be between 0 and "
+              + CameraShake.MAXIMUM_STRENGTH
+              + " but was "
+              + strength
+              + ".");
+    }
+
+    return strength;
   }
 
   static CameraTarget lookAtOf(JsonObject params) {

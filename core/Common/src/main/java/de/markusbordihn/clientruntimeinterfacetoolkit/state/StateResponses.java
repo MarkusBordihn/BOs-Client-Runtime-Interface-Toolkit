@@ -310,6 +310,8 @@ public final class StateResponses {
     described.addProperty(VitalsField.ABSORPTION.wireName(), vitals.absorption());
     described.addProperty(VitalsField.FOOD.wireName(), vitals.food());
     described.addProperty(VitalsField.ARMOR.wireName(), vitals.armor());
+    described.addProperty(VitalsField.AIR.wireName(), vitals.air());
+    described.addProperty(VitalsField.MAX_AIR.wireName(), vitals.maxAir());
     return described;
   }
 
@@ -321,6 +323,8 @@ public final class StateResponses {
     described.addProperty(MovementField.SWIMMING.wireName(), movement.swimming());
     described.addProperty(MovementField.ON_GROUND.wireName(), movement.onGround());
     described.addProperty(MovementField.FLYING.wireName(), movement.flying());
+    described.addProperty(MovementField.IN_WATER.wireName(), movement.inWater());
+    described.addProperty(MovementField.ON_CLIMBABLE.wireName(), movement.onClimbable());
     described.addProperty(MovementField.POSE.wireName(), movement.pose().wireName());
     return described;
   }

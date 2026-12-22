@@ -56,6 +56,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 public final class ConditionEvaluator {
 
@@ -93,6 +94,21 @@ public final class ConditionEvaluator {
     }
 
     return List.copyOf(outcomes);
+  }
+
+  public static List<Integer> matchedIndexes(
+      ConditionSet conditions,
+      RuntimeSnapshot snapshot,
+      GuiSnapshot gui,
+      Set<String> receivedEvents,
+      ConditionContext context) {
+    List<ConditionOutcome> outcomes =
+        inspect(conditions, snapshot, gui, receivedEvents, context);
+
+    return IntStream.range(0, outcomes.size())
+        .filter(index -> outcomes.get(index).matched())
+        .boxed()
+        .toList();
   }
 
   private static ConditionOutcome outcome(
@@ -195,6 +211,36 @@ public final class ConditionEvaluator {
           "at least " + describeHealth(healthAtLeast.health()),
           available ? describeHealth(health) : ConditionOutcome.UNKNOWN,
           available && health >= healthAtLeast.health());
+    }
+    if (condition instanceof StateCondition.AirAtLeast airAtLeast) {
+      boolean available = snapshot.playerAvailable();
+      return outcome(
+          WaitConditionField.AIR_AT_LEAST,
+          "at least " + airAtLeast.airTicks(),
+          available
+              ? Integer.toString(snapshot.player().vitals().air())
+              : ConditionOutcome.UNKNOWN,
+          available && snapshot.player().vitals().air() >= airAtLeast.airTicks());
+    }
+    if (condition instanceof StateCondition.OnGround onGround) {
+      boolean available = snapshot.playerAvailable();
+      return outcome(
+          WaitConditionField.ON_GROUND,
+          Boolean.toString(onGround.onGround()),
+          available
+              ? Boolean.toString(snapshot.player().movement().onGround())
+              : ConditionOutcome.UNKNOWN,
+          available && snapshot.player().movement().onGround() == onGround.onGround());
+    }
+    if (condition instanceof StateCondition.PlayerStill playerStill) {
+      boolean available = snapshot.playerAvailable();
+      long stillTicks =
+          playerStill.stillTicks(snapshot.sequence(), context.playerStillSince());
+      return outcome(
+          WaitConditionField.PLAYER_STILL,
+          playerStill.ticks() + " ticks",
+          available ? stillTicks + " ticks" : ConditionOutcome.UNKNOWN,
+          available && stillTicks >= playerStill.ticks());
     }
     if (condition instanceof StateCondition.PlayerOnFire playerOnFire) {
       boolean available = snapshot.playerAvailable();

@@ -22,6 +22,12 @@ package de.markusbordihn.clientruntimeinterfacetoolkit.input;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputEnvironment;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.KeyBindingResolution;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.ObstacleAhead;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerFooting;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.PlayerView;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
+import java.util.Optional;
+import java.util.UUID;
 
 public interface InputGateway {
 
@@ -30,4 +36,20 @@ public interface InputGateway {
   KeyBindingResolution resolveKeyBinding(String bindingName);
 
   void deliver(InputDelivery delivery);
+
+  default Optional<PlayerView> playerView(float partialTick) {
+    return Optional.empty();
+  }
+
+  default Optional<PlayerFooting> playerFooting() {
+    return Optional.empty();
+  }
+
+  default Optional<ObstacleAhead> obstacleTowards(PositionSnapshot point) {
+    return Optional.empty();
+  }
+
+  default Optional<PositionSnapshot> entityEyePosition(UUID entity, float partialTick) {
+    return Optional.empty();
+  }
 }

@@ -43,7 +43,8 @@ public sealed interface CoopRequest
         CoopWeatherRequest,
         CoopEntityClearRequest,
         CoopSceneResetRequest,
-        CoopCommandRequest {
+        CoopCommandRequest,
+        CoopBlockBreakCheckRequest {
 
   CoopRequestType type();
 

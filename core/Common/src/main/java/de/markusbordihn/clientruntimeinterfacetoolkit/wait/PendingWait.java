@@ -106,11 +106,19 @@ public final class PendingWait {
     return nowNanos - this.deadlineNanos >= 0;
   }
 
-  public void complete(RuntimeSnapshot snapshot, ProfileSnapshot profile, long nowNanos) {
+  public void complete(
+      RuntimeSnapshot snapshot,
+      List<Integer> matchedIndexes,
+      ProfileSnapshot profile,
+      long nowNanos) {
     this.future.complete(
         CommandResult.ok(
             WaitResponses.satisfied(
-                snapshot, this.elapsedMillis(nowNanos), this.include, profile)));
+                snapshot,
+                this.elapsedMillis(nowNanos),
+                matchedIndexes,
+                this.include,
+                profile)));
   }
 
   public void timeout(RuntimeSnapshot snapshot, long nowNanos) {

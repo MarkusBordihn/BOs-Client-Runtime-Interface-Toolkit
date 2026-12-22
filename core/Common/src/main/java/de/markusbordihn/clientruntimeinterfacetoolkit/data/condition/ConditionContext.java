@@ -29,12 +29,13 @@ import java.util.Map;
 
 public record ConditionContext(
     long screenStableSince,
+    long playerStillSince,
     int clientQueueDepth,
     Map<BlockPositionSnapshot, BlockStateSnapshot> blocks,
     Map<EntityQuery, EntityListSnapshot> entities,
     List<ChatMessage> chatMessages) {
 
-  public static final ConditionContext EMPTY = new ConditionContext(0L, 0);
+  public static final ConditionContext EMPTY = new ConditionContext(0L, 0L, 0);
 
   public ConditionContext {
     blocks = Map.copyOf(blocks);
@@ -42,22 +43,37 @@ public record ConditionContext(
     chatMessages = List.copyOf(chatMessages);
   }
 
-  public ConditionContext(long screenStableSince, int clientQueueDepth) {
-    this(screenStableSince, clientQueueDepth, Map.of(), Map.of(), List.of());
+  public ConditionContext(long screenStableSince, long playerStillSince, int clientQueueDepth) {
+    this(screenStableSince, playerStillSince, clientQueueDepth, Map.of(), Map.of(), List.of());
   }
 
   public ConditionContext withBlocks(Map<BlockPositionSnapshot, BlockStateSnapshot> blocks) {
     return new ConditionContext(
-        this.screenStableSince, this.clientQueueDepth, blocks, this.entities, this.chatMessages);
+        this.screenStableSince,
+        this.playerStillSince,
+        this.clientQueueDepth,
+        blocks,
+        this.entities,
+        this.chatMessages);
   }
 
   public ConditionContext withEntities(Map<EntityQuery, EntityListSnapshot> entities) {
     return new ConditionContext(
-        this.screenStableSince, this.clientQueueDepth, this.blocks, entities, this.chatMessages);
+        this.screenStableSince,
+        this.playerStillSince,
+        this.clientQueueDepth,
+        this.blocks,
+        entities,
+        this.chatMessages);
   }
 
   public ConditionContext withChatMessages(List<ChatMessage> chatMessages) {
     return new ConditionContext(
-        this.screenStableSince, this.clientQueueDepth, this.blocks, this.entities, chatMessages);
+        this.screenStableSince,
+        this.playerStillSince,
+        this.clientQueueDepth,
+        this.blocks,
+        this.entities,
+        chatMessages);
   }
 }

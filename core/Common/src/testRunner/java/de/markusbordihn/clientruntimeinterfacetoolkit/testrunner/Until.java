@@ -41,6 +41,9 @@ public record Until(Parameters condition) {
   private static final String MOVED_BEYOND = "movedBeyond";
   private static final String ROTATION_WITHIN = "rotationWithin";
   private static final String HEALTH_AT_LEAST = "healthAtLeast";
+  private static final String AIR_AT_LEAST = "airAtLeast";
+  private static final String ON_GROUND = "onGround";
+  private static final String PLAYER_STILL = "playerStill";
   private static final String PLAYER_ON_FIRE = "playerOnFire";
   private static final String PLAYER_EFFECT = "playerEffect";
   private static final String PLAYER_SHOULDER = "playerShoulder";
@@ -135,6 +138,18 @@ public record Until(Parameters condition) {
 
   public static Until healthAtLeast(double health) {
     return new Until(Parameters.of().with(HEALTH_AT_LEAST, health));
+  }
+
+  public static Until airAtLeast(int airTicks) {
+    return new Until(Parameters.of().with(AIR_AT_LEAST, airTicks));
+  }
+
+  public static Until onGround() {
+    return new Until(Parameters.of().with(ON_GROUND, true));
+  }
+
+  public static Until playerStill(int ticks) {
+    return new Until(Parameters.of().with(PLAYER_STILL, ticks));
   }
 
   public static Until playerOnFire(boolean onFire) {
@@ -334,7 +349,9 @@ public record Until(Parameters condition) {
   }
 
   public boolean isWaitOnly() {
-    return this.countsFromTheRequest() || SETTLED.equals(this.name());
+    return this.countsFromTheRequest()
+        || SETTLED.equals(this.name())
+        || PLAYER_STILL.equals(this.name());
   }
 
   boolean waitsForAnEntityToAppear() {

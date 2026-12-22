@@ -19,22 +19,38 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.data.action;
 
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.MoveMode;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.TurnPath;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.PositionSnapshot;
 import java.util.Objects;
 
 public record CameraLookAction(
-    MoveMode mode, double yawDegrees, double pitchDegrees, PositionSnapshot lookAt, int ticks)
+    MoveMode mode,
+    double yawDegrees,
+    double pitchDegrees,
+    PositionSnapshot lookAt,
+    int ticks,
+    Easing easing,
+    TurnPath path)
     implements ClientAction {
 
   public static final String COMMAND = "camera.look";
-  public static final int MAX_TICKS = 60;
+  public static final int MAX_TICKS = 600;
+  public static final Easing DEFAULT_EASING = Easing.EASE_IN_OUT;
 
   public CameraLookAction {
     Objects.requireNonNull(mode, "mode");
+    Objects.requireNonNull(easing, "easing");
+    Objects.requireNonNull(path, "path");
     if (ticks < 1 || ticks > MAX_TICKS) {
       throw new IllegalArgumentException("A camera turn runs for 1 to " + MAX_TICKS + " ticks.");
     }
+  }
+
+  public CameraLookAction(
+      MoveMode mode, double yawDegrees, double pitchDegrees, PositionSnapshot lookAt, int ticks) {
+    this(mode, yawDegrees, pitchDegrees, lookAt, ticks, DEFAULT_EASING, TurnPath.STRAIGHT);
   }
 
   public boolean looksAtPoint() {

@@ -29,7 +29,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandFixtur
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.command.CommandResult;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ConfigKey;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.config.ToolkitConfig;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.BlockBreakRefusal;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakAnswer;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakCheckRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopCommandRequest;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
@@ -185,6 +188,11 @@ class CoopCommandHandlersTest {
   private CommandResult structureSave(JsonObject params) {
     return CommandFixtures.handled(
         new CoopStructureSaveCommandHandler(this.coopCommandService), params);
+  }
+
+  private CommandResult blockBreakCheck(JsonObject params) {
+    return CommandFixtures.handled(
+        new CoopBlockBreakCheckCommandHandler(this.coopCommandService), params);
   }
 
   private CommandResult remove(JsonObject params) {
@@ -1086,6 +1094,44 @@ class CoopCommandHandlersTest {
     Assertions.assertEquals(90f, result.getAsJsonObject("rotation").get("yaw").getAsFloat());
     Assertions.assertEquals("survival", result.get("gameMode").getAsString());
     Assertions.assertEquals(GAME_TICK, result.get("gameTick").getAsLong());
+  }
+
+  @Test
+  @DisplayName("A block break check asks the server and names why a block stays")
+  void blockBreakCheckNamesWhyABlockStays() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.blockBreakCheck(CommandFixtures.params("{\"x\": -3, \"y\": 64, \"z\": 5}"));
+    Assertions.assertEquals(
+        new CoopBlockBreakCheckRequest(new BlockPositionSnapshot(-3, 64, 5)), this.sentRequest());
+
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(
+                pending,
+                new CoopBlockBreakAnswer(
+                    GAME_TICK, "minecraft:iron_bars", BlockBreakRefusal.REFUSED_BY_SERVER)));
+    Assertions.assertEquals(
+        "minecraft:iron_bars", result.get(CoopResponses.FIELD_BLOCK).getAsString());
+    Assertions.assertFalse(result.get(CoopResponses.FIELD_BREAKABLE).getAsBoolean());
+    Assertions.assertEquals(
+        "refused_by_server", result.get(CoopResponses.FIELD_REASON).getAsString());
+  }
+
+  @Test
+  @DisplayName("A breakable block carries no reason")
+  void breakableBlockCarriesNoReason() throws Exception {
+    this.connectAndGrant();
+
+    CommandResult pending =
+        this.blockBreakCheck(CommandFixtures.params("{\"x\": 0, \"y\": 64, \"z\": 0}"));
+    JsonObject result =
+        CommandFixtures.resultOf(
+            this.answered(pending, new CoopBlockBreakAnswer(GAME_TICK, "minecraft:stone", null)));
+
+    Assertions.assertTrue(result.get(CoopResponses.FIELD_BREAKABLE).getAsBoolean());
+    Assertions.assertFalse(result.has(CoopResponses.FIELD_REASON));
   }
 
   @Test

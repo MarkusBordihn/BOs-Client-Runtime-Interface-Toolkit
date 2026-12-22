@@ -24,6 +24,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.api.ResponseField;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopAcknowledgement;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopBlockBreakAnswer;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopChangeAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopDataAcknowledgement;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.coop.CoopEntityAcknowledgement;
@@ -53,6 +54,9 @@ public final class CoopResponses {
   public static final String FIELD_PREVIOUS_WEATHER = "previousWeather";
   public static final String FIELD_REMOVED = "removed";
   public static final String FIELD_REMOVED_ITEMS = "removedItems";
+  public static final String FIELD_BLOCK = "block";
+  public static final String FIELD_BREAKABLE = "breakable";
+  public static final String FIELD_REASON = "reason";
 
   private CoopResponses() {}
 
@@ -145,6 +149,18 @@ public final class CoopResponses {
     } catch (NumberFormatException e) {
       return new JsonPrimitive(value);
     }
+  }
+
+  public static JsonObject blockBreak(CoopBlockBreakAnswer answer) {
+    JsonObject result = new JsonObject();
+    result.addProperty(FIELD_BLOCK, answer.block());
+    result.addProperty(FIELD_BREAKABLE, answer.breakable());
+    if (answer.refusal() != null) {
+      result.addProperty(FIELD_REASON, answer.refusal().wireName());
+    }
+
+    result.addProperty(ResponseField.GAME_TICK.wireName(), answer.gameTick());
+    return result;
   }
 
   public static JsonObject grantState(CoopGrantState state) {

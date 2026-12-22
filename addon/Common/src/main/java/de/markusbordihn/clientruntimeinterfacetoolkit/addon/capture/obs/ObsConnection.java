@@ -52,6 +52,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import org.apache.logging.log4j.LogManager;
@@ -128,7 +129,15 @@ public final class ObsConnection implements ObsRequestSender {
 
     return response
         .orTimeout(this.requestTimeoutMillis, TimeUnit.MILLISECONDS)
-        .whenComplete((result, throwable) -> this.pendingRequests.remove(requestId));
+        .whenComplete((result, throwable) -> {
+          this.pendingRequests.remove(requestId);
+          if (throwable instanceof TimeoutException) {
+            log.warn(
+                "OBS did not answer the request {} within {} ms.",
+                requestType,
+                this.requestTimeoutMillis);
+          }
+        });
   }
 
   @Override

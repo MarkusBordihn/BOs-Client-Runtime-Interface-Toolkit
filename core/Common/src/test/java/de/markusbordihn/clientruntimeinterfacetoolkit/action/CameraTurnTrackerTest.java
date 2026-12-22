@@ -20,7 +20,9 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.action;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.CameraTurnSchedule;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.Easing;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.InputDelivery;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.input.TurnPath;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
@@ -34,6 +36,11 @@ class CameraTurnTrackerTest {
   private final CameraTurnTracker tracker = new CameraTurnTracker();
   private final List<InputDelivery.TurnPlayer> delivered = new ArrayList<>();
 
+  private static CameraTurnSchedule linearTurn(int ticks, double yawTurnUnits) {
+    return new CameraTurnSchedule(
+        ticks, yawTurnUnits, 0.0d, 0.0d, Easing.LINEAR, TurnPath.STRAIGHT);
+  }
+
   private void deliver(InputDelivery delivery) {
     this.delivered.add(Assertions.assertInstanceOf(InputDelivery.TurnPlayer.class, delivery));
   }
@@ -42,13 +49,19 @@ class CameraTurnTrackerTest {
     return this.delivered.stream().mapToDouble(InputDelivery.TurnPlayer::yawTurnUnits).sum();
   }
 
-  @Test
-  @DisplayName("Ten steps sum up to the full turn without drift")
-  void tenStepsSumUpToTheFullTurn() {
-    this.tracker.schedule("s1", new CameraTurnSchedule(10, 90.0d, -30.0d), this::deliver);
-    for (int i = 1; i < 10; i++) {
+  private void advance(int ticks) {
+    for (int i = 0; i < ticks; i++) {
       this.tracker.advance(this::deliver);
     }
+  }
+
+  @Test
+  @DisplayName("Ten ticks sum up to the full turn without drift")
+  void tenTicksSumUpToTheFullTurn() {
+    this.tracker.schedule(
+        "s1",
+        new CameraTurnSchedule(10, 90.0d, -30.0d, 0.0d, Easing.EASE_IN_OUT, TurnPath.STRAIGHT));
+    this.advance(10);
 
     Assertions.assertEquals(10, this.delivered.size());
     Assertions.assertEquals(90.0d, this.totalYawTurnUnits(), TOLERANCE);
@@ -56,37 +69,66 @@ class CameraTurnTrackerTest {
         -30.0d,
         this.delivered.stream().mapToDouble(InputDelivery.TurnPlayer::pitchTurnUnits).sum(),
         TOLERANCE);
-    Assertions.assertEquals(9.0d, this.delivered.get(0).yawTurnUnits(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Scheduling alone turns nothing before the first frame or tick")
+  void schedulingAloneTurnsNothing() {
+    this.tracker.schedule("s1", linearTurn(4, 40.0d));
+
+    Assertions.assertEquals(List.of(), this.delivered);
+  }
+
+  @Test
+  @DisplayName("Frames between two ticks move the turn by the elapsed share")
+  void framesMoveTheTurnByTheElapsedShare() {
+    this.tracker.schedule("s1", linearTurn(4, 40.0d));
+    this.tracker.frame(0.5f, this::deliver);
+    this.advance(1);
+    this.tracker.frame(0.5f, this::deliver);
+
+    Assertions.assertEquals(3, this.delivered.size());
+    Assertions.assertEquals(5.0d, this.delivered.get(0).yawTurnUnits(), TOLERANCE);
+    Assertions.assertEquals(15.0d, this.totalYawTurnUnits(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("A frame never turns back behind the tick that ran before it")
+  void aFrameNeverTurnsBack() {
+    this.tracker.schedule("s1", linearTurn(4, 40.0d));
+    this.tracker.frame(0.75f, this::deliver);
+    this.tracker.frame(0.25f, this::deliver);
+
+    Assertions.assertEquals(1, this.delivered.size());
+    Assertions.assertEquals(7.5d, this.totalYawTurnUnits(), TOLERANCE);
+  }
+
+  @Test
+  @DisplayName("Easing starts slower than a linear turn")
+  void easingStartsSlower() {
+    this.tracker.schedule(
+        "s1", new CameraTurnSchedule(4, 40.0d, 0.0d, 0.0d, Easing.EASE_IN_OUT, TurnPath.STRAIGHT));
+    this.advance(1);
+
+    Assertions.assertTrue(this.totalYawTurnUnits() < 10.0d);
   }
 
   @Test
   @DisplayName("A finished turn stops delivering")
   void aFinishedTurnStopsDelivering() {
-    this.tracker.schedule("s1", new CameraTurnSchedule(3, 30.0d, 0.0d), this::deliver);
-    for (int i = 0; i < 5; i++) {
-      this.tracker.advance(this::deliver);
-    }
+    this.tracker.schedule("s1", linearTurn(3, 30.0d));
+    this.advance(5);
 
     Assertions.assertEquals(3, this.delivered.size());
   }
 
   @Test
-  @DisplayName("A turn of a single tick is delivered at once and not tracked")
-  void aSingleTickTurnIsDeliveredAtOnce() {
-    this.tracker.schedule("s1", new CameraTurnSchedule(1, 45.0d, 0.0d), this::deliver);
-    this.tracker.advance(this::deliver);
-
-    Assertions.assertEquals(1, this.delivered.size());
-    Assertions.assertEquals(45.0d, this.totalYawTurnUnits(), TOLERANCE);
-  }
-
-  @Test
   @DisplayName("A second turn of the same session replaces the first")
   void aSecondTurnOfTheSameSessionReplacesTheFirst() {
-    this.tracker.schedule("s1", new CameraTurnSchedule(4, 40.0d, 0.0d), this::deliver);
-    this.tracker.schedule("s1", new CameraTurnSchedule(2, 10.0d, 0.0d), this::deliver);
-    this.tracker.advance(this::deliver);
-    this.tracker.advance(this::deliver);
+    this.tracker.schedule("s1", linearTurn(4, 40.0d));
+    this.advance(1);
+    this.tracker.schedule("s1", linearTurn(2, 10.0d));
+    this.advance(2);
 
     Assertions.assertEquals(3, this.delivered.size());
     Assertions.assertEquals(20.0d, this.totalYawTurnUnits(), TOLERANCE);
@@ -95,9 +137,10 @@ class CameraTurnTrackerTest {
   @Test
   @DisplayName("A closed session drops its remaining steps")
   void aClosedSessionDropsItsRemainingSteps() {
-    this.tracker.schedule("s1", new CameraTurnSchedule(4, 40.0d, 0.0d), this::deliver);
+    this.tracker.schedule("s1", linearTurn(4, 40.0d));
+    this.advance(1);
     this.tracker.cancelSession("s1");
-    this.tracker.advance(this::deliver);
+    this.advance(1);
 
     Assertions.assertEquals(1, this.delivered.size());
   }
@@ -105,9 +148,9 @@ class CameraTurnTrackerTest {
   @Test
   @DisplayName("Turns of several sessions advance side by side")
   void turnsOfSeveralSessionsAdvanceSideBySide() {
-    this.tracker.schedule("s1", new CameraTurnSchedule(2, 10.0d, 0.0d), this::deliver);
-    this.tracker.schedule("s2", new CameraTurnSchedule(2, 20.0d, 0.0d), this::deliver);
-    this.tracker.advance(this::deliver);
+    this.tracker.schedule("s1", linearTurn(2, 10.0d));
+    this.tracker.schedule("s2", linearTurn(2, 20.0d));
+    this.advance(2);
 
     Assertions.assertEquals(4, this.delivered.size());
     Assertions.assertEquals(30.0d, this.totalYawTurnUnits(), TOLERANCE);
@@ -116,11 +159,11 @@ class CameraTurnTrackerTest {
   @Test
   @DisplayName("Cancelling all turns stops every session")
   void cancellingAllTurnsStopsEverySession() {
-    this.tracker.schedule("s1", new CameraTurnSchedule(4, 40.0d, 0.0d), this::deliver);
-    this.tracker.schedule("s2", new CameraTurnSchedule(4, 40.0d, 0.0d), this::deliver);
+    this.tracker.schedule("s1", linearTurn(4, 40.0d));
+    this.tracker.schedule("s2", linearTurn(4, 40.0d));
     this.tracker.cancelAll();
-    this.tracker.advance(this::deliver);
+    this.advance(1);
 
-    Assertions.assertEquals(2, this.delivered.size());
+    Assertions.assertEquals(List.of(), this.delivered);
   }
 }

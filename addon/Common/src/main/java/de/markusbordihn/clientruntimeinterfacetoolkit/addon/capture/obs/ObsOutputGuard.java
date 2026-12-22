@@ -19,17 +19,19 @@
 
 package de.markusbordihn.clientruntimeinterfacetoolkit.addon.capture.obs;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 final class ObsOutputGuard {
 
-  static final String REQUEST_GET_OUTPUT_LIST = "GetOutputList";
-  static final String FIELD_OUTPUTS = "outputs";
-  static final String FIELD_OUTPUT_NAME = "outputName";
+  // OBS 33.0.3 with obs-websocket 5.7.6 crashes in GetOutputList (obs_output_get_width) once a
+  // recording has ended, so each output is asked for its own status instead.
+  static final Map<String, String> OUTPUT_NAME_OF_STATUS_REQUEST = outputNameOfStatusRequest();
   static final String FIELD_OUTPUT_ACTIVE = "outputActive";
 
   private final ObsRequestSender sender;
@@ -38,31 +40,41 @@ final class ObsOutputGuard {
     this.sender = Objects.requireNonNull(sender, "sender");
   }
 
-  static List<String> activeOutputNames(JsonObject outputList) {
-    JsonObject responseData =
-        ObsProtocolHandler.objectOrNull(outputList, ObsProtocolHandler.KEY_RESPONSE_DATA);
-    if (responseData == null
-        || !responseData.has(FIELD_OUTPUTS)
-        || !responseData.get(FIELD_OUTPUTS).isJsonArray()) {
-      return List.of();
-    }
+  private static Map<String, String> outputNameOfStatusRequest() {
+    Map<String, String> outputNames = new LinkedHashMap<>();
+    outputNames.put("GetRecordStatus", "recording");
+    outputNames.put("GetStreamStatus", "stream");
+    outputNames.put("GetVirtualCamStatus", "virtual camera");
+    outputNames.put("GetReplayBufferStatus", "replay buffer");
 
-    return responseData.getAsJsonArray(FIELD_OUTPUTS).asList().stream()
-        .filter(JsonElement::isJsonObject)
-        .map(JsonElement::getAsJsonObject)
-        .filter(output ->
-            output.has(FIELD_OUTPUT_ACTIVE)
-                && output.get(FIELD_OUTPUT_ACTIVE).isJsonPrimitive()
-                && output.get(FIELD_OUTPUT_ACTIVE).getAsBoolean())
-        .map(output -> ObsProtocolHandler.stringOrEmpty(output, FIELD_OUTPUT_NAME))
-        .toList();
+    return outputNames;
+  }
+
+  static boolean isOutputActive(JsonObject outputStatus) {
+    JsonObject responseData =
+        ObsProtocolHandler.objectOrNull(outputStatus, ObsProtocolHandler.KEY_RESPONSE_DATA);
+
+    return responseData != null
+        && responseData.has(FIELD_OUTPUT_ACTIVE)
+        && responseData.get(FIELD_OUTPUT_ACTIVE).isJsonPrimitive()
+        && responseData.get(FIELD_OUTPUT_ACTIVE).getAsBoolean();
   }
 
   CompletableFuture<Void> requireNoActiveOutput() {
-    return this.sender
-        .request(REQUEST_GET_OUTPUT_LIST, new JsonObject())
-        .thenApply(outputList -> {
-          List<String> activeOutputNames = activeOutputNames(outputList);
+    Map<String, CompletableFuture<Boolean>> activeOfOutputName = new LinkedHashMap<>();
+    OUTPUT_NAME_OF_STATUS_REQUEST.forEach(
+        (statusRequest, outputName) ->
+            activeOfOutputName.put(outputName, this.isOutputActive(statusRequest)));
+
+    return CompletableFuture.allOf(
+            activeOfOutputName.values().toArray(CompletableFuture[]::new))
+        .thenApply(statusesRead -> {
+          List<String> activeOutputNames = new ArrayList<>();
+          activeOfOutputName.forEach((outputName, active) -> {
+            if (active.join()) {
+              activeOutputNames.add(outputName);
+            }
+          });
           if (!activeOutputNames.isEmpty()) {
             throw new IllegalStateException(
                 "OBS output "
@@ -73,5 +85,12 @@ final class ObsOutputGuard {
 
           return null;
         });
+  }
+
+  // OBS refuses the status request of an output it does not have, such as the replay buffer.
+  private CompletableFuture<Boolean> isOutputActive(String statusRequest) {
+    return this.sender
+        .request(statusRequest, new JsonObject())
+        .handle((outputStatus, throwable) -> throwable == null && isOutputActive(outputStatus));
   }
 }

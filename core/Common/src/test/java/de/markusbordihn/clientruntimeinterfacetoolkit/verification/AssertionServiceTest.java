@@ -37,6 +37,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.BlockStateSnaps
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntityQuery;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.EntitySnapshot;
 import de.markusbordihn.clientruntimeinterfacetoolkit.data.state.SnapshotFixtures;
+import de.markusbordihn.clientruntimeinterfacetoolkit.data.verification.RunStatus;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.CaptureSchedule;
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientTaskExecutor;
 import de.markusbordihn.clientruntimeinterfacetoolkit.state.EntityInspector;
@@ -49,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -118,16 +120,18 @@ class AssertionServiceTest {
         List.<StateCondition>of(
             new StateCondition.Settled(5L),
             new StateCondition.TicksElapsed(5L),
+            new StateCondition.PlayerStill(5L, 0L),
             StateCondition.EventReceived.of(Set.of(EventName.SCREEN_CHANGED)),
             new StateCondition.ChatMessageReceived("joined", null, null))) {
-      CommandResult result = this.assertionService.evaluate(this.context, this.all(condition));
+      CommandResult result =
+          this.assertionService.evaluate(this.context, this.all(condition), true);
 
       Assertions.assertInstanceOf(CommandResult.Failed.class, result);
       Assertions.assertEquals(
           ApiErrorCode.INVALID_PARAMS, ((CommandResult.Failed) result).error().code());
       Assertions.assertEquals(
           "assert.state reads the current state only, eventReceived, chatMessage, movedBeyond,"
-              + " ticksElapsed and settled need wait.until.",
+              + " ticksElapsed, settled and playerStill need wait.until.",
           ((CommandResult.Failed) result).error().message());
     }
   }
@@ -145,7 +149,9 @@ class AssertionServiceTest {
 
     CommandResult result =
         this.assertionService.evaluate(
-            this.context, this.all(new StateCondition.ItemInSlot(13, "minecraft:cobblestone", 42)));
+            this.context,
+            this.all(new StateCondition.ItemInSlot(13, "minecraft:cobblestone", 42)),
+            true);
 
     Assertions.assertTrue(this.captureSchedule.inventoryDemanded(Set.of(), Set.of()));
 
@@ -176,7 +182,9 @@ class AssertionServiceTest {
 
     CommandResult result =
         this.assertionService.evaluate(
-            this.context, this.all(new StateCondition.ItemInSlot(0, "minecraft:stone_sword", 1)));
+            this.context,
+            this.all(new StateCondition.ItemInSlot(0, "minecraft:stone_sword", 1)),
+            true);
 
     Assertions.assertFalse(this.captureSchedule.inventoryDemanded(Set.of(), Set.of()));
     Assertions.assertTrue(
@@ -228,7 +236,8 @@ class AssertionServiceTest {
             this.context,
             this.all(
                 new StateCondition.EntityPresent(
-                    new EntityQuery(EntityQuery.DEFAULT_RADIUS, type, null, 1), true)));
+                    new EntityQuery(EntityQuery.DEFAULT_RADIUS, type, null, 1), true)),
+            true);
 
     return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
   }
@@ -237,12 +246,41 @@ class AssertionServiceTest {
     CommandResult result =
         this.assertionService.evaluate(
             this.context,
-            this.all(new StateCondition.BlockStateIs(LEVER_POSITION, id, properties)));
+            this.all(new StateCondition.BlockStateIs(LEVER_POSITION, id, properties)),
+            true);
 
     return Assertions.assertInstanceOf(CommandResult.Deferred.class, result).future();
   }
 
   private ConditionSet all(StateCondition condition) {
     return new ConditionSet(List.of(condition), true);
+  }
+
+  @Test
+  @DisplayName("Only a recording check becomes the failure of the open run")
+  void onlyARecordingCheckBecomesTheFailureOfTheRun() throws IOException {
+    this.runtimeStateService.publish(SnapshotFixtures.inWorld());
+    this.runService.begin(this.context, "walkthrough", List.of());
+
+    this.assertionService.evaluate(
+        this.context, this.all(new StateCondition.HotbarSlotIs(7)), false);
+    this.assertionService.evaluate(
+        this.context, this.all(new StateCondition.DimensionIs("minecraft:the_end")), true);
+    CommandResult.Deferred ended =
+        Assertions.assertInstanceOf(
+            CommandResult.Deferred.class,
+            this.runService.end(this.context, RunStatus.FAIL, "failed", true));
+    ended.future().join();
+
+    try (Stream<Path> files = Files.walk(this.gameDirectory)) {
+      Path failure =
+          files
+              .filter(file -> file.getFileName().toString().equals(EvidenceWriter.FILE_FAILURE))
+              .findFirst()
+              .orElseThrow();
+      String recorded = Files.readString(failure);
+      Assertions.assertTrue(recorded.contains("minecraft:the_end"), recorded);
+      Assertions.assertFalse(recorded.contains("hotbarSlot"), recorded);
+    }
   }
 }

@@ -74,6 +74,9 @@ public final class ModGameTests {
     register(
         "player_state_reports_what_the_server_knows",
         COOPERATION_TESTS::testPlayerStateReportsWhatTheServerKnows);
+    register(
+        "block_break_check_names_what_keeps_a_block",
+        COOPERATION_TESTS::testBlockBreakCheckNamesWhatKeepsABlock);
     register("unknown_item_is_refused", COOPERATION_TESTS::testUnknownItemIsRefused);
     register(
         "time_request_from_the_nether_sets_the_overworld_time",

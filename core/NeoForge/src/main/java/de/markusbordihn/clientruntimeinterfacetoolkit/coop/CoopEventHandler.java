@@ -20,11 +20,15 @@
 package de.markusbordihn.clientruntimeinterfacetoolkit.coop;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.runtime.ClientRuntimeToolkitManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -68,7 +72,8 @@ public final class CoopEventHandler {
 
   private static void onServerStarted(ServerStartedEvent event) {
     MinecraftServer server = event.getServer();
-    CoopServerEvents.serverStarted(server, channelOf(server));
+    CoopServerEvents.serverStarted(
+        server, channelOf(server), CoopEventHandler::allowsBlockBreak);
   }
 
   private static void onServerStopping(ServerStoppingEvent event) {
@@ -77,6 +82,14 @@ public final class CoopEventHandler {
 
   private static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
     CoopServerEvents.playerLeft(event.getEntity().getUUID());
+  }
+
+  // Not CommonHooks.fireBlockBreak, which resends the block to the client.
+  private static boolean allowsBlockBreak(
+      ServerLevel level, ServerPlayer player, BlockPos position, BlockState state) {
+    return !NeoForge.EVENT_BUS
+        .post(new BlockEvent.BreakEvent(level, position, state, player))
+        .isCanceled();
   }
 
   private static CoopServerChannel channelOf(MinecraftServer server) {
